@@ -5,6 +5,8 @@ extends SceneTree
 const Arena := preload("res://core/arena.gd")
 const Evening := preload("res://scene/evening.gd")
 const Horizon := preload("res://core/drive/horizon.gd")
+const Fields := preload("res://scene/fields.gd")
+const Options := preload("res://setup/options.gd")
 var failures := 0
 
 
@@ -28,6 +30,8 @@ func _run() -> void:
 	await _blend()
 	await _pause_and_pulse()
 	await _leaks()
+	await _fields()
+	await _choice()
 	print("scene: %s" % ("ok" if failures == 0 else "%d failed" % failures))
 	quit(mini(failures, 1))
 
@@ -35,11 +39,12 @@ func _run() -> void:
 ## Every round has a complete hour, and the names all belong to a shader or a light.
 func _hours() -> void:
 	var names: Array = Evening.hour(1).keys()
-	for number in range(0, 11):
-		var hour: Dictionary = Evening.hour(number)
-		_check(hour.keys() == names, "hour %d misses a value" % number)
-		# Little ambient light keeps the shadows deep; the key light has to make up for it.
-		_check(hour.key_power + hour.ambient_power >= 1.6 and hour.ambient_power >= .25, "hour %d leaves the figures dark" % number)
+	for field in 3:
+		for number in range(0, 11):
+			var hour: Dictionary = Evening.hour(number, Fields.hours(field))
+			_check(hour.keys() == names, "field %d, hour %d misses a value" % [field, number])
+			# Little ambient light keeps the shadows deep; the key light has to make up for it.
+			_check(hour.key_power + hour.ambient_power >= 1.6 and hour.ambient_power >= .25, "field %d, hour %d leaves the figures dark" % [field, number])
 	_check(Evening.hour(1).sun.y > 0 and Evening.hour(1).moon.y < 0, "round 1 has no sun")
 	for number in [4, 5, 6, 7]:
 		_check(Evening.hour(number).stars > .9 and Evening.hour(number).storm == 0, "round %d is not a clear night" % number)
@@ -123,3 +128,38 @@ func _leaks() -> void:
 		await _wait(2)
 	_check(Performance.get_monitor(Performance.OBJECT_NODE_COUNT) == before, "nodes stay behind")
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == orphans, "orphans stay behind")
+
+
+## Every battlefield has its own stone and hours and leaves nothing of the last one behind.
+func _fields() -> void:
+	var arena := _stage()
+	arena.deploy()
+	await _wait(2)
+	var pieces: int = arena._court.get_child_count()
+	var skins: int = arena.evening._skins.size()
+	for field in [1, 2, 0]:
+		arena.lay(field)
+		arena.mood(10, 0)
+		await _wait(2)
+		_check(arena.evening.now == Evening.hour(10, Fields.hours(field)), "field %d has the hours of another" % field)
+		var board: ShaderMaterial = arena._court.get_child(0).material_override
+		_check(board.shader == Fields.ground(field), "field %d has the board of another" % field)
+	_check(arena._court.get_child_count() == pieces and arena.evening._skins.size() == skins, "a battlefield stays behind")
+	arena.queue_free()
+	await _wait(2)
+
+
+## The difficulty decides about the battlefield of the siege. The quick modes stay over the clouds.
+func _choice() -> void:
+	Options.load_once()
+	for tier in 3:
+		Options.tier = tier
+		var app: Node = load("res://core/main.tscn").instantiate()
+		root.add_child(app)
+		await _wait(2)
+		_check(app.arena.field == tier, "the title does not show field %d" % tier)
+		app.start(app.SIEGE if tier < 2 else 30)
+		_check(app.arena.field == (tier if tier < 2 else 0), "a start with difficulty %d is on field %d" % [tier, app.arena.field])
+		app.queue_free()
+		await _wait(2)
+	Options.tier = 0
