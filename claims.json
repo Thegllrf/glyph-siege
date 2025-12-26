@@ -1,13 +1,1 @@
-{
-  "S20-HORSE-ELEPHANT-2": {
-    "branch": "feat/horse-elephant-2",
-    "paths": [
-      "game/core/arena.gd",
-      "game/core/main.gd",
-      "game/keep/body.gdshader",
-      "game/scene/stone.gdshader"
-    ],
-    "utc": "2026-12-26T11:39:40.340090+00:00",
-    "worker": "claude-elephant"
-  }
-}
+{}
