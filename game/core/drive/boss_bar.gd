@@ -36,7 +36,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(giant):
 		hide()
 		return
-	var level := float(giant.hp) / giant.max_hp
+	var level: float = float(giant.hp) / giant.max_hp
 	var trail := maxf(level, move_toward(_trail, level, delta * 0.25))
 	if level == _level and trail == _trail:
 		if level == 0.0:
@@ -52,7 +52,7 @@ func _draw() -> void:
 	draw_rect(Rect2(BOX.position, Vector2(BOX.size.x * _trail, BOX.size.y)), LOSS)
 	draw_rect(Rect2(BOX.position, Vector2(BOX.size.x * _level, BOX.size.y)), RED)
 	for third in [1, 2]: # It changes its attacks at these marks.
-		var x := BOX.position.x + BOX.size.x * third / 3.0
+		var x: float = BOX.position.x + BOX.size.x * third / 3.0
 		draw_line(Vector2(x, BOX.position.y), Vector2(x, BOX.end.y), INK, 3)
 	var badge := Vector2(BOX.position.x - 30, BOX.get_center().y)
 	draw_circle(badge, 24, INK, true, -1, true)
