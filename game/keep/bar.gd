@@ -6,7 +6,6 @@ const BOX := Rect2(35, 103, 326, 62)
 const TRACK := Rect2(123, 140, 211, 9)
 const SEAL := Vector2(76, 134)
 const CYAN := Color("8cdbc9")
-const GOLD := Color("efca84")
 const RED := Color("ff785e")
 const WHITE := Color("fff4da")
 const EDGE := Color("86724e")
@@ -17,8 +16,6 @@ var _core: Node3D
 var _alarm := 0.0
 var _hp := 0
 var _max_hp := 0
-var _level := 0
-var _qi := 0
 var _yang := PackedVector2Array()
 
 
@@ -64,7 +61,7 @@ func _process(delta: float) -> void:
 	if _alarm > 0.0:
 		_alarm = maxf(0.0, _alarm - delta)
 		queue_redraw()
-	elif _core.hp != _hp or _core.max_hp != _max_hp or _core.level != _level or _core.qi != _qi:
+	elif _core.hp != _hp or _core.max_hp != _max_hp:
 		queue_redraw()
 
 
@@ -79,8 +76,6 @@ func _draw() -> void:
 		return
 	_hp = _core.hp
 	_max_hp = _core.max_hp
-	_level = _core.level
-	_qi = _core.qi
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	var share := float(_hp) / _max_hp
 	var tint := RED if share < _core.DANGER else CYAN
@@ -99,8 +94,8 @@ func _draw() -> void:
 	draw_circle(SEAL, 22, seal, false, 1.6, true)
 	# Same width in both states, so nothing jumps while the core is under attack.
 	_text("核心受击" if heat > 0.0 and _hp > 0 else "太极核心", 122, 131, 20, RED if heat > 0.0 else WHITE)
-	_text("%d 级" % _level if _hp > 0 else "陷落", 208, 131, 17, GOLD if _hp > 0 else RED)
+	if _hp <= 0:
+		_text("陷落", 208, 131, 17, RED)
 	_text("%d / %d" % [_hp, _max_hp], TRACK.end.x, 131, 18, tint, 1.0)
 	draw_rect(TRACK, Color(EDGE, 0.55))
 	draw_rect(Rect2(TRACK.position, Vector2(TRACK.size.x * share, TRACK.size.y)), tint)
-	draw_rect(Rect2(TRACK.position.x, 153, TRACK.size.x * minf(1.0, float(_qi) / _core.next_qi()), 2), GOLD)

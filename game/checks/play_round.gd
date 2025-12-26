@@ -14,10 +14,10 @@ const MAIN := "res://core/main.tscn"
 const Catalog := preload("res://items/catalog.gd")
 const Schedule := preload("res://round/schedule.gd")
 ## How much one unit of each stat is worth to the bot in the shop.
-const WORTH := {"damage": 10.0, "rate": 10.0, "crit": 7.0, "pierce": 1.0, "blast": 1.0, "counter": 2.0, "burst": 6.0,
+const WORTH := {"damage": 10.0, "rate": 10.0, "crit": 7.0, "pierce": 1.0, "blast": 1.0, "fate": 4.0, "token": 3.0, "lure": 1.0, "sale": 0.1, "burst": 6.0,
 	"speed": 3.0, "dodge": 5.0, "max_hp": 0.6, "heal": 0.3, "mend": 1.2, "shield": 1.2, "life": 3.0, "magnet": 0.1,
 	"income": 0.02, "luck": 0.5, "core_max": 0.02, "core_heal": 0.02, "core_mend": 0.1, "core_guard": 4.0,
-	"qi": 0.3, "edict": 0.4, "edict_round": 1.0, "wing": 1.5, "wing_damage": 1.0}
+	"charge": 3.0, "edict": 0.4, "edict_round": 1.0, "wing": 1.5, "wing_damage": 1.0}
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var bot := "kite"
