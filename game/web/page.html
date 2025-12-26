@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<!-- The page around the game in the browser. tools/web.py fills in the title and the list of files and puts the files beside it.
+     Everything comes from the same folder: no other addresses, no cookies, no counting of visitors. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>{{TITLE}}</title>
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+:root { --brass: #e0b977; --paper: #f4eedf; --faded: #b1bcb4; --hair: #655b43; --plate: #1e2a2a; --ink: #0d1718; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #070f10; color: var(--paper); overflow: hidden;
+	font: 17px/1.7 "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; }
+[hidden] { display: none !important; }
+canvas { display: block; position: absolute; inset: 0; outline: none; }
+#cover { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 24px;
+	background: radial-gradient(ellipse 70% 60% at 50% 42%, #14302ecc, transparent 75%), linear-gradient(#070f10, #0b1819 60%, #060b0c); }
+#cover main { margin: auto; width: min(640px, 100%); text-align: center; }
+h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap: 22px; }
+h1 img { width: min(430px, 68%); height: auto; }
+h1 span { flex: none; padding: 9px 7px; background: #a73a25; color: #fff4d2; outline: 1.5px solid #ffdfae; outline-offset: -5px;
+	font: 600 30px/1.15 "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif; writing-mode: vertical-rl; letter-spacing: 3px; }
+.box { min-height: 178px; margin: 34px 0 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; }
+.bar { width: 100%; height: 10px; border: 1px solid var(--hair); background: #101b1b; }
+.bar i { display: block; height: 100%; width: 0; background: var(--brass); }
+.numbers { width: 100%; display: flex; justify-content: space-between; color: var(--faded); font-variant-numeric: tabular-nums; }
+p { margin: 0; }
+button { font: inherit; cursor: pointer; color: var(--brass); background: var(--plate); border: 1.5px solid var(--hair); padding: 10px 26px;
+	clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+button:hover, button:focus-visible { border-color: var(--brass); background: #38433b; outline: none; }
+button.main { background: var(--brass); border-color: var(--brass); color: var(--ink); font-size: 27px; font-weight: 600; padding: 13px 66px; }
+button.main:hover, button.main:focus-visible { background: #ffdfa1; }
+.keys { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 7px 34px; color: var(--faded); text-align: left; }
+kbd { font: inherit; font-size: 15px; color: var(--brass); border: 1px solid var(--hair); padding: 0 8px; margin-right: 9px; }
+footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #2b3432; font-size: 14px; color: #87938c; }
+footer a { color: var(--faded); }
+@media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" hidden></canvas>
+<div id="cover">
+	<main>
+		<h1><img src="title.png" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
+		<div class="box" id="loading">
+			<p id="phase">正在下载</p>
+			<div class="bar"><i id="fill"></i></div>
+			<div class="numbers"><span id="percent">0%</span><span id="amount"></span></div>
+		</div>
+		<div class="box" id="ready" hidden>
+			<button class="main" id="start">点击开始</button>
+			<button id="full">全屏开始</button>
+		</div>
+		<div class="box" id="notice" hidden>
+			<p id="words"></p>
+			<button id="again"></button>
+		</div>
+		<div class="keys">
+			<span><kbd>W A S D</kbd>移动</span><span><kbd>空格</kbd>大招</span><span><kbd>F</kbd>切换视角</span>
+			<span><kbd>Tab</kbd>看道具</span><span><kbd>Esc</kbd>暂停</span><span><kbd>M</kbd>静音</span>
+		</div>
+		<footer>
+			受汉字机甲题材启发，代码和美术全部独立制作。<br>
+			代码、模型、特效、音乐、音效和文字，都是在 AI 工具帮助下制作的。<br>
+			进度存在这个浏览器里。引擎 Godot，MIT 许可。<a href="licences/godot.txt" target="_blank">引擎许可</a> · <a href="licences/fonts.txt" target="_blank">字体许可</a>
+		</footer>
+	</main>
+</div>
+<noscript>请打开浏览器的 JavaScript。</noscript>
+<script>
+'use strict'
+const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: [[name, bytes], …], warm: [script, data]}. The parts of one file are one gzip stream.
+const TOTAL = [...FILES.wasm, ...FILES.pack].reduce((sum, part) => sum + part[1], 0)
+const EXECUTABLE = FILES.folder + '/index'
+const find = (id) => document.getElementById(id)
+const canvas = find('canvas')
+let engine = null
+let running = false
+/** The game puts its functions here: see game/web/bridge.gd. */
+window.battle = {pause: null, shown: null}
+
+function show(box) {
+	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
+}
+
+/** Something that the player has to know, with one way on. */
+function notice(words, button, action) {
+	find('words').textContent = words
+	find('again').textContent = button
+	find('again').hidden = !button
+	find('again').onclick = action
+	find('cover').hidden = false
+	show('notice')
+}
+
+/* ---- Download ---- */
+
+const done = new Map() // Name of a part -> its bytes. They are kept when another part fails.
+const loaded = new Map() // Name -> bytes so far.
+
+function progress() {
+	const sum = [...loaded.values()].reduce((a, b) => a + b, 0)
+	const share = Math.min(1, sum / TOTAL)
+	find('fill').style.width = share * 100 + '%'
+	find('percent').textContent = Math.floor(share * 100) + '%'
+	find('amount').textContent = `${(sum / 1e6).toFixed(1)} / ${(TOTAL / 1e6).toFixed(1)} MB`
+}
+
+async function fetchPart([name, bytes]) {
+	for (let attempt = 1; !done.has(name); attempt++) {
+		try {
+			const response = await fetch(`${FILES.folder}/${name}`)
+			if (!response.ok) throw new Error(`${name}: ${response.status}`)
+			const reader = response.body.getReader()
+			const pieces = []
+			let count = 0
+			for (;;) {
+				const step = await patience(reader.read())
+				if (step.done) break
+				pieces.push(step.value)
+				count += step.value.length
+				loaded.set(name, count)
+				progress()
+			}
+			if (count !== bytes) throw new Error(`${name}: ${count} of ${bytes} bytes`)
+			done.set(name, new Blob(pieces))
+		} catch (error) {
+			loaded.set(name, 0)
+			progress()
+			if (attempt >= 3) throw error
+			await new Promise((next) => setTimeout(next, 1000 * attempt))
+		}
+	}
+	return done.get(name)
+}
+
+/** A connection that says nothing for half a minute is dead. */
+function patience(promise) {
+	let clock
+	const late = new Promise((_, reject) => { clock = setTimeout(() => reject(new Error('no answer')), 30000) })
+	return Promise.race([promise, late]).finally(() => clearTimeout(clock))
+}
+
+/** All parts of one file, unpacked. Up to four are on their way at once, the first ones first. */
+const queue = []
+let active = 0
+function get(part) {
+	return new Promise((resolve, reject) => { queue.push([part, resolve, reject]); next() })
+}
+function next() {
+	while (active < 4 && queue.length) {
+		const [part, resolve, reject] = queue.shift()
+		active++
+		fetchPart(part).then(resolve, reject).finally(() => { active--; next() })
+	}
+}
+async function file(parts, type) {
+	const blobs = await Promise.all(parts.map(get))
+	const stream = new Blob(blobs).stream().pipeThrough(new DecompressionStream('gzip'))
+	return new Response(stream, {headers: {'Content-Type': type}})
+}
+
+/* ---- Engine ---- */
+
+// The engine asks for its program under the usual name. It gets the parts that are already here.
+const realFetch = window.fetch.bind(window)
+let program = null
+window.fetch = (address, options) => address === EXECUTABLE + '.wasm' ? program : realFetch(address, options)
+
+// The sound stops while the tab is hidden. The engine keeps its context to itself, so it is noted here.
+const contexts = []
+for (const name of ['AudioContext', 'webkitAudioContext']) {
+	const Real = window[name]
+	if (Real) window[name] = class extends Real { constructor(...rest) { super(...rest); contexts.push(this) } }
+}
+
+function script(address) {
+	return new Promise((resolve, reject) => {
+		const tag = document.createElement('script')
+		tag.src = address
+		tag.onload = resolve
+		tag.onerror = () => { tag.remove(); reject(new Error(address)) }
+		document.head.append(tag)
+	})
+}
+
+async function load() {
+	show('loading')
+	find('phase').textContent = '正在下载'
+	progress()
+	try {
+		if (!window.Engine) await script(EXECUTABLE + '.js')
+		program = file(FILES.wasm, 'application/wasm')
+		const pack = file(FILES.pack, 'application/octet-stream')
+		program.catch(() => {}) // Both are awaited below. Neither may count as unhandled before.
+		pack.catch(() => {})
+		await program
+		Engine.unload()
+		engine = new Engine({executable: EXECUTABLE, canvas, args: [], canvasResizePolicy: 2, focusCanvas: true, onExit: () => location.reload()})
+		const started = engine.init(EXECUTABLE)
+		started.catch(() => {})
+		const buffer = await (await pack).arrayBuffer()
+		done.clear()
+		find('phase').textContent = '正在准备'
+		await started
+		await engine.preloadFile(buffer, 'index.pck')
+	} catch (error) {
+		console.error(error)
+		notice('下载没有完成，请检查网络后重试。已经下载的部分会保留。', '重试', load)
+		return
+	}
+	await warm()
+	show('ready')
+	find('start').focus()
+}
+
+/** Has the graphics card translate the shaders now, so that the fight does not stall (game/warm). The game also runs without it. */
+async function warm() {
+	if (!FILES.warm) return
+	try {
+		await script(`${FILES.folder}/${FILES.warm[0]}`)
+		find('phase').textContent = '正在准备画面，第一次稍慢'
+		await window.warmPrograms(canvas, `${FILES.folder}/${FILES.warm[1]}`, (count, total) => {
+			const share = total ? count / total : 1
+			find('fill').style.width = share * 100 + '%'
+			find('percent').textContent = Math.floor(share * 100) + '%'
+			find('amount').textContent = ''
+		})
+	} catch (error) {
+		console.warn('warm:', error)
+	}
+}
+
+async function start(full) {
+	if (running) return
+	running = true
+	if (full) enter()
+	show('loading')
+	find('phase').textContent = '正在启动，第一次要十几秒'
+	canvas.hidden = false
+	// Two frames, so that the words are on the screen before the engine takes the whole time.
+	await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
+	window.battle.shown = () => { find('cover').hidden = true; canvas.focus() }
+	try {
+		await engine.start({args: ['--main-pack', 'index.pck']})
+	} catch (error) {
+		console.error(error)
+		notice('游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
+	}
+}
+
+function enter() {
+	const root = document.documentElement
+	;(root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {})
+}
+
+/* ---- Around the running game ---- */
+
+const pause = () => { if (running) window.battle.pause?.() }
+let left = 0 // When the full screen was left.
+
+document.addEventListener('visibilitychange', () => {
+	if (document.hidden) pause()
+	for (const context of contexts) document.hidden ? context.suspend() : context.resume()
+})
+window.addEventListener('blur', pause)
+for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => {
+	if (document.fullscreenElement || document.webkitFullscreenElement) {
+		navigator.keyboard?.lock?.(['Escape']).catch(() => {}) // Where it exists, Esc then only pauses. Holding it leaves the full screen.
+	} else {
+		left = performance.now()
+		pause()
+	}
+})
+window.addEventListener('keydown', (event) => {
+	if (!running || !find('cover').hidden) return
+	// The Esc that left the full screen has paused already. It must not go on to resume.
+	if (event.code === 'Escape' && performance.now() - left < 400) event.stopImmediatePropagation()
+	if (['Tab', 'Space', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(event.code)) event.preventDefault()
+	if (document.activeElement !== canvas) canvas.focus()
+}, true)
+canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+canvas.addEventListener('webglcontextlost', () => notice('画面中断了，进度已经保存到上一回合。', '重新加载', () => location.reload()))
+
+/* ---- Is this the right machine? ---- */
+
+function webgl2() {
+	try { return Boolean(document.createElement('canvas').getContext('webgl2')) } catch { return false }
+}
+
+function begin() {
+	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
+		notice('这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
+	} else {
+		load()
+	}
+}
+
+find('start').onclick = () => start(false)
+find('full').onclick = () => start(true)
+const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+if (touch) {
+	notice('需要键盘，请用电脑打开。', '已经接了键盘，继续', begin)
+} else {
+	begin()
+}
+</script>
+</body>
+</html>

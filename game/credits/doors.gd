@@ -14,7 +14,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_button("制作名单", PAGE_BUTTON, page.open)
-	_button("打开日志文件夹", LOG_BUTTON, open_logs)
+	if not OS.has_feature("web"): # The browser has no folder to open.
+		_button("打开日志文件夹", LOG_BUTTON, open_logs)
 	add_child(page)
 
 
