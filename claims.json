@@ -1,1 +1,15 @@
-{}
+{
+  "S17-MUZZLE": {
+    "branch": "fix/muzzle-flash",
+    "paths": [
+      "game/core/main.gd",
+      "game/fx/stage.gd",
+      "game/glyph/factory.gd",
+      "game/shot/pulse.gdshader",
+      "game/shot/test_weapon.gd",
+      "game/shot/volley.gd"
+    ],
+    "utc": "2026-12-26T10:58:25.967795+00:00",
+    "worker": "claude-cannon"
+  }
+}
