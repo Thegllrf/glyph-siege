@@ -1,17 +1,9 @@
 extends RefCounted
-## The shared meshes of 弩 and 冲. Each one is a single surface: the vertex colour is the
-## metal, alpha 0 marks a glowing part. Strokes are drawn in the XY plane and face +Z,
-## the machines below them lie in XZ and drive towards +Z.
+## The shared meshes of 弩, 冲 and 砲, modelled in blender/xuan/foes.py: one surface each, painted like
+## the crowd by glyph/ranks.gdshader. The plate with the character faces the camera, the machine
+## below it has its origin on the board and drives towards +Z.
 
-const Cast := preload("res://core/forge/casting.gd")
-const Smith := preload("res://foes/smith.gd")
-const INK := Smith.LACQUER
-const GUN := Smith.IRON
-const STEEL := Smith.EDGE
-const RED := Smith.RED
-const DEEP := Smith.DEEP
-const HOT := Smith.SEAM
-const CORE := Smith.CORE
+const FORGED := preload("res://foes/foes.glb")
 const GUARD_RADIUS := 1.5
 const GUARD_ARC := 1.05  # Half of it, 60 degrees.
 
@@ -20,27 +12,29 @@ static var _skins := {}
 
 
 static func mesh(id: StringName) -> Mesh:
-	if not _meshes.has(id):
-		match id:
-			&"crossbow_glyph": _meshes[id] = _crossbow_glyph()
-			&"crossbow": _meshes[id] = _crossbow()
-			&"bolt": _meshes[id] = _bolt()
-			&"ram_glyph": _meshes[id] = _ram_glyph()
-			&"ram": _meshes[id] = _ram()
-			&"guard": _meshes[id] = _guard()
-			&"line":
-				var strip := PlaneMesh.new()
-				strip.size = Vector2.ONE
-				_meshes[id] = strip
+	if _meshes.is_empty():
+		var crate := FORGED.instantiate()
+		for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+			part.mesh.surface_set_material(0, skin(&"hull"))
+			_meshes[part.name] = part.mesh
+		crate.free()
+		_meshes[&"guard"] = _guard()
+		var strip := PlaneMesh.new()
+		strip.size = Vector2.ONE
+		_meshes[&"line"] = strip
 	return _meshes[id]
 
 
 static func skin(id: StringName) -> ShaderMaterial:
 	if not _skins.has(id):
 		var made := ShaderMaterial.new()
-		made.shader = load("res://foes/%s.gdshader" % ("hull" if id == &"hurt" else String(id)))
-		if id == &"hurt":
-			made.set_shader_parameter("flash", 1.0)
+		if id in [&"hull", &"hurt"]:
+			made.shader = load("res://glyph/ranks.gdshader")
+			made.set_shader_parameter("grounded", 1.0)
+			made.set_shader_parameter("tempo", 6.0)
+			made.set_shader_parameter("flash", float(id == &"hurt"))
+		else:
+			made.shader = load("res://foes/%s.gdshader" % id)
 		_skins[id] = made
 	return _skins[id]
 
@@ -52,126 +46,6 @@ static func piece(id: StringName, material: StringName, host: Node3D) -> MeshIns
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(view)
 	return view
-
-
-## One armoured pen stroke. `sharp` ends in a point.
-static func _stroke(cast: Cast, line: Array, width: float, sharp := false) -> void:
-	Smith.stroke(cast, line, width, 0.05, 0.24, sharp)
-
-
-## Dark struts behind the strokes tie them into one machine.
-static func _brace(cast: Cast, a: Vector2, b: Vector2, width := 0.09) -> void:
-	Smith.ribbon(cast, INK, STEEL, [a, b], [width * 0.5, width * 0.5], -0.08, 0.2, 0.02)
-
-
-## Black visor with a glowing slit, the mark of the red family.
-static func _visor(cast: Cast, p: Vector2, r: float) -> void:
-	cast.frame = Transform3D(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN, Vector3(p.x, p.y, 0))
-	cast.arc(RED, 0.001, r, 0.21, 0.3, PI / 8, TAU, 8)
-	cast.arc(INK, 0.001, r * 0.8, 0.25, 0.1, PI / 8, TAU, 8)
-	cast.frame = Transform3D.IDENTITY
-	Smith.ribbon(cast, CORE, CORE, [p + Vector2(-0.62 * r, 0.16 * r), p + Vector2(0, -0.10 * r), p + Vector2(0.62 * r, 0.16 * r)],
-		[0.04 * r, 0.19 * r, 0.04 * r], 0.275, 0.04, 0.005)
-
-
-## 弩: 女 and 又 over 弓.
-static func _crossbow_glyph() -> ArrayMesh:
-	var cast := Cast.new()
-	_stroke(cast, [Vector2(-0.44, 0.90), Vector2(-0.63, 0.40), Vector2(-0.10, 0.08)], 0.155)
-	_stroke(cast, [Vector2(-0.20, 0.64), Vector2(-0.34, 0.32), Vector2(-0.78, 0.06)], 0.155, true)
-	_stroke(cast, [Vector2(-0.84, 0.59), Vector2(-0.02, 0.59)], 0.15)
-	_stroke(cast, [Vector2(0.10, 0.78), Vector2(0.72, 0.78), Vector2(0.50, 0.38), Vector2(0.02, 0.06)], 0.155, true)
-	_stroke(cast, [Vector2(0.14, 0.58), Vector2(0.42, 0.32), Vector2(0.86, 0.06)], 0.16, true)
-	_stroke(cast, [Vector2(-0.48, -0.12), Vector2(0.44, -0.12), Vector2(0.44, -0.39), Vector2(-0.42, -0.39),
-		Vector2(-0.50, -0.66), Vector2(0.54, -0.66), Vector2(0.44, -0.95), Vector2(0.12, -0.88)], 0.155)
-	for side in [-1, 1]:
-		_brace(cast, Vector2(side * 0.36, 0.40), Vector2(side * 0.26, -0.12))
-	_brace(cast, Vector2(0, 0.30), Vector2(0, -0.66), 0.12)
-	return Smith.finish(cast)
-
-
-## 冲: 冫 beside 中, whose long stroke is the ram.
-static func _ram_glyph() -> ArrayMesh:
-	var cast := Cast.new()
-	_stroke(cast, [Vector2(-1.02, 0.66), Vector2(-0.70, 0.28)], 0.25)
-	_stroke(cast, [Vector2(-1.06, -0.62), Vector2(-0.86, -0.42), Vector2(-0.60, 0.00)], 0.24, true)
-	_stroke(cast, [Vector2(-0.30, 0.46), Vector2(-0.30, -0.30)], 0.23)
-	_stroke(cast, [Vector2(-0.42, 0.46), Vector2(1.02, 0.46), Vector2(1.02, -0.30)], 0.23)
-	_stroke(cast, [Vector2(-0.30, -0.24), Vector2(1.02, -0.24)], 0.22)
-	_stroke(cast, [Vector2(0.36, 0.95), Vector2(0.36, -0.95)], 0.27)
-	_brace(cast, Vector2(-0.80, 0.40), Vector2(-0.80, -0.36), 0.12)
-	_brace(cast, Vector2(-0.80, 0.08), Vector2(-0.30, 0.08), 0.12)
-	_visor(cast, Vector2(0.36, 0.11), 0.27)
-	return Smith.finish(cast)
-
-
-## The jig for parts that lie flat: x to the side, y forward, front up.
-static func _flat(cast: Cast, height: float) -> void:
-	cast.frame = Transform3D(Vector3.LEFT, Vector3.BACK, Vector3.UP, Vector3(0, height, 0))
-
-
-static func _crossbow() -> ArrayMesh:
-	var cast := Cast.new()
-	cast.arc(INK, 0.001, 0.40, 0.34, 0.20, PI / 8, TAU, 8)
-	cast.arc(GUN, 0.30, 0.46, 0.27, 0.09, PI / 8, TAU, 8)
-	cast.arc(HOT, 0.32, 0.38, 0.145, 0.02, PI / 8, TAU, 8)
-	Smith.plate(cast, GUN, STEEL, Vector3(0, 0.40, 0.02), Vector3(0.26, 0.18, 1.55), 0.07, 0.03)
-	for side in [-1, 1]:
-		cast.plate(STEEL, Vector3(side * 0.10, 0.51, 0.10), Vector3(0.05, 0.06, 1.30), 0.0, 0.015)
-	Smith.plate(cast, DEEP, Smith.GLINT, Vector3(0, 0.44, -0.62), Vector3(0.34, 0.20, 0.34), 0.08, 0.04)
-	_flat(cast, 0.45)
-	for side in [-1.0, 1.0]:
-		var limb := [Vector2(side * 0.08, 0.66), Vector2(side * 0.58, 0.60), Vector2(side * 0.98, 0.18)]
-		Smith.ribbon(cast, INK, STEEL, limb, [0.14, 0.12, 0.05], 0.03, 0.14)
-		Smith.ribbon(cast, GUN, STEEL, limb, [0.10, 0.085, 0.03], 0.08, 0.08)
-		Smith.ribbon(cast, RED, Smith.GLINT, [Vector2(side * 0.24, 0.645), Vector2(side * 0.50, 0.615)], [0.045, 0.045], 0.10, 0.05, 0.01, 0.7)
-		Smith.ribbon(cast, STEEL, STEEL, [Vector2(side * 0.86, 0.38), Vector2(side * 1.05, 0.08)], [0.10, 0.02], 0.12, 0.14)
-		Smith.ribbon(cast, CORE, CORE, [Vector2(side * 0.99, 0.16), Vector2(0, -0.34)], [0.014, 0.014], 0.09, 0.02, 0.004)
-	return Smith.finish(cast)
-
-
-## The bolt points towards +Z and has its middle in the origin.
-static func _bolt() -> ArrayMesh:
-	var cast := Cast.new()
-	_flat(cast, 0.0)
-	Smith.ribbon(cast, INK, STEEL, [Vector2(0, -0.60), Vector2(0, 0.40)], [0.10, 0.12], 0.04, 0.12)
-	Smith.ribbon(cast, HOT, HOT, [Vector2(0, -0.62), Vector2(0, 0.40)], [0.05, 0.075], 0.07, 0.12)
-	Smith.ribbon(cast, INK, STEEL, [Vector2(0, 0.24), Vector2(0, 0.40), Vector2(0, 0.90)], [0.12, 0.26, 0.0], 0.06, 0.14)
-	Smith.ribbon(cast, HOT, HOT, [Vector2(0, 0.30), Vector2(0, 0.42), Vector2(0, 0.80)], [0.08, 0.19, 0.0], 0.10, 0.16)
-	Smith.ribbon(cast, CORE, CORE, [Vector2(0, 0.38), Vector2(0, 0.46), Vector2(0, 0.68)], [0.02, 0.08, 0.0], 0.12, 0.10, 0.01)
-	for side in [-1.0, 1.0]:
-		Smith.ribbon(cast, HOT, HOT, [Vector2(side * 0.04, -0.28), Vector2(side * 0.19, -0.66)], [0.06, 0.02], 0.05, 0.05)
-	return Smith.finish(cast)
-
-
-static func _ram() -> ArrayMesh:
-	var cast := Cast.new()
-	Smith.plate(cast, GUN, STEEL, Vector3(0, 0.36, -0.10), Vector3(1.10, 0.28, 1.60), 0.22, 0.06)
-	Smith.plate(cast, INK, STEEL, Vector3(0, 0.55, 0), Vector3(0.50, 0.22, 0.42), 0.10, 0.04)
-	for side in [-1, 1]:
-		Smith.plate(cast, INK, STEEL, Vector3(side * 0.74, 0.25, -0.12), Vector3(0.36, 0.42, 1.72), 0.14, 0.05)
-		for i in 4:
-			Smith.plate(cast, GUN, STEEL, Vector3(side * 0.74, 0.47, 0.50 - i * 0.40), Vector3(0.40, 0.05, 0.27), 0.0, 0.02)
-		Smith.plate(cast, DEEP, Smith.GLINT, Vector3(side * 0.50, 0.53, -0.10), Vector3(0.14, 0.10, 1.10), 0.05, 0.03)
-	# The engine is the weak side: open and glowing.
-	Smith.plate(cast, DEEP, Smith.GLINT, Vector3(0, 0.50, -0.82), Vector3(0.84, 0.34, 0.44), 0.10, 0.05)
-	for i in 3:
-		cast.plate(HOT, Vector3((i - 1) * 0.24, 0.68, -0.82), Vector3(0.13, 0.03, 0.34))
-		cast.plate(CORE, Vector3((i - 1) * 0.24, 0.46, -1.05), Vector3(0.13, 0.20, 0.04))
-	# The ram itself, a hexagonal beam with a steel head.
-	Smith.plate(cast, INK, STEEL, Vector3(0, 0.40, 1.0), Vector3(0.40, 0.36, 0.9), 0.08, 0.05)
-	_flat(cast, 0.40)
-	Smith.ribbon(cast, GUN, STEEL, [Vector2(0, 1.30), Vector2(0, 1.52), Vector2(0, 1.86)], [0.30, 0.30, 0.10], 0.24, 0.44, 0.07)
-	# Five leaning slabs of armour with chevrons, one arc of 120 degrees.
-	for i in 5:
-		var turn := (i - 2) * 0.42
-		cast.frame = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -0.20), Vector3(sin(turn), 0, cos(turn)) * 1.20)
-		Smith.plate(cast, INK, STEEL, Vector3(0, 0.38, -0.08), Vector3(0.50, 0.62, 0.12), 0.0, 0.03)
-		Smith.plate(cast, GUN, STEEL, Vector3(0, 0.40, 0.03), Vector3(0.49, 0.72, 0.13), 0.0, 0.05)
-		cast.plate(STEEL, Vector3(0, 0.78, 0.03), Vector3(0.44, 0.06, 0.16))
-		for y: float in [0.22, 0.42]:
-			Smith.strip(cast, RED, [Vector2(-0.19, y), Vector2(0, y + 0.17), Vector2(0.19, y)], [0.045, 0.045, 0.045], 0.105)
-	return Smith.finish(cast)
 
 
 ## The ripple in front of the plough after a blocked hit. UV runs along the arc and up.
