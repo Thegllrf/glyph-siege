@@ -20,6 +20,11 @@ const LIMITS := {
 	"wing": [0, 4],
 }
 
+## The element tokens that are held. What they give counts like items, but not towards the limits.
+var wheel: RefCounted:
+	set(value):
+		wheel = value
+		wheel.changed.connect(changed.emit)
 var _counts := {}
 var _totals := {}
 
@@ -41,7 +46,7 @@ func count(id: String) -> int:
 
 
 func stat(key: String) -> float:
-	return _totals.get(key, 0.0)
+	return _totals.get(key, 0.0) + (wheel.stats().get(key, 0.0) if wheel else 0.0)
 
 
 ## In the order of the first purchase.
@@ -71,4 +76,4 @@ func full(id: String) -> bool:
 
 ## Rounded, so that many small shares add up exactly.
 func _after(key: String, change: float) -> float:
-	return snappedf(stat(key) + change, 0.001)
+	return snappedf(_totals.get(key, 0.0) + change, 0.001)
