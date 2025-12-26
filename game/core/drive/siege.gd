@@ -24,6 +24,8 @@ const GIANT_STRIKE := 6
 const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
 const RAGE := ["", "將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]
+const RECOIL := 3.2 # Metres that a hit on the mech clears around it.
+const REPAIR := 3 # Health that the mech gets back in every break.
 const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
 var step := Step.FIGHT
@@ -44,6 +46,7 @@ var _message := ""
 var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
+var _recoil := false
 var _pilot: Node3D
 var _run: CanvasLayer
 var _forge: Node
@@ -84,10 +87,12 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	forge.bag = bag
 	forge.discount = 0.25
 	forge.least = 8
+	forge.drop_every = 12
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
 	bag.changed.connect(_equip)
 	waves.spawned.connect(_watch)
+	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
 	escort.sent.connect(func(body: Node3D) -> void:
@@ -121,6 +126,9 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
 		return
+	if _recoil:
+		_recoil = false
+		_weapon.burst(_pilot.global_position, RECOIL, 1 + int(_weapon.damage))
 	for i in mini(BURSTS, _bursts.size()):
 		_weapon.burst(_bursts.pop_front())
 	if _run.elapsed >= _guest_at:
@@ -207,7 +215,7 @@ func begin() -> void:
 	var seconds: float = _run.Schedule.SECONDS[number - 1]
 	_waves.begin_round(number, seconds)
 	escort.begin(number, seconds)
-	_run.hp = mini(_run.max_hp, _run.hp + int(bag.stat("mend")))
+	_run.hp = mini(_run.max_hp, _run.hp + (REPAIR if number > 1 else 0) + int(bag.stat("mend")))
 	_run.shields = maxi(_run.shields, int(bag.stat("shield")))
 	keep.repair(int(bag.stat("core_mend")))
 	_arm(int(bag.stat("edict_round")))

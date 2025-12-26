@@ -143,14 +143,14 @@ func _whole(amount: float) -> int:
 	return least + int(amount - least > 0.001 and randf() < amount - least)
 
 
-## A destroyed enemy that explodes.
-func burst(center: Vector3) -> void:
+## An explosion that costs no shot: a destroyed enemy, or the mech that strikes back when it is hit.
+func burst(center: Vector3, radius := BURST_RADIUS, amount := 1) -> void:
 	var volley := Volley.new("炮", false, false)
 	add_child(volley)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
-		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= BURST_RADIUS * BURST_RADIUS:
-			mob.call(&"take_hit", 1)
-	volley.detonate(center, BURST_RADIUS)
+		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= radius * radius:
+			mob.call(&"take_hit", amount)
+	volley.detonate(center, radius)
 
 
 ## Half width of a body that is too large to be hit only at its centre.
