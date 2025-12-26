@@ -19,16 +19,6 @@
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
   },
-  "S12-CHARIOT": {
-    "branch": "feat/chariot-2",
-    "paths": [
-      "blender/xuan/chariot.py",
-      "blender/xuan/out/chariot.glb",
-      "game/glyph/models/chariot.glb"
-    ],
-    "utc": "2026-12-26T06:41:01.623016+00:00",
-    "worker": "claude-stamp"
-  },
   "S12-ELEMENTS": {
     "branch": "try/elements",
     "paths": [
