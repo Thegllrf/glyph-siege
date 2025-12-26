@@ -88,10 +88,13 @@ const HOURS := {
 }
 const WAVE_LIFE := 2.4
 const FAR := 9.0
+const EDGE := Color("6fe8d2")
+const EDGE_POWER := 9.0
 
 var environment: Environment
 var key_light: DirectionalLight3D
 var rim_light: DirectionalLight3D
+var edge_light: DirectionalLight3D # Only for the mech of the player.
 var strength := 1.0 # Of both lights.
 var now := {}
 var clock := 0.0
@@ -189,6 +192,8 @@ func _apply(turning: bool) -> void:
 			key_light.light_color = now.key
 			rim_light.light_color = now.rim
 			rim_light.light_energy = now.rim_power * strength
+			edge_light.light_color = (now.rim as Color).lerp(EDGE, .6)
+			edge_light.light_energy = EDGE_POWER * strength
 			# The rim comes from the side of the sun or the moon, whichever is up.
 			var night := smoothstep(-.02, .06, (now.moon as Vector3).y)
 			rim_light.rotation = Vector3(-.50, PI - lerpf(-.62, .62, night), 0)

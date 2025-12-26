@@ -12,6 +12,7 @@ const LAMP := 7
 const Evening := preload("res://scene/evening.gd")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
+const EDGE := 16 # Render layer of the player's mech. Only the edge light looks at it alone.
 
 var environment := Environment.new()
 var hero: Node3D
@@ -49,7 +50,7 @@ func _ready() -> void:
 	world.name = "WorldEnvironment"
 	world.environment = environment
 	add_child(world)
-	for side in 2:
+	for side in 3:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
 		light.light_specular = .46 if side == 0 else .9
@@ -59,8 +60,15 @@ func _ready() -> void:
 		add_child(light)
 		if side == 0:
 			evening.key_light = light
-		else:
+		elif side == 1:
 			evening.rim_light = light
+		else:
+			# From behind and above, for the outline of the dark body on the dark board.
+			light.rotation = Vector3(-.62,PI-.35,0)
+			light.light_cull_mask = EDGE
+			light.light_specular = 3.0
+			evening.edge_light = light
+	child_entered_tree.connect(_expect)
 	evening.name = "Evening"
 	evening.environment = environment
 	evening.reflect_in(glass)
@@ -76,6 +84,17 @@ func _ready() -> void:
 ## Round 1 is a golden afternoon, 4 to 7 a clear night, 10 a red moon. Blends for some seconds.
 func mood(round_number: int, seconds: float) -> void:
 	evening.set_hour(clampi(round_number,1,10),seconds)
+
+
+func _expect(guest: Node) -> void:
+	if guest.name == "Pilot":
+		guest.child_entered_tree.connect(_outline)
+
+
+## The mech of the player, also after a change of character.
+func _outline(body: Node) -> void:
+	for part: GeometryInstance3D in body.find_children("*","GeometryInstance3D",true,false):
+		part.layers |= EDGE
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
