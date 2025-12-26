@@ -139,18 +139,21 @@ func _board() -> void:
 func showroom() -> void:
 	_court.hide()
 	environment.tonemap_exposure = .68
-	environment.ssao_enabled = true
-	environment.ssao_radius = .48
-	environment.ssao_intensity = 2.1
+	var method := RenderingServer.get_current_rendering_method()
+	if method == "forward_plus":
+		environment.ssao_enabled = true
+		environment.ssao_radius = .48
+		environment.ssao_intensity = 2.1
 	environment.ambient_light_energy = .37
 	var cam := Camera3D.new()
 	cam.fov = 36
-	var lens := CameraAttributesPractical.new()
-	lens.dof_blur_far_enabled = true
-	lens.dof_blur_far_distance = 12.
-	lens.dof_blur_far_transition = 6.8
-	lens.dof_blur_amount = .20
-	cam.attributes = lens
+	if method != "gl_compatibility":
+		var lens := CameraAttributesPractical.new()
+		lens.dof_blur_far_enabled = true
+		lens.dof_blur_far_distance = 12.
+		lens.dof_blur_far_transition = 6.8
+		lens.dof_blur_amount = .20
+		cam.attributes = lens
 	cam.position = Vector3(-.42,2.7,9.6)
 	menu_set.add_child(cam)
 	cam.look_at(Vector3(-.42,1.62,0))
