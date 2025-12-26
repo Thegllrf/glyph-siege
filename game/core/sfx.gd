@@ -20,14 +20,15 @@ const REST := 8.0
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
-var score := Music.new()
+var score: Music # The one of the whole program.
 var _time := 0.0
 var _heard := {} # Crowd cue -> [time it was last played, how many dB softer the next one is].
 var _dice := RandomNumberGenerator.new()
 var muted := false:
 	set(value):
 		muted = value
-		score.muted = value
+		if score:
+			score.muted = value
 		if muted:
 			_silence()
 
@@ -40,12 +41,9 @@ static func combo_pitch(streak: int) -> float:
 	return clampf(pow(2.0, float(steps) * 0.5 / 12.0), MIN_PITCH, MAX_PITCH)
 
 
-func _init() -> void:
-	add_child(score)
-
-
-func music(intensity: int) -> void:
-	score.music(intensity)
+## The music looks for itself what it has to play.
+func music(_intensity: int) -> void:
+	pass
 
 
 func _silence() -> void:
@@ -66,6 +64,10 @@ func _is_headless_dummy() -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	score = Music.shared()
+	score.muted = muted
+	if not score.is_inside_tree():
+		get_tree().root.add_child.call_deferred(score)
 	clips = Synth.build_bank()
 	# Accelerated headless matches can finish before the dummy mixer drains.
 	# Never enqueue playback when the process has no audio output.

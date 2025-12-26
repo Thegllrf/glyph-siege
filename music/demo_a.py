@@ -209,27 +209,46 @@ def main(folder, stems, game):
 
 
 def for_game(folder, song, rooms, states):
-    """What the demo does not have: a title without drums, a defeat, and strokes that lead from one state into the next."""
-    more = Song("A", 112.5, 9, 3.4, parts=((0, 3), (4.5, 0.75), (7, 1)), seed=12, rooms=rooms)
+    """What the game needs and the demo does not have: the theme with few drums, a victory, and the stroke that leads into a battle."""
+    more = Song("A", 112.5, 9, 3.4, parts=((0.5, 0.75), (3, 3)), seed=12, rooms=rooms)
     more.follow(song, 0)
     put, hits, at = more.desk.put, more.hits, more.at
-    # The defeat: the drum loses its breath, the flute sinks to the lowest step.
-    put("gong", D.great_gong(0.9, 6.0), 0.0, 1, 0, 0.28)
-    hits("low", lambda f: D.big(f), 0, "X....... X....... | X....... ....X... | ........ X.......", -1, 0, 0.34, grow=(1.0, 0.55))
-    put("dizi", W.dizi(more.line("a5:1.5~ g5:.5 f5:1 d5:1 | c5:1~ d5:.5 c5:.5 a4:2 | g4:1 a4:3~", 0, force=0.8), breath=0.2, shake=(4.8, 36, 0.3)), 0.0, 2, 0.1, 0.42)
-    for note, beat in (("d2", 0), ("a2", 0.1), ("d3", 0.2), ("bb2", 4), ("f3", 4.1), ("g2", 6), ("d3", 6.1), ("d2", 8), ("a2", 8.12), ("d3", 8.24), ("d4", 8.36)):
-        put("zheng", S.zheng(note, 4.5, 0.75, shake=16), at(0, beat), 0, -0.25, 0.36)
-    # Into a stronger state: half a bar of drums, then the stroke.
-    hits("mid", lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(98, 112)), 6, 0.009), 4, "........ x.xxXXXX", 0, 0, 0.26, grow=(0.6, 1.0))
-    hits("high", D.ban, 4, "........ ooooxxxx", -4, 0.1, 0.2, grow=(0.6, 1.0))
-    put("low", D.big(1.0), at(5), 1, 0, 0.28)
-    put("cymbal", D.cymbal(1.0, 2.2), at(5), 1, 0, 0.26)
-    # Into a calmer one: the gong, and the strings run down.
-    put("gong", D.great_gong(0.8, 5.0), at(7), 0, 0, 0.3)
-    run(more, "zheng", list(reversed(scale("d3", 14))), at(7, 0.1), 0.05, (0.8, 0.35), -1, 0.34)
-    loops = {name: song.cut(*state)[0] for name, state in states.items()}
-    loops["title"] = song.cut((16, 8), ["zheng", "pipa", "dizi", "brass", "bows", "gong"], -2)[0]
-    pack(folder, song, loops, {"win": song.take((24, 2), 3.4), "defeat": more.take((0, 3), 2.5), "rise": more.take((4.5, 0.75), 2.2), "fall": more.take((7, 1), 2.5)}, {"rise": 2})
+    army = lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(98, 112)), 6, 0.009)
+    # Into the battle: half a bar of drums, then the stroke. Nothing in it has a pitch, because the battle is in another key.
+    hits("mid", army, 0, "........ x.xxXXXX", 0, 0, 0.26, grow=(0.6, 1.0))
+    hits("high", D.ban, 0, "........ ooooxxxx", -4, 0.1, 0.2, grow=(0.6, 1.0))
+    put("low", D.big(1.0), at(1), 1, 0, 0.28)
+    put("cymbal", D.cymbal(1.0, 2.2), at(1), 1, 0, 0.26)
+    # The victory: the three strokes that shut the gate, then the last two bars of the tune.
+    hits("low", D.big, 3, "X..X..X. ....x.xx | X..x..X. x.X.XXXX | X", 0, 0, 0.3, spread=0.002)
+    hits("mid", army, 3, "X..X..X. ....xxXX | X.xxX.xx X.xxXXXX | X", -2, 0, 0.3, spread=0.003)
+    hits("high", D.ban, 4, "....x... ....x.xx", -5, 0.15, 0.2)
+    strokes = (0, 0.75, 1.5)
+    low = [(at(3, b), 0.2, n, 1.0) for b in strokes for n in ("d2", "d3", "a2")]
+    for half, root in enumerate(ROOTS_PEAK[12:14]):
+        low += [(at(4, half * 2 + i / 4), 0.095, kit.midi(root) + up, 1.0 if i in (0, 4) else 0.7) for i in (0, 2, 3, 4, 6, 7) for up in (0, 12)]
+    put("bows", S.bowed(low + [(at(5), 1.7, n, 1.0) for n in ("d2", "d3")], 8, bright=3600, release=0.2), 0.0, 1, 0, 0.3)
+    for voice in (0, 7, 12):
+        notes = [(at(3, b), 0.17, 50 + voice, 0.95) for b in strokes]
+        notes += [(at(4, half * 2), 2 * more.beat * 0.92, kit.midi(root) + 12 + voice, 0.85) for half, root in enumerate(ROOTS_PEAK[12:14])]
+        put("brass", W.brass(notes + [(at(5), 1.9, 50 + voice, 1.0)], 3, edge=0.8, spread=0.6), 0.0, 1, 0, 0.34)
+    end = more.line("f5:1 g5:.5 a5:.5 g5:.5 a5:.5 c6:1^ | d6:3.3^~", 4, force=0.9)
+    put("suona", W.suona(end), 0.0, 0, -0.06, 0.34)
+    pipa_line(more, end, -1, 0.3)
+    for b in strokes:
+        for note in ("d4", "a4", "d5"):
+            put("pipa", S.pipa(note, 1.0, 0.95, hold=0.25), at(3, b), 0, 0.25, 0.22)
+    run(more, "zheng", scale("d3", 19), at(3, 2.25), 0.046, (0.4, 1.0), -2, 0.34)
+    run(more, "zheng", list(reversed(scale("d3", 17))), at(5, 1.0), 0.07, (0.7, 0.3), -4, 0.36)
+    for bar, force in ((3, 0.8), (5, 1.0)):
+        put("gong", D.great_gong(force, 7.0), at(bar), 0, 0, 0.28)
+        put("cymbal", D.cymbal(force, 2.4), at(bar), -3, 0, 0.28)
+    for note in ("d2", "a2", "d3", "a3", "d4"):
+        put("zheng", S.zheng(note, 5.0, 0.9), at(5), -2, -0.2, 0.36)
+    loops = {"calm": song.cut(*states["calm"])[0],
+             "theme": song.cut((4, 8), ["pipa", "zheng", "dizi", "bows", "low", "high"], 0)[0],
+             "bright": song.cut((16, 8), ["zheng", "pipa", "dizi", "brass", "bows", "gong"], -2)[0]}
+    pack(folder, song, loops, {"start": more.take((0.5, 0.75), 2.2), "win": more.take((3, 3), 2.4, lift=0.5)}, {"start": 2, "win": 12})
 
 
 if __name__ == "__main__":
