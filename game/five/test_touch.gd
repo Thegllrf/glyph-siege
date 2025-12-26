@@ -213,6 +213,17 @@ func _siege() -> void:
 	_check(app.run.max_hp == health + 2 and siege.keep.max_hp == core + 6, "Held tokens are attributes")
 	purse.wheel.sell(1, true)
 	_check(app.run.max_hp == health and siege.keep.max_hp == core + 6, "and sold ones are not")
+	# Selling and collecting again makes room, it does not heal a second time.
+	app.run.hp = 3
+	siege.keep.hp = 20
+	purse.wheel.gain(1, 10)
+	purse.wheel.sell(4, true)
+	purse.wheel.gain(4, 2)
+	_check(app.run.max_hp == health + 2 and app.run.hp == 3, "Health that was given before is not given again")
+	_check(siege.keep.max_hp == core + 6 and siege.keep.hp == 20, "nor that of the core")
+	purse.wheel.gain(1, 5)
+	_check(app.run.max_hp == health + 3 and app.run.hp == 4, "More than ever before heals")
+	purse.wheel.sell(1, true)
 	purse.wheel.gain(0, 10)
 	_check(app.weapon.damage > 1.2 and app.weapon.element == "金", "The weapon takes the leading element")
 	# Coins and tokens.
