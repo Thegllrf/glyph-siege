@@ -149,8 +149,8 @@ func _send_giant() -> void:
 	if final:
 		giant.pilot = _pilot
 		giant.summon.connect(escort.summon)
-	# From the side away from the player, but never from behind the low camera.
-	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -6.0)
+	# From the side away from the player, not from behind the low camera and not under the panels.
+	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -1.0)
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
 	giant.destroyed.connect(_giant_down.bind(final))
@@ -210,6 +210,8 @@ func begin() -> void:
 
 func intermission() -> void:
 	escort.stop()
+	barrage.reset()
+	edict.recall()
 	if is_instance_valid(giant):
 		giant.retire()
 	giant = null
@@ -249,6 +251,13 @@ func _arm(orders: int) -> void:
 	if orders > 0:
 		edict.charges += orders
 		tile.show_charges(edict.charges)
+
+## The pause menu covers the pages of the break and gives them back.
+func cover(hidden: bool) -> void:
+	if step == Step.LEVEL:
+		prep.visible = not hidden
+	elif step == Step.SHOP:
+		bazaar.visible = not hidden
 
 ## The same page as in the break, but only to look at.
 func look() -> void:

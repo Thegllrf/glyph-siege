@@ -78,6 +78,14 @@ func release(at: Vector3) -> bool:
 	return true
 
 
+## Gives the charge back when the round ends before the seal has landed.
+func recall() -> void:
+	if _running and not _struck:
+		_rest()
+		charges += 1
+		spent.emit(charges)
+
+
 func _rest() -> void:
 	_running = false
 	hide()
