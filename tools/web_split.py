@@ -48,7 +48,7 @@ def write(engine: list[int], files: dict[str, tuple[bytes, bytes, int]]) -> byte
 
 
 def plan(script: pathlib.Path) -> dict[str, list[str]]:
-    """LIST of packs.gd: name of a pack -> its files, or the beginnings of their names."""
+    """LIST of packs.gd: name of a pack -> its files."""
     found = re.search(r"^const LIST := (\{.*?^\})", script.read_text(encoding="utf-8"), re.M | re.S)
     return json.loads(re.sub(r",(\s*[}\]])", r"\1", found[1]))
 
@@ -65,13 +65,12 @@ def split(pack: pathlib.Path, wanted: dict[str, list[str]]) -> dict[str, bytes]:
     blank = next(entry for name, entry in files.items() if name.endswith("-blank.scn"))
     silence = min((entry for name, entry in files.items() if name.endswith(".oggvorbisstr")), key=lambda entry: len(entry[0]))
     first, packs = dict(files), {}
-    for name, starts in wanted.items():
+    for name, sources in wanted.items():
         packs[name] = {}
-        for start in starts:
-            sources = [path[:-len(".import")] for path in files if path.startswith(start) and path.endswith(".import")]
-            if not sources:
-                raise SystemExit(f"packs.gd: there is no {start} for {name}")
-            for path in (path for source in sources for path in imported(source)):
+        for source in sources:
+            if source + ".import" not in files:
+                raise SystemExit(f"packs.gd: there is no {source} for {name}")
+            for path in imported(source):
                 packs[name][path] = first.pop(path)
                 if path.endswith(".scn"):
                     first[path] = blank
