@@ -170,6 +170,8 @@ func take_hit(amount: int) -> void:
 	_hp = maxi(floor_hp, _hp - amount)
 	if glyph == "雨":
 		_lamps(_hp)
+		if _hp > 0:
+			_smear()
 	if _hp > 0:
 		if _model is Rig:
 			_model.hurt()
@@ -388,6 +390,23 @@ func _splash(point: Vector3) -> void:
 		arc.call(0.0)
 		var flight := bead.create_tween()
 		flight.tween_method(arc, 0.0, 1.0, 0.30)
+		flight.tween_callback(bead.queue_free)
+
+
+# The make-up of 雨 flies: drops of blue and pink paint from her face.
+func _smear() -> void:
+	var face := global_position + Vector3(0.0, 3.2, 0.7)
+	for i in 10:
+		var bead := _orb(ROUGE if i % 2 else WATER, 0.09)
+		_faded(bead.material_override)
+		var a := TAU * i / 10.0 + 0.2
+		var out := Vector3(cos(a) * 1.5, 0.9 + 0.5 * sin(a), 0.5 + 0.3 * sin(a * 2.0))
+		var arc := func(t: float) -> void:
+			bead.global_position = face + out * t * 1.2 + Vector3.DOWN * 3.4 * t * t
+			bead.scale = Vector3(1.0, 1.0 + 1.6 * t, 1.0) * (1.15 - 0.85 * t)
+		arc.call(0.0)
+		var flight := bead.create_tween()
+		flight.tween_method(arc, 0.0, 1.0, 0.45)
 		flight.tween_callback(bead.queue_free)
 
 
