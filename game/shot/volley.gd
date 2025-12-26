@@ -49,10 +49,11 @@ func detonate(center: Vector3, radius: float) -> void:
 	_center = center
 	var stage := _stage()
 	var big := radius > 2.6
-	stage.decal(Stage.SCORCH, center, radius * 0.62, 1.15, float(big), FUSE)
+	stage.decal(Stage.SCORCH, center, radius * 0.85, 1.4, float(big), FUSE)
 	stage.decal(Stage.RING, center, radius * 1.111, 0.36, float(big), FUSE)
 	stage.flare(Stage.FIREBALL, center + Vector3.UP * 0.75, radius * 0.60, 0.42, Vector3.ZERO, float(big), FUSE)
-	stage.spray(Stage.EMBER, center + Vector3.UP * 0.4, 8.0 + radius * 2.2, 0.5, 12, Vector3.UP * 0.9, FUSE)
+	for i in 2 if big else 1:
+		stage.spray(Stage.EMBER, center + Vector3.UP * 0.4, 9.0 + radius * 3.0, 0.55, 12, Vector3.UP * 0.7, FUSE)
 	stage.pulse(center + Vector3.UP * 1.1, TINT[Type.CANNON], 4.5 if big else 3.0, radius * 1.9, 0.22, FUSE)
 
 
@@ -73,7 +74,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 		_: _gallop(stage, start, endpoint, axis)
 	for point in _splash:
 		var away := point - _center if _center != Vector3.INF else axis
-		stage.flare(Stage.BLOW, point, 0.62, 0.20, away, 0.0, FUSE)
+		stage.flare(Stage.BLOW, point, 0.80, 0.20, away, 0.0, FUSE)
 		stage.spray(Stage.EMBER, point, 6.0, 0.30, 4, away.normalized() * 1.4, FUSE)
 	for mark in _marks:
 		mark.call(stage, _delay(span * 0.6))
@@ -121,11 +122,11 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
 	for i in BEATS.size():
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
-		stage.streak(Stage.DART, start, end, 0.13 if _boost else 0.105, 0.24, 0.0, BEATS[i], lane)
-		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, 0.62 if _boost else 0.48, 0.09, axis, 0.0, BEATS[i])
+		stage.streak(Stage.DART, start, end, 0.15 if _boost else 0.125, 0.24, 0.0, BEATS[i], lane)
+		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, 1.0 if _boost else 0.8, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
 		stage.streak(Stage.SPEAR, start, end, 0.46, 0.26)
-		stage.flare(Stage.MUZZLE_DART, start, 1.35, 0.16, axis)
+		stage.flare(Stage.MUZZLE_DART, start, 1.8, 0.14, axis)
 	for point in _hits:
 		var delay := start.distance_to(point) / DART_SPEED
 		stage.flare(Stage.STAR, point, 1.25 if _boost else 0.92, 0.22, axis, 0.0, delay)
@@ -137,8 +138,8 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 
 
 func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
-	stage.flare(Stage.MUZZLE_SHELL, start, 1.45 if _boost else 1.15, 0.17, axis)
-	stage.flare(Stage.SHELL, start, 0.92 if _boost else 0.72, FUSE + 0.01, end - start)
+	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, axis)
+	stage.flare(Stage.SHELL, start, 1.05 if _boost else 0.85, FUSE + 0.01, end - start)
 	stage.streak(Stage.SMOKE, start, end, 0.50 if _boost else 0.40, 0.42)
 	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, axis * 1.6)
 	if _center == Vector3.INF: # Too close to explode, or no target.
