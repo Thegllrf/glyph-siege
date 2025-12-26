@@ -1,12 +1,4 @@
 {
-  "S6-SIEGE-EDICT": {
-    "branch": "feat/siege-mainline",
-    "paths": [
-      "game/edict"
-    ],
-    "utc": "2026-12-26T04:16:47.837856+00:00",
-    "worker": "claude-siege"
-  },
   "S6-SIEGE-PACK": {
     "branch": "feat/siege-mainline",
     "paths": [
