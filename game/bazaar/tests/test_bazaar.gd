@@ -330,6 +330,20 @@ func _reactions() -> void:
 	await open(state)
 	await wait(0.3)
 	check(panel._beats.is_empty(), "the page comes to rest")
+	var drawn := [0]
+	var count := func() -> void: drawn[0] += 1
+	panel.draw.connect(count)
+	await wait(0.2)
+	check(drawn[0] == 0, "and is not drawn again")
+	mouse(center(panel, "Buy0"), false)
+	await wait(0.1)
+	check(drawn[0] in [1, 2], "until the mouse finds something: %d" % drawn[0])
+	drawn[0] = 0
+	key(KEY_ESCAPE)
+	panel._kick("wallet", 0.1)
+	await wait(0.3)
+	check(drawn[0] >= 6 and drawn[0] <= 8, "a reaction is drawn to its end: %d" % drawn[0])
+	panel.draw.disconnect(count)
 	panel.present(state)
 	check(panel._beats.is_empty(), "no reaction without a change")
 	key(KEY_R)
