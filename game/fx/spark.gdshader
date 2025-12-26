@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 // One instance is a whole spray. VERTEX.z is the number of the spark, which decides its way.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
@@ -44,4 +45,6 @@ void fragment() {
 	float mask = (1.0 - smoothstep(0.6, 1.0, d)) * (1.0 - smoothstep(0.6, 1.0, face.z)) * (1.0 - smoothstep(0.8, 1.0, face.x));
 	ALBEDO = c * mask;
 	ALPHA = mask * 0.6;
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }
