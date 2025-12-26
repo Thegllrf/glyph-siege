@@ -237,6 +237,8 @@ func _damage() -> void:
 	_check(mob.hits == before + 1, "in range again")
 	mob.position = wings[0].position # Straight below the muzzle.
 	await _fly(1.0)
+	wings[0]._glow = 1e-9 # The last picture of a streak, with no length left.
+	wings[0]._process(0.0)
 	_clear()
 
 

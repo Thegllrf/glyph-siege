@@ -197,7 +197,7 @@ func _process(delta: float) -> void:
 	if _streak.visible:
 		var gone := 1.0 - _glow/STREAK
 		var tail := _from.lerp(_to, gone*gone)
-		var axis := tail.direction_to(_to)
+		var axis := _from.direction_to(_to)
 		_streak.global_basis = Basis.looking_at(axis, Vector3.RIGHT if absf(axis.y) > .99 else Vector3.UP)
 		_streak.global_position = (tail+_to) * .5
 		_streak.scale = Vector3(1.0-gone, 1.0-gone, tail.distance_to(_to))
