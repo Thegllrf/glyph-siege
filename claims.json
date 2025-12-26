@@ -19,6 +19,15 @@
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
   },
+  "S12-BALANCE": {
+    "branch": "fix/elephant-balance",
+    "paths": [
+      "game/core/main.gd",
+      "game/core/tests/preview.gd"
+    ],
+    "utc": "2026-12-26T06:34:39.290388+00:00",
+    "worker": "claude-siege"
+  },
   "S12-STAGE": {
     "branch": "feat/stage-2",
     "paths": [
