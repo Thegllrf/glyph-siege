@@ -1,13 +1,4 @@
 {
-  "C1-CHECKS": {
-    "branch": "feat/round-checks",
-    "paths": [
-      "game/checks",
-      "tools/check.sh"
-    ],
-    "utc": "2026-12-26T02:46:20.661501+00:00",
-    "worker": "claude-checks"
-  },
   "C3-BENCH": {
     "branch": "sprint/C3",
     "paths": [
