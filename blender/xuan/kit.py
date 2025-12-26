@@ -1003,6 +1003,8 @@ def export(path, strokes):
     print('GLB', count, 'triangles', len(doc['materials']), 'materials', len(doc.get('images', [])), 'images', '%.2f MB' % (len(raw)/1e6))
     if any(any(m.get('weights', [])) for m in doc['meshes']):
         raise ValueError('The model would load with its armour open')
+    if 'Iris' in names and names.index('Iris') not in doc['nodes'][names.index('Chassis')].get('children', []):
+        raise ValueError('Iris must be a child of Armor, the strokes fold into it')
     missing = [x for x in ['Chassis', 'Armor', 'Iris'] + ['Stroke_%d' % (i+1) for i in range(strokes)] if x not in names]
     if missing or count > 60000 or len(doc['materials']) > 6 or len(raw) > 6e6:
         raise ValueError('Outside the frame of the game: %s' % (missing or 'too large'))
@@ -1087,7 +1089,7 @@ def shrink(img, height):
     return np.einsum('ab,bcd,ec->aed', weights(h, height), img, weights(w, round(w*height/h)), optimize=True)
 
 
-def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=True):
+def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=.35, side=-1):
     """hero.png, open.png, sheet.png and small.png. World Z is up, the machine faces -Y."""
     def opened(v):
         for o in objects.values():
@@ -1121,10 +1123,10 @@ def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=True)
         for l in kit:
             l.hide_render = True
     # Dusk: the sun stands low behind the machine, so that its shadow runs to the camera.
-    lamp('SUN', (6, 13, 4.2), 7.5, 'FFD9A6', .012)
-    lamp('AREA', (-8, -10, 7), 1500, 'F2F7F2', 3.5, (0, 0, .3))
-    lamp('AREA', (-6, 8, 4), 1800, '9FF0E4', 3)
-    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, low - .35*hover))
+    lamp('SUN', (-6*side, 13, 4.2), 7.5, 'FFD9A6', .012)
+    lamp('AREA', (8*side, -10, 7), 1500, 'F2F7F2', 3.5, (0, 0, .3))
+    lamp('AREA', (6*side, 8, 4), 1800, '9FF0E4', 3)
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, low - hover))
     m, tree = fresh('Ground')
     close(tree, principled(tree, Base_Color=srgb('59645F'), Roughness=.8))
     bpy.context.object.data.materials.append(m)
@@ -1138,22 +1140,23 @@ def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=True)
         e.position, e.color = where, (*srgb(code), 1)
     size = high - low
     if hover:
-        top.rotation_euler = (radians(82), radians(-5), 0)
+        top.rotation_euler = (radians(82), radians(5*side), 0)
     for v, name in ((0., 'hero'), (1., 'open')):
         if only and name not in only:
             continue
         opened(v)
-        save(folder / (name + '.png'), develop(shoot(folder, (-.70*size, -1.28*size, low + .16*size), (-.05*size, 0, mid - .02*size), 33, px(1600, 1200), n)[..., :3]))
+        save(folder / (name + '.png'), develop(shoot(folder, (.70*side*size, -1.28*size, low + .16*size), (.05*side*size, 0, mid - .02*size), 33, px(1600, 1200), n)[..., :3]))
     opened(0.)
     top.rotation_euler = (radians(90), 0, 0)
 
 
 # ------------------------------------------------------------ command
 
-def run(name, make, strokes, folder=None, hover=True):
+def run(name, make, strokes, folder=None, hover=.35, side=-1):
     """Reads stage, output folder and options after "--" and does the work.
 
-    hover=False stands the machine on the ground in the pictures, without a lean.
+    For the pictures: hover is the gap below the machine, 0 stands it on the ground without a
+    lean. side is where the camera of the hero picture stands, -1 left and 1 right.
     """
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     stage = args[0] if args else 'look'
@@ -1189,6 +1192,6 @@ def run(name, make, strokes, folder=None, hover=True):
         for m in finals.values():
             next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = 3.
     if stage in ('look', 'full'):
-        pictures(folder, top, objects, core[:, 1].min(), v[:, 1].max(), 2*np.abs(v[:, 0]).max(), draft, only, hover)
+        pictures(folder, top, objects, core[:, 1].min(), v[:, 1].max(), 2*np.abs(v[:, 0]).max(), draft, only, float(hover), side)
     if stage == 'full':
         bpy.ops.wm.save_as_mainfile(filepath=str(folder / (name + '.blend')), compress=True)
