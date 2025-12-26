@@ -11,6 +11,10 @@ const GOLD := 5
 const JADE := 6
 const LAMP := 7
 const Evening := preload("res://scene/evening.gd")
+const Fields := preload("res://scene/fields.gd")
+const Horizon := preload("res://core/drive/horizon.gd")
+const Options := preload("res://setup/options.gd")
+const SIEGE := preload("res://round/run.gd").SIEGE
 const THROUGH := preload("res://pilot/through.gdshader")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
@@ -20,6 +24,7 @@ const EDGE := 16 # Render layer of the player's mech. Only the edge light looks 
 
 var environment := Environment.new()
 var hero: Node3D
+var field := -1 # The battlefield, one per difficulty, see scene/fields.gd.
 var _rack: Rack
 var _aside := Vector2.ZERO # Of the machine on the title: how far to the right, and turned by how much.
 var _goal := Vector2.ZERO
@@ -79,7 +84,7 @@ func _ready() -> void:
 	add_child(evening)
 	_court.name = "Chessboard"
 	add_child(_court)
-	_board()
+	lay(0)
 	add_child(menu_set)
 	set_process(false)
 
@@ -142,12 +147,24 @@ func _panel(root: Node3D, mesh: Mesh, pos: Vector3, shader: Shader) -> MeshInsta
 	return obj
 
 
+## Builds the battlefield and gives the evening its hours. The horizon looks here for what to show.
+func lay(number: int) -> void:
+	if number == field:
+		return
+	field = number
+	evening.settle(_court.find_children("*","MeshInstance3D",true,false),Fields.hours(field))
+	for piece in _court.get_children():
+		_court.remove_child(piece)
+		piece.queue_free()
+	_board()
+
+
 func _board() -> void:
 	var slab := PlaneMesh.new()
 	slab.size = Vector2(28.86,28.86)
-	var stone := _panel(_court,slab,Vector3.DOWN*.02,preload("res://core/ground.gdshader"))
+	var stone := _panel(_court,slab,Vector3.DOWN*.02,Fields.ground(field))
 	evening.dress(stone.material_override)
-	preload("res://scene/rim.gd").new().build(_court,evening)
+	Fields.rim(field,_court,evening)
 	var ink := SystemFont.new()
 	ink.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","PingFang SC"])
 	for x in [-1,1]:
@@ -157,7 +174,7 @@ func _board() -> void:
 		title.font_size = 192
 		title.pixel_size = .009
 		title.outline_size = 0
-		title.modulate = Color("b58d59ac")
+		title.modulate = Fields.INK[field]
 		title.position = Vector3(x*7.35,-.012,0)
 		title.rotation.x = -PI/2
 		title.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -185,10 +202,7 @@ func showroom() -> void:
 	cam.position = Vector3(-.42,2.7,9.6)
 	menu_set.add_child(cam)
 	cam.look_at(Vector3(-.42,1.62,0))
-	if DisplayServer.get_name() != "headless":
-		_view = preload("res://core/drive/horizon.gd").new()
-		add_child(_view)
-		_view.open(environment)
+	_look_out()
 	_plinth()
 	_gate()
 	_spot(Vector3(4.5,5.5,-1.65),Color("ffc679"),4.5)
@@ -198,6 +212,19 @@ func showroom() -> void:
 	menu_set.add_child(hero)
 	_process(0)
 	set_process(true)
+
+
+## The title shows the battlefield of the chosen difficulty.
+func _look_out() -> void:
+	Options.load_once()
+	lay(Options.tier)
+	evening.set_hour(Evening.TITLE,0)
+	if _view:
+		_view.queue_free()
+	if DisplayServer.get_name() != "headless":
+		_view = Horizon.new()
+		add_child(_view)
+		_view.open(environment)
 
 
 func _spot(pos: Vector3, tint: Color, energy: float) -> void:
@@ -371,6 +398,7 @@ func deploy() -> void:
 	if _rack:
 		_rack.stage.queue_free() # The battle builds its own.
 		_rack = null
+	lay(Options.tier if get_parent().get("duration") == SIEGE else 0) # The quick modes have no difficulty.
 	_court.show()
 	environment.tonemap_exposure = 1.
 	environment.ssao_enabled = false
@@ -384,6 +412,8 @@ func deploy() -> void:
 
 func _process(delta: float) -> void:
 	if hero:
+		if field != Options.tier:
+			_look_out()
 		time += delta
 		_aside = _aside.lerp(_goal,1.-exp(-7.*delta))
 		hero.position = DECK_CENTER + Vector3(_aside.x,HERO,0)
