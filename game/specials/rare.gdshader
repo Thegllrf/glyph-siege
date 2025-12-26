@@ -1,7 +1,7 @@
 shader_type spatial;
 // The metal of the five rare machines. blender/xuan/rare.py says what the vertex channels mean: COLOR is the
 // paint with its shadow, UV = (metallic, glow; above a half it is a lamp), UV2 = (number of the lamp, roughness).
-// In COLOR.a stands how firmly a point is held.
+// COLOR.a is 1 on metal and paint, less on wool and cloth: it says how firmly a point is held.
 // Lamp 0 always shines, lamps from 1 shine up to `lamps`, a crack 10 + n shines when lamp n is out.
 instance uniform float lamps = 4.;	// With a fraction the last one glimmers.
 instance uniform float flash = 0.;
@@ -45,7 +45,7 @@ void fragment() {
 	// The outline catches light, or black iron vanishes on the dark board.
 	vec3 rim = (COLOR.rgb * .5 + vec3(.035, .024, .012)) * pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
 	ALBEDO = mix(paint, COLOR.rgb * mix(.06, .3, lit), lamp);
-	float wool = step(COLOR.a, .995); // No brushed metal; light creeps round it.
+	float wool = step(COLOR.a, .995); // And cloth: no brushed metal; light creeps round it.
 	ALBEDO = mix(ALBEDO, COLOR.rgb, wool);
 	rim = mix(rim, COLOR.rgb * .42 * pow(1. - max(0., dot(NORMAL, VIEW)), 1.6), wool);
 	METALLIC = metal * (1. - lamp);
@@ -53,6 +53,10 @@ void fragment() {
 	SPECULAR = .5 * (1. - wool);
 	EMISSION = COLOR.rgb * UV.y * mix(1., 1.7 * lit, lamp) + rim * (1. - lamp);
 	EMISSION += flash * (vec3(1., .82, .55) * .16 + ALBEDO * .7);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO *= 1. - .34 * wool; // It burns out bright yellow.
+	EMISSION *= 1. - .5 * wool;
+#endif
 	ALBEDO = shown(ALBEDO);
 	EMISSION = shown(EMISSION);
 }

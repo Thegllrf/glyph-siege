@@ -476,11 +476,11 @@ func _chick(delta: float) -> void:
 	tuft.scale = Vector3(1.0, 1.0 - 0.35 * maxf(0.0, land) + 0.25 * fly, 1.0)
 	var to := gaze - global_position
 	_part("Head").position = _homes.Head + Vector3(clampf(to.x * 0.03, -0.10, 0.10), 0.0, 0.12 * peck)
-	# The strap trails behind and slaps the ground.
-	_part("Strap").rotation = Vector3(0.42 * fly - 0.16 * maxf(0.0, land) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
+	# The strap hangs behind on the way up, floats on the way down and slaps the ground.
+	_part("Strap").rotation = Vector3((0.20 - 0.36 * smoothstep(0.25, 0.75, air)) * minf(1.0, fly * 2.0) - 0.20 * maxf(0.0, sin(t * 21.0)) * exp(-7.0 * t) * float(hop in [1, 2]) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.30 * fly - 0.10 * fall, 0.30 * fly)
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.05 * e * fly, -0.40 * fly - 0.10 * fall, 0.34 * fly)
 		_part("Foot" + side).rotation.x = 0.7 * sin(_age * 26.0 + e * 1.5) * maxf(fly, fall)
 
 
