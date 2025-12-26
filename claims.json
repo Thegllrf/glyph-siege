@@ -27,13 +27,5 @@
     ],
     "utc": "2026-12-26T12:31:56.862244+00:00",
     "worker": "claude-finale"
-  },
-  "S26-PERF-DOC": {
-    "branch": "feat/pace",
-    "paths": [
-      "docs/HANDOFF.md"
-    ],
-    "utc": "2026-12-26T13:34:11.461733+00:00",
-    "worker": "claude-ranks"
   }
 }
