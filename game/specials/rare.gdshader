@@ -45,10 +45,12 @@ void fragment() {
 	// The outline catches light, or black iron vanishes on the dark board.
 	vec3 rim = (COLOR.rgb * .5 + vec3(.035, .024, .012)) * pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
 	ALBEDO = mix(paint, COLOR.rgb * mix(.06, .3, lit), lamp);
-	ALBEDO = mix(ALBEDO, COLOR.rgb, step(COLOR.a, .995)); // Wool has no brushed metal.
+	float wool = step(COLOR.a, .995); // No brushed metal; light creeps round it.
+	ALBEDO = mix(ALBEDO, COLOR.rgb, wool);
+	rim = mix(rim, COLOR.rgb * .42 * pow(1. - max(0., dot(NORMAL, VIEW)), 1.6), wool);
 	METALLIC = metal * (1. - lamp);
 	ROUGHNESS = clamp(rough + (brushed * .35 * near + (.5 - worn) * .3) * metal, .08, 1.);
-	SPECULAR = .5;
+	SPECULAR = .5 * (1. - wool);
 	EMISSION = COLOR.rgb * UV.y * mix(1., 1.7 * lit, lamp) + rim * (1. - lamp);
 	EMISSION += flash * (vec3(1., .82, .55) * .16 + ALBEDO * .7);
 	ALBEDO = shown(ALBEDO);
