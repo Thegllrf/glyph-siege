@@ -62,7 +62,7 @@ static func _stroke(index: int) -> Dictionary:
 	var top := DEPTH * 0.5
 	cast.frame = _lying(center)
 	# A black rim behind the stroke keeps it apart from the board.
-	Smith.ribbon(cast, Smith.LACQUER, Smith.EDGE, points, points.map(func(_p: Vector2) -> float: return width * 0.72), top - 0.18, DEPTH - 0.1, 0.06, 0.7)
+	Smith.ribbon(cast, Smith.LACQUER, Smith.EDGE, points, points.map(func(_p: Vector2) -> float: return width * 0.72), top - 0.18, DEPTH - 0.1, 0.06, 0.7, 0.0, true)
 	Smith.stroke(cast, points, width, top - 0.04, DEPTH - 0.2, false, 2.4)
 	for spike: Array in SPIKES:
 		if spike[0] == index:
@@ -85,6 +85,6 @@ static func _plate(data: Array) -> Dictionary:
 	var center := (from + to) * 0.5
 	var cast := Cast.new()
 	cast.frame = _lying(center)
-	Smith.ribbon(cast, Smith.IRON, Smith.EDGE, [from, to], [width * 0.64, width * 0.64], 0.06, 0.2, 0.05, 0.5)
+	Smith.ribbon(cast, Smith.IRON, Smith.EDGE, [from, to], [width * 0.64, width * 0.64], 0.06, 0.2, 0.05, 0.5, 0.0, true)
 	Smith.ribbon(cast, Smith.RED, Smith.GLINT, [from, to], [width * 0.46, width * 0.46], 0.12, 0.07, 0.05, 0.5, 0.10)
 	return {"mesh": Smith.finish(cast), "at": Vector3(center.x, center.y, DEPTH * 0.5 + 0.2), "stage": data[4]}

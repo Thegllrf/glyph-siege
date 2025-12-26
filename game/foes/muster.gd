@@ -1,7 +1,7 @@
 extends SceneTree
 ## The whole cinnabar army under the light of the arena, from both cameras. Needs a window.
 ## godot --path game --position 40,40 -s res://foes/muster.gd -- <folder> [round for the light] [only labels with this]
-## Prints triangles and draw calls. "crowd" shows 30 of each small machine at once.
+## Prints triangles, draw calls and the time of a frame without vsync. "crowd" shows 30 of each small machine at once.
 
 const TICK := 1.0 / 60.0
 const SMALL := ["res://foes/crossbow.gd", "res://foes/ram.gd", "res://gunner/gunner.gd"]
@@ -54,14 +54,19 @@ func _shot(label: String) -> void:
 		pilot._follow(5.0)
 		for i in 4:
 			await RenderingServer.frame_post_draw
+		var since := Time.get_ticks_usec()
+		for i in 60:
+			await RenderingServer.frame_post_draw
+		var spent := (Time.get_ticks_usec() - since) / 60000.0
 		root.get_texture().get_image().save_png(folder.path_join(id + ".png"))
 		print(id, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			" triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+			" triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " ms per frame ", snappedf(spent, 0.01))
 
 
 func _review() -> void:
 	var words := OS.get_cmdline_user_args()
 	folder = words[0]
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	seed(4471)
 	root.add_child(arena)
 	arena.showroom()
@@ -98,7 +103,7 @@ func _review() -> void:
 			await physics_frame
 		await _shot("2-giant" if path.contains("giant") else "3-general")
 		lord.queue_free()
-	if _only.is_empty() or "crowd".contains(_only):
+	if _only.is_empty() or "4-crowd-high-low".contains(_only):
 		for i in 90:
 			_add(SMALL[i % 3], Vector3(-12.0 + 2.6 * (i % 10), 0, 5.0 - 1.9 * (i / 10)), 0.01 + 0.2 * (i % 5))
 		for i in 30:

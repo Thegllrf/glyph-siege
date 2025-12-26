@@ -6,7 +6,7 @@ extends RefCounted
 const Cast := preload("res://core/forge/casting.gd")
 enum { IRON, LACQUER, EDGE, RED, GLINT, DEEP, SEAM, CORE, GOLD, TRIM, SILK, BORE, BLOOD }
 ## Sums are done on the vertex colours in lacquer.gdshaderinc: enamel is what is much redder than green.
-const PALETTE := ["23262c", "100d11", "6a6f78", "c8321f", "f2683c", "8f1a12", "ff6a1e", "ffb25e", "a87a34", "55381f", "a5161c", "050406", "931a10"]
+const PALETTE := ["23262c", "100d11", "6a6f78", "b92a19", "e85a30", "8f1a12", "ff6a1e", "ffb25e", "a87a34", "55381f", "a5161c", "050406", "931a10"]
 const GLOW := [SEAM, CORE]
 ## How a brush swells: heavy where it lands, lean in the middle.
 const SWELL := [1.08, 0.94, 0.90, 0.96, 1.06]
@@ -46,7 +46,8 @@ static func finish(cast: Cast, cloth: Array = []) -> ArrayMesh:
 
 ## A solid along a polyline with one half width per point. The front is folded along a ridge of the
 ## height `fold`, the bevel has its own metal. `cut` slants the ends like a blade.
-static func ribbon(cast: Cast, key: int, rim: int, line: Array, halves: Array, front: float, depth: float, bevel := 0.03, cut := 0.0, fold := 0.0) -> void:
+## `closed` adds the back, for parts that fall off.
+static func ribbon(cast: Cast, key: int, rim: int, line: Array, halves: Array, front: float, depth: float, bevel := 0.03, cut := 0.0, fold := 0.0, closed := false) -> void:
 	var last := line.size() - 1
 	var outer := [[], []]
 	var inner := [[], []]
@@ -76,6 +77,8 @@ static func ribbon(cast: Cast, key: int, rim: int, line: Array, halves: Array, f
 			cast._quad(key, crest[i], _at(inner[0][i], front), _at(inner[0][j], front), crest[j])
 		else:
 			cast._quad(key, _at(inner[1][i], front), _at(inner[0][i], front), _at(inner[0][j], front), _at(inner[1][j], front))
+		if closed:
+			cast._quad(IRON, _at(outer[0][i], back), _at(outer[1][i], back), _at(outer[1][j], back), _at(outer[0][j], back))
 		for k in 2:
 			var from := i if k == 0 else j
 			var to := j if k == 0 else i
@@ -111,7 +114,7 @@ static func stroke(cast: Cast, line: Array, width: float, front: float, depth: f
 	# The seam looks out on one side of the enamel and through the joints between the plates.
 	var glow: Array = reach.map(half.bind(0.96))
 	var lift := front + width * 0.03
-	_strip(cast, SEAM, line, glow, lift)
+	strip(cast, SEAM, line, glow, lift)
 	var gap := width * 0.16
 	var plate := [line[0]]
 	var marks := [0.0]
@@ -135,7 +138,7 @@ static func _enamel(cast: Cast, key: int, line: Array, marks: Array, half: Calla
 
 
 ## Flat light, only its front.
-static func _strip(cast: Cast, key: int, line: Array, halves: Array, front: float) -> void:
+static func strip(cast: Cast, key: int, line: Array, halves: Array, front: float) -> void:
 	for i in line.size() - 1:
 		var side: Vector2 = -(line[i + 1] - line[i]).normalized().orthogonal()
 		cast._quad(key, _at(line[i] - side * halves[i], front), _at(line[i] + side * halves[i], front),

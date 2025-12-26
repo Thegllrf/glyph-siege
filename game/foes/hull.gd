@@ -150,8 +150,8 @@ static func _ram() -> ArrayMesh:
 	Smith.plate(cast, INK, STEEL, Vector3(0, 0.55, 0), Vector3(0.50, 0.22, 0.42), 0.10, 0.04)
 	for side in [-1, 1]:
 		Smith.plate(cast, INK, STEEL, Vector3(side * 0.74, 0.25, -0.12), Vector3(0.36, 0.42, 1.72), 0.14, 0.05)
-		for i in 5:
-			Smith.plate(cast, GUN, STEEL, Vector3(side * 0.74, 0.47, 0.52 - i * 0.32), Vector3(0.40, 0.05, 0.20), 0.0, 0.02)
+		for i in 4:
+			Smith.plate(cast, GUN, STEEL, Vector3(side * 0.74, 0.47, 0.50 - i * 0.40), Vector3(0.40, 0.05, 0.27), 0.0, 0.02)
 		Smith.plate(cast, DEEP, Smith.GLINT, Vector3(side * 0.50, 0.53, -0.10), Vector3(0.14, 0.10, 1.10), 0.05, 0.03)
 	# The engine is the weak side: open and glowing.
 	Smith.plate(cast, DEEP, Smith.GLINT, Vector3(0, 0.50, -0.82), Vector3(0.84, 0.34, 0.44), 0.10, 0.05)
@@ -170,7 +170,7 @@ static func _ram() -> ArrayMesh:
 		Smith.plate(cast, GUN, STEEL, Vector3(0, 0.40, 0.03), Vector3(0.49, 0.72, 0.13), 0.0, 0.05)
 		cast.plate(STEEL, Vector3(0, 0.78, 0.03), Vector3(0.44, 0.06, 0.16))
 		for y: float in [0.22, 0.42]:
-			Smith.ribbon(cast, RED, Smith.GLINT, [Vector2(-0.19, y), Vector2(0, y + 0.17), Vector2(0.19, y)], [0.045, 0.045, 0.045], 0.115, 0.05, 0.012)
+			Smith.strip(cast, RED, [Vector2(-0.19, y), Vector2(0, y + 0.17), Vector2(0.19, y)], [0.045, 0.045, 0.045], 0.105)
 	return Smith.finish(cast)
 
 
