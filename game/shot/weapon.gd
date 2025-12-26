@@ -5,6 +5,7 @@ signal impact(point: Vector3, piercing: bool)
 signal discharged(piercing: bool)
 signal exploded(radius: float)
 signal countered(point: Vector3)
+signal landed(target: Node3D, dealt: int) # After the hit, so the target may be down.
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
@@ -33,6 +34,8 @@ var crowd := false # The ten rounds: every volley of 馬 goes through one more e
 var blast := 0.0 # Added share of the explosion's radius.
 var counter := 0.0 # Added share of damage with the countering element.
 var element := "" # The tuned one of the 五行.
+var edge := 2.0 # Factor on the damage to an enemy of the countered element.
+var dyes: Array = [] # Elements in whose colours the shots are drawn, one after the other. Only for the picture.
 var _glyph := "馬"
 var _upgraded := false
 var _shots := 0
@@ -79,8 +82,7 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 	var laser := _glyph == "車"
 	var cannon := _glyph == "炮"
 	var piercing := laser or (not cannon and powered and _shots % 3 == 0)
-	var volley := Volley.new(_glyph, powered, piercing)
-	add_child(volley)
+	var volley := _volley(_glyph, powered, piercing)
 	discharged.emit(piercing)
 	var hits_left := 3 if piercing else 1
 	if crowd and not cannon:
@@ -129,8 +131,7 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 func _stamp(center: Vector3, throws: bool) -> void:
 	center.y = 0.0
 	var radius := reach()
-	var volley := Volley.new(_glyph, _upgraded, throws)
-	add_child(volley)
+	var volley := _volley(_glyph, _upgraded, throws)
 	discharged.emit(throws)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.is_queued_for_deletion() or not mob.has_method(&"take_hit"):
@@ -185,18 +186,26 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 	exploded.emit(radius)
 
 
+func _volley(glyph: String, powered: bool, piercing: bool) -> Volley:
+	var volley := Volley.new(glyph, powered, piercing)
+	volley.dye = dyes[_shots % dyes.size()] + 1 if dyes else 0
+	add_child(volley)
+	return volley
+
+
 func _strike(target: Node3D, volley: Volley) -> void:
 	var kind: Variant = target.get(&"element")
 	var amount := _whole(damage)
 	if crit > 0.0 and randf() < crit:
 		amount *= 2
 		volley.critical(target.global_position + HIT_HEIGHT)
-	var dealt := Wuxing.hit(amount, element, kind) if kind else amount
-	if dealt > amount:
-		dealt = _whole(dealt * (1.0 + counter))
+	var dealt := amount
+	if kind and Wuxing.COUNTERS.get(element) == kind:
+		dealt = _whole(amount * edge * (1.0 + counter))
 		countered.emit(target.global_position + HIT_HEIGHT)
 		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
 	target.call(&"take_hit", dealt)
+	landed.emit(target, dealt)
 
 
 func _whole(amount: float) -> int:
@@ -206,8 +215,7 @@ func _whole(amount: float) -> int:
 
 ## An explosion that costs no shot: a destroyed enemy, or the mech that strikes back when it is hit.
 func burst(center: Vector3, radius := BURST_RADIUS, amount := 1) -> void:
-	var volley := Volley.new("炮", false, false)
-	add_child(volley)
+	var volley := _volley("炮", false, false)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= radius * radius:
 			mob.call(&"take_hit", amount)

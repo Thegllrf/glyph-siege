@@ -35,15 +35,16 @@ var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 const Forge := preload("res://core/drive/forge.gd")
+const Purse := preload("res://five/purse.gd")
 var forge: Forge
 const Siege := preload("res://core/drive/siege.gd")
 const SIEGE := preload("res://round/run.gd").SIEGE
 var siege: Siege
 ## What is new in each round.
-const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
+const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，打倒它们收集令牌","「弩」远远瞄准，红线亮起就躲开",
 	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56,"象":0.40}
-const SIEGE_INTERVALS := {"車":0.27,"馬":0.20,"炮":0.37,"象":0.39} # Crowds of up to 120.
+const SIEGE_INTERVALS := {"車":0.285,"馬":0.21,"炮":0.39,"象":0.39} # Crowds of up to 120, and tokens that raise the rate.
 const TOUGH := {"象":4} # More health than the others.
 var _tough := 0
 const Rack := preload("res://swap/rack.gd")
@@ -153,7 +154,7 @@ func start(seconds: int) -> void:
 	_toughen(selected)
 	run.hp = run.max_hp
 	if seconds != 30:
-		forge = Forge.new()
+		forge = Purse.new() if seconds == SIEGE else Forge.new()
 		arena.add_child(forge)
 		forge.setup(pilot,weapon,run,overlay)
 		forge.panel.closed.connect(_close_shop)
@@ -169,7 +170,6 @@ func start(seconds: int) -> void:
 			if id in ["core_hit","core_low","core_lost"]:
 				arena.pulse(BLOOD))
 		weapon.countered.connect(siege.pops.show_at)
-		forge.belt.counters = true
 		# The first model of a glyph takes several milliseconds to build.
 		for glyph in ["金","木","水","火","土","炎","森"]:
 			factory.make(glyph).free()
@@ -181,6 +181,8 @@ func start(seconds: int) -> void:
 		rack.changed.connect(_swapped)
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
+		tiles.offset_top = 82 # No weapon panel below them.
+		tiles.offset_bottom = 82
 		radar.keep = siege.keep
 	waves.start(pilot,seconds)
 	if siege:
@@ -458,7 +460,9 @@ func _input(event: InputEvent) -> void:
 		elif slot >= 0:
 			forge.tune(slot)
 		elif key == KEY_SPACE:
-			if forge.cast():
+			if siege:
+				siege.release()
+			elif forge.cast():
 				sfx.cue("evolve")
 		elif card >= 0 and rack:
 			rack.swap(Rack.GLYPHS[card])

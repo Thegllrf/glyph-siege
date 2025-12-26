@@ -85,6 +85,8 @@ func listen(view: Control) -> void:
 	view.buy.connect(func(i: int) -> void: actions.append(["buy", i]))
 	view.lock.connect(func(i: int) -> void: actions.append(["lock", i]))
 	view.reroll.connect(func() -> void: actions.append(["reroll"]))
+	view.turn.connect(func(i: int) -> void: actions.append(["turn", i]))
+	view.call_in.connect(func(i: int) -> void: actions.append(["call", i]))
 	view.closed.connect(func() -> void: actions.append(["closed"]))
 
 
@@ -153,6 +155,11 @@ func _every_action() -> void:
 		did([["sell", i, false]], "sell one button")
 		click("All%d" % i)
 		did([["sell", i, true]], "sell all button")
+		check("命格" in panel._forecast(), "a sale tells what it would change: " + panel._forecast())
+		click("Turn%d" % i)
+		did([["turn", i]], "turn button")
+		click("Call%d" % i)
+		did([["call", i]], "a seal of the wheel")
 	key(KEY_R)
 	did([["reroll"]], "reroll key")
 	click("Reroll")
@@ -191,8 +198,20 @@ func _disabled() -> void:
 		key(KEYS[i], true)
 		click("Sell%d" % i)
 		click("All%d" % i)
-	did([], "nothing to sell")
+		click("Turn%d" % i)
+	did([], "nothing to turn")
 	var state := Data.early()
+	state.turn_price = 47
+	state.call_price = 47
+	panel.present(state)
+	click("Turn0")
+	click("Call0")
+	did([], "services too expensive")
+	state.call_price = 1
+	state.called = 2
+	panel.present(state)
+	click("Call0")
+	did([], "one element a break")
 	state.reroll_price = 47
 	panel.present(state)
 	key(KEY_R)
@@ -231,6 +250,8 @@ func _disabled() -> void:
 		key(KEYS[i], true)
 		click("Sell%d" % i)
 		click("All%d" % i)
+		click("Turn%d" % i)
+		click("Call%d" % i)
 	for i in 4:
 		key(KEY_1 + i as Key)
 		key(KEY_1 + i as Key, true)
@@ -382,7 +403,7 @@ func _shapes() -> void:
 			var box := button.get_global_rect()
 			check(area.encloses(box) and boxes.all(func(b: Rect2) -> bool: return not b.intersects(box)), "%s has its own place at %s" % [button.name, shape])
 			boxes.append(box)
-		check(boxes.size() == 20, "twenty buttons")
+		check(boxes.size() == 30, "thirty buttons")
 		for what: String in ["Buy3", "All4", "Close"]:
 			click(what, other)
 		did([["buy", 3], ["sell", 4, true], ["closed"]], "clicks land at %s" % shape)
@@ -390,7 +411,7 @@ func _shapes() -> void:
 	for kinds in [1, 14, 15, 24, 25, 40, 48, 70]:
 		panel._state.owned = Data.owned(kinds)
 		var last: Rect2 = panel._tile(kinds - 1)
-		check(Bazaar.BAG.grow(1).encloses(last) and last.size.x >= (50 if kinds <= 40 else 33), "%d items fit" % kinds)
+		check(Bazaar.BAG.grow(1).encloses(last) and last.size.x >= (40 if kinds <= 40 else 24), "%d items fit" % kinds)
 
 
 func _texts() -> void:

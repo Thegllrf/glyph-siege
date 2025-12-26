@@ -4,6 +4,7 @@ extends Node
 
 enum Type { BURST, LASER, CANNON, STAMP }
 const Stage := preload("res://fx/stage.gd")
+const Elements := preload("res://phases/elements.gd")
 const TINT := [Color("ffb648"), Color("3df5d8"), Color("ff7a2a"), Color("7df09a")]
 const FLIGHT := Vector2(0.075, 0.145) # Seconds of a sword wave for no distance and for the whole range.
 const REACH := 16.0
@@ -14,6 +15,7 @@ const DART_SPEED := 95.0 # Metres a second, as in flare.gdshader.
 const BEATS := [0.0, 0.04, 0.115, 0.155] # Two and two, like hooves.
 const FUSE := 0.12 # The shell of 炮 lands now, as in flare.gdshader. The weapon reports the explosion first.
 
+var dye := 0 # 0 the colours of the weapon, 1 to 5 those of an element.
 var _type: Type
 var _boost: bool
 var _hits: Array[Vector3] = []
@@ -59,7 +61,8 @@ func detonate(center: Vector3, radius: float) -> void:
 	stage.flare(Stage.FIREBALL, center + Vector3.UP * 0.75, radius * 0.60, 0.42, Vector3.ZERO, float(big), FUSE)
 	for i in 2 if big else 1:
 		stage.spray(Stage.EMBER, center + Vector3.UP * 0.4, 9.0 + radius * 3.0, 0.55, 12, Vector3.UP * 0.7, FUSE)
-	stage.pulse(center + Vector3.UP * 1.1, TINT[Type.CANNON], 4.5 if big else 3.0, radius * 1.9, 0.22, FUSE)
+	stage.pulse(center + Vector3.UP * 1.1, _tint(Type.CANNON), 4.5 if big else 3.0, radius * 1.9, 0.22, FUSE)
+	stage.dye = 0
 
 
 ## The foot of 象 comes down. Every enemy inside the ring is hit at once.
@@ -68,13 +71,14 @@ func stamp(center: Vector3, radius: float) -> void:
 	stage.decal(Stage.QUAKE, center, radius * 1.111, 0.50, float(_boost))
 	for i in 3 if _boost else 2:
 		stage.spray(Stage.GOLD if i == 1 else Stage.JADE, center + Vector3.UP * 0.2, 6.0 + radius * 2.0, 0.40, 12, Vector3.UP * 0.5)
-	stage.pulse(center + Vector3.UP * 0.8, TINT[_type], 4.0 if _boost else 2.8, radius * 1.6, 0.20)
+	stage.pulse(center + Vector3.UP * 0.8, _tint(_type), 4.0 if _boost else 2.8, radius * 1.6, 0.20)
 	_hits.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(center) < b.distance_squared_to(center))
 	for point: Vector3 in _hits.slice(0, 18): # In a crowd the ring says enough.
 		var away := (point - center) * Vector3(1, 0, 1)
 		var delay := 0.10 * away.length() / radius
 		stage.flare(Stage.STAR, point, 0.95 if _boost else 0.75, 0.20, away, 0.0, delay)
 		stage.spray(Stage.JADE, point, 7.0, 0.28, 4, away.normalized() + Vector3.UP * 0.8, delay)
+	stage.dye = 0 # The marks keep their own colours.
 	for mark in _marks:
 		mark.call(stage, 0.05, center + Vector3.UP * 1.25)
 
@@ -98,6 +102,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 		var away := point - _center if _center != Vector3.INF else axis
 		stage.flare(Stage.BLOW, point, 0.80, 0.20, away, 0.0, FUSE)
 		stage.spray(Stage.EMBER, point, 6.0, 0.30, 4, away.normalized() * 1.4, FUSE)
+	stage.dye = 0 # The marks keep their own colours.
 	for mark in _marks:
 		mark.call(stage, _delay(span * 0.6), origin)
 
@@ -141,7 +146,7 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 		stage.flare(Stage.SLASH, point, 1.25 if _boost else 1.0, 0.28, axis, float(_boost) + float(crossed), delay, side)
 		stage.spray(Stage.JADE, point, 10.0, 0.30, 8 if _boost else 5, axis + right * side * 1.2, delay)
 	if crossed and _hits:
-		stage.pulse(_hits[0], TINT[_type], 2.0, 3.0, 0.16, flight * 0.5)
+		stage.pulse(_hits[0], _tint(_type), 2.0, 3.0, 0.16, flight * 0.5)
 
 
 func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
@@ -162,7 +167,7 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 		if not _boost and room > 0.7:
 			stage.flare(Stage.STAR, point + side * 0.22, 0.6, 0.16, axis, 0.0, delay + BEATS[2])
 	if _boost and _hits and room > 0.7:
-		stage.pulse(_hits[0], TINT[_type], 2.2, 3.0, 0.14)
+		stage.pulse(_hits[0], _tint(_type), 2.2, 3.0, 0.14)
 
 
 ## The gun is raised, most of all towards the camera (LIFT in factory.gd). The shell leaves along it and falls
@@ -184,8 +189,15 @@ func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, raised: b
 			stage.spray(Stage.EMBER, point, 9.0, 0.3, 8, axis * 1.4, FUSE)
 
 
+## The stage, ready to draw in the colour of this shot.
 func _stage() -> Stage:
-	return Stage.of(get_parent().get_parent())
+	var stage: Stage = Stage.of(get_parent().get_parent())
+	stage.dye = dye
+	return stage
+
+
+func _tint(type: Type) -> Color:
+	return Elements.COLORS[dye - 1] if dye else TINT[type]
 
 
 func _process(_delta: float) -> void:

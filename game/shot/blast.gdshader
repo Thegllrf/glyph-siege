@@ -7,10 +7,12 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 
 uniform float now;
 varying flat vec4 info; // kind, share of the life, power, seed
+varying flat vec4 hue;
 varying vec2 face;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half size, birth, life
+	hue = hue_of(form);
 	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, seed
 	float t = (now - form.y) / form.z;
 	info = vec4(look.x, t, look.y, look.z);
@@ -82,6 +84,6 @@ vec4 scorch(vec2 p, float t) {
 void fragment() {
 	float t = clamp(info.y, 0.0, 1.0);
 	vec4 c = info.x < 0.5 ? ring(face, t) : (info.x < 1.5 ? scorch(face, t) : quake(face, t));
-	ALBEDO = c.rgb;
+	ALBEDO = dye(c.rgb, hue);
 	ALPHA = clamp(c.a, 0.0, 1.0);
 }

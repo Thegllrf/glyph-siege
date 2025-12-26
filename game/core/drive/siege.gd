@@ -13,6 +13,7 @@ const Sheet := preload("res://core/drive/sheet.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Options := preload("res://setup/options.gd")
 const MAX_WINGS := 4
+const MOST_STRIKES := 3 # Of the breath. Items can bring more.
 ## These stats are given out once, when they are bought.
 const ONCE: Array[String] = ["heal", "max_hp", "life", "core_max", "core_heal", "edict"]
 ## An exploding enemy can set off the next one, a few in each step so that it can be seen.
@@ -38,7 +39,6 @@ var step := Step.FIGHT
 var keep := preload("res://keep/core.gd").new()
 var bar := preload("res://keep/bar.gd").new()
 var edict := preload("res://edict/edict.gd").new()
-var tile := preload("res://edict/tile.gd").new()
 var prep := preload("res://prep/panel.gd").new()
 var track := preload("res://level/track.gd").new()
 var meter := preload("res://level/bar.gd").new()
@@ -92,12 +92,16 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
 	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH) * Tiers.late(_run.held + 1))))
-	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi") + bag.stat("qi"))))
+	forge.touch.mended.connect(keep.repair)
+	forge.charged.connect(func() -> void:
+		keep.feed(keep.next_qi()) # A full breath raises the core by a level too.
+		if edict.charges < MOST_STRIKES:
+			_arm(1))
 	forge.track = track
 	forge.bag = bag
-	forge.discount = 0.25
-	forge.least = 8
+	bag.wheel = forge.wheel
 	forge.drop_every = Tiers.LEVELS[tier].drop
+	forge.tier = tier
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
 	bag.changed.connect(_equip)
@@ -117,15 +121,15 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	forge.tuned.connect(func(index: int) -> void: keep.tint(Elements.COLORS[index]))
 	keep.tint(Elements.COLORS[forge.active])
 	add_child(edict)
-	edict.charges = 1
-	edict.spent.connect(tile.show_charges)
-	edict.landed.connect(func(_kills: int) -> void: cue.emit("edict_strike"))
+	edict.spent.connect(func(left: int) -> void: forge.strikes = left)
+	edict.landed.connect(func(_kills: int) -> void:
+		forge.touch.wave(edict.global_position, edict.RADIUS)
+		cue.emit("edict_strike"))
+	_arm(1)
 	overlay.add_child(bar)
 	bar.watch(keep)
 	overlay.add_child(meter)
 	meter.watch(track)
-	overlay.add_child(tile)
-	tile.show_charges(edict.charges)
 	overlay.add_child(boss_bar)
 	overlay.add_child(prep)
 	prep.chosen.connect(_learn)
@@ -135,6 +139,8 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	bazaar.buy.connect(_buy)
 	bazaar.lock.connect(_lock)
 	bazaar.reroll.connect(_reroll)
+	bazaar.turn.connect(_turn)
+	bazaar.call_in.connect(_call)
 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
@@ -232,19 +238,21 @@ func _core_struck(_amount: int, left: int) -> void:
 func show_hud(enabled: bool) -> void:
 	boss_bar.visible = enabled and is_instance_valid(giant) and giant.hp > 0
 	bar.visible = enabled
-	tile.visible = enabled
 	meter.visible = enabled
 
 func release() -> bool:
 	var released: bool = edict.release(_pilot.global_position)
 	if released:
 		cue.emit("edict_charge")
+	elif edict.charges == 0:
+		_run.announce("气还没攒满，击破敌人来攒")
 	return released
 
 ## Everything that a round brings: enemies, repairs and the units with a craft of their own.
 func begin() -> void:
 	var number: int = _run.held + 1
 	var seconds: float = _run.Schedule.seconds(number)
+	_waves.invite.callv(_forge.guests())
 	_waves.begin_round(number, seconds)
 	escort.begin(Tiers.craft(number, tier), seconds)
 	escort._round = number + Tiers.LEVELS[tier].early # Their health grows with it.
@@ -268,7 +276,7 @@ func intermission() -> void:
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))
 	stall.open(_run.held)
-	_message = "第 %d 回合守住了。卖出五行，买下道具。" % _run.held
+	_message = "第 %d 回合守住了。令牌留着加属性，卖掉换道具。" % _run.held
 	_next()
 
 ## First the levels that were reached in the fight, then the shop.
@@ -300,7 +308,7 @@ func _learn(index: int) -> void:
 func _arm(orders: int) -> void:
 	if orders > 0:
 		edict.charges += orders
-		tile.show_charges(edict.charges)
+		_forge.strikes = edict.charges
 
 ## The pause menu covers the pages of the break and gives them back.
 func cover(hidden: bool) -> void:
@@ -322,6 +330,7 @@ func _show() -> void:
 	bazaar.present({
 		"round": _run.held + int(step == Step.FIGHT), "rounds": _run.Schedule.count(),
 		"wallet": _forge.wallet, "stock": _forge.stock.duplicate(), "prices": _forge.prices(),
+		"turn_price": _forge.wheel.turn_price(), "call_price": _forge.wheel.call_price(), "called": _forge.wheel.called,
 		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": owned,
 		"sheet": Sheet.rows(bag, _run, _forge), "message": _message, "shopping": step == Step.SHOP,
 	})
@@ -338,6 +347,33 @@ func _sell(index: int, all: bool) -> void:
 	var earned: int = _forge.trade(index, all)
 	_message = "卖出「%s」  +%d 文" % [_forge.ELEMENTS[index], earned] if earned else "没有可出售的「%s」" % _forge.ELEMENTS[index]
 	cue.emit("coin" if earned else "hit")
+	_show()
+
+func _turn(index: int) -> void:
+	if step != Step.SHOP:
+		return
+	var from: String = _forge.ELEMENTS[index]
+	var to: String = _forge.ELEMENTS[_forge.Wheel.FEEDS[index]]
+	var before: int = _forge.stock[index]
+	var price: int = _forge.turn(index)
+	if price < 0:
+		_message = "还差 %d 文" % (_forge.wheel.turn_price() - _forge.wallet) if before else "没有「%s」可以转化" % from
+	else:
+		_message = "%d 枚%s化成了%s  −%d 文" % [before - _forge.stock[index], from, to, price]
+	cue.emit("hit" if price < 0 else "evolve")
+	_show()
+
+func _call(index: int) -> void:
+	if step != Step.SHOP:
+		return
+	var price: int = _forge.call_in(index)
+	if price >= 0:
+		_message = "下回合会来更多「%s」敌人，掉的也多是%s  −%d 文" % [_forge.ELEMENTS[index], _forge.ELEMENTS[index], price]
+	elif _forge.wheel.called >= 0:
+		_message = "每次歇战只能引一种敌人"
+	else:
+		_message = "还差 %d 文" % (_forge.wheel.call_price() - _forge.wallet)
+	cue.emit("hit" if price < 0 else "coin")
 	_show()
 
 func _buy(index: int) -> void:

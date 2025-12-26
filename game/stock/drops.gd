@@ -4,8 +4,8 @@ extends Node3D
 signal collected(index: int, amount: int)
 
 const Cast := preload("res://core/forge/casting.gd")
-const GLYPHS := ["金", "木", "水", "火", "土"]
-const TINTS := ["ffd34f", "44ef87", "3bbcff", "ff5835", "d18e60"]
+const GLYPHS := ["金", "木", "水", "火", "土", "钱"] # The last one is money and shows the hole of a coin.
+const TINTS := ["ffd34f", "44ef87", "3bbcff", "ff5835", "d18e60", "fff1c9"]
 const MAGNET_RADIUS := 4.0
 var magnet := MAGNET_RADIUS
 const AUTO_PULL := 6.0
@@ -23,6 +23,7 @@ const PATHS := [
 	[[-20, 18, -26, 3], [26, 19, 15, 5], [1, 31, 0, 0, -9, -16, -30, -30],
 	 [0, 3, 9, -16, 30, -30]],
 	[[0, 30, 0, -26], [-24, 10, 24, 10], [-31, -26, 31, -26]],
+	[[-15, 15, 15, 15, 15, -15, -15, -15, -15, 15]],
 ]
 
 class Seal extends MeshInstance3D:

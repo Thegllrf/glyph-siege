@@ -6,6 +6,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 
 uniform float now;
 varying flat vec4 info; // role, share of the life, power, seed
+varying flat vec4 hue;
 varying flat vec3 tint;
 varying vec2 face;
 
@@ -21,6 +22,7 @@ const int COUNTER = 8;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half size, birth, life
+	hue = hue_of(form);
 	vec3 look = MODEL_MATRIX[1].xyz; // role, power, seed. The shell: height of its bow, 1 + how much it hides halfway
 	vec3 aim = MODEL_MATRIX[2].xyz; // direction of the shot, way of the shell or colour of the counter
 	vec3 at = MODEL_MATRIX[3].xyz;
@@ -215,6 +217,6 @@ void fragment() {
 	} else {
 		c = counter(face, t);
 	}
-	ALBEDO = c.rgb;
+	ALBEDO = dye(c.rgb, hue);
 	ALPHA = clamp(c.a, 0.0, 1.0);
 }
