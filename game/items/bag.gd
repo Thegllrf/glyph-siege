@@ -18,6 +18,7 @@ const LIMITS := {
 	"core_max": [-30, INF],
 	"core_guard": [0.0, 0.6],
 	"wing": [0, 4],
+	"lure": [0.0, 0.6],
 }
 
 ## The element tokens that are held. What they give counts like items, but not towards the limits.

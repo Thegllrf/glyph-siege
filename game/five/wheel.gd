@@ -13,11 +13,12 @@ const BEATS := [1, 4, 3, 0, 2]
 ## The pair that begins with this element, such as 木生火.
 const FLOWS := ["寒锋", "薪火", "春汛", "熔岩", "开山"]
 ## What some of the hits do, for the texts. See touch.gd.
-const TOUCHES := ["弹向下一个敌人", "修补太极核心", "冻住敌人", "引燃周围", "震退敌人"]
-const FLOW_TOUCHES := ["弹向下一个敌人，两个都冻住", "引燃周围，烧得越多核心修得越快", "冻住一小群，同时修补核心", "引燃一大片并震开", "震退敌人，再弹向三个"]
+const TOUCHES := ["弹向下一个敌人", "修补核心", "冻住敌人", "引燃周围", "震退敌人"]
+const FLOW_TOUCHES := ["连弹两个并冻住", "引燃周围，兼修核心", "冻住一群，兼修核心", "引燃一片并震开", "震退敌人，再弹三个"]
 
 ## What one token gives, with the stat keys of the items.
 const GIVES := [["damage", 0.02], ["max_hp", 0.2], ["speed", 0.01], ["rate", 0.02], ["core_max", 3.0]]
+const NAMES := ["伤害", "机体耐久", "移速", "射速", "核心耐久"]
 const WHOLE_NUMBERS := ["max_hp", "core_max"]
 const FORMED := 10
 const STRONG := 30
@@ -30,9 +31,21 @@ const ODDS := {NONE: [0.0, 0.0], SINGLE: [0.3, 0.42], FLOW: [0.2, 0.3], CLASH: [
 
 const PRICE := 18
 const LEAST := 8
+## The two services of the shop. One turns tokens into the element that they feed, the other calls
+## the enemies of an element for the next round.
+const TURN := 3
+const TURN_PRICE := 10
+const TURN_STEP := 5
+const CALL_PRICE := 30
+const CALL_STEP := 6
+const CALL_SHARE := 0.6
 
 var held: Array[int] = [0, 0, 0, 0, 0]
+var called := -1 # The element that was called for the next round.
+var bonus := 0 # Added to the price of every token, from items.
 var _sold: Array[int] = [0, 0, 0, 0, 0] # In this break.
+var _turned := 0
+var _round := 0
 
 
 func gain(index: int, amount := 1) -> void:
@@ -41,14 +54,17 @@ func gain(index: int, amount := 1) -> void:
 		changed.emit()
 
 
-## A new break: the prices recover.
-func restock() -> void:
+## A new break: the prices recover, and nobody is called any more.
+func restock(round_number := 0) -> void:
 	_sold.fill(0)
+	_turned = 0
+	_round = round_number
+	called = -1
 
 
 ## For the next token of this element. Each one sold in a break makes the next one cheaper.
 func price(index: int) -> int:
-	return maxi(LEAST, PRICE - _sold[index])
+	return maxi(LEAST, PRICE - _sold[index]) + bonus
 
 
 ## Sells one token, or all of this element. Returns what they brought.
@@ -77,6 +93,30 @@ func turn(index: int, amount: int) -> int:
 		held[FEEDS[index]] += moved
 		changed.emit()
 	return moved
+
+
+## What the next turn costs in this break, and how many tokens it takes.
+func turn_price() -> int:
+	return TURN_PRICE + TURN_STEP * _turned
+
+
+## Turns up to three tokens for money. Returns how many.
+func pay_turn(index: int) -> int:
+	var moved := turn(index, TURN)
+	_turned += int(moved > 0)
+	return moved
+
+
+func call_price() -> int:
+	return CALL_PRICE + CALL_STEP * _round
+
+
+## Once in a break.
+func call_in(index: int) -> bool:
+	if not _known(index) or called >= 0:
+		return false
+	called = index
+	return true
 
 
 func fate() -> Dictionary:
@@ -155,18 +195,33 @@ static func effect(fate: Dictionary) -> String:
 	var share := "%d%% 的命中" % roundi(odds(fate) * 100.0)
 	match fate.kind:
 		SINGLE:
-			return "%s属性多 %d%%，%s%s" % [GLYPHS[fate.lead], _extra(fate), share, TOUCHES[fate.lead]]
+			return "%s +%d%%，%s%s" % [GLYPHS[fate.lead], _extra(fate), share, TOUCHES[fate.lead]]
 		FLOW:
-			return "两行属性多 %d%%，%s%s" % [_extra(fate), share, FLOW_TOUCHES[source(fate)]]
+			var from := source(fate)
+			return "%s%s +%d%%，%s%s" % [GLYPHS[from], GLYPHS[FEEDS[from]], _extra(fate), share, FLOW_TOUCHES[from]]
 		CLASH:
-			return "%s属性少 %d%%，只有%s%s" % [GLYPHS[fate.lead], -_extra(fate), share, TOUCHES[fate.lead]]
+			return "%s −%d%%，%s%s" % [GLYPHS[fate.lead], -_extra(fate), share, TOUCHES[fate.lead]]
 		WHOLE:
-			return "全部属性多 %d%%，%s轮流带五行效果，大招五色齐发" % [_extra(fate), share]
+			return "全部 +%d%%，%s轮流带五行效果" % [_extra(fate), share]
 	return "攒满 %d 枚令牌后，按比例定下命格" % FORMED
 
 
 static func _extra(fate: Dictionary) -> int:
 	return roundi((FACTORS[fate.kind][int(fate.strong)] - 1.0) * 100.0)
+
+
+## What another mix of tokens would change, in one line.
+static func outcome(before: Array, after: Array) -> String:
+	var old := stats_of(before)
+	var new := stats_of(after)
+	var parts: Array[String] = []
+	for i in 5:
+		if amount(i, old) != amount(i, new):
+			parts.append("%s %s → %s" % [NAMES[i], amount(i, old), amount(i, new)])
+	var from := title(read(before))
+	var to := title(read(after))
+	parts.append("命格不变" if from == to else "命格变成「%s」" % to)
+	return "，".join(parts)
 
 
 ## What the tokens of one element give, short: "+26%", "+3".

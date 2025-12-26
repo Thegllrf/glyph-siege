@@ -38,7 +38,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, overlay: CanvasLayer
 func on_kill(foe: Node3D) -> void:
 	if _run.finished:
 		return
-	breath += 1.0 + _item("charge")
+	breath += 1.0 + _item("charge") + _bonus("charge")
 	if breath >= need():
 		breath -= need()
 		charged.emit()
@@ -94,11 +94,12 @@ func _turned() -> void:
 func apply() -> void:
 	super()
 	touch.more = _item("fate")
+	wheel.bonus = int(_item("sale"))
 
 
 func restock(stage: int) -> void:
 	super(stage)
-	wheel.restock()
+	wheel.restock(stage)
 	touch.clear()
 
 
@@ -110,6 +111,32 @@ func trade(index: int, all := false) -> int:
 	var earned := wheel.sell(index, all)
 	wallet += earned
 	return earned
+
+
+## The two services: the price that was paid, or -1. See wheel.gd.
+func turn(index: int) -> int:
+	var price := wheel.turn_price()
+	if wallet < price or wheel.pay_turn(index) == 0:
+		return -1
+	pay(price)
+	return price
+
+
+func call_in(index: int) -> int:
+	var price := wheel.call_price()
+	if wallet < price or not wheel.call_in(index):
+		return -1
+	pay(price)
+	return price
+
+
+## The element that more enemies of the next round will have, and the share of it.
+func guests() -> Array:
+	var lead: int = touch.fate.lead
+	var lure := _item("lure")
+	if wheel.called >= 0:
+		return [ELEMENTS[wheel.called], minf(0.9, Wheel.CALL_SHARE + (lure if wheel.called == lead else 0.0))]
+	return [ELEMENTS[lead] if lead >= 0 and lure > 0.0 else "", lure]
 
 
 func _refresh() -> void:

@@ -137,6 +137,8 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	bazaar.buy.connect(_buy)
 	bazaar.lock.connect(_lock)
 	bazaar.reroll.connect(_reroll)
+	bazaar.turn.connect(_turn)
+	bazaar.call_in.connect(_call)
 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
@@ -246,6 +248,7 @@ func release() -> bool:
 func begin() -> void:
 	var number: int = _run.held + 1
 	var seconds: float = _run.Schedule.seconds(number)
+	_waves.invite.callv(_forge.guests())
 	_waves.begin_round(number, seconds)
 	escort.begin(Tiers.craft(number, tier), seconds)
 	escort._round = number + Tiers.LEVELS[tier].early # Their health grows with it.
@@ -269,7 +272,7 @@ func intermission() -> void:
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))
 	stall.open(_run.held)
-	_message = "第 %d 回合守住了。卖出五行，买下道具。" % _run.held
+	_message = "第 %d 回合守住了。令牌留着加属性，卖掉换道具。" % _run.held
 	_next()
 
 ## First the levels that were reached in the fight, then the shop.
@@ -323,6 +326,7 @@ func _show() -> void:
 	bazaar.present({
 		"round": _run.held + int(step == Step.FIGHT), "rounds": _run.Schedule.count(),
 		"wallet": _forge.wallet, "stock": _forge.stock.duplicate(), "prices": _forge.prices(),
+		"turn_price": _forge.wheel.turn_price(), "call_price": _forge.wheel.call_price(), "called": _forge.wheel.called,
 		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": owned,
 		"sheet": Sheet.rows(bag, _run, _forge), "message": _message, "shopping": step == Step.SHOP,
 	})
@@ -339,6 +343,33 @@ func _sell(index: int, all: bool) -> void:
 	var earned: int = _forge.trade(index, all)
 	_message = "卖出「%s」  +%d 文" % [_forge.ELEMENTS[index], earned] if earned else "没有可出售的「%s」" % _forge.ELEMENTS[index]
 	cue.emit("coin" if earned else "hit")
+	_show()
+
+func _turn(index: int) -> void:
+	if step != Step.SHOP:
+		return
+	var from: String = _forge.ELEMENTS[index]
+	var to: String = _forge.ELEMENTS[_forge.Wheel.FEEDS[index]]
+	var before: int = _forge.stock[index]
+	var price: int = _forge.turn(index)
+	if price < 0:
+		_message = "还差 %d 文" % (_forge.wheel.turn_price() - _forge.wallet) if before else "没有「%s」可以转化" % from
+	else:
+		_message = "%d 枚%s化成了%s  −%d 文" % [before - _forge.stock[index], from, to, price]
+	cue.emit("hit" if price < 0 else "evolve")
+	_show()
+
+func _call(index: int) -> void:
+	if step != Step.SHOP:
+		return
+	var price: int = _forge.call_in(index)
+	if price >= 0:
+		_message = "下回合会来更多「%s」敌人，掉的也多是%s  −%d 文" % [_forge.ELEMENTS[index], _forge.ELEMENTS[index], price]
+	elif _forge.wheel.called >= 0:
+		_message = "每次歇战只能引一种敌人"
+	else:
+		_message = "还差 %d 文" % (_forge.wheel.call_price() - _forge.wallet)
+	cue.emit("hit" if price < 0 else "coin")
 	_show()
 
 func _buy(index: int) -> void:
