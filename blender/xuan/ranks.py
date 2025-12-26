@@ -265,13 +265,13 @@ def skull(m, size=1.):
     eye(m, (0, -.045*s, .215*s), .115*s)
 
 
-def eye(m, at, r):
+def eye(m, at, r, core=CORE):
     """One round lens in a dark socket; the brow cuts off its top."""
     x, y, z = at
     ring = lambda k, h: [(x + cos(a)*r*k, y + sin(a)*r*k, z + h) for a in (pi/8 + i*pi/4 for i in range(8))]
     m.loft([ring(1.45, -.05), ring(1.30, .03), ring(1., .0)], LACQUER, (False, False))
     m.face(ring(1., .0), m.light, 0., 1.)
-    m.face(ring(.5, .012), CORE, 0., 1.)
+    m.face(ring(.5, .012), core, 0., 1.)
 
 
 # ------------------------------------------------------------ machines
@@ -305,7 +305,7 @@ def crown(m, y, light, r=.135, z=.02):
     """A hooded lamp above the character. The five elements carry their colour here."""
     m.plate([(-.17, y - .16), (.17, y - .16), (.25, y + .04), (.13, y + .20), (-.13, y + .20), (-.25, y + .04)], -.14, z, .03, LACQUER, (EDGE, IRON))
     kept, m.light = m.light, light
-    eye(m, (0, y + .01, z + .05), r)
+    eye(m, (0, y + .01, z + .05), r, CORE if light == EMBER else light)
     m.light = kept
     m.limb((-.27, y + .13, z + .06), (.27, y + .13, z + .06), (.045,)*3, (.06,)*3, (EDGE, IRON), (0, 0, 1))
 
@@ -386,8 +386,8 @@ def maw():
     m = Machine('口', .80)
     ring = lambda k, z: [(x*k, y*k, z) for x, y in ((-.44, -.70), (.44, -.70), (.72, -.42), (.72, .42), (.44, .70), (-.44, .70), (-.72, .42), (-.72, -.42))]
     m.loft([ring(.6, -.62), ring(1., -.36), ring(1., -.04), ring(.62, .0), ring(.46, -.22)], (IRON, LACQUER), (True, False))
-    m.face(ring(.46, -.22), DEEP, 0., .55)
-    m.face([(x*.7, y*.55, z + .01) for x, y, z in ring(.46, -.21)], m.light, 0., 1.)
+    m.face(ring(.46, -.22), DEEP, 0., .25)
+    m.face([(-.17, -.02, -.20), (0, -.07, -.20), (.17, -.02, -.20), (.10, .04, -.20), (-.10, .04, -.20)], m.light, 0., 1.)
     for x in (-.24, 0., .24):
         m.spike((x, .44, .04), (x*.9, .10, .10), .085)
         m.spike((x*.8 + .06, -.44, .04), (x*.75 + .06, -.14, .10), .08)
@@ -423,7 +423,7 @@ def tortoise():
     return m
 
 
-GOLD, WOOD, WATER, FIRE, EARTH = 'FFC21E', '3CFF6A', '2AA8FF', 'FF7A14', 'E09A54'
+GOLD, WOOD, WATER, FIRE, EARTH = 'FFB400', '10E040', '1080FF', 'FF3C08', 'B06428'
 
 
 def metal():

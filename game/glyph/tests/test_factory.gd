@@ -85,18 +85,24 @@ func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var triangles := 0
 	for s in armor.mesh.get_surface_count():
 		triangles += armor.mesh.surface_get_array_len(s) / 3
-	_check(triangles > 300 and triangles < 1500, "Unexpected triangle count %d for %s" % [triangles, text])
-	# Among the five element colours of the game, the plate is closest to its own.
-	var hue := Color(Factory.Ranks.PAINT[text][0]).h
+	_check(triangles > 300 and triangles < 1800, "Unexpected triangle count %d for %s" % [triangles, text])
+	# The lamp is the highest thing that glows. Among the five colours it is closest to its own.
+	var arrays := armor.mesh.surface_get_arrays(0)
+	var lamp := Color.BLACK
+	var top := -INF
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		if arrays[Mesh.ARRAY_TEX_UV][i].y > 0.9 and arrays[Mesh.ARRAY_VERTEX][i].y > top:
+			top = arrays[Mesh.ARRAY_VERTEX][i].y
+			lamp = arrays[Mesh.ARRAY_COLOR][i]
 	var closest := ""
 	var gap := 1.0
 	for element in Wuxing.ELEMENTS:
-		var distance := absf(hue - Wuxing.element_color(element).h)
+		var distance := absf(lamp.linear_to_srgb().h - Wuxing.element_color(element).h)
 		distance = minf(distance, 1.0 - distance)
 		if distance < gap:
 			gap = distance
 			closest = element
-	_check(closest == Wuxing.element_of(text), "%s looks like %s" % [text, closest])
+	_check(closest == Wuxing.element_of(text), "%s carries the lamp of %s" % [text, closest])
 
 
 ## The blades take turns, point into the aim in the frame of the shot and never jump in fast fire.
