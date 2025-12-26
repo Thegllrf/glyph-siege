@@ -6,6 +6,10 @@ signal discharged(piercing: bool)
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
+const WIDE_BEAM := 0.6
+## Closer hits do not explode, so the cannon cannot clear a ring of enemies
+## around a player who stands still.
+const MIN_BLAST := 2.75
 const CYAN := Color(0.05, 0.78, 1.0)
 const GOLD := Color(1.0, 0.48, 0.035)
 const PLASMA := Color(0.46, 0.21, 1.0)
@@ -70,7 +74,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 	var half_width := HALF_WIDTH
 	if laser:
 		hits_left = 4 if powered else 2
-		half_width = 1.0 if powered else HALF_WIDTH
+		half_width = WIDE_BEAM if powered else HALF_WIDTH
 	var targets: Array[Node3D] = []
 	var side := aim.cross(Vector3.UP)
 	origin.y = 0.0
@@ -102,7 +106,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		target.call(&"take_hit", damage)
 		_sparks(point + HIT_HEIGHT, light, piercing)
 		impact.emit(point + HIT_HEIGHT, piercing)
-		if cannon:
+		if cannon and point.distance_to(origin) >= MIN_BLAST:
 			_blast(point, direct_id, powered)
 		hits_left -= 1
 		if hits_left == 0:
