@@ -50,21 +50,6 @@
     "utc": "2026-12-26T05:33:35.161812+00:00",
     "worker": "claude-siege"
   },
-  "S9-RANKS": {
-    "branch": "feat/xuan-ranks",
-    "paths": [
-      "blender/xuan/out/ranks",
-      "blender/xuan/ranks.py",
-      "blender/xuan/ranks_look.gd",
-      "game/glyph/models/husk.glb",
-      "game/glyph/models/maw.glb",
-      "game/glyph/models/reaper.glb",
-      "game/glyph/ranks.gd",
-      "game/glyph/ranks.gdshader"
-    ],
-    "utc": "2026-12-26T05:42:51.356100+00:00",
-    "worker": "claude-ranks"
-  },
   "S9-STAGE": {
     "branch": "feat/xuan-stage",
     "paths": [
