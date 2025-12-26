@@ -1,4 +1,13 @@
 {
+  "S10-FALL": {
+    "branch": "feat/lead-eight",
+    "paths": [
+      "game/round/run.gd",
+      "game/round/tests"
+    ],
+    "utc": "2026-12-26T06:03:29.256239+00:00",
+    "worker": "claude-siege"
+  },
   "S10-LEAD": {
     "branch": "feat/cinnabar",
     "paths": [
