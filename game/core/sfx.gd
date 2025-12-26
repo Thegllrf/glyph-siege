@@ -11,6 +11,7 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		voices.append(player)
+	clips["cannon"] = [_make(275,43,.24),-15]
 	for item in [["bolt",680,130,.11,-20],["pierce",1400,200,.19,-18],["hit",190,41,.29,-11],["evolve",118,1570,.46,-14],["start",560,850,.083,-14],["end",380,68,.42,-12]]:
 		clips[item[0]] = [_make(item[1],item[2],item[3]),item[4]]
 
