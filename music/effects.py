@@ -174,7 +174,7 @@ def slash():
             (eq(plate(1080 * f, 0.55, 0.9, 0.45, 8000, 22, slide=-0.05), "high", 900), 0.012, 0.62),
             (weight(104 * f, 0.040, 0.9, 0.02), 0.008, 0.34),
             (plate(430 * f, 0.08, 0.7, 0.8), 0, 0.28))
-    return place(dull(eq(x, "high", 85), 3.5), YARD, 0.16, 0.44)
+    return place(dull(eq(x, "high", 85), 6.5, 8500), YARD, 0.16, 0.44)
 
 
 def bolt(force):
@@ -257,7 +257,7 @@ def hit():
     f = some(0.95, 1.05)
     x = mix((crack(0.008, 300, 5500), 0, 0.8), (weight(88 * f, 0.055, 1.2, 0.03, 3.0), 0, 0.70), (plate(236 * f, 0.50, 0.8, 0.42, 6000, 24), 0, 0.90),
             (plate(251 * f, 0.44, 0.8, 0.42, 6000, 24), 0.006, 0.80), (blast(0.05, 3600, 500, 0.03, 150), 0, 0.5), (pieces(5, 0.07, 0.30, 500, 1500, 0.07), 0, 0.26))
-    return place(eq(x, "high", 70), YARD, 0.20, 0.70)
+    return place(dull(eq(x, "high", 70), 4.5), YARD, 0.20, 0.70)
 
 
 def guard():
@@ -279,7 +279,7 @@ def iron():
     """A hit that black iron survives."""
     f = some(0.80, 1.25)
     x = mix((crack(0.002, 500, 5000), 0, 0.6), (plate(470 * f, 0.15, 0.8, 0.55, 5000, 14), 0, 1.0), (weight(165 * f, 0.012, 0.5, 0.01), 0, 0.22))
-    return place(dull(eq(x, "high", 150), 5, 7500), YARD, 0.12, 0.19)
+    return place(dull(eq(x, "high", 150), 8, 7000), YARD, 0.12, 0.19)
 
 
 def shatter():
@@ -298,14 +298,14 @@ def ram_clang():
 
 
 def bow_draw():
-    """弩 winds up for 0.8 s: iron teeth, a string under load, the catch."""
-    f = some(0.96, 1.05)
+    """弩 winds up for 0.8 s: iron teeth, a string under load that climbs, the catch. A warning, so it lives where little else is."""
+    f = some(0.97, 1.04)
     n = seconds(0.52)
     ramp = np.linspace(0, 1, n)
-    load = Y.saw(118 * f * (1 + 0.55 * ramp ** 1.3)) * (0.35 + 0.65 * (np.sin(2 * np.pi * np.cumsum(26 + 40 * ramp) / SR) > 0.3)) * ramp * (1 - ramp ** 8)
-    load = eq(eq(load, "band", 620 * f, 0.7), "low", 2400)
-    x = mix((ratchet(7, 0.0, 0.098, 0.87, 640 * f), 0, 0.75), (one(load), 0, 0.32), (plate(520 * f, 0.12, 0.8, 0.7), 0.50, 0.75), (crack(0.003, 600, 5000), 0.50, 0.45))
-    return place(dull(eq(x, "high", 140), 3), YARD, 0.12, 0.68)
+    turn = 2 * np.pi * np.cumsum(1180 * f * 2 ** (0.75 * ramp ** 1.2)) / SR
+    load = (np.sin(turn) + 0.45 * np.sin(2 * turn) + 0.2 * np.sin(3 * turn)) * (0.45 + 0.55 * np.sin(2 * np.pi * np.cumsum(24 + 30 * ramp) / SR) ** 2) * (0.25 + 0.75 * ramp) * (1 - ramp ** 14) * np.minimum(1, ramp * 25)
+    x = mix((ratchet(7, 0.0, 0.098, 0.87, 1050 * f), 0, 0.85), (one(load), 0, 0.42), (plate(820 * f, 0.14, 0.8, 0.6), 0.50, 0.85), (crack(0.003, 600, 6000), 0.50, 0.5))
+    return place(eq(x, "high", 220), YARD, 0.12, 0.68)
 
 
 def bow_shot():
@@ -439,7 +439,7 @@ def bell(f, t60, hard=0.6):
 def core_hit():
     """The core rings under the blow, shorter than it would like to."""
     f = some(0.97, 1.03)
-    x = mix((crack(0.005, 300, 4500), 0, 0.6), (weight(108 * f, 0.045, 0.9, 0.025, 2.4), 0, 0.50), (bell(392 * f, 1.0, 0.75), 0, 1.0), (plate(300 * f, 0.20, 0.7, 0.5), 0, 0.55), (pieces(3, 0.05, 0.16, 900, 1700, 0.05), 0, 0.16))
+    x = mix((crack(0.005, 300, 4500), 0, 0.6), (weight(108 * f, 0.040, 0.9, 0.025, 2.4), 0, 0.42), (bell(784 * f, 1.0, 0.8), 0, 1.0), (bell(1175 * f, 0.6, 0.8), 0, 0.35), (plate(300 * f, 0.16, 0.7, 0.5), 0, 0.35), (pieces(3, 0.05, 0.16, 900, 1700, 0.05), 0, 0.16))
     return place(eq(x, "high", 80), YARD, 0.22, 0.62)
 
 
@@ -583,22 +583,23 @@ def shell():
     return place(eq(x, "high", 80), YARD, 0.22, 0.80)
 
 
-# Name -> variants, and how loud its loudest 0.2 s is in the game (as LUFS). From this follows the volume in game/audio/synth.gd.
+# Name -> variants, and how loud its loudest 0.2 s is in the game (as LUFS). From this follows the volume in game/audio/effects/table.gd.
 SOUNDS = {
     # What must be understood at once.
-    core_low: (1, -15.5), gun_whistle: (2, -20.5), ram_charge: (2, -18.0), edict_charge: (1, -19.0), hit: (3, -18.0), core_hit: (3, -20.5), core_lost: (1, -14.0),
+    core_low: (1, -15.5), gun_whistle: (2, -20.5), ram_charge: (2, -19.0), edict_charge: (1, -19.0), bow_draw: (3, -20.5), core_hit: (3, -20.5), hit: (3, -20.0), core_lost: (1, -15.0),
     # The largest things on the board.
-    edict_strike: (1, -13.5), giant_strike: (3, -15.5), giant_fall: (2, -15.0), giant_step: (3, -20.5), mortar: (2, -17.5),
+    edict_strike: (1, -16.5), giant_strike: (3, -17.0), giant_fall: (2, -16.5), giant_step: (3, -23.0), mortar: (2, -19.0),
     # The own weapons, heard three to five times a second.
-    slash: (5, -24.5), thrust: (5, -26.0), pierce: (3, -23.5), cannon: (5, -23.0), burst: (4, -23.0), stamp: (5, -22.5), stamp_hard: (3, -19.0), wing_shot: (4, -35.0),
+    slash: (5, -26.5), thrust: (5, -27.5), pierce: (3, -25.5), cannon: (5, -25.0), burst: (4, -25.0), stamp: (5, -24.5), stamp_hard: (3, -21.5), wing_shot: (4, -38.0),
     # The crowd.
-    iron: (6, -31.0), shatter: (6, -27.5), ram_clang: (3, -26.5), bow_draw: (2, -27.0), bow_shot: (3, -24.0), gun_shot: (3, -22.5), gun_impact: (3, -20.5),
+    iron: (6, -35.0), shatter: (6, -30.0), ram_clang: (3, -29.0), bow_shot: (3, -26.5), gun_shot: (3, -25.5), gun_impact: (3, -23.5),
     # Changes, rounds and money.
-    swap: (2, -21.5), guard: (2, -22.0), evolve: (1, -18.5), level_up: (1, -20.0), round_start: (1, -17.0), round_won: (1, -17.0), end: (1, -17.0),
-    buy: (1, -21.5), refuse: (1, -23.0), coin: (3, -25.0), token: (5, -29.0), start: (2, -26.0),
+    swap: (2, -23.0), guard: (2, -23.0), evolve: (1, -20.0), level_up: (1, -21.0), round_start: (1, -18.0), round_won: (1, -18.0), end: (1, -18.0),
+    buy: (1, -22.5), refuse: (1, -24.0), coin: (3, -26.0), token: (5, -30.0), start: (2, -27.0),
     # The rare ones.
-    boom: (2, -19.0), spark: (2, -25.0), rain: (1, -23.0), jump: (2, -25.0), shell: (2, -21.0),
+    boom: (2, -21.5), spark: (2, -26.0), rain: (1, -24.0), jump: (2, -26.0), shell: (2, -22.0),
 }
+CREST = 10.5 # So many dB above its loudness the blow is rounded off: many of them add up without clipping.
 TOKENS = ["g5", "d5", "a5", "d6", "g5"]
 PEAK = 0.8
 
@@ -608,6 +609,13 @@ def loud(x):
     w = seconds(0.2)
     power = np.cumsum(np.vstack([np.zeros(2), kit._weighted(np.vstack([x, np.zeros((w, 2))])) ** 2]), axis=0)
     return -0.691 + 10 * np.log10(((power[w:] - power[:-w]) / w).sum(axis=1).max() + 1e-12)
+
+
+def soft(x, top):
+    """Straight up to 0.6 of `top`, then round. Both sides move together."""
+    high = np.abs(x).max(axis=1)
+    over = np.maximum(0, high / top - 0.6)
+    return x * (np.where(over > 0, 0.6 + 0.4 * np.tanh(over / 0.4), high / top) * top / (high + 1e-12))[:, None]
 
 
 def main(folder, only):
@@ -627,7 +635,9 @@ def main(folder, only):
             x[:8] *= np.linspace(0, 1, 8)[:, None]
             takes.append(x)
         # All takes of a sound are equally loud, and the one with the highest peak sets the scale.
-        takes = [x * kit.gain(-20 - loud(x)) for x in takes]
+        for _ in range(3):
+            takes = [x * kit.gain(-20 - loud(x)) for x in takes]
+            takes = [soft(x, kit.gain(-20 + CREST)) for x in takes]
         scale = PEAK / max(np.abs(x).max() for x in takes)
         for i, x in enumerate(takes):
             kit.save(folder / f"{name}_{i + 1}.wav", x * scale)
