@@ -2,7 +2,12 @@ shader_type spatial;
 // The modules over the shoulders, the crescents and the arrows: obsidian, jade and gold as 卒 wears them.
 // COLOR is the paint with its shadow, UV metallic and glow, see blender/xuan/ranks.py.
 stencil_mode write, 2; // The character of the mech does not shine through it.
-instance uniform float heat = 0.;	// 1: it has just fired.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OWN uniform	// See foes/crowd.gd.
+#else
+#define OWN instance uniform
+#endif
+OWN float heat = 0.;	// 1: it has just fired.
 
 #include "res://scene/renderer.gdshaderinc"
 
