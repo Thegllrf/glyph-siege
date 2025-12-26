@@ -4,8 +4,11 @@ extends SceneTree
 ## godot --headless --path game -s res://scene/tests/test_colours.gd
 
 const INCLUDE := '#include "res://scene/renderer.gdshaderinc"'
-## Changed on try/elements, together with this fix. Take them off the list when that branch is in.
-const LATER := ["res://fx/spark.gdshader", "res://shot/blast.gdshader", "res://shot/flare.gdshader", "res://shot/pulse.gdshader"]
+## Take them off the list when they are done.
+const LATER := [
+	"res://shot/pulse.gdshader", # Waits for the claim S17-MUZZLE.
+	"res://fx/spark.gdshader", "res://shot/blast.gdshader", "res://shot/flare.gdshader", # Done on try/elements.
+]
 
 
 func _initialize() -> void:
