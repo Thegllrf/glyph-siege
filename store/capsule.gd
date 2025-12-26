@@ -1,7 +1,7 @@
 extends SceneTree
 ## The pictures of the store page, rendered from the machines and the battlefield of the game.
 ## It lies outside of game/, so nothing of it gets into the exported game. Needs a window. From the root of the repository:
-##   $GODOT --path game --resolution 480x270 -s "$PWD/store/capsule.gd" -- <folder> [plan=a,b,c] [size=main,small] [sub=出阵] [en=NAME] [fit=1]
+##   $GODOT --path game --resolution 480x270 -s "$PWD/store/capsule.gd" -- <folder> [plan=a,b,c] [size=main,small] [sub=出战] [en=NAME] [fit=1]
 ## fit=1 also writes the 120 x 45 version of the small capsule, which Steam makes itself.
 
 const Lettering := preload("lettering.gd")
@@ -18,13 +18,17 @@ const SIZES := {
 	"logo": Vector2i(1280, 720), "icon": Vector2i(512, 512), "app_icon": Vector2i(184, 184),
 }
 const BARE := ["hero", "background", "icon", "app_icon"] # Without any text.
+## The names on every picture. The English one is not decided yet.
+const SUBTITLE := "出战"
+const ENGLISH := "CINNABAR SIEGE"
 const CINNABAR := Color("a8321f")
 
-var opt := {"plan": "a,b,c", "size": "main,small", "sub": "", "en": "", "fit": "1"}
+var opt := {"plan": "a,b,c", "size": "main,small", "sub": SUBTITLE, "en": ENGLISH, "fit": "1"}
 var folder: String
 var arena := preload("res://core/arena.gd").new()
 var stage: Node3D
 var sheet := SubViewport.new()
+var troupe := {} # The figures of D1, by character.
 var face := Vector3.ZERO
 var halves: Array[Node3D] = [] # Two versions of one figure, shown left and right of the middle.
 var cam := Camera3D.new()
@@ -226,22 +230,51 @@ func _guest(text: String, at: Vector3, turn: float, big: float, clock := 0.0, la
 	return guest
 
 
+## Character: [place, turn, size] for wide pictures, then for upright ones.
+const TROUPE := {
+	"雨": [[Vector3(0.35, 1.0, 2.6), 0.0, 1.42], [Vector3(0.1, 2.75, 0.5), 0.0, 1.5]],
+	"奶奶": [[Vector3(-4.1, 0.1, 1.6), 0.24, 1.38], [Vector3(-2.05, 0.1, 2.6), 0.16, 0.98]],
+	"熙": [[Vector3(4.2, 0.1, 1.8), -0.22, 1.42], [Vector3(2.35, 0.1, 2.9), -0.16, 1.05]],
+	"車": [[Vector3(0.2, 0.62, 6.6), 0.0, 0.46], [Vector3(0.1, 0.0, 6.4), 0.0, 0.5]],
+}
+
+
 func _plan_d1() -> void:
 	arena.mood(1, 0)
-	_guest("雨", Vector3(0.35, 0.55, 3.0), 0.0, 1.45)
-	_guest("奶奶", Vector3(-4.0, 0, 1.6), 0.24, 1.35)
-	_guest("熙", Vector3(4.1, 0, 1.8), -0.22, 1.4, 1.7)
-	_mech("車", Vector3(0.28, 0.72, 6.6), 0.0, 0.36)
+	troupe = {}
+	for text: String in TROUPE:
+		troupe[text] = _mech(text, Vector3.ZERO) if text == "車" else _guest(text, Vector3.ZERO, 0.0, 1.0, 1.7 if text == "熙" else 0.0)
+	for part: GeometryInstance3D in troupe["奶奶"].find_children("*", "GeometryInstance3D", true, false):
+		part.layers |= EDGE # Her outline, against the dark hills.
 	_lamp(Vector3(-1.5, 4.2, 8.0), Color("ffe9cf"), 3.0, 10.0)
 	_lamp(Vector3(3.0, 1.6, 7.0), Color("ff9ad0"), 1.4, 7.0)
-	for i in 60:
-		await physics_frame
+	_lamp(Vector3(-6.6, 3.6, 0.4), Color("ffd9a0"), 5.0, 6.0)
+	_lamp(Vector3(0.2, 1.6, 9.0), Color("bff5ea"), 1.6, 3.6)
 
 
 func _view_d1(kind: String, wide: float) -> void:
-	_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 47.5)
-	if wide > 2.0:
-		_look(Vector3(0, 2.0, 14.0), Vector3(0, 3.0, 0), 27.0)
+	for text: String in TROUPE:
+		var way: Array = TROUPE[text][int(wide < 1.0)]
+		troupe[text].position = way[0]
+		troupe[text].rotation.y = way[1]
+		troupe[text].scale = Vector3.ONE * way[2]
+		if text != "車":
+			troupe[text]._last = troupe[text].global_position
+			troupe[text].gaze = way[0] + Vector3(0, 0, 9)
+	_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 50.0)
+	match kind:
+		"small":
+			_look(Vector3(0, 2.0, 14.0), Vector3(0, 3.0, 0), 27.0)
+		"header", "library_header":
+			_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.75, 0), 47.0)
+		"hero":
+			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 40.0)
+		"background":
+			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 50.0)
+		"vertical":
+			_look(Vector3(0, 1.8, 15.0), Vector3(0, 2.4, 0), 47.0)
+		"library":
+			_look(Vector3(0, 1.8, 16.0), Vector3(0, 2.5, 0), 50.0)
 
 
 func _plan_d2() -> void:
@@ -303,7 +336,10 @@ func _view_d3(kind: String, wide: float) -> void:
 const PLACES := {
 	"a": {"main": [0.5, 0.70, 0.70], "small": [0.5, 0.50, 0.93]},
 	"b": {"main": [0.5, 0.21, 0.74, 1, 0.885], "small": [0.5, 0.50, 0.93]},
-	"d1": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
+	"d1": {
+		"main": [0.5, 0.765, 0.58], "small": [0.5, 0.50, 0.93], "header": [0.5, 0.755, 0.50],
+		"vertical": [0.5, 0.785, 0.88], "library": [0.5, 0.785, 0.90],
+	},
 	"d2": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
 	"d3": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
 	"c": {"main": [0.235, 0.45, 0.385, 2], "small": [0.5, 0.50, 0.93]},
@@ -312,7 +348,7 @@ const PLACES := {
 
 func _title(plan: String, kind: String, area: Vector2) -> void:
 	var small := kind == "small"
-	var place: Array = [0.5, 0.5, 0.94] if kind == "logo" else PLACES[plan].get(kind, PLACES[plan].main)
+	var place: Array = [0.5, 0.5, 0.94] if kind == "logo" else PLACES[plan].get(kind.trim_prefix("library_"), PLACES[plan].main)
 	var word := Lettering.new()
 	word.rows = place[3] if place.size() > 3 else 1
 	word.size = area.x * place[2] / word.width() * word.size
@@ -327,7 +363,7 @@ func _title(plan: String, kind: String, area: Vector2) -> void:
 	cover.add_child(word)
 	if small:
 		return
-	var foot := word.position + Vector2(0, word.height() + word.size * (0.18 if word.rows == 1 else 0.13))
+	var foot := word.position + Vector2(0, word.height() + word.size * 0.13)
 	if place.size() > 4:
 		foot.y = area.y * place[4]
 	var tall := word.size * (0.21 if word.rows == 1 else 0.17)
