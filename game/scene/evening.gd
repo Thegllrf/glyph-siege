@@ -87,6 +87,7 @@ const HOURS := {
 	},
 }
 const WAVE_LIFE := 2.4
+const OMEN := 1.8 # Seconds.
 const FAR := 9.0
 const EDGE := Color("6fe8d2")
 const EDGE_POWER := 9.0
@@ -113,6 +114,8 @@ var _glass: ShaderMaterial # What metal and stone reflect. It is redrawn in few,
 var _glass_age := 0.0
 var _waves: Array[Vector4] = [Vector4(0, 0, 0, FAR), Vector4(0, 0, 0, FAR), Vector4(0, 0, 0, FAR)]
 var _next_wave := 0
+var _omen := OMEN # Seconds since the last arrival.
+var _bolt := 0.0
 
 
 static func hour(number: int) -> Dictionary:
@@ -135,7 +138,12 @@ static func _mix(a: Dictionary, b: Dictionary, share: float) -> Dictionary:
 
 
 func set_hour(number: int, seconds: float) -> void:
-	_to = hour(number)
+	turn(hour(number), seconds)
+
+
+## To a sky that belongs to no round. It has all the names of an hour.
+func turn(sky: Dictionary, seconds: float) -> void:
+	_to = sky
 	_from = now
 	_span = maxf(seconds, .001)
 	_left = _span
@@ -169,6 +177,13 @@ func reflect_in(skin: ShaderMaterial) -> void:
 	_tint_glass()
 
 
+## The sky answers an arrival: the light on the board sinks, a gust drives the clouds, and lightning
+## stands behind the mountains in that direction, 0 is straight ahead.
+func omen(azimuth: float) -> void:
+	_omen = 0.0
+	_bolt = azimuth
+
+
 func pulse(color: Color) -> void:
 	var linear := color.srgb_to_linear()
 	_waves[_next_wave] = Vector4(linear.r, linear.g, linear.b, 0.0)
@@ -177,7 +192,8 @@ func pulse(color: Color) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	drift += delta * float(now.get("wind", 1.0))
+	_omen = minf(OMEN, _omen + delta)
+	drift += delta * (float(now.get("wind", 1.0)) + 14.0 * _gust())
 	for i in _waves.size():
 		_waves[i].w = minf(FAR, _waves[i].w + delta)
 	var turning := _left > 0
@@ -192,7 +208,7 @@ func _apply(turning: bool) -> void:
 		_paint(skin[0], skin[1], turning)
 	var flash := _lightning()
 	if key_light:
-		key_light.light_energy = (now.key_power + flash * .22) * _look.key
+		key_light.light_energy = (now.key_power * (1.0 - .55 * _gust()) + flash * .22) * _look.key
 		if turning:
 			key_light.light_color = now.key
 			rim_light.light_color = now.rim
@@ -225,7 +241,7 @@ func _paint(skin: ShaderMaterial, names: PackedStringArray, turning: bool) -> vo
 	if "drift" in names:
 		skin.set_shader_parameter(&"drift", drift)
 	if "flash" in names:
-		skin.set_shader_parameter(&"flash", Vector2(sin(floorf(clock / 7.0) * 12.9) * .5, _lightning()))
+		skin.set_shader_parameter(&"flash", Vector2(_bolt if _omen < OMEN else sin(floorf(clock / 7.0) * 12.9) * .5, _lightning()))
 	if "waves" in names:
 		skin.set_shader_parameter(&"waves", _waves)
 
@@ -239,5 +255,12 @@ func _tint_glass() -> void:
 
 ## Two soft flickers every seven seconds, far behind the mountains. Never a hard strobe.
 func _lightning() -> float:
+	if _omen < OMEN:
+		return exp(-absf(_omen - .16) * 9.0) * .8 + exp(-absf(_omen - .55) * 4.5)
 	var t := fmod(clock, 7.0)
 	return float(now.get("storm", 0.0)) * (exp(-absf(t - 3.0) * 7.0) * .7 + exp(-absf(t - 3.55) * 4.0))
+
+
+## Up at once, then slowly down again.
+func _gust() -> float:
+	return smoothstep(0.0, .22, _omen) * (1.0 - smoothstep(.7, OMEN, _omen))
