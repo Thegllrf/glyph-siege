@@ -15,14 +15,6 @@
     "utc": "2026-12-26T03:25:39.762797+00:00",
     "worker": "codex-phases"
   },
-  "R5-WORKSHOP": {
-    "branch": "feat/forge-art",
-    "paths": [
-      "game/workshop"
-    ],
-    "utc": "2026-12-26T03:25:37.882997+00:00",
-    "worker": "codex-workshop"
-  },
   "SW-TOOL": {
     "branch": "feat/balance-tool",
     "paths": [
