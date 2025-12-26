@@ -7,14 +7,6 @@
     "utc": "2026-12-26T11:07:54.456827+00:00",
     "worker": "claude-compat"
   },
-  "S18-COMPAT-FX-4": {
-    "branch": "feat/compat-pulse",
-    "paths": [
-      "game/scene/tests/test_colours.gd"
-    ],
-    "utc": "2026-12-26T11:11:19.864680+00:00",
-    "worker": "claude-compat"
-  },
   "S21-QA": {
     "branch": "fix/qa-eight",
     "paths": [
