@@ -3,6 +3,7 @@ extends SceneTree
 const Factory := preload("res://glyph/factory.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 var failures := 0
+var element_lamps := {}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -74,6 +75,14 @@ func _run() -> void:
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
+	for i in Wuxing.ELEMENTS.size():
+		for j in range(i + 1, Wuxing.ELEMENTS.size()):
+			var a := Wuxing.ELEMENTS[i]
+			var b := Wuxing.ELEMENTS[j]
+			var diff := absf(element_lamps[a].h - element_lamps[b].h)
+			diff = minf(diff, 1.0 - diff) * 360.0
+			var floor_deg := 30.0 if (a == "火" and b == "土") or (a == "土" and b == "火") else 15.0
+			_check(diff >= floor_deg, "Lamps of %s and %s are too close in hue (%.1f deg)" % [a, b, diff])
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
 
@@ -102,6 +111,8 @@ func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 		if distance < gap:
 			gap = distance
 			closest = element
+	if text in Wuxing.ELEMENTS:
+		element_lamps[text] = lamp.linear_to_srgb()
 	_check(closest == Wuxing.element_of(text), "%s carries the lamp of %s" % [text, closest])
 
 
