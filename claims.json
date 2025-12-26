@@ -28,6 +28,16 @@
     "utc": "2026-12-26T07:27:27.507257+00:00",
     "worker": "claude-chariot"
   },
+  "S14-CHARIOT-RIG": {
+    "branch": "feat/chariot-2",
+    "paths": [
+      "game/core/arena.gd",
+      "game/glyph/factory.gd",
+      "game/glyph/tests"
+    ],
+    "utc": "2026-12-26T07:43:16.159450+00:00",
+    "worker": "claude-chariot"
+  },
   "S14-ELEMENTS": {
     "branch": "try/elements",
     "paths": [
