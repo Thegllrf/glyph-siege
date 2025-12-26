@@ -72,7 +72,7 @@ footer a { color: var(--faded); }
 <noscript>请打开浏览器的 JavaScript。</noscript>
 <script>
 'use strict'
-const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: …, warm: …}. The parts of one file are one gzip stream.
+const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: …, warm: …, later: {name: [[…], …], …}}. The parts of one file are one gzip stream.
 const TOTAL = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((sum, part) => sum + part[1], 0)
 const EXECUTABLE = FILES.folder + '/index'
 const find = (id) => document.getElementById(id)
@@ -80,7 +80,8 @@ const canvas = find('canvas')
 let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
-window.battle = {pause: null, shown: null, fill, isFull}
+window.battle = {pause: null, shown: null, fill, isFull,
+	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, move: null, land: null, fail: null}
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
@@ -102,14 +103,14 @@ const done = new Map() // Name of a part -> its bytes. They are kept when anothe
 const loaded = new Map() // Name -> bytes so far.
 
 function progress() {
-	const sum = [...loaded.values()].reduce((a, b) => a + b, 0)
+	const sum = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((all, [name]) => all + (loaded.get(name) ?? 0), 0)
 	const share = Math.min(1, sum / TOTAL)
 	find('fill').style.width = share * 100 + '%'
 	find('percent').textContent = Math.floor(share * 100) + '%'
 	find('amount').textContent = `${(sum / 1e6).toFixed(1)} / ${(TOTAL / 1e6).toFixed(1)} MB`
 }
 
-async function fetchPart([name, bytes]) {
+async function fetchPart([name, bytes], report = progress) {
 	for (let attempt = 1; !done.has(name); attempt++) {
 		try {
 			const response = await fetch(`${FILES.folder}/${name}`)
@@ -123,13 +124,13 @@ async function fetchPart([name, bytes]) {
 				pieces.push(step.value)
 				count += step.value.length
 				loaded.set(name, count)
-				progress()
+				report()
 			}
 			if (count !== bytes) throw new Error(`${name}: ${count} of ${bytes} bytes`)
 			done.set(name, new Blob(pieces))
 		} catch (error) {
 			loaded.set(name, 0)
-			progress()
+			report()
 			if (attempt >= 3) throw error
 			await new Promise((next) => setTimeout(next, 1000 * attempt))
 		}
@@ -158,9 +159,74 @@ function next() {
 	}
 }
 async function file(parts, type) {
-	const blobs = await Promise.all(parts.map(get))
+	return unpacked(await Promise.all(parts.map(get)), type)
+}
+async function unpacked(blobs, type) {
 	const stream = new Blob(blobs).stream().pipeThrough(new DecompressionStream('gzip'))
 	return new Response(stream, {headers: {'Content-Type': type}})
+}
+
+/* ---- The rest, while the player is on the title or in the fight. See game/packs/packs.gd. ---- */
+
+const later = new Map(Object.entries(FILES.later ?? {}).map(([name, parts]) => [name, {parts, busy: false, buffer: null, percent: 0, broken: 0}]))
+let coming = null
+let hurry = null // Ends the pause between two tries.
+
+/** One after the other, in the order of the list. What the game wants comes beside that, see want(). */
+async function fetchLater() {
+	for (;;) {
+		const next = [...later].find(([, pack]) => !pack.buffer && !pack.busy)
+		if (!next) return
+		await fetchPack(...next)
+	}
+}
+
+async function fetchPack(name, pack) {
+	pack.busy = true
+	const size = pack.parts.reduce((sum, part) => sum + part[1], 0)
+	const report = () => {
+		const percent = Math.floor(100 * pack.parts.reduce((sum, part) => sum + (loaded.get(part[0]) ?? 0), 0) / size)
+		if (percent !== pack.percent) window.battle.move?.(name, (pack.percent = percent) / 100)
+	}
+	for (let wait = 2; !pack.buffer; wait = Math.min(30, wait * 2)) {
+		try {
+			for (const part of pack.parts) await fetchPart(part, report)
+			pack.buffer = await (await unpacked(pack.parts.map((part) => done.get(part[0])), 'application/octet-stream')).arrayBuffer()
+		} catch (error) { // Never given up. The game says what is missing when somebody waits for it.
+			console.warn('later:', name, error)
+			for (const part of pack.parts) done.delete(part[0])
+			window.battle.fail?.()
+			await Promise.race([new Promise((next) => setTimeout(next, wait * 1000)), new Promise((next) => { hurry = next })])
+		}
+	}
+	for (const part of pack.parts) done.delete(part[0])
+	pack.busy = false
+	window.battle.land?.(name)
+}
+
+/** The game is there and hears what has come so far. */
+function listen() {
+	for (const [name, pack] of later) if (pack.buffer) window.battle.land(name)
+}
+
+function want(name) {
+	const pack = later.get(name)
+	hurry?.()
+	if (pack && !pack.buffer && !pack.busy) fetchPack(name, pack)
+}
+
+/** Puts it where the game can read it. */
+function take(name) {
+	const path = `/tmp/${[...later.keys()].indexOf(name)}.pck`
+	engine.copyToFS(path, later.get(name).buffer)
+	later.get(name).buffer = new ArrayBuffer(0) // Truthy: it is not fetched again.
+	return path
+}
+
+function again(name) {
+	const pack = later.get(name)
+	pack.buffer = null
+	setTimeout(() => want(name), 5000 * ++pack.broken)
 }
 
 /* ---- Engine ---- */
@@ -205,7 +271,8 @@ async function load() {
 			engine.init(EXECUTABLE)
 		}
 		const buffer = await (await pack).arrayBuffer()
-		done.clear()
+		for (const [name] of [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []]) done.delete(name)
+		coming ??= fetchLater()
 		find('phase').textContent = '正在准备'
 		await engine.init()
 		await engine.preloadFile(buffer, 'index.pck')

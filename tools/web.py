@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 
+import web_split
 from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -52,21 +53,24 @@ def main() -> None:
         godot(small, "--export-release", "Web", str(raw / "index.html"))
         # The shaders that the page has translated before the game starts.
         shutil.copy(ROOT / "game/warm/programs.js", raw)
-        packed = {kind: gzip.compress(path.read_bytes(), 9, mtime=0) for kind, path in {
-            "wasm": raw / "index.wasm", "pack": raw / "index.pck", "warm": ROOT / "game/warm/index.programs.json"}.items()}
+        later = web_split.split(raw / "index.pck", web_split.plan(ROOT / "game/packs/packs.gd"))
+        contents = {"wasm": (raw / "index.wasm").read_bytes(), "pack": later.pop("first"),
+            "warm": (ROOT / "game/warm/index.programs.json").read_bytes()} | later
+        packed = {kind: gzip.compress(content, 9, mtime=0) for kind, content in contents.items()}
         scripts = ["index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "programs.js"]
         mark = hashlib.sha256(b"".join([*packed.values(), *((raw / name).read_bytes() for name in scripts)])).hexdigest()[:10]
         shutil.rmtree(folder, ignore_errors=True)
         data = folder / f"game-{mark}"
         data.mkdir(parents=True)
-        manifest = {"folder": data.name}
+        manifest = {"folder": data.name, "later": {}}
         for kind, content in packed.items():
-            manifest[kind] = []
+            parts = (manifest["later"] if kind in later else manifest)[kind] = []
+            label = f"later{list(later).index(kind)}" if kind in later else kind
             for number, start in enumerate(range(0, len(content), PART)):
                 # A neutral ending: some servers unpack .gz on their own.
-                name = f"{kind}-{number}.bin"
+                name = f"{label}-{number}.bin"
                 (data / name).write_bytes(content[start:start + PART])
-                manifest[kind].append([name, (data / name).stat().st_size])
+                parts.append([name, (data / name).stat().st_size])
         for name in scripts:
             shutil.copy(raw / name, data / name)
         shutil.copy(raw / "index.icon.png", folder / "icon.png")
