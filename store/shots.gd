@@ -5,34 +5,35 @@ extends "res://checks/play_round.gd"
 ##   $GODOT --path game --resolution 1920x1080 --fixed-fps 60 --disable-vsync -s "$PWD/store/shots.gd" -- --out=<folder> --run=clouds
 ## --run=clouds|late|rare|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
 ## from (0.6 s apart), --seed=N and --chassis=馬 play another game.
+## The window has to stay in sight: macOS does not draw a hidden one, and the script then waits.
 ## If the mech falls before the last scene, the script says so and ends with an error: take another seed. With --headless
 ## in front of -s nothing is drawn or saved, which finds a good seed in a minute or two.
 
 ## name: [round, seconds into it, view, enemies]. From that second on the picture waits until so many enemies are close and
 ## inside the frame. "guest" waits for 死 or 將, a name for that rare enemy. Round 0 is the title, "shop" the break after that round.
 const RUNS := {
-	"clouds": {"tier": 0, "chassis": "車", "seed": 4, "scenes": {
+	"clouds": {"tier": 0, "chassis": "車", "seed": 1, "scenes": {
 		"title": [0, 0, "", 0],
 		"early": [1, 8, "high", 6],
 		"giant": [5, 14, "low", "guest"],
-		"shop": [6, 0, "shop", 0],
 	}},
-	"late": {"tier": 0, "chassis": "馬", "seed": 1, "scenes": { # The bot gets this far with 馬.
+	"late": {"tier": 0, "chassis": "象", "seed": 2, "scenes": { # The bot gets this far with 象.
+		"shop": [6, 0, "shop", 0],
 		"crowd": [8, 12, "low", 16],
 		"grown": [9, 15, "low", 6],
 		"general": [10, 12, "low", "guest"],
 	}},
-	"rare": {"tier": 0, "chassis": "馬", "seed": 1, "scenes": { # One comes in the middle of rounds 3, 6 and 8, in an order that the dice decide.
+	"rare": {"tier": 0, "chassis": "象", "seed": 2, "scenes": { # One comes in the middle of rounds 3, 6 and 8, in an order that the dice decide.
 		"granny": [0, 0, "low", "奶奶"],
 		"radiance": [0, 0, "low", "熙"],
 		"rain": [0, 0, "low", "雨"],
 	}},
-	"snow": {"tier": 1, "chassis": "馬", "seed": 3, "scenes": {
+	"snow": {"tier": 1, "chassis": "馬", "seed": 1, "scenes": {
 		"snow_low": [3, 10, "low", 8],
 		"snow_crowd": [6, 12, "high", 20],
 		"snow_raid": [7, 12, "low", 12],
 	}},
-	"foundry": {"tier": 2, "chassis": "炮", "seed": 3, "scenes": {
+	"foundry": {"tier": 2, "chassis": "炮", "seed": 1, "scenes": {
 		"foundry_low": [3, 10, "low", 8],
 		"foundry_crowd": [4, 12, "high", 18],
 		"foundry_giant": [5, 16, "low", "guest"],
@@ -51,6 +52,8 @@ var left := 0 # Pictures still to take of this scene.
 var label := ""
 var held := -1
 var ticks := 0 # Of this round.
+const SINGLE := ["title", "shop"] # Scenes in which nothing moves.
+var opened := 0 # Frames for which the shop has been waiting for its picture.
 var seen := 0 # Frames for which the rare enemy has been in the picture.
 var most := 0 # Enemies in the frame so far.
 var title_wait := 150
@@ -122,6 +125,13 @@ func _process(delta: float) -> bool:
 	return false
 
 
+## The bot does not touch the shop before the picture is taken.
+func shop() -> void:
+	if label == "shop" and left > 0 or scenes.has("shop") and siege.step == 2 and run.held == scenes.shop[0]:
+		return
+	super()
+
+
 func _watch() -> void:
 	if held != run.held:
 		for key: String in scenes.keys(): # Its round is over.
@@ -141,7 +151,8 @@ func _watch() -> void:
 			if siege.step == 2 and held == plan[0]:
 				wanted = true
 				RenderingServer.render_loop_enabled = true
-				if page_frames > 80 and bought > 0:
+				opened += 1
+				if opened > 100: # The cards have been dealt.
 					_shoot(key, 1)
 					return
 			continue
@@ -193,20 +204,23 @@ func _shoot(key: String, wait: int) -> void:
 	RenderingServer.render_loop_enabled = true
 	scenes.erase(key)
 	label = key
-	left = 1 if key == "title" else burst
+	left = 1 if key in SINGLE else burst
 	due = maxi(1, wait)
 
 
 func _take() -> void:
-	var name := label if burst == 1 or label == "title" else "%s_%d" % [label, burst - left + 1]
-	due = GAP
-	left -= 1
+	var name := label if burst == 1 or label in SINGLE else "%s_%d" % [label, burst - left + 1]
+	due = -1 # Nothing more until this one is saved: a hidden window is not drawn, and the wait may be long.
 	taken += 1
 	if blind:
+		due = GAP
+		left -= 1
 		print(name, " round %d, %d enemies in the frame" % [held + 1, _in_frame() if pilot else 0])
 		return
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
 	picture.convert(Image.FORMAT_RGB8)
 	picture.save_png(out.path_join(name + ".png"))
+	due = GAP
+	left -= 1 # Only now may the game go on, or the title would be gone from the picture.
 	print(name, " ", picture.get_size(), "" if label == "title" else " round %d, kills %d" % [held + 1, kills])
