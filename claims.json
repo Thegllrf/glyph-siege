@@ -144,5 +144,14 @@
     ],
     "utc": "2026-12-26T04:48:34.188372+00:00",
     "worker": "claude-scene"
+  },
+  "S8-SLASH": {
+    "branch": "feat/long-game",
+    "paths": [
+      "game/audio/synth.gd",
+      "game/audio/test_audio.gd"
+    ],
+    "utc": "2026-12-26T05:07:17.323339+00:00",
+    "worker": "claude-siege"
   }
 }
