@@ -18,7 +18,11 @@ var sales := [0,0,0,0,0]
 var forged := 0
 var springs := 0
 var repairs := 0 # In this round. Without a limit, standing still and repairing wins.
-var track: RefCounted # The levels of the siege, null in the other modes.
+var track: RefCounted # The levels and items of the siege, null in the other modes.
+var bag: RefCounted
+## The siege sells far more tokens in one break.
+var discount := 2.0 # For each one sold.
+var least := 6
 var _until := [0.,0.,0.,0.,0.]
 var _defeats := 0
 var _stage := 0
@@ -96,10 +100,10 @@ func cast() -> bool:
 	if active == 1 and _live(1):
 		_run.announce("回春还需 %d 秒" % ceili(_until[1] - _run.elapsed))
 		return false
-	if _live(active) or (active == 4 and _run.shield):
+	if _live(active) or (active == 4 and _run.shields > 0):
 		_run.announce("效果仍在持续")
 		return false
-	if active == 1 and _run.hp == _run.MAX_HP:
+	if active == 1 and _run.hp >= _run.max_hp:
 		_run.announce("耐久已满")
 		return false
 	stock[active] -= COST
@@ -107,7 +111,7 @@ func cast() -> bool:
 	if active == 1:
 		_run.hp += 1
 	if active == 4:
-		_run.shield = true
+		_run.shields += 1
 	apply()
 	_aura.tune(active)
 	_run.announce(SKILLS[active])
@@ -116,13 +120,20 @@ func cast() -> bool:
 
 func apply() -> void:
 	# Rebuild from base values so expiring buffs never erase upgrades.
-	_weapon.damage = 1 + forged + _run.boosts.power + int(_live(0)) + int(_bonus("damage"))
-	_pilot.fire_interval = _base_period * pow(.90,springs) * pow(.75,_run.boosts.speed) * (.5 if _live(3) else 1.) * (1. - _bonus("interval"))
-	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.) * (1. + _bonus("speed"))
-	_drops.magnet = _drops.MAGNET_RADIUS + _bonus("magnet")
+	_weapon.damage = (1. + forged + int(_live(0)) + _bonus("damage")) * maxf(.2, 1. + _item("damage"))
+	_weapon.crit = _item("crit")
+	_weapon.pierce = maxi(0, int(_item("pierce")))
+	_weapon.blast = maxf(-.5, _item("blast"))
+	_weapon.counter = maxf(0., _item("counter"))
+	_pilot.fire_interval = _base_period * pow(.90,springs) * (.5 if _live(3) else 1.) * (1. - _bonus("interval")) / maxf(.3, 1. + _item("rate"))
+	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.) * maxf(.4, 1. + _bonus("speed") + _item("speed"))
+	_drops.magnet = maxf(1., _drops.MAGNET_RADIUS + _bonus("magnet") + _item("magnet"))
 
 func _bonus(stat:String) -> float:
 	return track.bonus(stat) if track else 0.
+
+func _item(stat:String) -> float:
+	return bag.stat(stat) if bag else 0.
 
 ## Another mech has another rate of fire.
 func rebase(period:float) -> void:
@@ -136,9 +147,6 @@ func _physics_process(_delta:float) -> void:
 	if tick == _last_tick:
 		return
 	_last_tick = tick
-	var next_stage := int(_run.elapsed/60.)
-	if next_stage != _stage:
-		restock(next_stage)
 	for index in [0,2,3]:
 		if _until[index] > 0.0 and not _live(index):
 			_until[index] = 0.0
@@ -155,11 +163,11 @@ func restock(stage:int) -> void:
 func prices() -> Array:
 	var result := []
 	for i in 5:
-		result.append(maxi(6, PRICES[(i+_stage*2)%5]-2*sales[i]))
+		result.append(maxi(least, PRICES[(i+_stage*2)%5]-int(discount*sales[i])))
 	return result
 
 func offers() -> Array:
-	var repair: bool = _run.hp < _run.MAX_HP
+	var repair: bool = _run.hp < _run.max_hp
 	return [
 		{"title":"精锻","detail":"本局每次命中伤害 +1","price":POWER_PRICE,"enabled":forged<1,"status":"已满级" if forged else "0 / 1"},
 		{"title":"机簧","detail":"本局射击间隔缩短 10%","price":60+springs*25,"enabled":springs<3,"status":"已满级" if springs==3 else "%d / 3" % springs},
@@ -177,11 +185,24 @@ func sell(index:int) -> void:
 	if stock[index] <= 0:
 		open_shop("没有可出售的「%s」" % ELEMENTS[index])
 		return
-	var value: int = prices()[index]
-	wallet += value
-	stock[index] -= 1
-	sales[index] += 1
+	var value := trade(index)
 	open_shop("售出一枚「%s」  +%d 文" % [ELEMENTS[index],value])
+
+## Sells one token, or all of this element. Returns what they brought.
+func trade(index:int, all := false) -> int:
+	var earned := 0
+	while stock[index] > 0:
+		earned += prices()[index]
+		stock[index] -= 1
+		sales[index] += 1
+		if not all:
+			break
+	wallet += earned
+	return earned
+
+func pay(amount:int) -> void:
+	wallet -= amount
+	_run.balance = wallet
 
 func buy(index:int) -> void:
 	if not panel.visible or _run.finished or index<0 or index>=3:
@@ -217,7 +238,7 @@ func _hint() -> void:
 	var label: String = SKILLS[active]
 	if _live(active):
 		label = "%s%s  ·  剩余 %d 秒" % [label.left(2),"冷却" if active==1 else "中",ceili(_until[active] - _run.elapsed)]
-	elif active==4 and _run.shield:
+	elif active==4 and _run.shields>0:
 		label = "壁垒生效中"
 	else:
 		label = "空格   %s    消耗 %d %s" % [label,COST,ELEMENTS[active]]

@@ -36,7 +36,11 @@ var receipt: Node3D
 const Forge := preload("res://core/drive/forge.gd")
 var forge: Forge
 const Siege := preload("res://core/drive/siege.gd")
+const SIEGE := preload("res://round/run.gd").SIEGE
 var siege: Siege
+## What is new in each round.
+const NEWS := ["守住太极核心","五行敌人来袭，用相克的属性迎战","「弩」会远远瞄准，看到红线就躲","「砲」轰击地面，离开红圈","巨型「死」就要来了",
+	"攻城锤直冲核心，绕到侧面打","两路同时进攻","敌人越来越硬","最后的准备","敌将亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
@@ -74,7 +78,7 @@ func _select_chassis(glyph: String) -> void:
 	arena.preview(glyph,load(FACTORY))
 
 func start(seconds: int) -> void:
-	if mode != Mode.TITLE or seconds not in [30,60,180]:
+	if mode != Mode.TITLE or seconds not in [30,60,SIEGE]:
 		return
 	for path in [PILOT,WEAPON,WAVES,ROUND,FACTORY]:
 		if not ResourceLoader.exists(path):
@@ -93,7 +97,7 @@ func start(seconds: int) -> void:
 	weapon = load(WEAPON).instantiate()
 	waves = load(WAVES).instantiate()
 	run = load(ROUND).instantiate()
-	if seconds == 180:
+	if seconds == SIEGE:
 		pilot.position = Vector3(-3.6,0,3.6) # The core stands in the centre.
 	# World nodes pause as one. Input, menus and the result screen remain live.
 	arena.add_child(pilot)
@@ -105,7 +109,7 @@ func start(seconds: int) -> void:
 	pilot.fire_interval = INTERVALS[selected]
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
-	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == 180 and overhead))
+	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == SIEGE and overhead))
 	radar.pilot = pilot
 	pilot.connect("fire",_fire)
 	weapon.discharged.connect(_discharge)
@@ -127,10 +131,11 @@ func start(seconds: int) -> void:
 		arena.add_child(forge)
 		forge.setup(pilot,weapon,run,overlay)
 		forge.panel.closed.connect(_close_shop)
-	if seconds == 180:
+	if seconds == SIEGE:
 		siege = Siege.new()
 		arena.add_child(siege)
-		siege.setup(pilot,run,forge,waves,overlay)
+		siege.setup(pilot,weapon,run,forge,waves,overlay)
+		siege.bazaar.closed.connect(_close_shop)
 		siege.cue.connect(sfx.cue)
 		weapon.countered.connect(siege.pops.show_at)
 		forge.belt.counters = true
@@ -138,7 +143,6 @@ func start(seconds: int) -> void:
 		for glyph in ["金","木","水","火","土","炎","森"]:
 			factory.make(glyph).free()
 		siege.resumed.connect(_next_round)
-		siege.levelled.connect(_level_up,CONNECT_DEFERRED)
 		rack = Rack.new()
 		arena.add_child(rack)
 		rack.setup(pilot,factory,selected)
@@ -148,6 +152,8 @@ func start(seconds: int) -> void:
 		overlay.add_child(tiles)
 		radar.keep = siege.keep
 	waves.start(pilot,seconds)
+	if siege:
+		siege.begin()
 	sfx.cue("round_start" if siege else "start")
 	sfx.music(2 if seconds == 60 else 1)
 
@@ -251,14 +257,20 @@ func _open_shop() -> void:
 	_flight_ui(false)
 	get_tree().paused = true
 	run.hide()
-	forge.open_shop()
+	if siege:
+		siege.look()
+	else:
+		forge.open_shop()
 	sfx.cue("start")
 
 func _close_shop() -> void:
-	if mode == Mode.PREP and siege.step == Siege.Step.TRADE:
-		siege.advance()
+	if mode == Mode.PREP:
+		siege.leave()
+		return
 	if mode != Mode.WORKSHOP:
 		return
+	if siege:
+		siege.leave()
 	forge.close_shop()
 	get_tree().paused = false
 	run.show()
@@ -268,36 +280,23 @@ func _close_shop() -> void:
 
 func _intermission(_number: int) -> void:
 	waves.halt()
-	_hold()
-	siege.intermission()
-	sfx.cue("round_won")
-	sfx.music(0)
-
-# Deferred: the level is reached inside the hit that destroys an enemy.
-func _level_up() -> void:
-	if mode == Mode.RUNNING and not run.finished and siege.track.pending > 0:
-		_hold()
-		siege.level_up()
-		sfx.cue("level_up")
-
-func _hold() -> void:
 	mode = Mode.PREP
 	_flight_ui(false)
 	get_tree().paused = true
 	run.hide()
+	siege.intermission()
+	sfx.cue("round_won")
+	sfx.music(0)
 
 func _next_round() -> void:
-	var fresh: bool = siege.fresh
 	get_tree().paused = false
 	run.show()
 	_flight_ui(true)
 	mode = Mode.RUNNING
-	if siege.track.pending > 0:
-		_level_up.call_deferred() # Reached with the last hit of the round.
-	if fresh:
-		run.announce("第 %d 回合开始  ·  %s" % [run.held+1,"五行敌人来袭，用相克的属性迎战" if run.held==1 else "守住太极核心"])
-		sfx.cue("round_start")
-		sfx.music(run.held+1)
+	siege.begin()
+	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held]])
+	sfx.cue("round_start")
+	sfx.music(1 + mini(2,run.held/3))
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
@@ -331,7 +330,7 @@ func _action(action: String) -> void:
 		return
 	match action:
 		"short": start(60)
-		"long": start(180)
+		"long": start(SIEGE)
 		"drill": start(30)
 		"pause":
 			if mode == Mode.RUNNING:
@@ -366,7 +365,12 @@ func _input(event: InputEvent) -> void:
 	var key: Key = event.keycode
 	var slot := Forge.HOTKEYS.find(key)
 	var card := maxi([KEY_1,KEY_2,KEY_3].find(key),[KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key))
-	if mode == Mode.WORKSHOP or (mode == Mode.PREP and siege.step == Siege.Step.TRADE):
+	if siege and mode in [Mode.WORKSHOP,Mode.PREP]:
+		# The shop reads its own keys.
+		if mode == Mode.PREP or key != KEY_ESCAPE:
+			return
+		_close_shop()
+	elif mode == Mode.WORKSHOP:
 		if key in [KEY_TAB,KEY_ESCAPE]:
 			_close_shop()
 		elif slot >= 0:
@@ -403,7 +407,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if key in [KEY_1,KEY_KP_1]:
 			start(60)
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2,KEY_KP_2]:
-			start(180)
+			start(SIEGE)
 		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
 		elif key in [KEY_Q,KEY_E]:

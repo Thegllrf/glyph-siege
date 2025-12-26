@@ -119,8 +119,9 @@ func _playing() -> void:
 	var accent: Color = weapon.boost if run.upgraded else weapon.color
 	var hp_color := RED if run.hp <= 2 else CYAN
 	var siege: bool = run.duration == run.SIEGE
-	var span: float = run.ROUND_SECONDS if siege else float(run.duration)
-	var remaining := ceili(span * (run.held + 1) - run.elapsed)
+	var rounds: int = run.Schedule.count()
+	var span := float(run.Schedule.SECONDS[mini(run.held, rounds - 1)] if siege else run.duration)
+	var remaining := ceili((run.Schedule.ends(run.held + 1) if siege else run.duration) - run.elapsed)
 	if run.feedback_time > 0.0:
 		var flash := CYAN if run.blocked_hit else RED
 		var amount: float = run.feedback_time / 0.36
@@ -130,16 +131,17 @@ func _playing() -> void:
 	draw_circle(Vector2(76,61),26.,accent,false,1.6,true)
 	_text(run.current_glyph,76,74,35,accent,true)
 	_text("耐久",122,58,20,WHITE)
-	_text("%d / %d" % [run.hp,run.MAX_HP],277,58,21,hp_color)
-	for i in run.MAX_HP:
-		draw_rect(Rect2(123+i*43,69,39,9), hp_color if i < run.hp else EDGE)
-	if run.shield:
-		_text("双盾" if run.reserve_shield else "护盾",193,58,19,CYAN)
+	_text("%d / %d" % [run.hp,run.max_hp],277,58,21,hp_color)
+	var pip: float = 215.0 / run.max_hp
+	for i in run.max_hp:
+		draw_rect(Rect2(123+i*pip,69,pip-(4 if run.max_hp < 12 else 2),9), hp_color if i < run.hp else EDGE)
+	if run.shields > 0:
+		_text("护盾" if run.shields == 1 else "护盾×%d" % run.shields,178,58,19,CYAN)
 	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
-	var stage := "第 %d / 3 回合" % (run.held+1)
+	var stage := "第 %d / %d 回合" % [mini(run.held + 1, rounds), rounds]
 	if not siege:
 		stage = "彩蛋演练" if run.duration == 30 else "快速出击"
-	_text(stage,728,65,21,GOLD,true)
+	_text(stage,732,65,19 if siege else 21,GOLD,true)
 	_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
 	draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
 	_panel(Rect2(1360,28,205,67),INK,EDGE)
@@ -193,7 +195,7 @@ func _results() -> void:
 		result = "演练完成" if run.won else "演练未完成"
 	_text(result, 800, 361, 60, tint, true)
 	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed)), str(run.kills), "%d / 3" % run.held if siege else run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
+	var stats := [_clock(floori(run.elapsed)), str(run.kills), "%d / %d" % [run.held, run.Schedule.count()] if siege else run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
 	for i in 4:
 		var x := 560 + i * 160
 		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "守住回合" if siege else "最终机体", "本局金币" if run.duration == 30 else "余款（文）"][i], x, 439, 21, MUTED, true)

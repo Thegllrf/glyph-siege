@@ -4,11 +4,18 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
 ## and steers roughly), idle (stands still), guard (like human, but goes for the enemies that
-## head for the core). --pick=1|2|3 chooses the cards between the rounds of the 180 s siege.
+## head for the core). --pick=1|2|3 chooses the level cards of the 480 s siege.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
 const MAIN := "res://core/main.tscn"
+const Catalog := preload("res://items/catalog.gd")
+const Schedule := preload("res://round/schedule.gd")
+## How much one unit of each stat is worth to the bot in the shop.
+const WORTH := {"damage": 10.0, "rate": 10.0, "crit": 7.0, "pierce": 1.0, "blast": 1.0, "counter": 2.0, "burst": 6.0,
+	"speed": 3.0, "dodge": 5.0, "max_hp": 0.6, "heal": 0.3, "mend": 1.2, "shield": 1.2, "life": 3.0, "magnet": 0.1,
+	"income": 0.02, "luck": 0.5, "core_max": 0.02, "core_heal": 0.02, "core_mend": 0.1, "core_guard": 4.0,
+	"qi": 0.3, "edict": 0.4, "edict_round": 1.0, "wing": 1.5, "wing_damage": 1.0}
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var bot := "kite"
@@ -31,6 +38,8 @@ var breaks := 0
 var siege: Node
 var page := 0
 var page_frames := 0
+var rerolls := 0
+var bought := 0
 var results: Array[bool] = []
 var frames := 0
 var clock := 0  # frames of unpaused play
@@ -106,12 +115,13 @@ func hook() -> bool:
 		run.connect("round_over", func(_n: int) -> void: breaks += 1)
 	return true
 
-func press(code: Key) -> void:
+func press(code: Key, shift := false) -> void:
 	for down: bool in [true, false]:
 		var ev := InputEventKey.new()
 		ev.keycode = code
 		ev.physical_keycode = code
 		ev.pressed = down
+		ev.shift_pressed = shift
 		Input.parse_input_event(ev)
 
 func steer() -> void:
@@ -141,17 +151,50 @@ func steer() -> void:
 	set_axis("move_left", "move_right", push.x)
 	set_axis("move_up", "move_down", push.y)
 
-## Chooses the card, or leaves the page when there is nothing to choose or the card is sold out.
+## Takes level cards, sells every token, buys what a sensible player would, and goes on.
 func shop() -> void:
 	if siege.step != page:
 		page = siege.step
 		page_frames = 0
+		rerolls = 0
 	page_frames += 1
-	if page_frames == 30 and page > 1:
+	if page_frames == 1500:
+		problems.append("stuck in the shop")
+	if page_frames < 20 or page_frames % 6:
+		return
+	if siege.step == 1:
 		press((KEY_0 + pick) as Key)
-	elif page_frames == 60:
-		press(KEY_ENTER)
 		page_frames = 0 # Several levels at once open the same page again.
+		return
+	var tokens: Array = current_scene.forge.stock
+	for i in 5:
+		if tokens[i] > 0:
+			press([KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B][i], true)
+			return
+	var wallet: int = current_scene.forge.wallet
+	var best := -1
+	var most := 0.0
+	for i in siege.stall.offers.size():
+		var offer: Dictionary = siege.stall.offers[i]
+		var worth := value(offer.id)
+		if not offer.sold and offer.price <= wallet and worth > most:
+			best = i
+			most = worth
+	if best >= 0:
+		bought += 1
+		press((KEY_1 + best) as Key)
+	elif rerolls < 3 and wallet >= siege.stall.reroll_price() * 3:
+		rerolls += 1
+		press(KEY_R)
+	else:
+		press(KEY_ENTER)
+
+func value(id: String) -> float:
+	var stats: Dictionary = Catalog.ITEMS[id].stats
+	var total := 0.0
+	for stat: String in stats:
+		total += stats[stat] * WORTH.get(stat, 0.0)
+	return total
 
 ## Towards a place 4 m from the raider that is closest to the core.
 func defend(here: Vector2) -> Vector2:
@@ -204,7 +247,7 @@ func _process(_delta: float) -> bool:
 			shop()
 		else:
 			page = 0
-		if frames > (duration + 20) * 60:
+		if clock > (duration + 20) * 60:
 			problems.append("round did not end")
 			results.append(false)
 		return false
@@ -228,13 +271,16 @@ func judge() -> void:
 	if siege:
 		var lost := "none" if won else ("core" if run.core_lost else "mech")
 		line += " held=%d core=%d lost=%s" % [run.held, siege.keep.hp, lost]
-		if run.held != mini(3, int(end_at / 60.0 + 0.02)) or breaks != mini(2, run.held):
+		var through := 0
+		while through < Schedule.count() and Schedule.ends(through + 1) <= end_at + 0.1:
+			through += 1
+		if (run.held != through and not won) or breaks != mini(Schedule.count() - 1, run.held):
 			problems.append("%d rounds held and %d breaks at %.1fs" % [run.held, breaks, end_at])
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
-		var bought: int = [run.boosts.speed, run.boosts.power, int(run.shield) + hits][pick - 1]
-		if breaks > 0 and bought == 0:
-			problems.append("the chosen upgrade had no effect")
+		line += " items=%d damage=%.2f interval=%.3f" % [siege.bag.owned().size(), weapon.damage, pilot.fire_interval]
+		if breaks > 1 and siege.bag.owned().is_empty():
+			problems.append("nothing was bought")
 	print(line)
 	if results.size() != 1:
 		problems.append("ended fired %d times" % results.size())
@@ -246,9 +292,9 @@ func judge() -> void:
 		problems.append("evolved too early")
 	if evolved == 1 and kills_at_evolve > 8:
 		problems.append("evolved late, after %d kills" % kills_at_evolve)
-	if won and absf(end_at - duration) > 1.0:
+	if won and absf(end_at - duration) > 1.0 and not siege: # The final boss may fall earlier.
 		problems.append("win at %.1fs in a %ds round" % [end_at, duration])
-	if peak > 60:
+	if peak > 135: # The cap of the waves and a few special units.
 		problems.append("%d enemies alive" % peak)
 	if dead_in_group > 0:
 		problems.append("dead enemies still in mobs on %d checks" % dead_in_group)
@@ -264,7 +310,7 @@ func after_retry() -> bool:
 		problems.append("still paused after retry")
 	if chassis != "" and current_scene.get("selected") != chassis:
 		problems.append("retry lost the chassis")
-	if get_nodes_in_group("mobs").size() > 12:
+	if get_nodes_in_group("mobs").size() > 16:
 		problems.append("enemies left over after retry")
 	for line in problems:
 		printerr("FAIL ", line)
