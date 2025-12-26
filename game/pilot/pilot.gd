@@ -12,6 +12,7 @@ var _blend := 0.0
 var wide := false
 var _seal := ShaderMaterial.new()
 var _mount: Node3D
+var _rig: Node3D
 var _clock := 0.0
 var _foes: Array[Node3D] = []
 const CYAN := Color(0.03, 0.76, 1.0)
@@ -38,6 +39,7 @@ func _ready() -> void:
 
 
 func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
+	_rig = rig
 	_mount = rig.get_node("Chassis")
 	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
 	gait = 0.9 if glyph == "象" else 1.0
@@ -120,6 +122,8 @@ func _target_and_fire(delta: float) -> void:
 		direction = offset if distance_sq > 0.0 else Vector3.FORWARD
 		girth = mob.GIRTH if &"GIRTH" in mob else 0.0
 
+	if is_instance_valid(_rig) and _rig.has_method(&"track"):
+		_rig.track(direction)
 	_aim.visible = direction != Vector3.ZERO
 	if not _aim.visible:
 		_cooldown = maxf(0.0, _cooldown)
