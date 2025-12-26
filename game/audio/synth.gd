@@ -2,6 +2,7 @@ extends RefCounted
 ## Pure deterministic zero-allocation WAV synthesizer (24000 Hz, 16-bit signed PCM).
 ## Pre-bakes all legacy and extended combat/UI cues with local RNG seeds so global RNG is never touched.
 
+const Siege := preload("res://audio/siege.gd")
 const MIX_RATE := 24000
 const FORMAT := AudioStreamWAV.FORMAT_16_BITS
 const MAX_PCM := 32767
@@ -52,6 +53,19 @@ const CUE_IDS: PackedStringArray = [
 	"mortar",
 	"element",
 	"award",
+	"core_hit",
+	"core_low",
+	"core_lost",
+	"level_up",
+	"round_start",
+	"round_won",
+	"edict_charge",
+	"edict_strike",
+	"giant_step",
+	"giant_strike",
+	"giant_fall",
+	"wing_shot",
+	"swap",
 ]
 
 
@@ -86,6 +100,7 @@ static func build_bank() -> Dictionary:
 	bank["mortar"] = [_synth_mortar(0.48), -10.0]
 	bank["element"] = [_synth_element(0.38), -14.0]
 	bank["award"] = [_synth_award(0.42), -13.0]
+	bank.merge(Siege.build())
 	return bank
 
 
