@@ -24,6 +24,12 @@ const LANE_BEATS := 6
 const SIEGE_SQUAD := 2
 const SIEGE_WARMUP := 6
 const PLAYER_GAP := 7.0
+# From round 2 part of the 口 belongs to one of the 五行. The element changes with the lane,
+# so that tuning once answers a whole group.
+const Wuxing := preload("res://wuxing/wuxing.gd")
+const SIEGE_KIN := [0.0, 0.4, 0.55]
+const KIN_HEALTH := [1, 2, 3]
+const KIN_ELITES := {"炎": 6, "森": 6}
 
 @export_range(1, 100) var max_alive := 60
 
@@ -38,6 +44,8 @@ var _separation_timer := 0.0
 var _lane := 0.0
 var _owed := 0.0
 var _marched := 0
+var _kin := 0
+var _kin_owed := 0.0
 var schedule := Encounters.new()
 var rare: Node3D
 var keep: Node3D  # The core, set before start. Without one everything hunts the player.
@@ -59,6 +67,9 @@ func start(player: Node3D, duration: int) -> void:
 	_angle = randf_range(0.0, TAU)
 	_owed = 0.0
 	_marched = 0
+	_kin_owed = 0.0
+	if is_instance_valid(keep):
+		_kin = randi() % Wuxing.ELEMENTS.size()
 	if schedule.drill:
 		return
 	for i in mini(max_alive, SIEGE_SQUAD if is_instance_valid(keep) else 8):
@@ -129,6 +140,7 @@ func _emit_wave() -> void:
 	_angle += GOLDEN_ANGLE
 	if _beat % LANE_BEATS == 0:
 		_lane = _angle
+		_kin += 1
 	for i in count:
 		if _swarm.size() + int(is_instance_valid(rare)) >= max_alive:
 			break
@@ -194,8 +206,27 @@ func _deploy(point: Vector3, knife: bool, elite: bool, berth := INF) -> void:
 		drone.strike.connect(keep_hit.emit)
 		speed *= MARCH_PACE
 	drone.deploy(knife, speed, elite)
+	var glyph := "甲" if elite else ("刀" if knife else "口")
+	if is_instance_valid(keep) and not knife:
+		glyph = _attune(drone, glyph)
 	_swarm.append(drone)
-	spawned.emit(drone, "甲" if elite else ("刀" if knife else "口"))
+	spawned.emit(drone, glyph)
+
+func _attune(drone: Drone, glyph: String) -> String:
+	var stage := mini(2, int(_elapsed / 60.0))
+	if stage == 0:
+		return glyph
+	if glyph == "甲":
+		var name: String = KIN_ELITES.keys()[_beat % 2]
+		drone.attune(Wuxing.element_of(name), KIN_ELITES[name])
+		return name
+	_kin_owed += SIEGE_KIN[stage]
+	if _kin_owed < 1.0:
+		return glyph
+	_kin_owed -= 1.0
+	var kind: String = Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()]
+	drone.attune(kind, KIN_HEALTH[stage])
+	return kind
 
 func _on_destroyed(drone: Drone) -> void:
 	if _swarm.has(drone):
@@ -233,7 +264,7 @@ func _depart(unit: Node3D, killed: bool) -> void:
 		enemy_down.emit()
 	rare_left.emit(original,killed,unit.global_position)
 	# A final kill counts even when the debrief delay would extend past 30 s.
-	if schedule.drill and schedule.index == Encounters.ROSTER.size() and schedule.next_at >= _duration:
+	if schedule.drill and schedule.index == Encounters.ROSTER.size() and schedule.next_at > _duration - 0.1:
 		schedule.ended = true
 		drill_ended.emit(schedule.defeated == Encounters.ROSTER.size())
 

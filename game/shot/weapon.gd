@@ -3,6 +3,7 @@ extends Node3D
 
 signal impact(point: Vector3, piercing: bool)
 signal discharged(piercing: bool)
+signal countered(point: Vector3)
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
@@ -11,10 +12,12 @@ const WIDE_BEAM := 0.6
 ## around a player who stands still.
 const MIN_BLAST := 2.75
 const Volley := preload("res://shot/volley.gd")
+const Wuxing := preload("res://wuxing/wuxing.gd")
 const MUZZLE := Vector3.UP * 1.25
 const HIT_HEIGHT := Vector3.UP * 0.8
 
 @export var damage := 1
+var element := "" # The tuned one of the 五行.
 var _glyph := "馬"
 var _upgraded := false
 var _shots := 0
@@ -63,7 +66,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 			continue
 		var offset: Vector3 = mob.global_position - origin
 		var along := offset.dot(aim)
-		if along < 0.0 or along > RANGE or absf(offset.dot(side)) > half_width:
+		if along < 0.0 or along > RANGE or absf(offset.dot(side)) > maxf(half_width, _girth(mob)):
 			continue
 		targets.append(mob)
 	targets.sort_custom(func(a: Node3D, b: Node3D) -> bool:
@@ -78,7 +81,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		var point := target.global_position
 		point.y = 0.0
 		var direct_id := target.get_instance_id()
-		target.call(&"take_hit", damage)
+		_strike(target)
 		volley.hit(point + HIT_HEIGHT)
 		impact.emit(point + HIT_HEIGHT, piercing)
 		if cannon and point.distance_to(origin) >= MIN_BLAST:
@@ -97,7 +100,7 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.get_instance_id() == direct_id or not mob.has_method(&"take_hit"):
 			continue
-		if _distance_sq(center, mob) <= radius * radius:
+		if _distance_sq(center, mob) <= pow(radius + _girth(mob), 2.0):
 			nearby.append(mob)
 	nearby.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		return _distance_sq(center, a) < _distance_sq(center, b)
@@ -106,13 +109,26 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 		if not is_instance_valid(victim) or victim.is_queued_for_deletion() or not victim.is_in_group(&"mobs"):
 			continue
 		var point := victim.global_position + HIT_HEIGHT
-		victim.call(&"take_hit", damage)
+		_strike(victim)
 		impact.emit(point, false)
 		volley.hit(point, true)
 		remaining -= 1
 		if remaining == 0:
 			break
 	volley.detonate(center, radius)
+
+
+func _strike(target: Node3D) -> void:
+	var kind: Variant = target.get(&"element")
+	var dealt := Wuxing.hit(damage, element, kind) if kind else damage
+	if dealt > damage:
+		countered.emit(target.global_position + HIT_HEIGHT)
+	target.call(&"take_hit", dealt)
+
+
+## Half width of a body that is too large to be hit only at its centre.
+func _girth(mob: Node3D) -> float:
+	return mob.GIRTH if &"GIRTH" in mob else 0.0
 
 
 func _distance_sq(center: Vector3, target: Node3D) -> float:

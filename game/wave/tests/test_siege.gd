@@ -92,7 +92,8 @@ func _roles() -> void:
 		glyphs[stage][glyph] = true
 		var marches: bool = body.quarry == core
 		_check(marches or body.quarry == player, "Everyone has a quarry")
-		_check(marches if glyph == "甲" else (glyph != "刀" or not marches), "刀 hunts the player, 死 the core")
+		_check(body.element == ("" if glyph in ["口", "刀"] else host.Wuxing.element_of(glyph)), "The element of the glyph")
+		_check(marches if glyph in ["炎", "森"] else (glyph != "刀" or not marches), "刀 hunts the player, 死 the core")
 		(marching if marches else hunting)[stage] += 1
 		if marches:
 			_check(is_equal_approx(maxf(absf(body.position.x), absf(body.position.z)), 14.0), "Enters at the edge")
@@ -108,8 +109,11 @@ func _roles() -> void:
 			_mobs().pick_random().take_hit(4)
 	host.spawned.disconnect(log_spawn)
 	_check(peak <= 60, "At most 60 alive")
-	_check(not glyphs[0].has("刀") and not glyphs[0].has("甲"), "Round 1 only has 口")
-	_check(glyphs[1].size() == 3 and glyphs[2].size() == 3, "Rounds 2 and 3 have all three")
+	_check(not glyphs[0].has("刀") and glyphs[0].size() == 1, "Round 1 only has 口")
+	for i in [1, 2]:
+		_check(glyphs[i].has("口") and glyphs[i].has("刀"), "Rounds 2 and 3 keep 口 and 刀")
+		_check(glyphs[i].has_all(host.Wuxing.ELEMENTS), "and add every one of the 五行: %s" % [glyphs[i].keys()])
+		_check(not glyphs[i].has("甲") and (glyphs[i].has("炎") or glyphs[i].has("森")), "The elites have an element too")
 	var share: Array = range(3).map(func(i): return marching[i] / float(marching[i] + hunting[i]))
 	print("Share that walks to the core: ", share)
 	_check(share[0] > 0.25 and share[0] < 0.45, "Few walk to the core in round 1")

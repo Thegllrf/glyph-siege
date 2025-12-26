@@ -51,14 +51,17 @@ func gain(amount: int) -> void:
 		levelled.emit(level)
 
 
-## Three different cards. The same generator state, ranks and `hurt` give the same hand.
-func deal(seed_source: RandomNumberGenerator, hurt: bool) -> Array:
+## Three different cards. The same generator state, ranks and arguments give the same hand.
+## Repairs are only offered to a damaged mech or core.
+func deal(seed_source: RandomNumberGenerator, hurt: bool, core_hurt := true) -> Array:
 	var pool := []
 	var spare := []
 	for id: String in CARDS:
 		var card: Dictionary = CARDS[id]
 		if not card.has("max"):
 			spare.append(id)
+		elif card.stat == "core_heal" and not core_hurt:
+			continue
 		elif rank(id) < card.max and (hurt or card.stat != "heal"):
 			pool.append(id)
 	var hand := []
