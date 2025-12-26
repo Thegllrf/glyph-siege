@@ -8,14 +8,6 @@
     "utc": "2026-12-26T04:47:08.484092+00:00",
     "worker": "claude-siege"
   },
-  "S7-GUNNER": {
-    "branch": "feat/long-gunner",
-    "paths": [
-      "game/gunner"
-    ],
-    "utc": "2026-12-26T04:38:18.699633+00:00",
-    "worker": "claude-gunner"
-  },
   "S7-LONG": {
     "branch": "feat/long-game",
     "paths": [
