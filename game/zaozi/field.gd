@@ -183,17 +183,21 @@ func _build(s: int, unit: Dictionary) -> Dictionary:
 	var middle := Vector3.ZERO
 	for cell: int in unit.cells:
 		middle += spot(s, cell) / unit.cells.size()
+	if unit.cells.size() == 3:
+		# Between the two that share a row, or it would cover what stands beside the third.
+		var last: bool = unit.cells[1] / Board.WIDTH == unit.cells[2] / Board.WIDTH
+		var pair := (spot(s, unit.cells[1]) + spot(s, unit.cells[2 if last else 0])) * 0.5
+		middle = Vector3(pair.x, 0, maxf(middle.z, pair.z))
 	var color := Words.color(unit.element)
 	if unit.word == "":
-		# A piece alone lies flat on its cell.
+		# A piece alone lies flat, at the back of its cell: what stands in front would cover the middle.
 		var flat := _solid(unit.piece, 1.0, color.darkened(0.45), 0.0)
 		flat.rotation.x = -PI * 0.5
-		flat.position = middle + Vector3(0, 0.1, 0)
+		flat.position = middle + Vector3(0, 0.1, -0.7)
 		_guests.add_child(flat)
 		return {}
-	# What stands in one row must not cover the row behind.
-	var rows: int = 1 + (unit.cells.max() / Board.WIDTH - unit.cells.min() / Board.WIDTH)
-	var high: float = [0.0, 1.8, 2.05 if rows == 1 else 2.35, 2.8][unit.cells.size()]
+	# No larger, or it would cover the characters around it.
+	var high: float = [0.0, 1.8, 2.05, 2.5][unit.cells.size()]
 	var node := Node3D.new()
 	node.position = middle
 	_guests.add_child(node)
