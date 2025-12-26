@@ -42,14 +42,19 @@ func build(court: Node3D, evening: Node) -> void:
 			[Vector3(24.4, -3.7, 4.8), 2.0], [Vector3(19.7, -1.4, 10.6), 1.3], [Vector3(-9.5, -3.2, -21), 1.5],
 			[Vector3(10.6, -2.4, -20.4), 1.8], [Vector3(2.4, -4.2, -23.5), 1.2]]:
 		_slab(place[0], place[1])
-	work.finish(court, evening.dress(_skin("res://scene/stone.gdshader"))).name = "Rim"
-	_banners().finish(court, evening.dress(_skin("res://scene/cloth.gdshader"))).name = "Banners"
+	hang(court, evening) # First, it adds the poles.
+	work.finish(court, evening.dress(skin("res://scene/stone.gdshader"))).name = "Rim"
 
 
-func _skin(path: String) -> ShaderMaterial:
-	var skin := ShaderMaterial.new()
-	skin.shader = load(path)
-	return skin
+static func skin(path: String) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = load(path)
+	return made
+
+
+## The banners alone. Their poles belong to the stone.
+func hang(court: Node3D, evening: Node) -> void:
+	_banners().finish(court, evening.dress(skin("res://scene/cloth.gdshader"))).name = "Banners"
 
 
 func _base() -> void:
