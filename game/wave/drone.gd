@@ -93,7 +93,9 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 			if _knife and _rearm <= 0 and offset.length_squared() < 6.5 * 6.5 and offset.length_squared() > 1.0:
 				_warn(offset.normalized())
 			else:
-				position += (offset.normalized() * _speed + steering.limit_length(1.8)) * delta
+				# Rests between two strikes on the core.
+				var pace := 0.0 if _ring > 0 and _rearm > 0 else _speed
+				position += (offset.normalized() * pace + steering.limit_length(1.8)) * delta
 		Phase.WARNING:
 			_warning.scale.x = 0.38 + 0.62 * (1.0 - _remain / WARNING_TIME)
 			if _remain <= 0:
@@ -109,7 +111,7 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 			position += _direction * 6.0 * delta
 			if _remain <= 0:
 				_phase = Phase.CHASE
-				_rearm = 1.2
+				_rearm = 2.0 if _ring > 0 else 1.2
 	position.x = clampf(position.x, -14.0, 14.0)
 	position.z = clampf(position.z, -14.0, 14.0)
 	if _phase == Phase.RECOIL:
