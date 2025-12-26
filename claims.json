@@ -9,22 +9,6 @@
     "utc": "2026-12-26T14:38:11.942078+00:00",
     "worker": "claude-music"
   },
-  "S29-ENEMIES": {
-    "branch": "feat/foes-art",
-    "paths": [
-      "blender/xuan/army.py",
-      "blender/xuan/army_look.gd",
-      "blender/xuan/foes.py",
-      "blender/xuan/ranks.py",
-      "blender/xuan/ranks_look.gd",
-      "game/foes",
-      "game/glyph",
-      "game/gunner",
-      "game/wave/drone.gd"
-    ],
-    "utc": "2026-12-26T14:12:38.350499+00:00",
-    "worker": "claude-finale"
-  },
   "S31-FEEL": {
     "branch": "feat/feel",
     "paths": [
