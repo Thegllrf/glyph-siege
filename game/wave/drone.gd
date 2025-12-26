@@ -16,6 +16,7 @@ var alive := false
 var steering := Vector3.ZERO
 var quarry: Node3D
 var berth := Vector3.ZERO  # Place at the core, relative to its centre.
+var element := ""  # One of the 五行. The weapon asks for it.
 var _knife := false
 var _elite := false
 var _ring := 0.0
@@ -44,6 +45,11 @@ func besiege(core: Node3D, ring: float, angle: float) -> void:
 	quarry = core
 	_ring = ring
 	berth = Vector3(cos(angle), 0, sin(angle)) * ring * 0.8
+
+## An enemy with an element takes more hits, unless they come from the countering one.
+func attune(kind: String, health: int) -> void:
+	element = kind
+	_hp = health
 
 func retire() -> void:
 	alive = false

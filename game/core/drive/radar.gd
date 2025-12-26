@@ -44,7 +44,7 @@ func _draw() -> void:
 		var raider: bool = is_instance_valid(keep) and foe.get("quarry") == keep
 		var c := Color("ffcc45") if rare else (SIEGE if raider else HOT)
 		var at := CENTER+(ray*6.0).limit_length(85.)
-		draw_circle(at,6. if rare else 3.7,c,true,-1,true)
+		draw_circle(at,8. if "GIRTH" in foe else (6. if rare else 3.7),c,true,-1,true)
 		if rare:
 			draw_circle(at,10.,c,false,1.3,true)
 		if d<danger and ray.y>0. and not pilot.wide:

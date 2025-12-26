@@ -2,6 +2,7 @@ extends Control
 ## Visual inventory only. The combat controller owns actions and currency.
 
 const Elements := preload("res://phases/elements.gd")
+const Wuxing := preload("res://wuxing/wuxing.gd")
 const INK := Color("101a19")
 const RIM := Color("90774f")
 const GOLD := Color("e2bf7e")
@@ -11,6 +12,8 @@ var _song := Elements.song()
 var _active := 0
 var _stock := [0, 0, 0, 0, 0]
 var _wallet := 0
+## Shows what each element counters, for the mode with element enemies.
+var counters := false
 
 
 func _ready() -> void:
@@ -62,9 +65,11 @@ func _slot(i: int) -> void:
 		draw_line(Vector2(x - 22, 7), Vector2(x + 22, 7), tint, 3.5)
 		draw_colored_polygon(PackedVector2Array([Vector2(x, 1), Vector2(x + 6, 7),
 			Vector2(x, 13), Vector2(x - 6, 7)]), tint)
-	var center := Vector2(x, 37)
+	var center := Vector2(x - 17 if counters else x, 37)
 	draw_circle(center, 21.0, tint if chosen else Color(tint, 0.52), false, 1.2, true)
-	_text(Elements.GLYPHS[i], x, 48, 32, tint, true)
+	_text(Elements.GLYPHS[i], center.x, 48, 32, tint, true)
+	if counters:
+		_text("克" + Wuxing.COUNTERS[Elements.GLYPHS[i]], x + 24, 44, 18, PEARL if chosen else MUTED)
 	var keybox := Rect2(x - 34, 63, 26, 24)
 	if chosen:
 		draw_rect(keybox, tint)

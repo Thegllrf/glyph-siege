@@ -58,6 +58,8 @@ func on_kill(foe: Node3D) -> void:
 	_defeats += 1
 	if _defeats % DROP_EVERY == 0:
 		var index := (_defeats / DROP_EVERY - 1) % 5
+		if foe.get("element"):
+			index = ELEMENTS.find(foe.element)
 		_drops.drop(foe.global_position, index, 1)
 
 func _collect(index:int, amount:int) -> void:
@@ -77,6 +79,7 @@ func tune(index:int) -> void:
 	if index < 0 or index >= 5 or get_tree().paused or _run.finished:
 		return
 	active = index
+	_weapon.element = ELEMENTS[active]
 	_aura.tune(active)
 	_refresh()
 	tuned.emit(active)

@@ -132,6 +132,11 @@ func start(seconds: int) -> void:
 		arena.add_child(siege)
 		siege.setup(pilot,run,forge,waves,overlay)
 		siege.cue.connect(sfx.cue)
+		weapon.countered.connect(siege.pops.show_at)
+		forge.belt.counters = true
+		# The first model of a glyph takes several milliseconds to build.
+		for glyph in ["金","木","水","火","土","炎","森"]:
+			factory.make(glyph).free()
 		siege.resumed.connect(_next_round)
 		siege.levelled.connect(_level_up,CONNECT_DEFERRED)
 		rack = Rack.new()
@@ -290,7 +295,7 @@ func _next_round() -> void:
 	if siege.track.pending > 0:
 		_level_up.call_deferred() # Reached with the last hit of the round.
 	if fresh:
-		run.announce("第 %d 回合开始  ·  守住太极核心" % (run.held+1))
+		run.announce("第 %d 回合开始  ·  %s" % [run.held+1,"五行敌人来袭，用相克的属性迎战" if run.held==1 else "守住太极核心"])
 		sfx.cue("round_start")
 		sfx.music(run.held+1)
 

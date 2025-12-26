@@ -103,6 +103,16 @@ func _review() -> void:
 	app.run._physics_process(60)
 	for i in 3:
 		app.siege.advance()
+	await _play(120)
+	app.run._physics_process(8.5)
+	await _play(420)
+	await _shot("06-giant")
+	app.pilot.switch_view()
+	await _play(180)
+	await _shot("06-giant-low")
+	app.siege.giant.take_hit(99)
+	await _play(50)
+	await _shot("06-giant-fall")
 	app.run._physics_process(60)
 	await process_frame
 	await _shot("07-won")
