@@ -27,5 +27,16 @@
     ],
     "utc": "2026-12-26T12:31:56.862244+00:00",
     "worker": "claude-finale"
+  },
+  "S27-WEB": {
+    "branch": "feat/web",
+    "paths": [
+      "game/export_presets.cfg",
+      "game/web",
+      "tools/serve_web.py",
+      "tools/web.sh"
+    ],
+    "utc": "2026-12-26T13:57:29.628533+00:00",
+    "worker": "claude-ranks"
   }
 }
