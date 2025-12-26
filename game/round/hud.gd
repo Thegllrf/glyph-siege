@@ -157,13 +157,13 @@ func _playing() -> void:
 		_text("护盾" if run.shields == 1 else "护盾×%d" % run.shields,178,58,19,CYAN)
 	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
 	var stage := "第 %d / %d 回合" % [mini(run.held + 1, rounds), rounds]
-	if run.endless:
+	if siege and run.held >= rounds:
 		stage = "无尽  第 %d 回合" % (run.held + 1)
 	elif siege and Options.tier:
 		stage = "%s  %d / %d" % [Tiers.LEVELS[Options.tier].name, mini(run.held + 1, rounds), rounds]
 	elif not siege:
 		stage = "彩蛋演练" if run.duration == 30 else "快速出击"
-	_text(stage,732,65,(17 if run.endless else 19) if siege else 21,GOLD,true)
+	_text(stage,732,65,(17 if run.held >= rounds else 19) if siege else 21,GOLD,true)
 	_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
 	draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
 	_panel(Rect2(1360,28,205,67),INK,EDGE)
