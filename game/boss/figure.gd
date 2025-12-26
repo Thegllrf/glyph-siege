@@ -26,8 +26,8 @@ var _ring := MeshInstance3D.new()
 var _skin := ShaderMaterial.new()
 var _face := ShaderMaterial.new()
 var _light := OmniLight3D.new()
-var _sparks := GPUParticles3D.new()
-var _blast := GPUParticles3D.new()
+var _sparks := CPUParticles3D.new()
+var _blast := CPUParticles3D.new()
 var _pillar := MeshInstance3D.new()
 var _fire := ShaderMaterial.new()
 var _gauge := MeshInstance3D.new()
@@ -115,43 +115,33 @@ func _piece(mesh: Mesh, at: Vector3, from: int) -> MeshInstance3D:
 
 ## Embers that rise from the open armour, and the burst at the end.
 func _make_sparks() -> void:
-	var fleck := BoxMesh.new()
-	fleck.size = Vector3(0.05, 0.12, 0.05)
-	var hot := StandardMaterial3D.new()
-	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_color = Color(1.0, 0.45, 0.12)
-	fleck.material = hot
-	var rise := ParticleProcessMaterial.new()
-	rise.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	rise.emission_box_extents = Vector3(2.2, 2.4, 0.5)
-	rise.gravity = Vector3(0, 2.4, 0)
-	rise.initial_velocity_min = 0.4
-	rise.initial_velocity_max = 1.6
-	rise.spread = 60.0
-	rise.direction = Vector3.UP
-	rise.scale_min = 0.5
-	rise.scale_max = 1.3
-	_emit(_sparks, rise, fleck, 44, 1.2)
-	var fly := ParticleProcessMaterial.new()
-	fly.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	fly.emission_sphere_radius = 1.4
-	fly.gravity = Vector3(0, -9.0, 0)
-	fly.initial_velocity_min = 4.0
-	fly.initial_velocity_max = 13.0
-	fly.spread = 85.0
-	fly.direction = Vector3.UP
-	fly.scale_min = 0.8
-	fly.scale_max = 2.4
-	_emit(_blast, fly, fleck, 90, 1.5)
+	_emit(_sparks, 44, 1.2, 2.4, Vector2(0.4, 1.6), 60.0)
+	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_sparks.emission_box_extents = Vector3(2.2, 2.4, 0.5)
+	_emit(_blast, 90, 1.5, -9.0, Vector2(4.0, 13.0), 85.0)
+	_blast.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_blast.emission_sphere_radius = 1.4
+	_blast.scale_amount_max = 2.4
 	_blast.one_shot = true
 	_blast.explosiveness = 0.96
 
 
-func _emit(jet: GPUParticles3D, path: ParticleProcessMaterial, fleck: Mesh, amount: int, life: float) -> void:
-	jet.process_material = path
-	jet.draw_pass_1 = fleck
+func _emit(jet: CPUParticles3D, amount: int, life: float, pull: float, speed: Vector2, spread: float) -> void:
+	var fleck := BoxMesh.new()
+	fleck.size = Vector3(0.05, 0.12, 0.05)
+	var hot := ShaderMaterial.new()
+	hot.shader = preload("res://boss/fleck.gdshader")
+	fleck.material = hot
+	jet.mesh = fleck
 	jet.amount = amount
 	jet.lifetime = life
+	jet.gravity = Vector3(0, pull, 0)
+	jet.direction = Vector3.UP
+	jet.spread = spread
+	jet.initial_velocity_min = speed.x
+	jet.initial_velocity_max = speed.y
+	jet.scale_amount_min = 0.6
+	jet.scale_amount_max = 1.3
 	jet.local_coords = false
 	jet.emitting = false
 	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -168,7 +158,7 @@ func wound(level: float) -> void:
 func shed() -> void:
 	stage += 1
 	_sparks.emitting = true
-	_sparks.amount_ratio = 0.45 if stage == 1 else 1.0
+	_sparks.speed_scale = 0.6 + 0.3 * stage
 	for plate in plates.duplicate():
 		if plate.get_meta(&"stage") == stage:
 			plates.erase(plate)
@@ -198,7 +188,7 @@ func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, st
 		Pose.ORDER:
 			lean = lerpf(-0.26 * smoothstep(0.0, 0.6, t), 0.36, slam)
 			lift = 0.95 * smoothstep(0.15, 0.75, t) * (1.0 - slam * slam)
-			spread = 0.07 * smoothstep(0.1, 0.8, t) * (1.0 - slam)
+			spread = 0.045 * smoothstep(0.1, 0.8, t) * (1.0 - slam)
 		Pose.CHECK:
 			# The two halves of the character slide apart like a gate.
 			gate = 0.55 * smoothstep(0.0, 0.45, t) * (1.0 - slam)
@@ -211,6 +201,8 @@ func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, st
 			lean = -0.22 * sin(PI * t)
 			spread = 0.16 * sin(PI * t)
 			lift = 0.35 * sin(PI * t)
+	# Less when it leans sideways, so that the character stays upright.
+	lean *= lerpf(1.0, 0.5, absf(heading.x))
 	var roll := sin(stride) * 0.06 * gait
 	var turn := cos(stride) * 0.12 * gait + 0.03 * sin(_clock * 1.3)
 	var shake := (0.045 * _flash + 0.02 * heat) * sin(_clock * 71.0)
@@ -228,7 +220,7 @@ func _open(spread: float, gate: float) -> void:
 		strokes[i].position = home + (home - MIDDLE) * spread + Vector3.RIGHT * (-gate if i < Armour.LEFT else gate)
 	for plate in plates:
 		var home: Vector3 = plate.get_meta(&"home")
-		plate.position = home + (home - MIDDLE) * spread * 1.6 + Vector3.RIGHT * signf(home.x + 0.6) * gate
+		plate.position = home + (home - MIDDLE) * spread * 1.1 + Vector3.RIGHT * signf(home.x + 0.6) * gate
 
 
 func _burn(ember: Color, heat: float, light: float) -> void:
@@ -238,6 +230,8 @@ func _burn(ember: Color, heat: float, light: float) -> void:
 	_skin.set_shader_parameter("clock", _clock)
 	_face.set_shader_parameter("ember", ember)
 	_face.set_shader_parameter("heat", heat)
+	_face.set_shader_parameter("rage", 0.5 * stage)
+	_face.set_shader_parameter("clock", _clock)
 	_light.light_color = ember.lerp(Color(1.0, 0.6, 0.3), 0.35)
 	_light.light_energy = light
 
@@ -280,7 +274,7 @@ func cool(delta: float, since: float) -> void:
 	_pillar.visible = since < 0.7
 	_pillar.scale = Vector3(1, 0, 1) * (0.9 + 2.6 * sqrt(since)) + Vector3.UP
 	_fire.set_shader_parameter("clock", _clock)
-	_fire.set_shader_parameter("strength", 1.6 * (1.0 - smoothstep(0.1, 0.7, since)))
+	_fire.set_shader_parameter("strength", 1.2 * (1.0 - smoothstep(0.1, 0.7, since)))
 	_burn(EMBER[3].lerp(EMBER[0], smoothstep(0.0, 1.0, since)), maxf(0.05, 7.0 * exp(-2.0 * since)), 14.0 * exp(-3.5 * since))
 
 

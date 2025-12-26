@@ -138,14 +138,15 @@ func _place() -> void:
 		for stage in 3:
 			for i in 1500:
 				var before := general.global_position
+				var leaping := general._phase == General.Phase.LEAP
 				general._physics_process(TICK)
 				var at := general.global_position
 				_check(maxf(absf(at.x) + General.FOOT.x, absf(at.z) + General.FOOT.y) < 14.01 and at.y == 0.0, "stays on the board")
-				_check(at.distance_to(before) < 0.09, "walks and does not jump")
-				if stage > 0 or i > 1200:
-					_check(at.length() > Core.RADIUS + 0.5 or at.length() > before.length(), "does not stand in the core")
+				_check(at.distance_to(before) < (0.18 if leaping else 0.09), "a steady walk")
+				if not leaping and general._phase != General.Phase.LEAP and (stage > 0 or i > 1200):
+					_check(at.length() > Core.RADIUS + General.FOOT.x, "does not stand in the core")
 			if stage == 0:
-				_check(general.global_position.length() < 4.4, "reached the core, %.1f m away" % general.global_position.length())
+				_check(general.global_position.distance_to(general._post()) < 0.01, "reached the core, %.1f m away" % general.global_position.length())
 			general.take_hit(90)
 		general.free()
 		pilot.free()

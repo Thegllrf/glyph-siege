@@ -74,7 +74,7 @@ func _review() -> void:
 	general.set_physics_process(false)
 	general._dice.seed = 5
 	general._figure._dice.seed = 5
-	general.global_position = Vector3(5, 0, -10)
+	general.global_position = Vector3(10, 0, 1)
 	general.pilot = pilot
 	general.deploy(core)
 	pilot.register_foe(general)
@@ -86,8 +86,10 @@ func _review() -> void:
 	await _shot("1-order-a")
 	_step(general, 0.45)
 	await _shot("1-order-b")
-	general.global_position = Vector3(1.5, 0, -3)
-	_until(general, General.Pose.ORDER, 0.8)
+	for i in 3000:
+		general._physics_process(TICK)
+		if general._order.live and general._on_core and general._order.age > 0.9:
+			break
 	await _shot("1-core")
 	general.take_hit(90)
 	_step(general, 0.45)
@@ -98,6 +100,11 @@ func _review() -> void:
 	await _shot("2-check-a")
 	_step(general, 0.35)
 	await _shot("2-check-b")
+	for i in 3000:
+		general._physics_process(TICK)
+		if general._phase == General.Phase.LEAP and general._remain < 0.45:
+			break
+	await _shot("2-leap")
 	general.take_hit(90)
 	_step(general, 0.6)
 	await _shot("3-rage")

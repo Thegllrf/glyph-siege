@@ -4,6 +4,8 @@ extends Node3D
 ## emitted `strikes(point)` tells whether the pilot stands in it. A strike that hits only the
 ## pilot emits `swept` instead, so every blow hurts the pilot once at most.
 ## Everything runs on the physics clock, so a pause holds the blows and the fall.
+## Until `deploy` it is hidden and does nothing: create it in the break before the fight, which
+## keeps the cost of its meshes and shaders out of the game.
 
 signal destroyed
 signal contact
@@ -31,10 +33,10 @@ const FOOT := Vector2(2.4, 0.6)
 const ENTRY := 1.0
 const DROP := 13.0
 const SHIFT := 1.6
-## The later stages walk around the core at this distance, behind it as the camera sees it.
-const ORBIT := 4.9
-## It waits beside the core, a little towards the camera, and changes sides after every round of blows.
-const SIDE := 0.2
+const LEAP := 1.0
+const LEAP_HEIGHT := 5.0
+## Where it stands beside the core. A little towards the camera, or the high view cuts off its head.
+const POST := Vector2(4.5, 2.0)
 ## Metres between the files and the ranks of the board.
 const FILE := 3.5
 const RANK := 28.0 / 9.0
@@ -46,7 +48,7 @@ const STAGES := [
 	{"speed": 2.2, "rest": 0.8, "order": 0.95, "check": 0.95, "lanes": 3, "wave": 1.0, "plan": ["wave", "check", "order", "check"]},
 ]
 
-enum Phase { IDLE, ENTER, MARCH, WARN, SHIFT, FALL, GONE }
+enum Phase { IDLE, ENTER, MARCH, LEAP, WARN, SHIFT, FALL, GONE }
 
 var alive := false
 var max_hp := HEALTH
@@ -72,7 +74,9 @@ var _step := 0
 var _queue: Array[float] = []
 var _on_core := false
 var _heading := Vector3.BACK
-var _side := 0
+var _side := 1.0
+var _leaped := 0
+var _from := Vector3.ZERO
 var _stride := 0.0
 var _gait := 0.0
 var _landing: Blow
@@ -86,6 +90,7 @@ var _dice := RandomNumberGenerator.new()
 
 
 func _init() -> void:
+	_figure.hide()
 	add_child(_figure)
 	_blows.assign([_order, _lanes[0], _lanes[1], _lanes[2], _wave])
 	for blow in _blows:
@@ -115,11 +120,13 @@ func deploy(target: Node3D) -> void:
 	quarry = target
 	hp = max_hp
 	alive = true
+	_figure.show()
 	_phase = Phase.ENTER
 	_clock = 0.0
 	_remain = ENTRY
 	add_to_group(&"mobs")
 	_settle(global_position)
+	_side = 1.0 if global_position.x >= target.global_position.x else -1.0
 	_pose(0.0)
 
 
@@ -217,8 +224,20 @@ func _act(delta: float) -> void:
 				_rest()
 		Phase.MARCH:
 			_march(delta)
-			if _remain <= 0.0:
+			if _remain > 0.0:
+				pass
+			elif stage > 0 and _step != _leaped and _step % STAGES[stage].plan.size() == 0 and global_position.distance_to(_post()) < 1.0:
+				_leap()
+			else:
 				_attack()
+		Phase.LEAP:
+			_settle(_from.lerp(_post(), clampf(1.0 - _remain / LEAP, 0.0, 1.0)))
+			if _remain <= 0.0:
+				cue.emit("giant_strike")
+				_shake(global_position)
+				_since = 0.0
+				_rest()
+				_remain = 0.5
 		Phase.WARN:
 			_gait = move_toward(_gait, 0.0, delta * 4.0)
 			for i in _queue.size():
@@ -241,26 +260,14 @@ func _rest() -> void:
 	_remain = STAGES[stage].rest
 
 
-## First straight to the core, later around it.
+## Walks to its post beside the core.
 func _march(delta: float) -> void:
-	var offset := _flat(global_position - quarry.global_position)
-	var away := offset.normalized() if offset.length() > 0.01 else Vector3.FORWARD
-	_heading = -away
-	var stop := _reach() + absf(away.x) * FOOT.x + absf(away.z) * FOOT.y
+	_heading = _flat(quarry.global_position - global_position).normalized()
+	if _heading == Vector3.ZERO:
+		_heading = Vector3.BACK
 	var pace: float = STAGES[stage].speed * (1.0 - 0.7 * cos(_stride * 2.0))
 	var before := global_position
-	if stage == 0 or offset.length() > ORBIT + 0.1:
-		var gap := offset.length() - (stop if stage == 0 else ORBIT)
-		_settle(global_position - away * clampf(gap, -pace * delta, pace * delta))
-	else:
-		# The angle is 0 on the right, PI / 2 behind the core and PI on the left.
-		var angle := atan2(-away.z, away.x)
-		if angle < -PI / 2:
-			angle += TAU
-		var side := -SIDE if _step / STAGES[stage].plan.size() % 2 == _side else PI + SIDE
-		angle = move_toward(angle, side, pace * delta / ORBIT)
-		var ring := move_toward(offset.length(), ORBIT, pace * delta)
-		_settle(quarry.global_position + Vector3(cos(angle), 0, -sin(angle)) * ring)
+	_settle(global_position.move_toward(_post(), pace * delta))
 	var walking := not before.is_equal_approx(global_position)
 	_gait = move_toward(_gait, float(walking), delta * 2.5)
 	if walking:
@@ -268,6 +275,20 @@ func _march(delta: float) -> void:
 		_stride += delta * (3.4 + 0.8 * stage)
 		if floori(_stride / PI) != foot:
 			cue.emit("giant_step")
+
+
+func _post() -> Vector3:
+	return _flat(quarry.global_position) + Vector3(_side * POST.x, 0, POST.y)
+
+
+## The flying general: over the core to its other side. Only the blows are dangerous, not the landing.
+func _leap() -> void:
+	_side = -_side
+	_leaped = _step
+	_from = global_position
+	_phase = Phase.LEAP
+	_remain = LEAP
+	_gait = 0.0
 
 
 func _attack() -> void:
@@ -301,7 +322,7 @@ func _attack() -> void:
 
 ## In turn at the pilot and at the core, once it is close enough to that.
 func _give_order(warning: float) -> bool:
-	var close := _flat(global_position - quarry.global_position).length() < ORBIT + 0.6
+	var close := _flat(global_position - quarry.global_position).length() < POST.length() + 0.6
 	var there := is_instance_valid(pilot)
 	if not close and not there:
 		return false
@@ -381,7 +402,7 @@ func _rage(next: int) -> void:
 		stage += 1
 		_figure.shed()
 	_step = 0
-	_side = 0 if global_position.x > 0.0 else 1
+	_leaped = 0
 	_phase = Phase.SHIFT
 	_kind = Pose.SHIFT
 	_span = SHIFT
@@ -446,7 +467,8 @@ func _pose(delta: float) -> void:
 	_figure.pose(delta, _kind if t > 0.0 else Pose.STAND, t if _kind != Pose.STAND else 0.0, _since, _heading, _stride, _gait)
 	# It comes down from the sky.
 	var fallen := clampf(_clock / ENTRY, 0.0, 1.0) if _phase == Phase.ENTER else 1.0
-	_figure.position.y = DROP * (1.0 - fallen * fallen)
+	var arc := clampf(_remain / LEAP, 0.0, 1.0) if _phase == Phase.LEAP else 0.0
+	_figure.position.y = DROP * (1.0 - fallen * fallen) + LEAP_HEIGHT * 4.0 * arc * (1.0 - arc)
 
 
 func _settle(at: Vector3) -> void:
