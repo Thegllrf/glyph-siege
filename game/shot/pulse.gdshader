@@ -171,8 +171,8 @@ vec4 critical(vec2 p, float t) {
 	float beam = rays(q / vec2(0.35 + 0.65 * open), 30.0 + 45.0 * t) + rays(q.yx / vec2(0.35 + 0.65 * open), 30.0 + 45.0 * t);
 	float gem = abs(p.x) + abs(p.y);
 	float frame = line(gem - 0.34 - 0.40 * open, 0.075 - 0.045 * t);
-	float heart = exp(-dot(p, p) * 26.0) * (1.0 - smoothstep(0.1, 0.5, t));
-	return glow(PALE * 1.3 * (beam * 0.9 + heart) + GOLD * (beam + frame * 1.25), fade);
+	float heart = exp(-dot(p, p) * 26.0) * (1.0 - smoothstep(0.1, 0.5, t)) * (1.0 - info.z);
+	return glow(PALE * (1.3 - info.z) * (beam * 0.9 + heart) + GOLD * (beam + frame * 1.25), fade);
 }
 
 // An eight-sided seal in the colour of the element that snaps shut: a countering hit.
@@ -185,7 +185,7 @@ vec4 counter(vec2 p, float t) {
 	float fade = 1.0 - smoothstep(0.5, 1.0, t);
 	float seal = line(side - edge, 0.055) + 0.75 * line(side - edge + 0.13, 0.045) * gate + 0.45 * line(side - edge + 0.23, 0.035) * (1.0 - gate);
 	float snap = smoothstep(0.30, 0.42, t) * (1.0 - smoothstep(0.42, 0.9, t));
-	vec3 c = tint * 1.35 * seal + (tint + PALE * 0.6) * snap * exp(-side * 5.5);
+	vec3 c = tint * 1.35 * seal + (tint + PALE * 0.2) * snap * exp(-side * 5.5) * (1.0 - info.z);
 	return glow(c, fade);
 }
 

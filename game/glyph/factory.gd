@@ -380,7 +380,7 @@ class Rig extends Drive:
 			var way := spikes[i]
 			jets[i].basis = Basis(Vector3.RIGHT + way * way.x * burn, Vector3.UP + way * way.y * burn,
 				Vector3.BACK + way * way.z * burn)
-		var power := 1.7 + 0.15 * sin(age * 3.1) + 0.8 * open + 3.0 * pulse + 2.4 * kick
+		var power := 1.4 + 0.12 * sin(age * 3.1) + 0.4 * open + 2.5 * pulse + 0.8 * kick
 		for glow in emitters:
 			glow.emission_energy_multiplier = power
 
@@ -402,7 +402,8 @@ class Rig extends Drive:
 
 	func _walk(tilt: float, delta: float) -> void:
 		var speed := minf(1.0, flow.length())
-		var upright := -0.5 * tilt # The view tilts the machine, the legs stay below it.
+		# The view tilts the machine, the legs stay below it. A hovering one shows them more.
+		var upright := (-0.2 if model == "車" else -0.5) * tilt
 		stride += delta * 11.0 * speed
 		for i in 2:
 			var side := float(2 * i - 1)
@@ -496,7 +497,8 @@ class Rig extends Drive:
 		var bend := Vector3(side * 0.35, -0.25, 0.1)
 		var upper := arm.quaternion
 		var lower := upper * fore.quaternion
-		var blade := Quaternion(Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed())
+		var turned := Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed()
+		var blade := turned.get_rotation_quaternion()
 		blade = lower.slerp(blade, stroke.x)
 		lower = lower.slerp(Quaternion(rails[i].position.normalized(), (way + 0.3 * bend).normalized()), stroke.x)
 		upper = upper.slerp(Quaternion(fore.position.normalized(), (way + bend).normalized()), stroke.x)
