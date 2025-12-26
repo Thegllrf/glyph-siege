@@ -1,1 +1,17 @@
-{}
+{
+  "S13-RANKS": {
+    "branch": "feat/ranks-2",
+    "paths": [
+      "blender/xuan/ranks.py",
+      "blender/xuan/ranks_look.gd",
+      "game/glyph/factory.gd",
+      "game/glyph/models/ranks.glb",
+      "game/glyph/models/ranks.glb.import",
+      "game/glyph/ranks.gd",
+      "game/glyph/ranks.gdshader",
+      "game/glyph/tests"
+    ],
+    "utc": "2026-12-26T06:53:37.815426+00:00",
+    "worker": "agy-ranks"
+  }
+}
