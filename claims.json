@@ -7,6 +7,14 @@
     "utc": "2026-12-26T04:34:21.061459+00:00",
     "worker": "claude-bazaar"
   },
+  "S7-BOSS": {
+    "branch": "feat/long-boss",
+    "paths": [
+      "game/boss"
+    ],
+    "utc": "2026-12-26T04:34:26.797707+00:00",
+    "worker": "claude-boss"
+  },
   "S7-FOES": {
     "branch": "feat/long-foes",
     "paths": [
