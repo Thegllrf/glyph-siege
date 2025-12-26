@@ -12,7 +12,7 @@ func _check(ok: bool, description: String) -> void:
 		failures += 1
 
 func _run() -> void:
-	for text in ["弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡"]:
+	for text in ["車", "馬", "炮", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡"]:
 		var unit := Factory.make(text)
 		var duplicate_unit := Factory.make(text)
 		root.add_child(unit)
@@ -27,8 +27,10 @@ func _run() -> void:
 		_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 		_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
-		_check(unit.has_node("Skirt") == (text not in ["弓", "引", "光", "火"]), "Wrong unit class for " + text)
+		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光", "火"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
+		if text in ["車", "馬", "炮"]:
+			_check_drive(text, unit, armor, copy)
 		if text in ["熙", "雨"]:
 			_check(unit.has_method("set_lamps"), "Missing lamp controls")
 			_check(armor.get_child_count() == 4, "Expected four indicators")
@@ -58,3 +60,34 @@ func _run() -> void:
 		duplicate_unit.free()
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
+
+
+func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
+	var drive := armor.get_node("Drive") as Factory.Drive
+	var idle := copy.get_node("Drive") as Factory.Drive
+	var start := armor.transform
+	var rail := drive.rails[1].position
+	var base_power := drive.emitters[0].emission_energy_multiplier
+	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
+	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
+	_check(drive.emitters[0] != idle.emitters[0], "Reactor power leaked")
+	unit.call("recoil", Vector3.RIGHT)
+	_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
+	_check(drive.rails[1].position.y < rail.y, "Rail didn't kick back")
+	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
+	if text == "馬":
+		_check(drive.rails[0].position == drive.sockets[0], "Both barrels fired at once")
+		unit.call("recoil", Vector3.FORWARD)
+		_check(drive.rails[0].position != drive.sockets[0], "Barrels didn't alternate")
+	drive._process(0.50)
+	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
+	unit.call("empower")
+	drive._process(0.31)
+	_check(drive.rails[1].position.x > rail.x, "Slides stayed retracted")
+	drive._process(0.70)
+	_check(drive.fins[1].rotation.z > 0.83, "Fins failed to deploy")
+	_check(drive.emitters[0].emission_energy_multiplier > base_power, "No sustained boost")
+	_check(not idle.charged and idle.rails[1].position == rail, "Motion leaked between units")
+	unit.call("empower")
+	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
+	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")

@@ -72,7 +72,7 @@ func _test() -> void:
 	var impacts: Array[bool] = []
 	weapon.discharged.connect(func(piercing: bool): discharge.append(piercing))
 	weapon.impact.connect(func(_point: Vector3, piercing: bool): impacts.append(piercing))
-	weapon.configure("光")
+	weapon.configure("車")
 	var laser_targets := [_target(1, 0), _target(2, 0.58), _target(3, 0), _target(4, 0), _target(5, 0)]
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(laser_targets.map(func(m): return m.hits) == [1, 0, 1, 0, 0], "laser pierces two")
@@ -83,7 +83,7 @@ func _test() -> void:
 	for mob in laser_targets:
 		mob.remove_from_group(&"mobs")
 
-	weapon.configure("火")
+	weapon.configure("炮")
 	var direct := _target(6, 0)
 	var group := [_target(6, 1), _target(6, 1.5), _target(6, -2), _target(6, 2.1),
 		_target(6, 2.2), _target(6, 2.9), _target(6, 3.15), _target(6, 3.22), _target(6, 3.26)]
@@ -101,7 +101,7 @@ func _test() -> void:
 	var outside := _target(6, 3.26)
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(edge.hits == 1 and outside.hits == 0, "large blast edge")
-	weapon.configure("火")
+	weapon.configure("炮")
 	edge.position.z = 2.25
 	outside.position.z = 2.26
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
@@ -116,7 +116,32 @@ func _test() -> void:
 	close.position.x = 2.75
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(close.hits == 2 and beside.hits == 1, "blast at minimum distance")
+	for mob in get_nodes_in_group(&"mobs"):
+		mob.remove_from_group(&"mobs")
+	var row := [_target(4, 0), _target(5, 0), _target(6, 0)]
+	for glyph in ["馬", "弓", "光", "火"]:
+		weapon.configure(glyph)
+		weapon.upgrade()
+		discharge.clear()
+		impacts.clear()
+		for i in 3:
+			weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+		if glyph == "光":
+			_check(impacts.count(true) == 9 and discharge.count(true) == 3, "legacy laser")
+		elif glyph == "火":
+			_check(impacts.count(false) == 9 and discharge.count(false) == 3, "legacy cannon")
+		else:
+			_check(discharge == [false, false, true] and impacts.size() == 5, glyph + " third shot")
+	var expected := [12, 8, 8]
+	_check(row.map(func(m): return m.hits) == expected, "one hit per target per volley")
+	var volleys: int = weapon.get_child_count()
+	paused = true
+	await create_timer(0.40).timeout # Longer than the longest effect, while paused.
+	_check(volleys > 0 and weapon.get_child_count() == volleys, "pause keeps volleys")
+	paused = false
 	await create_timer(0.40).timeout
-	_check(weapon.get_child_count() == 0, "tracers and sparks freed")
+	await process_frame
+	_check(weapon.get_child_count() == 0, "volley effects freed")
+	_check(row.map(func(m): return m.hits) == expected, "visual projectiles cannot damage twice")
 	print("Weapon checks complete. Failures: ", failures)
 	quit(1 if failures else 0)

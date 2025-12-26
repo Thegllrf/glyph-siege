@@ -4,7 +4,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
 ## and steers roughly), idle (stands still). --pick=1|2|3 chooses the card at 90 s.
-## --chassis=光 plays another mech where the main scene offers a choice.
+## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
 const MAIN := "res://core/main.tscn"
@@ -53,6 +53,8 @@ func _initialize() -> void:
 			seed(chance.seed)
 		elif arg.begins_with("--chassis="):
 			chassis = arg.get_slice("=", 1)
+			# Preserve old command lines in external automation.
+			chassis = {"弓":"馬", "光":"車", "火":"炮"}.get(chassis, chassis)
 		elif arg.begins_with("--pick="):
 			pick = int(arg.get_slice("=", 1))
 	var err := change_scene_to_file(MAIN)
