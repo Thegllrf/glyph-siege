@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 // Towers, cliffs and the ruins of old characters. Lit by hand from the hour, sunk in mist below.
-// COLOR.a is the share of lamp light. UV.x: snow, without cracks. UV2.y: 1 swings on a chain, 2 is a flame or
+// COLOR.a is the share of lamp light. UV.x: snow or metal, without cracks. UV2.y: 1 swings on a chain, 2 is a flame or
 // molten metal that runs down, UV2.x says how much it flutters.
 #include "res://scene/renderer.gdshaderinc"
 
