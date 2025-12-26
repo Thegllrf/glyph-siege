@@ -6,6 +6,7 @@ extends Node
 ## first bar. There is one stage for the whole program: the music goes on while the scene loads anew.
 
 const Deck := preload("res://audio/score/deck.gd")
+const Tiers := preload("res://round/tiers.gd")
 const Pieces := preload("res://audio/score/pieces.gd")
 const PIECE := {"title": "a", "win": "a", "fight": "b", "boss": "c", "defeat": "c", "rest": ""} # rest: 將 has fallen, the victory comes in a moment.
 const TITLE := ["calm", "theme", "bright", "theme"] # One turn each, so that the theme grows out of its calm form and goes back.
@@ -164,12 +165,13 @@ func _fight(app: Node) -> void:
 	var number: int = run.held + 1
 	if app.siege:
 		var giant: Node = app.siege.giant if is_instance_valid(app.siege.giant) and app.siege.giant.alive else null
-		var general: bool = giant.has_signal(&"summon") if giant else number % app.siege.BOSS_ROUND == 0
-		var landing: float = app.arrival.LANDING["將" if general else "死"] if app.arrival else 0.3
+		var glyph := _glyph_of(giant) if giant else Tiers.lord(number)
+		var general := glyph != "死"
+		var landing: float = app.arrival.FLIGHT.get(glyph, 0.0) + app.arrival.LANDING[glyph] if app.arrival else 0.3
 		_due = app.siege._guest_at + landing - run.elapsed
 		if giant or _due <= RUSH:
 			if part != "boss":
-				if giant: # Nobody knew that it would come.
+				if giant: # Nobody knew that it would come, or it is 龍, which flies for longer than RUSH.
 					_due = landing
 				_fell = false
 				_entrance = "general" if general else "rise"
@@ -196,6 +198,11 @@ func _fight(app: Node) -> void:
 		if _storm != number and (left <= seconds * (1.0 - LATE) or get_tree().get_node_count_in_group("mobs") >= MANY):
 			_storm = number
 		state = "storm" if _storm == number else "battle"
+
+
+## Like finale/arrival.gd.
+func _glyph_of(giant: Node) -> String:
+	return giant.GLYPH if &"GLYPH" in giant else "將" if giant.has_signal(&"summon") else "死"
 
 
 func _leave_boss() -> void:
@@ -258,7 +265,7 @@ func _plan() -> void:
 			_bridge.take = "c/" + _entrance
 			_bridge.late = clampf(RUSH - _due, 0.0, RUSH - 0.25)
 			if old:
-				_bridge.at = old.now()
+				_bridge.at = old.now() + maxf(0.0, _due - RUSH)
 				old.close(line, _last_word("fall"))
 		"rest":
 			if old:
