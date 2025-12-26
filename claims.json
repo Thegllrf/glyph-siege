@@ -108,5 +108,15 @@
     ],
     "utc": "2026-12-26T07:32:10.843292+00:00",
     "worker": "claude-cannon"
+  },
+  "S16-LORDS": {
+    "branch": "feat/ranks-3",
+    "paths": [
+      "blender/xuan/lords.py",
+      "game/boss",
+      "game/giant"
+    ],
+    "utc": "2026-12-26T07:36:22.927877+00:00",
+    "worker": "claude-ranks"
   }
 }
