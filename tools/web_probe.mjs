@@ -41,9 +41,67 @@ function watch(cold) {
 	gl.linkProgram = function (program) {
 		count.links++;
 		const key = JSON.stringify([...program.texts, program.feedback ?? null, program.feedbackMode ?? null]);
-		count.programs.set(key, (count.programs.get(key) ?? 0) + 1);
+		if (!count.programs.has(key)) count.programs.set(key, { times: 0, draws: new Set() });
+		program.entry = count.programs.get(key);
+		program.entry.alive = (program.entry.alive ?? 0) + 1;
+		program.entry.times = Math.max(program.entry.times, program.entry.alive);
 		return real.link.call(this, program);
 	};
+	const drop = gl.deleteProgram;
+	gl.deleteProgram = function (program) {
+		if (program?.entry) program.entry.alive--;
+		return drop.call(this, program);
+	};
+	// The driver finishes a program when it is first drawn with a new vertex layout, blending or kind of target.
+	const now = { blend: false, func: [1, 0, 1, 0], sum: [32774, 32774], mask: [true, true, true, true] };
+	const ids = new WeakMap();
+	let next = 1;
+	const id = (thing) => (thing ? ids.get(thing) ?? (ids.set(thing, next), next++) : 0);
+	const after = (name, note) => {
+		const plain = gl[name];
+		gl[name] = function (...args) {
+			note.call(this, ...args);
+			return plain.apply(this, args);
+		};
+	};
+	after('useProgram', (program) => { now.program = program; });
+	after('bindVertexArray', (layout) => { now.layout = layout; });
+	after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
+	after('enable', (what) => { if (what === 3042) now.blend = true; });
+	after('disable', (what) => { if (what === 3042) now.blend = false; });
+	after('blendFunc', (a, b) => { now.func = [a, b, a, b]; });
+	after('blendFuncSeparate', (...all) => { now.func = all; });
+	after('blendEquation', (a) => { now.sum = [a, a]; });
+	after('blendEquationSeparate', (...all) => { now.sum = all; });
+	after('colorMask', (...all) => { now.mask = all; });
+	const formats = new WeakMap();
+	const bound = {};
+	after('bindTexture', (target, texture) => { bound[target] = texture; });
+	after('bindRenderbuffer', (target, buffer) => { bound.buffer = buffer; });
+	const image = (target) => bound[target >= 34069 && target <= 34074 ? 34067 : target];
+	after('texImage2D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
+	after('texImage3D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
+	after('texStorage2D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
+	after('texStorage3D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
+	after('renderbufferStorage', (target, format) => { formats.set(bound.buffer, [format, 0]); });
+	after('renderbufferStorageMultisample', (target, samples, format) => { formats.set(bound.buffer, [format, samples]); });
+	const drawn = new Set();
+	const look = function (mode) {
+		if (!now.program?.entry || now.program.feedback) return;
+		const key = [id(now.program), id(now.layout), id(now.target), now.blend, now.func, now.sum, now.mask, mode].join();
+		if (drawn.has(key)) return;
+		drawn.add(key);
+		const part = (point) => formats.get(this.getFramebufferAttachmentParameter(36009, point, 36049)) ?? null;
+		const colors = now.target ? this.getParameter(this.DRAW_BUFFER0) === 0 ? [] : [0, 1, 2, 3].map((i) => (this.getParameter(this.DRAW_BUFFER0 + i) ? part(36064 + i) : null)).filter((f, i, all) => all.slice(i).some(Boolean)) : 'page';
+		const layout = [];
+		for (let i = 0; i < 16; i++) {
+			const get = (what) => this.getVertexAttrib(i, what);
+			if (get(34338)) layout.push([i, get(34339), get(34341), get(34922), get(35069), get(34340), get(35070)]);
+		}
+		now.program.entry.draws.add(JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
+			depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null }));
+	};
+	for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) after(name, look);
 	for (const name of ['getShaderParameter', 'getProgramParameter', 'getUniformLocation', 'getUniformBlockIndex', 'compileShader', 'useProgram']) timed(name);
 	let last = 0;
 	setInterval(() => {
@@ -55,9 +113,9 @@ function watch(cold) {
 	count.list = () => {
 		const lines = new Map();
 		const rows = (text) => text.split('\n').map((line) => lines.get(line) ?? (lines.set(line, lines.size), lines.size - 1));
-		const programs = [...count.programs].map(([key, times]) => {
+		const programs = [...count.programs].map(([key, { times, draws }]) => {
 			const [vertex, fragment, varyings, mode] = JSON.parse(key);
-			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times };
+			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, draws: [...draws].map((draw) => JSON.parse(draw)) };
 		});
 		return JSON.stringify({ attributes: count.attributes, lines: [...lines.keys()], programs });
 	};
@@ -69,15 +127,16 @@ function record(file, seen) {
 	const all = new Map();
 	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
 		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
-		for (const { vertex, fragment, varyings, mode, times } of list.programs) {
+		for (const { vertex, fragment, varyings, mode, times, draws } of list.programs) {
 			const program = { vertex: rows(vertex), fragment: rows(fragment), varyings, mode };
 			const key = JSON.stringify(program);
-			all.set(key, { ...program, times: Math.max(times, all.get(key)?.times ?? 0) });
+			const looks = new Set([...(all.get(key)?.draws ?? []), ...(draws ?? [])].map((draw) => JSON.stringify(draw)));
+			all.set(key, { ...program, times: Math.max(times, all.get(key)?.times ?? 0), draws: [...looks].map((draw) => JSON.parse(draw)) });
 		}
 	}
 	const text = JSON.stringify({ attributes: seen.attributes, lines: [...lines.keys()], programs: [...all.values()] });
 	fs.writeFileSync(file, text);
-	console.log(`${all.size} programs, ${(text.length / 1048576).toFixed(1)} MB in ${file}`);
+	console.log(`${all.size} programs, ${[...all.values()].reduce((sum, one) => sum + one.draws.length, 0)} looks, ${(text.length / 1048576).toFixed(1)} MB in ${file}`);
 }
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -95,7 +154,7 @@ const server = http.createServer((ask, answer) => {
 			.replace("await engine.preloadFile(buffer, 'index.pck')", "$&\nawait engine.preloadFile('/probe.gd', '/probe.gd')")
 			.replace("args: ['--main-pack', 'index.pck']", `args: ${JSON.stringify(['--main-pack', 'index.pck', '-s', '/probe.gd', '--', ...words])}`)
 			.replace("show('ready')\n", "$&\nconsole.log(`at ${(performance.now() / 1000).toFixed(1)} s: page ready, programs failed: ${window.warmPrograms?.failed ?? 0}`); setTimeout(() => start(false), 200)\n")
-			.replace('if (!FILES.warm)', rest.includes('--unwarmed') ? 'if (true)' : '$&');
+			.replace('if (FILES.warm)', rest.includes('--unwarmed') ? 'if (false)' : '$&');
 		answer.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
 		return;
 	}
