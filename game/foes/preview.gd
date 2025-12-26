@@ -16,10 +16,6 @@ func _initialize() -> void:
 
 func _review() -> void:
 	seed(5)
-	for id in [&"crossbow_glyph", &"crossbow", &"bolt", &"ram_glyph", &"ram", &"guard"]:
-		var since := Time.get_ticks_usec()
-		var mesh: Mesh = Crossbow.Hull.mesh(id)
-		print("%s %.1f ms, %d triangles" % [id, (Time.get_ticks_usec() - since) / 1000.0, mesh.get_faces().size() / 3])
 	app = preload("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
