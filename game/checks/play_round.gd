@@ -4,6 +4,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
 ## and steers roughly), idle (stands still). --pick=1|2|3 chooses the card at 90 s.
+## --chassis=光 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
 const MAIN := "res://core/main.tscn"
@@ -16,6 +17,7 @@ var pick := 2
 var chance := RandomNumberGenerator.new()
 var steer_wait := 0
 var started := false
+var chassis := ""
 var problems: Array[String] = []
 var director: Node
 var run: Node
@@ -49,6 +51,8 @@ func _initialize() -> void:
 		elif arg.begins_with("--seed="):
 			chance.seed = int(arg.get_slice("=", 1))
 			seed(chance.seed)
+		elif arg.begins_with("--chassis="):
+			chassis = arg.get_slice("=", 1)
 		elif arg.begins_with("--pick="):
 			pick = int(arg.get_slice("=", 1))
 	var err := change_scene_to_file(MAIN)
@@ -70,6 +74,11 @@ func hook() -> bool:
 		return false
 	if not started and current_scene.has_method("start"):
 		started = true
+		if chassis != "":
+			if current_scene.has_method("_select_chassis"):
+				current_scene._select_chassis(chassis)
+			if current_scene.get("selected") != chassis:
+				problems.append("cannot select chassis " + chassis)
 		current_scene.start(duration)  # Skips the title menu.
 	director = find_with(func(n: Node) -> bool: return n.has_signal("enemy_down"))
 	run = find_with(func(n: Node) -> bool: return n.has_signal("evolved") and n.has_signal("ended"))
@@ -179,6 +188,8 @@ func _process(_delta: float) -> bool:
 
 func judge() -> void:
 	var won: bool = results[0]
+	if chassis != "":
+		print("chassis ", chassis)
 	print("bot=%s duration=%d won=%s end=%.1fs kills=%d hits=%d evolved=%d at %.1fs peak=%d offers=%d picks=%d" % [
 		bot, duration, won, end_at, kills, hits, evolved, evolve_at, peak, offers, picks])
 	if results.size() != 1:
@@ -211,6 +222,8 @@ func after_retry() -> bool:
 		return false
 	if paused:
 		problems.append("still paused after retry")
+	if chassis != "" and current_scene.get("selected") != chassis:
+		problems.append("retry lost the chassis")
 	if get_nodes_in_group("mobs").size() > 12:
 		problems.append("enemies left over after retry")
 	for line in problems:
