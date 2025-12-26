@@ -101,16 +101,6 @@
     "utc": "2026-12-26T07:54:31.567982+00:00",
     "worker": "claude-cannon"
   },
-  "S17-XRAY-2": {
-    "branch": "feat/see-through",
-    "paths": [
-      "game/keep/body.gdshader",
-      "game/keep/core.gd",
-      "game/pilot"
-    ],
-    "utc": "2026-12-26T07:59:49.338716+00:00",
-    "worker": "claude-chariot"
-  },
   "S17-XRAY-3": {
     "branch": "feat/see-through",
     "paths": [
