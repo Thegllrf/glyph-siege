@@ -1,5 +1,5 @@
 extends RefCounted
-## Cuts the one-piece armour of a mech into the strokes of its character.
+## The strokes of a mech as separate parts: its own ones, or cut out of a one-piece armour.
 
 ## Centre lines on the model's front face, in writing order.
 const PATHS := {
@@ -42,6 +42,14 @@ const CELL := 0.06
 static var _cut := {}
 
 
+## The parts Stroke_1, Stroke_2 ... of the model in writing order. Empty when it has none.
+static func own(armor: Node3D) -> Array[MeshInstance3D]:
+	var found: Array[MeshInstance3D] = []
+	while armor.has_node("Stroke_%d" % (found.size() + 1)):
+		found.append(armor.get_node("Stroke_%d" % (found.size() + 1)))
+	return found
+
+
 ## One mesh per stroke, in the model's own coordinates. Made once per game.
 static func cut(glyph: String, armor: Mesh) -> Array:
 	if _cut.has(glyph):
@@ -62,6 +70,9 @@ static func _divide(armor: Mesh, s: int, paths: Array, cells: Dictionary, pieces
 	var points: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
 	var tangents: PackedFloat32Array = source[Mesh.ARRAY_TANGENT]
+	var charts := PackedVector2Array()
+	if source[Mesh.ARRAY_TEX_UV]:
+		charts = source[Mesh.ARRAY_TEX_UV]
 	var corners: PackedInt32Array = source[Mesh.ARRAY_INDEX]
 	var total := points.size()
 	var reach := PackedInt32Array()
@@ -100,6 +111,7 @@ static func _divide(armor: Mesh, s: int, paths: Array, cells: Dictionary, pieces
 		var p := PackedVector3Array()
 		var n := PackedVector3Array()
 		var g := PackedFloat32Array()
+		var uv := PackedVector2Array()
 		var index := PackedInt32Array()
 		for v in lists[i]:
 			if slots[v] < 0:
@@ -107,12 +119,16 @@ static func _divide(armor: Mesh, s: int, paths: Array, cells: Dictionary, pieces
 				p.append(points[v])
 				n.append(normals[v])
 				g.append_array(tangents.slice(v * 4, v * 4 + 4))
+				if charts:
+					uv.append(charts[v])
 			index.append(slots[v])
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = p
 		arrays[Mesh.ARRAY_NORMAL] = n
 		arrays[Mesh.ARRAY_TANGENT] = g
+		if charts:
+			arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_INDEX] = index
 		var piece: ArrayMesh = pieces[i]
 		# The same vertex layout as the armour, so that no new pipelines are compiled.

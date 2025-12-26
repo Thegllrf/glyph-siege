@@ -2,6 +2,8 @@ extends Node
 ## Owns the core, the breaks between the rounds with their shop, and everything that was bought there.
 signal resumed()
 signal cue(id: String)
+## A unit of its own craft, or a giant when it lies on the board.
+signal felled(at: Vector3, glyph: String, strength: float)
 
 enum Step { FIGHT, LEVEL, SHOP }
 const Elements := preload("res://phases/elements.gd")
@@ -97,8 +99,9 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
-	escort.sent.connect(func(body: Node3D) -> void:
+	escort.sent.connect(func(body: Node3D, glyph: String) -> void:
 		_watch(body)
+		body.destroyed.connect(func() -> void: felled.emit(body.global_position, glyph, 1.6), CONNECT_ONE_SHOT)
 		body.destroyed.connect(forge.on_kill.bind(body), CONNECT_ONE_SHOT))
 	waves.enemy_down.connect(track.gain.bind(1))
 	track.levelled.connect(func(level: int) -> void:
@@ -170,6 +173,7 @@ func _send_giant() -> void:
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
 	giant.destroyed.connect(_giant_down.bind(final))
+	giant.toppled.connect(func(at: Vector3) -> void: felled.emit(at, "將" if final else "死", 3.0))
 	giant.deploy(keep)
 	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
 	cue.emit("core_low")
