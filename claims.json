@@ -22,5 +22,14 @@
     ],
     "utc": "2026-12-26T03:07:51.591612+00:00",
     "worker": "claude-ci"
+  },
+  "R4-ARMOR": {
+    "branch": "feat/forge-art",
+    "paths": [
+      "blender",
+      "game/glyph"
+    ],
+    "utc": "2026-12-26T03:11:20.307195+00:00",
+    "worker": "codex-armor"
   }
 }
