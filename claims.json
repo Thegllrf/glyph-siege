@@ -69,6 +69,14 @@
     "utc": "2026-12-26T03:12:21.245301+00:00",
     "worker": "codex-director"
   },
+  "R5-PHASES": {
+    "branch": "feat/forge-art",
+    "paths": [
+      "game/phases"
+    ],
+    "utc": "2026-12-26T03:25:39.762797+00:00",
+    "worker": "codex-phases"
+  },
   "R5-STOCK": {
     "branch": "feat/forge-art",
     "paths": [
