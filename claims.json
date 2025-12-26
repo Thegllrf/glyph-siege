@@ -79,6 +79,14 @@
     "utc": "2026-12-26T06:41:07.474190+00:00",
     "worker": "claude-cannon"
   },
+  "S13-HANDOFF": {
+    "branch": "docs/handoff-6",
+    "paths": [
+      "docs/HANDOFF.md"
+    ],
+    "utc": "2026-12-26T06:44:19.851420+00:00",
+    "worker": "claude-siege"
+  },
   "S13-RANKS": {
     "branch": "feat/ranks-2",
     "paths": [
