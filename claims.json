@@ -48,6 +48,16 @@
     "utc": "2026-12-26T10:59:13.310256+00:00",
     "worker": "claude-compat"
   },
+  "S18-COMPAT-FX-2": {
+    "branch": "compat-elements",
+    "paths": [
+      "game/fx/spark.gdshader",
+      "game/shot/blast.gdshader",
+      "game/shot/flare.gdshader"
+    ],
+    "utc": "2026-12-26T11:01:41.326243+00:00",
+    "worker": "claude-compat"
+  },
   "S21-QA": {
     "branch": "fix/qa-eight",
     "paths": [
