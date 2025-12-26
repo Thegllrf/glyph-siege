@@ -33,6 +33,17 @@
     "utc": "2026-12-26T08:25:50.369859+00:00",
     "worker": "claude-compat"
   },
+  "S14-COMPAT-3": {
+    "branch": "feat/compat-light",
+    "paths": [
+      "game/scene/heaven.gdshader",
+      "game/scene/motes.gdshader",
+      "game/scene/relic.gdshader",
+      "game/scene/ridge.gdshader"
+    ],
+    "utc": "2026-12-26T08:27:35.445070+00:00",
+    "worker": "claude-compat"
+  },
   "S14-ELEMENTS": {
     "branch": "try/elements",
     "paths": [
