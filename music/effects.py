@@ -253,11 +253,16 @@ def swap():
 
 
 def hit():
-    """The own hull is struck: it buckles, and two plates grind against each other."""
-    f = some(0.95, 1.05)
-    x = mix((crack(0.008, 300, 5500), 0, 0.8), (weight(88 * f, 0.055, 1.2, 0.03, 3.0), 0, 0.70), (plate(236 * f, 0.50, 0.8, 0.42, 6000, 24), 0, 0.90),
-            (plate(251 * f, 0.44, 0.8, 0.42, 6000, 24), 0.006, 0.80), (blast(0.05, 3600, 500, 0.03, 150), 0, 0.5), (pieces(5, 0.07, 0.30, 500, 1500, 0.07), 0, 0.26))
-    return place(dull(eq(x, "high", 70), 4.5), YARD, 0.20, 0.70)
+    """The own hull is struck, heard from inside: a deep push that stays, and two plates that scrape against each other.
+    The crowd fills everything from 300 to 2500 Hz, so it leaves that alone."""
+    f = some(0.97, 1.03)
+    n = seconds(0.55)
+    t = time(n)
+    push = np.sin(2 * np.pi * np.cumsum(132 * f * (1 + 0.8 * np.exp(-t / 0.025))) / SR) * np.exp(-t / 0.15) * np.minimum(1, t / 0.0015)
+    rub = (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * np.cumsum(31 - 22 * t) / SR))) * np.exp(-t / 0.17) * np.minimum(1, t / 0.004)
+    scrape = one(eq(eq(kit.noise(n), "band", 3050 * f, 2.2), "band", 3050 * f, 1.4)) + 0.55 * np.sin(2 * np.pi * 2790 * f * t) + 0.55 * np.sin(2 * np.pi * 2965 * f * t)
+    x = mix((one(kit.drive(push, 1.6)), 0, 1.0), (one(scrape * rub), 0.004, 0.60), (crack(0.006, 200, 6000), 0, 0.45), (plate(236 * f, 0.40, 0.6, 0.6, 3000, 16), 0, 0.22), (plate(251 * f, 0.36, 0.6, 0.6, 3000, 16), 0.006, 0.20))
+    return place(eq(x, "high", 80), YARD, 0.10, 0.70)
 
 
 def guard():
@@ -586,7 +591,7 @@ def shell():
 # Name -> variants, and how loud its loudest 0.2 s is in the game (as LUFS). From this follows the volume in game/audio/effects/table.gd.
 SOUNDS = {
     # What must be understood at once.
-    core_low: (1, -15.5), gun_whistle: (2, -20.5), ram_charge: (2, -19.0), edict_charge: (1, -19.0), bow_draw: (3, -20.5), core_hit: (3, -20.5), hit: (3, -20.0), core_lost: (1, -15.0),
+    core_low: (1, -15.5), gun_whistle: (2, -20.5), ram_charge: (2, -19.0), edict_charge: (1, -19.0), bow_draw: (3, -20.5), core_hit: (3, -20.5), hit: (3, -18.0), core_lost: (1, -15.0),
     # The largest things on the board.
     edict_strike: (1, -16.5), giant_strike: (3, -17.0), giant_fall: (2, -16.5), giant_step: (3, -23.0), mortar: (2, -19.0),
     # The own weapons, heard three to five times a second.
