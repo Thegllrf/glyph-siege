@@ -63,5 +63,16 @@
     ],
     "utc": "2026-12-26T16:48:59.705267+00:00",
     "worker": "claude-finale"
+  },
+  "S38-WEB-SPLIT": {
+    "branch": "feat/feel",
+    "paths": [
+      "game/growth/growth.gd",
+      "game/packs",
+      "game/swap/rack.gd",
+      "tools/web_split.py"
+    ],
+    "utc": "2026-12-26T16:53:50.186736+00:00",
+    "worker": "claude-feel"
   }
 }
