@@ -15,7 +15,8 @@ const FIRST_ELITES := 4
 const MOST := 110 # Enemies that a plan may aim for. The director has room for 120.
 ## For every round after the tenth.
 const HARDER := {"health": 1.15, "giant": 1.25, "crowd": 1.04, "beat": 0.97, "speed": 1.02}
-## Health grows by this factor as well after round 20, when a good mech has everything it can buy.
+## Health and the damage to the core grow by this factor as well after round 20, when a good mech
+## has everything it can buy.
 const LATE := 1.12
 const NEWS := ["尸群没有尽头，守到最后一刻", "刀阵更密了", "五行大军再度压境", "合围与强攻一起到来"]
 
@@ -40,9 +41,13 @@ static func plan(rounds: Array, number: int, tier: int) -> Dictionary:
 		result.kin = maxf(result.kin, 0.4)
 	if number >= FIRST_ELITES - level.early:
 		result.elites = maxf(result.elites, 0.08) * level.elites + over * 0.02
-	var tough: float = level.health * pow(HARDER.health, over) * pow(LATE, maxi(0, over - ROUNDS))
+	var tough: float = level.health * pow(HARDER.health, over) * late(number)
 	result.health = result.health.map(func(points: int) -> int: return roundi(points * tough))
 	return result
+
+
+static func late(number: int) -> float:
+	return pow(LATE, maxi(0, number - 2 * ROUNDS))
 
 
 ## Factor on the health of the giant or the general of this round.

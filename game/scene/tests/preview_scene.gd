@@ -2,7 +2,8 @@ extends SceneTree
 ## Pictures of the scene in the real game, and what it costs. Needs a visible window.
 ## godot --path game --fixed-fps 60 --resolution 1600x900 -s res://scene/tests/preview_scene.gd -- <folder> [title] [rounds, for example 1,4,7,10]
 ## godot --path game --resolution 1600x900 -s res://scene/tests/preview_scene.gd -- <folder> cost
-## Title shows every mech. Rounds are played and taken from both cameras. Cost prints draw calls and
+## Title shows every mech. Every picture of a round comes with a small grey one, blurred and without HUD,
+## and three numbers about the figures on the board. Rounds are played and taken from both cameras. Cost prints draw calls and
 ## frame times with 100 still enemies, then the frame times while the evening changes.
 
 var app: Node
@@ -50,13 +51,80 @@ func _rounds(list: String) -> void:
 		app.pilot.position = Vector3(-3.6, 0, 3.6)
 		app.pilot.wide = true
 		app.pilot._blend = 1.0
-		await _play(600 if number > 1 else 420)
+		await _play(900 if number > 1 else 420)
 		await _shot("%02d-high" % number)
+		await _contrast("%02d-high" % number)
 		app.pilot.switch_view()
 		await _play(70)
 		app.arena.pulse(Color("3df5d8"))
 		await _play(22)
 		await _shot("%02d-low" % number)
+		await _contrast("%02d-low" % number)
+
+
+## How bright the figures are next to the bare board, and who owns the brightest twentieth.
+func _contrast(label: String) -> void:
+	var huds := app.find_children("*", "CanvasLayer", true, false).filter(func(hud: CanvasLayer) -> bool: return hud.visible)
+	for hud: CanvasLayer in huds:
+		hud.hide()
+	app.arena.process_mode = Node.PROCESS_MODE_DISABLED
+	var plain := await _grey()
+	app.arena.environment.glow_enabled = false
+	app.arena.evening.key_light.shadow_enabled = false
+	var full := await _grey()
+	app.waves.hide()
+	app.pilot.hide()
+	var bare := await _grey()
+	app.waves.show()
+	app.pilot.show()
+	app.arena.environment.glow_enabled = true
+	app.arena.evening.key_light.shadow_enabled = true
+	app.arena.process_mode = Node.PROCESS_MODE_PAUSABLE
+	for hud: CanvasLayer in huds:
+		hud.show()
+	var camera := root.get_camera_3d()
+	var size := Vector2(plain.get_size())
+	var figures: Array[float] = []
+	var ground: Array[float] = []
+	var all: Array[Vector2] = []
+	for y in plain.get_height():
+		for x in plain.get_width():
+			var light := plain.get_pixel(x, y).r
+			var on_figure := absf(full.get_pixel(x, y).r - bare.get_pixel(x, y).r) > .03
+			if not on_figure:
+				var at := Vector2(x + .5, y + .5) / size * Vector2(root.get_visible_rect().size)
+				var ray := camera.project_ray_normal(at)
+				var spot := camera.project_ray_origin(at) - ray * camera.global_position.y / minf(ray.y, -.001)
+				if maxf(absf(spot.x), absf(spot.z)) > 14.3 or Vector2(spot.x, spot.z).length() < 1.8:
+					continue
+			(figures if on_figure else ground).append(light)
+			all.append(Vector2(light, float(on_figure)))
+	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
+	var top := all.slice(0, all.size() / 20)
+	var owned := 0.0
+	for one in top:
+		owned += one.y
+	figures.sort()
+	ground.sort()
+	print("%s: figures %.3f (bright parts %.3f), board %.3f (bright parts %.3f), figures own %d%% of the brightest 5%%, and cover %d%%" % [label,
+		_mean(figures), figures[figures.size() * 9 / 10], _mean(ground), ground[ground.size() * 9 / 10],
+		roundi(100 * owned / top.size()), roundi(100.0 * figures.size() / all.size())])
+	plain.resize(200, 112, Image.INTERPOLATE_LANCZOS)
+	plain.resize(800, 450, Image.INTERPOLATE_CUBIC)
+	plain.save_png(folder.path_join(label + "-grey.png"))
+
+
+func _grey() -> Image:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	image.convert(Image.FORMAT_L8)
+	image.resize(400, 225, Image.INTERPOLATE_BILINEAR)
+	return image
+
+
+func _mean(values: Array[float]) -> float:
+	return values.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0) / maxi(1, values.size())
 
 
 func _cost() -> void:
