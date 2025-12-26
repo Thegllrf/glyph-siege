@@ -75,9 +75,15 @@ func _check_rest(glyph: String, what: String) -> void:
 		check(mech.unit.position == Vector3.ZERO, what + ": in place")
 		check(mech.unit.can_process() == (text == glyph), what + ": hidden mechs stand still")
 		for stroke in mech.strokes:
-			check(not stroke.visible, what + ": loose strokes are hidden")
+			check(stroke.visible != mech.loose, what + ": only cut strokes are hidden")
 		for limb in mech.limbs:
-			check(limb.scale.is_equal_approx(Vector3.ONE), what + ": limbs have their size")
+			# The drive changes the length of the flames.
+			check(limb.name.begins_with("Jet") or limb.scale.is_equal_approx(Vector3.ONE), what + ": limbs have their size")
+		if not mech.loose:
+			for i in mech.strokes.size():
+				check(mech.strokes[i].transform.is_equal_approx(Transform3D(Basis.IDENTITY, mech.places[i])), what + ": strokes are in place")
+			for i in mech.limbs.size():
+				check(mech.limbs[i].position.is_equal_approx(mech.hinges[i]), what + ": limbs are in place")
 	var drive: Factory.Drive = rack.chassis.drive
 	if drive.deployment == 0.0:
 		check(drive.rails[1].position.distance_to(drive.sockets[1]) < 0.09, what + ": rails are back")
@@ -86,6 +92,11 @@ func _check_rest(glyph: String, what: String) -> void:
 func _strokes() -> void:
 	for text in Rack.GLYPHS:
 		var unit := Factory.make(text)
+		var own := Strokes.own(unit.get_node("Chassis/Armor"))
+		if own:
+			check(own.size() == Strokes.PATHS[text].size(), "One part per stroke " + text)
+			unit.free()
+			continue
 		var armor: Mesh = unit.get_node("Chassis/Armor").mesh
 		var pieces := Strokes.cut(text, armor)
 		check(pieces.size() == Strokes.PATHS[text].size(), "One mesh per stroke " + text)
