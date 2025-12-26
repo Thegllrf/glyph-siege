@@ -4,6 +4,7 @@ signal select(action: String)
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
 const Web := preload("res://web/bridge.gd")
+const Packs := preload("res://packs/packs.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -136,12 +137,15 @@ func _draw() -> void:
 		label("Q  /  E    切换",555,295,20,DIM)
 		for i in GLYPHS.size():
 			var tint := panel(i+7,selected==i)
+			var coming := Packs.words(GLYPHS[i])
+			if coming:
+				tint = DIM
 			var at := buttons[i+7].position
 			var center := at+Vector2(34,27)
 			draw_circle(center,21.5,tint,false,1.5,true)
 			draw_string(song,center+Vector2(-15,10.5),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,30,tint)
 			label(SPECS[i],at.x+67,at.y+35,22,tint,true)
-			draw_string(get_theme_default_font(),at+Vector2(160,34),Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
+			draw_string(get_theme_default_font(),at+Vector2(160,34),coming if coming else Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
 		label(HINTS[selected],113,468,22,TEXT)
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
