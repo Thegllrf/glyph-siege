@@ -5,13 +5,14 @@
   python3 tools/balance.py --against origin/main   the same seeds there too, as "before -> now"
 
 Every mech on the title menu plays four cases: idle (stands still) and human (reacts late, steers
-roughly) for 60 s, human and kite (dodges well) for 180 s with upgrade cards 1 to 3 in turn.
+roughly) for 60 s, human and kite (dodges well) for the 480 s siege with level cards 1 to 3 in turn.
+In the shop between the rounds every bot sells its tokens and buys what helps most.
   wins     rounds survived / rounds that finished
   end      median second at which the round ended, the full time if most were won
   hits     median hits taken
   evolved  median second of the evolution, over the rounds that got that far
-Where the 180 s game is a siege around a core, a guard bot that defends the core plays too, and:
-  held     mean number of siege rounds survived, 0 to 3
+A guard bot that defends the core plays the siege too, and:
+  held     mean number of siege rounds survived, 0 to 10
   core     median health the core had left
   lost     lost through the mech / through the core
 
@@ -39,9 +40,10 @@ import sys
 import tempfile
 import unicodedata
 
-CASES = [("idle", 60), ("human", 60), ("human", 180), ("kite", 180)]
+SIEGE = 480
+CASES = [("idle", 60), ("human", 60), ("human", SIEGE), ("kite", SIEGE)]
 BOT = "checks/play_round.gd"
-TIMEOUT = 60  # A round takes about a second.
+TIMEOUT = 180  # A quick game takes about a second, a whole siege about ten.
 PROBLEM = re.compile(r"^FAIL .*|SCRIPT ERROR.*", re.M)
 
 
@@ -64,7 +66,7 @@ def mechs(game):
 def cases(game):
     # An older bot takes a name it does not know for kite, so ask for guard only where it exists.
     guard = re.search(r"\bguard\b", (game / BOT).read_text(encoding="utf8"))
-    return CASES + [("guard", 180)] if guard else CASES
+    return CASES + [("guard", SIEGE)] if guard else CASES
 
 
 def play(godot, game, mech, bot, seconds, seed):
