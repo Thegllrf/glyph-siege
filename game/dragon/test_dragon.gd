@@ -7,9 +7,9 @@ const TICK := 1.0 / 60.0
 class Core extends Node3D:
 	const RADIUS := 1.7
 
-## Sees a mark 0.3 s after it appears and then walks to the closest safe place at 7 m/s.
+## Sees a mark 0.3 s after it appears and then walks to the closest safe place.
 class Pilot extends Node3D:
-	const SPEED := 7.0
+	const SPEED := 6.48 # 象, the slowest mech.
 	var reaction := 0.3
 	var health := 5
 	var hits := 0
