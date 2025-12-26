@@ -72,6 +72,7 @@ func begin(seconds: int) -> void:
 	core_lost = false
 	shields = 0
 	finished = false
+	settled = false
 	won = false
 	invulnerable = 0.0
 	feedback_time = 0.0
@@ -82,6 +83,10 @@ func begin(seconds: int) -> void:
 	show()
 	$HUD.refresh_buttons()
 	$HUD.queue_redraw()
+
+
+## The general is down: the victory only waits for his fall, nothing may undo it.
+var settled := false
 
 
 func _is_playing() -> bool:
@@ -168,7 +173,7 @@ func _evolve() -> void:
 
 
 func hurt(amount: int) -> void:
-	if amount <= 0 or not _is_playing() or invulnerable > EPSILON:
+	if amount <= 0 or settled or not _is_playing() or invulnerable > EPSILON:
 		return
 	invulnerable = SIEGE_GRACE if duration == SIEGE else GRACE
 	feedback_time = 0.36
@@ -192,6 +197,8 @@ func hurt(amount: int) -> void:
 
 
 func lose_core() -> void:
+	if settled:
+		return
 	core_lost = not finished
 	_finish(false)
 

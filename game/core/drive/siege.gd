@@ -206,8 +206,11 @@ func _giant_down(final: bool) -> void:
 	track.gain(GIANT_WORTH)
 	_waves.enemy_down.emit()
 	if final:
+		_run.settled = true
 		_waves.halt()
 		escort.stop()
+		barrage.reset()
+		barrage.set_physics_process(false)
 		get_tree().create_timer(FALL_SECONDS, false, true).timeout.connect(_run.win_siege)
 
 ## Many enemies can hit within one second, which should not become noise.
