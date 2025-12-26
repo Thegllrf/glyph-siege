@@ -99,5 +99,17 @@
     ],
     "utc": "2026-12-26T15:22:36.699967+00:00",
     "worker": "claude-feel"
+  },
+  "S33-DANCE": {
+    "branch": "feat/rare-dance",
+    "paths": [
+      "blender/xuan/rare.py",
+      "docs/OUTLINE.md",
+      "game/core/main.gd",
+      "game/core/rare_panel.gd",
+      "game/specials"
+    ],
+    "utc": "2026-12-26T15:38:47.414907+00:00",
+    "worker": "claude-ranks"
   }
 }
