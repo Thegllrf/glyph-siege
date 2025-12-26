@@ -6,7 +6,7 @@ signal charged()
 
 const Wheel := preload("res://five/wheel.gd")
 const COIN := 5
-const COIN_WORTH := 12
+const COIN_WORTH := [10, 12, 13] # On the three difficulties.
 const TOKEN_KILLS := [0.6, 2.4] # Times `drop_every`, for enemies with an element: first round and tenth.
 ## Kills for one great strike, and how many more in every round.
 const BREATH := 110
@@ -15,6 +15,7 @@ const BREATH_STEP := 30
 var wheel := Wheel.new()
 var touch := preload("res://five/touch.gd").new()
 var breath := 0.0
+var tier := 0
 var strikes := 0:
 	set(value):
 		strikes = value
@@ -63,7 +64,7 @@ func _collect(index: int, amount: int) -> void:
 	if _run.finished or get_tree().paused or amount <= 0:
 		return
 	if index == COIN:
-		credit(amount * COIN_WORTH)
+		credit(amount * COIN_WORTH[tier])
 	else:
 		if not _told[index]:
 			_told[index] = true
@@ -86,6 +87,7 @@ func _turned() -> void:
 	touch.fate = fate
 	_weapon.element = ELEMENTS[fate.lead] if fate.lead >= 0 else ""
 	_aura.visible = fate.lead >= 0
+	_weapon.dyes = range(5) if fate.kind == Wheel.WHOLE else ([fate.lead] if fate.lead >= 0 else [])
 	if fate.lead >= 0 and fate.lead != before.lead:
 		active = fate.lead
 		_aura.tune(active)

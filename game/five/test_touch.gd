@@ -218,7 +218,7 @@ func _siege() -> void:
 	# Coins and tokens.
 	var money: int = purse.wallet
 	purse._collect(purse.COIN, 1)
-	_check(purse.wallet == money + purse.COIN_WORTH and purse.stock[0] == 10, "A coin is money")
+	_check(purse.wallet == money + purse.COIN_WORTH[0] and purse.stock[0] == 10, "A coin is money")
 	purse._collect(3, 1)
 	_check(purse.stock[3] == 1, "A token is held once, whatever leads")
 	# The breath.

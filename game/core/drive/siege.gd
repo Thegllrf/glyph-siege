@@ -94,12 +94,14 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH) * Tiers.late(_run.held + 1))))
 	forge.touch.mended.connect(keep.repair)
 	forge.charged.connect(func() -> void:
+		keep.feed(keep.next_qi()) # A full breath raises the core by a level too.
 		if edict.charges < MOST_STRIKES:
 			_arm(1))
 	forge.track = track
 	forge.bag = bag
 	bag.wheel = forge.wheel
 	forge.drop_every = Tiers.LEVELS[tier].drop
+	forge.tier = tier
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
 	bag.changed.connect(_equip)
