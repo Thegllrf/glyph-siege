@@ -1,25 +1,23 @@
 extends Node3D
-## Distant hilltop beacons and suspended walkways. One shared mesh, no collisions.
-var surface := SurfaceTool.new()
+## Everything beyond the board, from near to far: watchtowers and bridges, ruins of older
+## battles, four layers of ink mountains, the sea of clouds and the sky. No collisions.
+const Relics := preload("res://scene/relics.gd")
 const INK := Color("26383a")
 const TILE := Color("35484a")
 const GILT := Color("b99a68")
 const BEAM := Color("664439")
+const GLOW := Color("ffcd76")
+const FOOT := -15.0
+## Distance, lowest ridge, height of the peaks, peaks per radian, seed.
+const LAYERS := [[64.0,-7.0,13.0,4.6,5],[84.0,-4.0,21.0,3.7,12],[108.0,-1.0,30.0,3.0,23],[134.0,4.0,33.0,2.6,38]]
+var surface := SurfaceTool.new()
+var evening: Node
 
-func open(world: Environment) -> void:
-	var sky := Sky.new()
-	sky.radiance_size = Sky.RADIANCE_SIZE_512
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	var clouds := ShaderMaterial.new()
-	clouds.shader = preload("res://core/drive/peaks.gdshader")
-	sky.sky_material = clouds
-	world.sky = sky
-	world.background_mode = Environment.BG_SKY
-	world.fog_sky_affect = .045
-	world.fog_light_color = Color("a3937e")
-	world.fog_light_energy = .24
-	world.fog_density = .0046
+## The arena holds the evening, which colours all of it and lets it change with the rounds.
+func open(_world: Environment) -> void:
+	evening = get_parent().evening
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_smooth_group(-1)
 	var spans := [Vector3(-66,1,-46),Vector3(-45,2,-57),Vector3(-31,-2,-51),
 		Vector3(-17,-1,-45),Vector3(4,-5.2,-58),Vector3(23,-.8,-40),
 		Vector3(37,1,-45),Vector3(56,2,-38),Vector3(76,1,-61)]
@@ -29,18 +27,96 @@ func open(world: Environment) -> void:
 		_beacon(p,levels,1.03 if i%2 == 1 else .90)
 		if i > 0:
 			_bridge(spans[i-1],p)
-	var mesh := MeshInstance3D.new()
-	var stone := ShaderMaterial.new()
-	stone.shader = preload("res://core/drive/crags.gdshader")
-	surface.set_material(stone)
-	mesh.mesh = surface.commit()
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mesh)
+	Relics.new().carve(surface)
+	surface.generate_normals()
+	_show(surface.commit(),"res://scene/relic.gdshader")
+	_show(_mountains(),"res://scene/ridge.gdshader")
+	for upper in [false,true]:
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2(330,330)
+		var sea := _show(sheet,"res://scene/sea.gdshader")
+		sea.position = Vector3(0,-6.8 if upper else -11.5,-20)
+		sea.sorting_offset = 0.0 if upper else -400.0
+		sea.material_override.set_shader_parameter("upper",upper)
+	_show(_dome(),"res://scene/heaven.gdshader").extra_cull_margin = 16384
+	_show(_motes(),"res://scene/motes.gdshader").extra_cull_margin = 30
 	surface.clear()
+
+func _show(mesh: Mesh, path: String) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	var skin := ShaderMaterial.new()
+	skin.shader = load(path)
+	piece.mesh = mesh
+	piece.material_override = evening.dress(skin)
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(piece)
+	return piece
+
+## One strip per layer. The nearest comes first, so that it hides the others early.
+func _mountains() -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in LAYERS.size():
+		var far: float = LAYERS[i][0]
+		var noise := FastNoiseLite.new()
+		noise.seed = LAYERS[i][4]
+		noise.fractal_octaves = 5
+		noise.frequency = 1.0
+		var last := Vector3.ZERO
+		var steps := 420
+		for k in steps+1:
+			var angle := lerpf(-1.3,1.3,float(k)/steps)
+			# Sheer walls and leaning tips, as in a painted scroll.
+			var lean: float = angle*LAYERS[i][3]+noise.get_noise_2d(angle*9.0,60.0)*.22
+			var peak := pow(1.0-absf(noise.get_noise_2d(lean,7.0)),4.0)*.72
+			peak += pow(1.0-absf(noise.get_noise_2d(lean*2.9,19.0)),5.0)*.28*(.3+peak)
+			var gap := 1.0-.58*exp(-pow(angle*2.9,2.0))*(1.0-.18*i)
+			var top: float = LAYERS[i][1]+LAYERS[i][2]*peak*gap+noise.get_noise_2d(angle*95.0,31.0)*1.1
+			var next := Vector3(sin(angle)*far,maxf(top,FOOT+1.0),-cos(angle)*far)
+			if k > 0:
+				var foot_a := Vector3(last.x,FOOT,last.z)
+				var foot_b := Vector3(next.x,FOOT,next.z)
+				var u := (angle+1.3)*far
+				var v := u-2.6*far/steps
+				tool.set_uv2(Vector2(i/3.0,0))
+				for corner: Array in [[last,v],[next,u],[foot_b,u],[last,v],[foot_b,u],[foot_a,v]]:
+					var ridge: float = last.y if corner[1] == v else next.y
+					tool.set_uv(Vector2(corner[1],ridge-corner[0].y))
+					tool.add_vertex(corner[0])
+			last = next
+	return tool.commit()
+
+func _dome() -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 24:
+		for row in 8:
+			for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
+				var angle := (k+corner.x)/24.0*3.0-1.5
+				var up := (row+corner.y)/8.0*1.0-.22
+				tool.add_vertex(Vector3(sin(angle)*cos(up),sin(up),-cos(angle)*cos(up))*160.0)
+	return tool.commit()
+
+func _motes() -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
+	for i in 190:
+		var far := i >= 160
+		var home := Vector3(dice.randf_range(-20,17),dice.randf_range(-3,1),dice.randf_range(-24,14))
+		if far:
+			home = Vector3(dice.randf_range(-62,48),dice.randf_range(-6,0),dice.randf_range(-78,-34))
+		tool.set_color(Color(1,1,1,1 if far else 0))
+		tool.set_uv2(Vector2(dice.randf(),0))
+		for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
+			tool.set_uv(corner)
+			tool.add_vertex(home)
+	return tool.commit()
 
 func _quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color) -> void:
 	for point: Vector3 in [a,b,c,a,c,d]:
-		surface.set_color(col)
+		surface.set_color(Color(col,1.0 if col == GLOW else 0.0))
 		surface.add_vertex(point)
 
 func _bar(a: Vector3,b: Vector3,w:float,h:float,col:Color) -> void:
@@ -82,7 +158,7 @@ func _beacon(base:Vector3, levels:int, s:float) -> void:
 			_bar(post,post+Vector3.RIGHT*.09,.09,1.96,BEAM)
 			if k<3:
 				post += Vector3(.12,.34,0)
-				_bar(post,post+Vector3.RIGHT*half*.20,.04,.84,Color("ffcd76") if (k+i)%3 else GILT)
+				_bar(post,post+Vector3.RIGHT*half*.20,.04,.84,GLOW if (k+i)%3 else GILT)
 		p.y+=1.76*s
 		for face in 4:
 			var axis := Basis(Vector3.UP,face*PI*.5)
