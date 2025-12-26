@@ -227,6 +227,17 @@ func _damage() -> void:
 	await _fly(20.0)
 	print("Damage per second: ", mob.hits/20.0)
 	_check(mob.hits >= 19 and mob.hits <= 21 and shots == mob.hits and other.hits == 0, "one hit a second on the nearest")
+	var wing := wings[0]
+	wing._shoot()
+	_check(wing._sight.dot((mob.position - wing.position).normalized()) > .999, "the gun points at its target")
+	wing._process(1.0/60)
+	_check(wing._flash.visible and wing._light.visible, "light at the mouth of the gun")
+	mob.hits -= 1
+	shots -= 1
+	for i in 30:
+		wing._process(1.0/60)
+	_check(not wing._flash.visible and not wing._light.visible and wing._kick == 0.0, "the gun is back in place")
+	wing._cooldown -= wing.PERIOD
 	mob.position = wings[0].position + Vector3(0,0,9.2)
 	other.position = mob.position
 	await _fly(3.0)
