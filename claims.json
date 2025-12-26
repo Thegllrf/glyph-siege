@@ -111,5 +111,14 @@
     ],
     "utc": "2026-12-26T07:54:05.319224+00:00",
     "worker": "claude-cannon"
+  },
+  "S16-SHELL-2": {
+    "branch": "feat/cannon-2",
+    "paths": [
+      "game/shot/flare.gdshader",
+      "game/shot/pulse.gdshader"
+    ],
+    "utc": "2026-12-26T07:54:31.567982+00:00",
+    "worker": "claude-cannon"
   }
 }
