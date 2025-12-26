@@ -6,7 +6,7 @@ extends RefCounted
 const Cast := preload("res://core/forge/casting.gd")
 enum { IRON, LACQUER, EDGE, RED, GLINT, DEEP, SEAM, CORE, GOLD, TRIM, SILK, BORE, BLOOD }
 ## Sums are done on the vertex colours in lacquer.gdshaderinc: enamel is what is much redder than green.
-const PALETTE := ["23262c", "100d11", "6a6f78", "c8321f", "f2683c", "8f1a12", "ff6a1e", "ffb25e", "a87a34", "55381f", "a5161c", "050406", "ab2113"]
+const PALETTE := ["23262c", "100d11", "6a6f78", "c8321f", "f2683c", "8f1a12", "ff6a1e", "ffb25e", "a87a34", "55381f", "a5161c", "050406", "931a10"]
 const GLOW := [SEAM, CORE]
 ## How a brush swells: heavy where it lands, lean in the middle.
 const SWELL := [1.08, 0.94, 0.90, 0.96, 1.06]
