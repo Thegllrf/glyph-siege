@@ -12,7 +12,9 @@ const VERMILION := Color("ff9674")
 const PALE := Color("f8e5b6")
 const BRONZE := Color("927743")
 const CHARCOAL := Color("111f20")
-const ELEMENT_KEYS := [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]
+const ELEMENT_KEYS := Compass.Forge.HOTKEYS
+const FIRST_ELEMENT := 11
+const LAST_PAGE := FIRST_ELEMENT - 1
 
 var page := 1
 var selected := 0
@@ -22,14 +24,18 @@ var hover := -1
 
 
 func start(state: Dictionary) -> void:
-	pages = clampi(state.rounds, 1, 10)
+	pages = clampi(state.rounds, 1, mini(LAST_PAGE, Intel.PAGES.size()))
 	current = clampi(state.round, 1, pages)
 	page = current
 	selected = 0
 	hover = -1
 
 
-func key(code: Key) -> bool:
+func key(code: Key, blocked: bool) -> bool:
+	if code not in [KEY_Q, KEY_E, KEY_LEFT, KEY_RIGHT, KEY_HOME] and code not in ELEMENT_KEYS:
+		return false
+	if blocked:
+		return true
 	match code:
 		KEY_Q, KEY_LEFT:
 			page = wrapi(page - 1, 1, pages + 1)
@@ -38,10 +44,7 @@ func key(code: Key) -> bool:
 		KEY_HOME:
 			page = current
 		_:
-			var element := ELEMENT_KEYS.find(code)
-			if element < 0:
-				return false
-			selected = element
+			selected = ELEMENT_KEYS.find(code)
 	return true
 
 
@@ -56,22 +59,22 @@ func hit(at: Vector2) -> int:
 		return number if number <= pages else -1
 	if CHART.has_point(at):
 		var index := Compass.hit(at - CHART.position)
-		return 11 + index if index >= 0 else -1
+		return FIRST_ELEMENT + index if index >= 0 else -1
 	for i in 5:
 		if token_box(i).has_point(at):
-			return 11 + i
+			return FIRST_ELEMENT + i
 	return -1
 
 
 func click(at: Vector2) -> void:
 	var target := hit(at)
-	if target > 10:
-		selected = target - 11
+	if target >= FIRST_ELEMENT:
+		selected = target - FIRST_ELEMENT
 	elif target > 0:
 		page = target
 
 
-func draw(view: Control, stock: Array) -> void:
+func draw(view: Control, stock: Array, item: Dictionary) -> void:
 	view._plate(NOTES, CHARCOAL, BRONZE, 16)
 	view._plate(CHART, Color("101e1f"), view.HAIR, 16)
 	_briefing(view)
@@ -79,14 +82,19 @@ func draw(view: Control, stock: Array) -> void:
 	view._pen(Transform2D(0.0, CHART.position))
 	Compass.paint(view, selected)
 	view._pen()
-	_controls(view)
+	if item.get("lines", []).is_empty():
+		_controls(view)
+	else:
+		_inspect(view, item)
+	view.draw_line(Vector2(64, 600), Vector2(1232, 600), view.HAIR, 1.25)
+	view.draw_line(Vector2(1245, 112), Vector2(1245, 864), view.HAIR, 1.25)
 	_tokens(view, stock)
 
 
 func _briefing(v: Control) -> void:
 	var data: Dictionary = Intel.page(page)
 	var elite := page == 5 or page == 10
-	var accent := VERMILION if elite else v.BRASS as Color
+	var accent: Color = VERMILION if elite else v.BRASS
 	var left := 330.0
 	var p := Vector2(195, 286)
 	_seal(v, p, data.glyph, accent)
@@ -150,9 +158,20 @@ func _controls(v: Control) -> void:
 	v._label("翻阅回合", 154, 572, 21, v.FADED, 114)
 	v._keycap("Home", Rect2(287, 548, 72, 32), v.BRASS)
 	v._label("回到本轮", 371, 572, 21, v.FADED, 112)
-	v._label("点击五行查看克制与技能，战斗配置不变", 1230, 572, 21, v.FADED, 600, 1.0)
-	v.draw_line(Vector2(64, 600), Vector2(1232, 600), v.HAIR, 1.25)
-	v.draw_line(Vector2(1245, 112), Vector2(1245, 864), v.HAIR, 1.25)
+	v._label("点选五行或按对应键查阅，战斗配置不变", 1230, 572, 21, v.FADED, 600, 1.0)
+
+
+## Four effects, including penalties, would truncate in the inventory heading.
+func _inspect(v: Control, item: Dictionary) -> void:
+	v._label("%s  × %d" % [item.title, item.count], 70, 571, 26, v.PAPER, 242, 0.0, true)
+	v._label("单件效果", 328, 571, 19, v.BRASS, 94)
+	for i in mini(4, item.lines.size()):
+		var entry: Dictionary = item.lines[i]
+		var tone: Color = v.GAIN if entry.good else v.LOSS
+		var x := 446 + (i % 2) * 396
+		var y := 572 if item.lines.size() < 3 else (557 if i < 2 else 585)
+		v._arrow(Vector2(x, y - 8), entry.good, tone)
+		v._label(entry.text, x + 17, y, 21, tone, 365)
 
 
 func _tokens(v: Control, stock: Array) -> void:
@@ -162,12 +181,13 @@ func _tokens(v: Control, stock: Array) -> void:
 		var r := token_box(i)
 		var x := r.get_center().x
 		var tint: Color = v.TINT[i].lerp(v.PAPER, 0.22)
-		var tone: Color = v.PAPER if hover == 11 + i else tint
+		var hot := hover == FIRST_ELEMENT + i
+		var tone: Color = v.PAPER if hot else tint
 		var chosen := selected == i
-		v._plate(r, CHARCOAL.lerp(tint, 0.1 if chosen else 0.02), tone if chosen or hover == 11 + i else Color("344547"), 10)
+		v._plate(r, CHARCOAL.lerp(tint, 0.1 if chosen else 0.02), tone if chosen or hot else Color("344547"), 10)
 		v._keycap(v.KEYS[i], Rect2(x - 16, 665, 32, 29), tone)
 		v._label(v.ELEMENTS[i], x, 743, 40, tint, 92, 0.5, true)
 		v._label(str(stock[i]), x, 790, 32, v.PAPER, 82, 0.5)
 		for j in 3:
 			v.draw_rect(Rect2(x - 35 + j * 25, 805, 20, 4), tint if stock[i] > j else Color("425353"))
-		v._label(["锐刃", "回春", "轻身", "急射", "壁垒"][i], x, 839, 20, v.FADED, 96, 0.5)
+		v._label(Compass.Forge.SKILLS[i].get_slice(" ", 0), x, 839, 20, v.FADED, 96, 0.5)

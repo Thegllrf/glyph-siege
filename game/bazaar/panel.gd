@@ -227,11 +227,9 @@ func _input(event: InputEvent) -> void:
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 		return
 	var code: Key = event.keycode
-	if not _state.shopping and (code in [KEY_Q, KEY_E, KEY_LEFT, KEY_RIGHT, KEY_HOME] or code in _manual.ELEMENT_KEYS):
+	if not _state.shopping and _manual.key(code, event.echo or _guard > 0.0):
 		get_viewport().set_input_as_handled()
-		if not event.echo and _guard <= 0.0:
-			_manual.key(code)
-			queue_redraw()
+		queue_redraw()
 		return
 	var digit := maxi([KEY_1, KEY_2, KEY_3, KEY_4].find(code), [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(code))
 	if digit < 0: # Layouts on which Shift changes the key itself.
@@ -497,7 +495,8 @@ func _draw() -> void:
 		_counter()
 		_ledger()
 	else:
-		_manual.draw(self, _state.stock)
+		var item: Dictionary = _state.owned[_tile_under] if _tile_under >= 0 and _tile_under < _state.owned.size() else {}
+		_manual.draw(self, _state.stock, item)
 	_bag()
 	_sheet()
 	_exit()
@@ -814,12 +813,15 @@ func _bag() -> void:
 	var owned: Array = _state.owned
 	_label("已有道具", 674, 635, 27, PAPER, 130, 0.0, true)
 	var note := "%d 种" % owned.size()
+	if not _state.shopping and not owned.is_empty():
+		note += "  ·  悬停查看单件效果"
 	var tone := FADED
 	if _tile_under >= 0 and _tile_under < owned.size():
 		var item: Dictionary = owned[_tile_under]
 		note = "%s ×%d" % [item.title, item.count]
-		for line: Dictionary in item.get("lines", []):
-			note += "  " + line.text
+		if _state.shopping:
+			for line: Dictionary in item.get("lines", []):
+				note += "  " + line.text
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
 	_label(note, 1232, 633, 21, tone, 400, 1.0)
 	# Empty drawers, as many as still fit.
