@@ -29,15 +29,6 @@
     "utc": "2026-12-26T07:45:35.083435+00:00",
     "worker": "claude-horse"
   },
-  "S14-CHARIOT": {
-    "branch": "feat/chariot-2",
-    "paths": [
-      "blender/xuan/chariot.py",
-      "game/glyph/models/chariot.glb"
-    ],
-    "utc": "2026-12-26T07:27:27.507257+00:00",
-    "worker": "claude-chariot"
-  },
   "S14-ELEMENTS": {
     "branch": "try/elements",
     "paths": [
