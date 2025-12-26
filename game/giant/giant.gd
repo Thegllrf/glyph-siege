@@ -18,6 +18,7 @@ const MARK_RADIUS := 2.5
 const QUARRY_RADIUS := 1.7
 ## Half extents of the feet: how close it comes from the side and from the front.
 const FOOT := Vector2(1.6, 0.55)
+const RUBBLE := 1.25
 const EDGE := 14.0
 
 enum Phase { IDLE, WALK, REST, WARN, FALL, RUBBLE, GONE }
@@ -42,6 +43,7 @@ var _skin := ShaderMaterial.new()
 var _mark: MeshInstance3D
 var _strokes: Array[MeshInstance3D] = []
 var _plates: Array[MeshInstance3D] = []
+var _limbs := {}  # Piece -> what Plating knows about it.
 var _rubble: Array[Debris] = []
 var _dice := RandomNumberGenerator.new()
 
@@ -60,6 +62,9 @@ func _init() -> void:
 		piece.position = part.at
 		piece.set_meta(&"stage", part.stage)
 		_body.add_child(piece)
+		piece.set_meta(&"role", part.role)
+		if part.has("pivot"):
+			_limbs[piece] = part
 		if part.stage:
 			_plates.append(piece)
 		else:
@@ -208,16 +213,19 @@ func _pose(delta: float) -> void:
 	var lean := 0.0
 	var lift := 0.0
 	var heat := 0.0
+	var raise := 0.0
 	if _phase == Phase.WARN:
 		var t := clampf(1.0 - _remain / WARNING, 0.0, 1.0)
 		var slam := smoothstep(0.88, 1.0, t)
 		heat = t
 		lean = lerpf(-0.24 * smoothstep(0.0, 0.6, t), 0.40, slam)
 		lift = 0.75 * smoothstep(0.2, 0.8, t) * (1.0 - slam * slam)
+		raise = lerpf(-2.5 * smoothstep(0.0, 0.65, t), -0.75, slam)
 	else:
 		var recovery := 1.0 - smoothstep(0.12, 1.0, _since_blow)
 		lean = 0.40 * recovery
 		heat = recovery
+		raise = -0.75 * recovery
 	var roll := sin(_stride) * 0.085 * _gait
 	var turn := cos(_stride) * 0.10 * _gait
 	var shake := (0.05 * _flash + 0.018 * heat) * sin(_clock * 71.0)
@@ -226,7 +234,9 @@ func _pose(delta: float) -> void:
 	_body.basis = (Basis(Vector3.UP.cross(_heading), lean) * Basis(Vector3.UP, turn) * Basis(Vector3.BACK, roll)).scaled(Vector3.ONE * grown)
 	# Keep the lower foot on the board while the body rocks.
 	_body.position = Vector3(shake, lift + absf(sin(roll)) * 1.9, 0)
-	_skin.set_shader_parameter("heat", 1.1 + heat * 0.8 + _flash * 1.2)
+	Plating.march(_limbs, _stride, _gait, raise)
+	_skin.set_shader_parameter("heat", 1.0 + heat * 0.8 + _flash * 1.2)
+	_skin.set_shader_parameter("clock", _clock)
 	_mark.material_override.set_shader_parameter("progress",
 		1.0 - _remain / WARNING if _phase == Phase.WARN else 1.0 + _since_blow / 0.35)
 	if _phase != Phase.WARN and _since_blow > 0.35:
@@ -257,6 +267,8 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 	var from := piece.global_position
 	var spot := global_position + _flat(from - global_position) * 1.1
 	spot += Vector3(_dice.randf_range(-0.3, 0.3), 0, _dice.randf_range(-0.5, 0.5) * (1.0 + from.y * 0.5))
+	if piece.get_meta(&"role") == "trunk":
+		spot.z -= 1.7  # The body falls backwards, it would hide the broken character.
 	if is_instance_valid(quarry):
 		var clear := _radius() + spread
 		var apart := _flat(spot - quarry.global_position)
@@ -264,7 +276,9 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 			spot = _flat(quarry.global_position) + (apart.normalized() if apart else -_heading) * clear
 	var bound := EDGE - spread
 	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound))
-	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-0.2, 0.2))
+	# A long or thick part lies flat: no rubble stands higher than the small enemies.
+	var tilt := clampf((RUBBLE - half.y * 2.0) / (half.z * 2.0), 0.0, 0.2)
+	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-tilt, tilt))
 	if _dice.randf() < 0.35:
 		settled *= Basis(Vector3.RIGHT, PI)
 	var tumble := Vector3(_dice.randf_range(-0.4, 0.4), 0, signf(_dice.randf() - 0.5) * _dice.randf_range(0.4, 0.9))
