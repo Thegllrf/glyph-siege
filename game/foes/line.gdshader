@@ -16,6 +16,6 @@ void fragment() {
 	float rim = smoothstep(.62, .74, x);
 	float arrow = step(.5, fract(along * .9 + x * .22));
 	float body = mix(.26 + .34 * arrow, .85, ready);
-	ALBEDO = mix(vec3(.80, .05, .02), vec3(1., .13, .03), ready);
+	ALBEDO = mix(vec3(.62, .03, .012), vec3(.92, .035, .012), ready);
 	ALPHA = max(rim, body) * .9;
 }

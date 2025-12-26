@@ -57,10 +57,6 @@ func besiege(core: Node3D, ring: float, angle: float) -> void:
 	berth = Vector3(cos(angle), 0, sin(angle)) * ring * 0.8
 
 
-func is_knife() -> bool:
-	return false
-
-
 func advance(_delta: float, _target: Vector3, _player := _target) -> void:
 	pass
 

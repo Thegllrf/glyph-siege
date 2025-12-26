@@ -189,13 +189,14 @@ static func _crossbow() -> ArrayMesh:
 	cast.plate(GUN, Vector3(0, 0.40, 0.02), Vector3(0.26, 0.18, 1.55), 0.07, 0.03)
 	for side in [-1, 1]:
 		cast.plate(STEEL, Vector3(side * 0.10, 0.51, 0.10), Vector3(0.05, 0.06, 1.30), 0.0, 0.015)
-	cast.plate(RED, Vector3(0, 0.44, -0.62), Vector3(0.36, 0.20, 0.34), 0.08, 0.04)
+	cast.plate(DEEP, Vector3(0, 0.44, -0.62), Vector3(0.34, 0.20, 0.34), 0.08, 0.04)
 	_flat(cast, 0.45)
 	for side in [-1.0, 1.0]:
 		var limb := [Vector2(side * 0.08, 0.66), Vector2(side * 0.58, 0.60), Vector2(side * 0.98, 0.18)]
-		_ribbon(cast, INK, limb, [0.13, 0.11, 0.05], 0.03, 0.14)
-		_ribbon(cast, RED, limb, [0.085, 0.075, 0.02], 0.09, 0.08)
-		_ribbon(cast, STEEL, [Vector2(side * 0.88, 0.34), Vector2(side * 1.04, 0.10)], [0.09, 0.02], 0.12, 0.14)
+		_ribbon(cast, INK, limb, [0.14, 0.12, 0.05], 0.03, 0.14)
+		_ribbon(cast, STEEL, limb, [0.10, 0.085, 0.03], 0.08, 0.08)
+		_ribbon(cast, RED, [Vector2(side * 0.24, 0.645), Vector2(side * 0.50, 0.615)], [0.045, 0.045], 0.10, 0.05, 0.01, 0.7)
+		_ribbon(cast, PALE, [Vector2(side * 0.86, 0.38), Vector2(side * 1.05, 0.08)], [0.10, 0.02], 0.12, 0.14)
 		_ribbon(cast, CORE, [Vector2(side * 0.99, 0.16), Vector2(0, -0.34)], [0.014, 0.014], 0.09, 0.02, 0.004)
 	return _finish(cast)
 
@@ -222,7 +223,7 @@ static func _ram() -> ArrayMesh:
 		cast.plate(INK, Vector3(side * 0.74, 0.25, -0.12), Vector3(0.36, 0.42, 1.72), 0.14, 0.05)
 		for i in 5:
 			cast.plate(GUN, Vector3(side * 0.74, 0.47, 0.52 - i * 0.32), Vector3(0.40, 0.05, 0.20), 0.03, 0.02)
-		cast.plate(RED, Vector3(side * 0.50, 0.53, -0.10), Vector3(0.14, 0.10, 1.10), 0.05, 0.03)
+		cast.plate(DEEP, Vector3(side * 0.50, 0.53, -0.10), Vector3(0.14, 0.10, 1.10), 0.05, 0.03)
 	# The engine is the weak side: open and glowing.
 	cast.plate(DEEP, Vector3(0, 0.50, -0.82), Vector3(0.84, 0.34, 0.44), 0.10, 0.05)
 	for i in 3:
@@ -232,14 +233,15 @@ static func _ram() -> ArrayMesh:
 	cast.plate(INK, Vector3(0, 0.40, 1.0), Vector3(0.40, 0.36, 0.9), 0.08, 0.05)
 	_flat(cast, 0.40)
 	_ribbon(cast, STEEL, [Vector2(0, 1.30), Vector2(0, 1.52), Vector2(0, 1.86)], [0.30, 0.30, 0.10], 0.24, 0.44, 0.07)
-	# Five leaning slabs of armour, one arc of 120 degrees.
+	# Five leaning slabs of armour with chevrons, one arc of 120 degrees.
 	for i in 5:
 		var turn := (i - 2) * 0.42
 		cast.frame = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -0.20), Vector3(sin(turn), 0, cos(turn)) * 1.20)
 		cast.plate(INK, Vector3(0, 0.38, -0.08), Vector3(0.50, 0.62, 0.12), 0.0, 0.03)
 		cast.plate(STEEL, Vector3(0, 0.40, 0.03), Vector3(0.49, 0.72, 0.13), 0.03, 0.05)
 		cast.plate(PALE, Vector3(0, 0.78, 0.03), Vector3(0.44, 0.06, 0.16), 0.03, 0.02)
-		cast.plate(RED, Vector3(0, 0.40, 0.10), Vector3(0.30, 0.16, 0.05), 0.0, 0.02)
+		for y: float in [0.22, 0.42]:
+			_ribbon(cast, RED, [Vector2(-0.19, y), Vector2(0, y + 0.17), Vector2(0.19, y)], [0.045, 0.045, 0.045], 0.115, 0.05, 0.012)
 	return _finish(cast)
 
 
