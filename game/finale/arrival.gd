@@ -3,6 +3,11 @@ extends Node3D
 ## of light and a mark on the ground. Only a picture. The fight goes on, and nothing here draws from
 ## the random numbers of the game, so the same seed still gives the same game.
 
+## For the music. A 死 can still stand when its round ends, then it leaves unbeaten.
+signal entered(glyph: String)
+signal settled(glyph: String) # The entrance is over, the boss is not.
+signal left(glyph: String, fell: bool)
+
 const Props := preload("res://finale/props.gd")
 const GONE := 2.2 # Seconds until the mark on the ground is away.
 const LANDING := {"死": .30, "將": 1.0} # When the ground shakes.
@@ -13,6 +18,8 @@ var card := preload("res://finale/card.gd").new()
 var _app: Node3D
 var _last := 0 # The instance that arrived last.
 var _glyph := ""
+var _here := false
+var _entering := false
 var _age := GONE
 var _landed := true
 var _mark := Props.flat(preload("res://finale/arrival.gdshader"), 10.0, -6)
@@ -27,6 +34,7 @@ func setup(app: Node3D) -> void:
 		piece.hide()
 		add_child(piece)
 	_mark.position.y = .045
+	app.run.round_over.connect(func(_number: int) -> void: _leave(false))
 
 
 func _process(delta: float) -> void:
@@ -34,6 +42,9 @@ func _process(delta: float) -> void:
 	if guest and guest.get_instance_id() != _last:
 		_last = guest.get_instance_id()
 		_begin(guest, "將" if guest.has_signal(&"summon") else "死")
+	if _entering and not card.playing():
+		_entering = false
+		settled.emit(_glyph)
 	if _age < GONE:
 		_age = minf(GONE, _age + delta)
 		_draw_arrival()
@@ -45,7 +56,9 @@ func _begin(guest: Node3D, glyph: String) -> void:
 	_glyph = glyph
 	_age = 0.0
 	_landed = false
-	guest.connect(&"destroyed", func() -> void: beaten[glyph] = beaten.get(glyph, 0) + 1, CONNECT_ONE_SHOT)
+	_here = true
+	_entering = true
+	guest.connect(&"destroyed", _leave.bind(true), CONNECT_ONE_SHOT)
 	global_position = Vector3(guest.global_position.x, 0, guest.global_position.z)
 	card.present(glyph, _app.run.held + 1, signf(global_position.x - _app.pilot.global_position.x))
 	_app.run.notice = ""
@@ -56,6 +69,19 @@ func _begin(guest: Node3D, glyph: String) -> void:
 	for piece: MeshInstance3D in [_column, _burst]:
 		piece.material_override.set_shader_parameter(&"tint", LIGHT[glyph])
 	_column.material_override.set_shader_parameter(&"extent", Vector2(3.6, 15.0) if glyph == "將" else Vector2(5.0, 9.0))
+	entered.emit(glyph)
+
+
+func _leave(fell: bool) -> void:
+	if not _here:
+		return
+	_here = false
+	if fell:
+		beaten[_glyph] = beaten.get(_glyph, 0) + 1
+	if _entering:
+		_entering = false
+		settled.emit(_glyph)
+	left.emit(_glyph, fell)
 
 
 func _draw_arrival() -> void:
