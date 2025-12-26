@@ -130,5 +130,16 @@
     ],
     "utc": "2026-12-26T15:01:53.346817+00:00",
     "worker": "claude-ready"
+  },
+  "S31-READY-2": {
+    "branch": "feat/ready-fonts",
+    "paths": [
+      "blender/prepare_glyphs.py",
+      "blender/strokes.mjs",
+      "docs/ART.md",
+      "tools/package.sh"
+    ],
+    "utc": "2026-12-26T15:26:17.453593+00:00",
+    "worker": "claude-ready"
   }
 }
