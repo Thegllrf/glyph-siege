@@ -157,7 +157,8 @@ class Form(Machine):
                         continue
                     faces.append(range(len(spots), len(spots) + len(f)))
                     total += len(f) - 2
-                    for j, n in corners:
+                    soft = getattr(s, 'soft', None)     # wool: lighter towards the end, which sways
+                    for c, (j, n) in enumerate(corners):
                         p = piece.verts[j]
                         q = (p - at)*k
                         spots.append((q[0], -q[2], q[1]))
@@ -168,7 +169,9 @@ class Form(Machine):
                             if key not in known:
                                 known[key] = open_(p + (middle - p)*.08, np.array(n))
                             light = .16 + .94*known[key]**1.35
-                        paint.append((*(tint*light), 1.))
+                        end = soft[i][c] if soft else 0.
+                        colour = tint if not soft else np.array(srgb(self.finish['root'][0]))*(1 - end) + np.array(srgb(self.finish['tip'][0]))*end
+                        paint.append((*(colour*light), 1. - .8*end))
                         uv.append((metal, 1. - glow))       # glTF turns V over
                         uv2.append((float(lamp), 1. - rough))
             print('  %-8s %6d' % (name, total - before))
@@ -827,16 +830,21 @@ def corset(m, node):
     def slim(p):
         x, y, z = p
         return np.array((x*np.interp(y, (2.2, 2.8, 3.3, 3.9, 4.6, 5.4, 6.3, 7.), (.90, .80, .745, .775, .87, .98, 1.05, 1.06)), y, z + .16*np.interp(y, (2.4, 3.5, 5.4, 6.4), (0, 0, 1, .4))))
+    reshape(m.nodes[node], slim)
+
+
+def reshape(pieces, bend):
+    """Moves every point through bend and turns the normals with it."""
     e = 1e-3
-    for piece in m.nodes[node]:
+    for piece in pieces:
         turned = [[None]*len(f) for f in piece.soup.faces]
         for i, f in enumerate(piece.soup.faces):
             for j, v in enumerate(f):
                 q = piece.verts[v]
-                jac = np.array([(slim(q + d) - slim(q - d))/(2*e) for d in np.eye(3)*e]).T
+                jac = np.array([(bend(q + d) - bend(q - d))/(2*e) for d in np.eye(3)*e]).T
                 turned[i][j] = unit(np.linalg.inv(jac).T @ np.array(piece.normals[i][j]))
         piece.normals = turned
-        piece.verts = np.array([slim(q) for q in piece.verts])
+        piece.verts = np.array([bend(q) for q in piece.verts])
 
 
 def pendant(m, node, at, long, k=1., light='ember'):
@@ -1019,61 +1027,142 @@ CLUCK = [([(1218, -109), (1308, -109), (1291, -200), (1262, -270), (1218, -340)]
          ([(1395, -66), (1384, -108)], None, None), ([(1346, -109), (1453, -109), (1449, -180), (1436, -195), (1396, -195)], None, 24),
          ([(1382, -135), (1416, -170)], None, None), ([(1355, -100), (1355, -230), (1471, -230), (1466, -318), (1450, -337), (1396, -337)], None, 26), ([(1330, -281), (1436, -281)], None, None)]
 LEMON = dict(
-    pale=('FFF05A', .20, .34, .36), shade=('C8AC14', .45, .38, .14), gold=('F0C828', .85, .28, .14), jade=('D8B80C', .45, .30, .04),
-    obsidian=('14130A', .55, .30), edge=('7C6E30', .90, .32, .05), frame=('2C2A1C', .82, .44), rubber=('100F0A', .0, .80), red=('E8641A', .5, .30),
-    steel=('BAB8A8', 1., .20), shell=('123F86', .60, .28, .04), rim=('9CC8E8', .95, .26, .12), ink=('FFFBC0', 0., .4, 1.), arc=('FFFFFF', 0., .4, 1.), ember=('FFB02A', 0., .4, .9),
-    eye=('7AE8FF', 0., .3, .9), comb=('FF2414', .1, .3, .85, 1), sun=('FFC23A', 0., .4, .8))
+    fur=('FFC21E', 0., 1., .16), root=('C87408', 0., 1.), tip=('FFCF38', 0., 1.), under=('D88C0C', 0., 1., .10),
+    felt=('3A1C0C', 0., .95), thread=('F6DFA8', 0., .9, .16), cream=('FFF3D0', 0., .95, .24), eye=('0D0A08', 0., .62), dot=('FFFFFF', 0., .4, 1.),
+    beak=('FF7A12', 0., .55, .16), strap=('EED45A', 0., .80, .14), brass=('F0B040', 1., .24, .06),
+    pale=('3A1C0C', 0., .95), shade=('2A1208', 0., .95), gold=('54290F', 0., .9), ink=('F6DFA8', 0., .9, .16), jade=('3A1C0C', 0., .95),
+    obsidian=('2A1208', 0., .95), edge=('54290F', 0., .9), frame=('2A1208', 0., .95), steel=('BAB8A8', 1., .20))
+
+
+def ball(y):
+    """Half width and half depth of the plush ball at a height: broad at the bottom, a little flat."""
+    u = np.clip((y - .30)/5.60, 0., 1.)**.74
+    k = (1 - abs(2*u - 1)**2.7)**(1/2.3) if 0 < u < 1 else 0.
+    return 2.80*k, 1.95*k
+
+
+def plush(x, y):
+    """How far the ball bulges to the front at a point of its picture."""
+    w, d = ball(y)
+    return d*max(0., 1 - abs(x/max(w, .01))**2.4)**(1/2.4)
+
+
+def yarn(strands):
+    """Strands of thick wool. A strand: (root, way, bend, length, half width, normal of the ball). The place along the
+    strand goes into `soft`: the colour gets lighter with it, and the shader lets the ends sway."""
+    s = Soup()
+    s.soft = []
+    for root, way, bend, long, wide, up in strands:
+        side = unit(np.cross(way, up) + 1e-6)
+        over = np.cross(side, way)
+        rings = []
+        for t, k in ((0., .80), (.50, 1.05), (.94, .84)):
+            c = root + way*long*t + bend*long*t*t
+            rings.append([(c + (side*cos(a) + over*sin(a))*wide*k, unit(up*.75 + (side*cos(a) + over*sin(a))*.65), t) for a in (pi/2, pi/2 + tau/3, pi/2 + 2*tau/3)])
+        tip = (root + way*long*1.04 + bend*long + up*wide*.25, unit(up + way*.5), 1.)
+        for a, b in zip(rings, rings[1:]):
+            for j in range(3):
+                quad = [a[j], a[(j + 1) % 3], b[(j + 1) % 3], b[j]]
+                s.add([q[0] for q in quad], [q[1] for q in quad], [(0, 0)]*4, [(0, 0)]*4, 'fur')
+                s.soft.append([q[2] for q in quad])
+        for j in range(3):
+            three = [rings[-1][j], rings[-1][(j + 1) % 3], tip]
+            s.add([q[0] for q in three], [q[1] for q in three], [(0, 0)]*3, [(0, 0)]*3, 'fur')
+            s.soft.append([q[2] for q in three])
+    return s
 
 
 def chick():
-    """鸡: a small fighter shaped like a bird: stub wings, a comb of three red blades that lights up, and pieces of the
-    shell still on its hips."""
-    m = Form('鸡', 'Chick', 3.55, .325, LEMON)
-    c = m.node('Body', (0, 3.55, 0), True)
-    o = [(-1.6, 1.0), (1.6, 1.0), (2.65, 2.0), (2.85, 3.9), (2.25, 5.35), (1.1, 6.0), (-1.1, 6.0), (-2.25, 5.35), (-2.85, 3.9), (-2.65, 2.0)]
-    m.put(c, slab(o, 0, -.62, 'frame', 'obsidian', 'edge', .05, back=[(-3.4, .30), (-2.6, .66), (-1.3, .95)]))
-    m.put(c, border(o, .20, -.70, .10, 'jade', 'frame', 'gold', .035))
-    bolts(m, c, [(x*.965, 3.5 + (y - 3.5)*.965) for x, y in o], .10, .06, 'edge')
-    for y in (1.9, 2.8, 3.7, 4.6):
-        m.put(c, plate([(-2.3, y - .08), (2.3, y - .08), (2.3, y + .08), (-2.3, y + .08)], -.60, -.36, 'frame', bevel=0))
-    for i in range(9):                      # a ruff of blades round the neck
-        a = pi*(.10 + .80*i/8)
-        root = np.array((2.35*cos(a), 4.35 + 1.55*sin(a), -.55))
-        tip = root + np.array((1.15*cos(a), .75*sin(a) + .10, .25))
-        m.put(c, leaf(lambda t, root=root, tip=tip: root + (tip - root)*t, prof((0, .20), (.45, .32), (1, .02)), flat(.08), (-sin(a), cos(a), 0), ('jade', 'gold', 'frame', 'frame') if i % 2 else ('obsidian', 'obsidian', 'frame', 'frame'), stations=5, ridge=0, seam=0, bevel=.02))
-    for x in (-.7, 0, .7):                  # tail fins
-        path = lambda t, x=x: (x*(1 + 1.3*t), 4.6 + (2.5 - abs(x)*.7)*t, -2.4 - 1.5*t + .8*t*t)
-        m.put(c, leaf(path, prof((0, .20), (.5, .38), (1, .03)), flat(.09), (1, 0, 0), ('jade', 'gold', 'frame', 'frame'), stations=7, ridge=0, seam=.04, light='ember', bevel=.02))
-    for e in (-1, 1):                       # what is left of the shell
-        q = [(e*x, y) for x, y in ((2.55, 1.25), (3.15, 2.5), (2.75, 2.3), (2.70, 2.75), (2.30, 1.95), (1.95, 2.05), (1.75, 1.45), (1.25, 1.45), (1.2, .75))]
-        m.put(c, slab(q if e > 0 else q[:1] + q[:0:-1], -.75, .22, 'shell', 'shell', 'rim', .03))
-        m.put(c, nozzle(.34, .5), move(e*1.0, 3.4, -3.2) @ spin(70, 'x'))
-    for row in written(CLUCK, 4.55, 0, 3.52, .22, slot=.06, deep=.28):
-        m.put(c, row, move(0, 0, .03))
-    # ---- the head: beak, two optics, comb
-    h = m.node('Head', (0, 6.0, -.45), True, turn=80)
-    f = move(0, 6.0, -.45)
-    m.put(h, stack([(.60, -.10), (.52, .15), (.58, .40)], 12, 'frame', edge='edge'), f @ spin(-90, 'x'))
-    m.put(h, hull(((0, .50, .55, -.80, .08), (.40, .98, .85, -1.10, .14), (1.10, 1.08, .88, -1.02, .12), (1.60, .70, .66, -.66, .08)), 'jade', 'obsidian', trim='gold', bevel=.045), f @ move(0, 1.90, 0))
+    """鸡: what the terrible lady was hiding: a round ball of wool that looks cross, with the strap of a bag."""
+    m = Form('鸡', 'Chick', 3.10, .335, LEMON)
+    c = m.node('Body', (0, 3.10, 0), True, turn=75)
+    ys = np.linspace(.42, 5.82, 15)
+    around = np.linspace(0, tau, 21)[:-1]
+    bow = lambda v: np.sign(v)*abs(v)**(1/1.2)
+    m.put(c, FINE(Soup(), [[(ball(y)[0]*.93*bow(sin(-a)), y, ball(y)[1]*.93*bow(cos(a))) for a in around] for y in ys], 'under', 0, cap_fin='under', crease=60))
+    rng = np.random.default_rng(12)
+    middle = np.array((0, 4.62, 1.9))
+    eyes = [np.array((e*.66, 4.72)) for e in (-1, 1)]
+    fur = []
+    for n, y in enumerate(np.arange(.48, 5.94, .222)):
+        w, d = ball(y)
+        count = int(4.36*(w + d)/2/.238) + 1
+        for i in range(count):
+            a = radians(-125 + 250*(i + (n % 2)*.5 + rng.uniform(-.25, .25))/count)
+            h = y + rng.uniform(-.07, .07)
+            w, d = ball(h)
+            p = np.array((w*bow(sin(a)), h, d*bow(cos(a))))
+            up = unit(np.array((p[0]/w**2, (h - 2.75)/2.75**2*.9, p[2]/d**2)))
+            flat_ = p[:2] - middle[:2]
+            near = min(np.hypot(*(p[:2] - q)) for q in eyes + [np.array((0, 4.36))]) if p[2] > 0 else 9
+            if near < .22:
+                continue
+            comb = np.array((flat_[0]*.8, flat_[1] - 1.3 - .4*max(0., 3.5 - h), .0))
+            comb = unit(comb - up*(comb @ up) + rng.normal(0, .16, 3))
+            sign = p[2] > 0 and abs(p[0]) < 1.75 and .85 < h < 4.0      # under the character it is short
+            long = (.44 if sign else .40 if near < .42 else .62 if near < .80 else .98)*rng.uniform(.82, 1.2)
+            fur.append((p*(.97, 1, .97), unit(up*.75 + comb*.70), comb*.35 - up*.16 + np.array((0, -.10, 0)), long, .118*rng.uniform(.85, 1.2), up))
+    for e in (-1, 1):                       # the wool over the eyes hangs down towards the middle: a cross look
+        for i in range(5):
+            x = e*(.30 + .19*i)
+            y = 5.02 + .085*i
+            fur.append((np.array((x + e*.10, y + .20, plush(x, y) + .20)), unit((-e*.42, -.55, .75)), np.array((-e*.05, -.30, -.10)), .34, .105, unit((0, .5, 1))))
+    for i in range(46):
+        a, k = i*2.39996, .95*np.sqrt((i + .5)/46)
+        p = np.array((sin(a)*k*1.25, 5.80 - .32*k*k, cos(a)*k*.85))
+        fur.append((p, unit((p[0]*.9, .55, p[2]*.9 + .1)), np.array((p[0]*.3, -.25, p[2]*.4)), rng.uniform(.45, .70), .115, unit((p[0]*.5, 1, .5))))
+    m.put(c, yarn(fur))
+    # The character: thick felt, sewn on a lighter patch of the same shape, following the belly.
+    def belly(p):
+        return np.array((p[0], p[1], p[2] + plush(p[0]*.94, max(p[1], .9)) + .24))
+    before = len(m.nodes[c])
+    patch = {f: 'cream' for f in ('pale', 'shade', 'gold', 'ink', 'jade', 'obsidian', 'frame', 'edge')}
+    for row in written(CLUCK, 3.42, 0, 2.42, .275, slot=.05, deep=.16):
+        row.finish = [patch.get(f, f) for f in row.finish]
+        m.put(c, row, move(0, 0, -.02))
+    for row in written(CLUCK, 3.26, 0, 2.42, .185, slot=.045, deep=.18):
+        m.put(c, row, move(0, 0, .11))
+    reshape(m.nodes[c][before:], belly)
+    # ---- the face
+    h = m.node('Head', (0, 4.6, 1.2), True, turn=80)
     for e in (-1, 1):
-        optic(m, h, (0, 0, .12), .31, .36, lens='eye', core='arc', frame=f @ move(e*.66, 1.02, .72) @ spin(e*20, 'y'))
-        m.put(h, slab([(e*x, y) for x, y in ((.06, 1.30), (1.02, 1.42), (1.10, 1.70), (.10, 1.62))][::e], .5, 1.14, 'obsidian', 'obsidian', 'gold', .03, .9), f)
-        m.put(h, drum(.30, .26, 'gold', 12), f @ move(e*1.10, .85, -.25))
-    beak = f @ move(0, .84, .72)
-    m.put(h, hull(((0, .40, .24, -.10, .10), (.45, .30, .20, -.08, .10), (1.05, .05, .0, -.12, .02)), 'red', 'red', trim='gold', bevel=.03), beak @ spin(-90, 'x'))
-    m.put(h, hull(((0, .30, .0, -.16, .0), (.35, .22, .0, -.13, .0), (.72, .05, -.04, -.10, .0)), 'red', 'obsidian', trim=None, bevel=.02), beak @ move(0, -.14, 0) @ spin(-82, 'x'))
-    for x in (-.36, 0, .36):
-        path = lambda t, x=x: (x*(1 + .9*t), 7.66 + (1.15 - abs(x)*.8)*t, -.05 - .45*t*t)
-        m.put(h, leaf(path, prof((0, .13), (.45, .22), (1, .02)), prof((0, .16), (1, .05)), (1, 0, 0), ('comb',)*4, edge='comb', stations=6, ridge=0, seam=0, bevel=.02))
-    m.put(h, hull(((0, .16, .10, -.06, .03), (.38, .22, .13, -.08, .05), (.66, .06, .05, -.04, .0)), 'comb', 'comb', trim=None, bevel=.02), f @ move(0, .62, .86))
+        f = move(e*.66, 4.72, plush(.66, 4.72) + .20) @ spin(e*13, 'y') @ spin(-14, 'x')
+        m.put(h, stack([(.400, -.10), (.400, .06), (.34, .14), (.17, .19), (.004, .20)], 20, 'eye', bevel=0), f)
+        m.put(h, stack([(.115, .13), (.095, .205), (.004, .215)], 10, 'dot', bevel=0), f @ move(.130, .150, .0))
+    f = move(0, 4.40, plush(0, 4.40) + .10)
+    m.put(h, hull(((0, .20, .08, -.25, .05), (.16, .36, .34, -.25, .14), (.34, .33, .46, -.25, .16), (.62, .12, .34, -.20, .06), (.72, .03, .22, -.1, .01)), 'beak', 'beak', trim='beak', bevel=.05), f @ move(0, .34, 0))
+    # ---- the tuft
+    t = m.node('Tuft', (0, 5.70, .10), True, turn=80)
+    rows = []
+    for i in range(34):
+        a, k = i*2.39996, np.sqrt((i + .5)/34)
+        way = unit(np.array((sin(a)*k*.85, 1.0, cos(a)*k*.55)))
+        rows.append((np.array((sin(a)*k*.34, 5.62, .10 + cos(a)*k*.28)), way, np.array((way[0]*.35, -.18*k, way[2]*.4)), rng.uniform(1.15, 1.65)*(1 - .22*k), .125, unit(way*(1, .5, 1) + np.array((0, .2, .5)))))
+    m.put(t, yarn(rows))
+    # ---- the strap with its buckles, and two feet that show only in a jump
+    b = m.node('Strap', (0, 4.15, .15), True, turn=100)
+    path = []                               # down the sides and along the ground before it
+    for a in np.linspace(0, pi, 31):
+        x, down = np.sign(cos(a))*abs(cos(a))**.58, sin(a)**.58
+        path.append(np.array((2.86*x, 4.15 - 3.98*down, .15 + 2.62*down**3)))
+    rings = []
+    for i, q in enumerate(path):
+        d = unit(path[min(i + 1, 30)] - path[max(i - 1, 0)])
+        out = unit(np.array((q[0]*.8, q[1] - 3.4, 1.5*max(0., q[2]))))
+        out = unit(out - d*(out @ d))
+        wide = np.cross(d, out)
+        rings.append([q + wide*x*.17 + out*z*.045 for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    m.put(b, FINE(Soup(), rings, 'strap', 0, edge='strap', crease=30))
+    for e in (-1, 1):
+        m.put(b, ring(.30, .10, .10, 14, 'brass', 'brass'), move(e*2.80, 3.85, .22) @ spin(e*62, 'y') @ np.diag((.8, 1.35, 1, 1)))
+        m.put(b, wire([(e*2.80, 4.22, .22), (e*2.80, 3.48, .22)], .05, 'brass'))
+        m.put(b, stack([(.20, -.10), (.24, .0), (.16, .10)], 10, 'strap', bevel=0), move(e*2.66, 4.30, .10) @ spin(e*70, 'y'))
     for side, e in (('L', -1), ('R', 1)):
-        w = m.node('Wing' + side, (e*2.55, 4.7, -.85), True, turn=100)
-        m.put(w, drum(.34, .60), move(e*2.6, 4.7, -.85))
-        for i in range(4):
-            root, tip = np.array((e*2.7, 4.75 - .16*i, -.85 + .12*i)), np.array((e*(4.55 - .22*i), 4.65 - .72*i, -.70 + .10*i))
-            m.put(w, leaf(lambda t, root=root, tip=tip: root + (tip - root)*t + np.array((0, .30*sin(t*pi), 0)), prof((0, .18), (.45, .34), (1, .03)), flat(.08), (0, 1, .1), ('jade', 'gold', 'frame', 'frame') if i % 2 else ('obsidian', 'jade', 'frame', 'frame'),
-                          stations=7, ridge=0, seam=.035 if i in (0, 2) else 0, light='ember', bevel=.018))
-        bird_leg(m, side, e, (1.05, 1.75, -.85), (1.40, 1.25, .10), (1.40, .48, -.65), 1.25, 1.0, 'red', 'jade')
+        g = m.node('Foot' + side, (e*.80, 1.0, .20), True, turn=100)
+        rod(m, g, [(e*.80, 1.1, .2), (e*.80, .52, .25)], .12, 'beak', 'beak', 8)
+        for a in (-34, 0, 34):
+            way = spin(a, 'y')[:3, :3] @ (0, 0, 1.)
+            m.put(g, leaf(lambda t, way=way, e=e: np.array((e*.80, .50, .22)) + way*.62*t + np.array((0, -.06*t, 0)), prof((0, .11), (.6, .13), (1, .05)), flat(.09), spin(a, 'y')[:3, :3] @ (1., 0, 0), ('beak',)*4, edge='beak', stations=5, ridge=0, seam=0, bevel=.02))
     return m
 
 

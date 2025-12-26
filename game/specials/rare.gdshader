@@ -1,9 +1,11 @@
 shader_type spatial;
 // The metal of the five rare machines. blender/xuan/rare.py says what the vertex channels mean: COLOR is the
 // paint with its shadow, UV = (metallic, glow; above a half it is a lamp), UV2 = (number of the lamp, roughness).
+// In COLOR.a stands how firmly a point is held.
 // Lamp 0 always shines, lamps from 1 shine up to `lamps`, a crack 10 + n shines when lamp n is out.
 instance uniform float lamps = 4.;	// With a fraction the last one glimmers.
 instance uniform float flash = 0.;
+instance uniform float fluff = 0.;	// How far the wool of 鸡 stands out: COLOR.a falls from 1 to .2 along a strand.
 varying vec3 spot;
 
 #include "res://scene/renderer.gdshaderinc"
@@ -23,6 +25,11 @@ float grain(vec3 p) {
 
 void vertex() {
 	spot = VERTEX;
+	float loose = (1. - COLOR.a) * 1.25;
+	loose *= loose;
+	vec3 sway = vec3(sin(TIME * 2.6 + VERTEX.y * 7.), cos(TIME * 2.1 + VERTEX.x * 6.) * .5, 0.) * .012;
+	vec3 out_ = normalize(VERTEX + vec3(0., .001, .001));
+	VERTEX += loose * (sway + fluff * (out_ * .16 + .07 * sin(TIME * 43. + VERTEX.yzx * 31.)));
 }
 
 void fragment() {
@@ -38,6 +45,7 @@ void fragment() {
 	// The outline catches light, or black iron vanishes on the dark board.
 	vec3 rim = (COLOR.rgb * .5 + vec3(.035, .024, .012)) * pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
 	ALBEDO = mix(paint, COLOR.rgb * mix(.06, .3, lit), lamp);
+	ALBEDO = mix(ALBEDO, COLOR.rgb, step(COLOR.a, .995)); // Wool has no brushed metal.
 	METALLIC = metal * (1. - lamp);
 	ROUGHNESS = clamp(rough + (brushed * .35 * near + (.5 - worn) * .3) * metal, .08, 1.);
 	SPECULAR = .5;
