@@ -68,6 +68,15 @@ const CUE_IDS: PackedStringArray = [
 	"giant_fall",
 	"wing_shot",
 	"swap",
+	"bow_draw",
+	"bow_shot",
+	"gun_shot",
+	"gun_whistle",
+	"gun_impact",
+	"ram_charge",
+	"ram_clang",
+	"shatter",
+	"thrust",
 ]
 
 

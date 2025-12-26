@@ -100,6 +100,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
+	escort.cue.connect(cue.emit)
 	escort.sent.connect(func(body: Node3D, glyph: String) -> void:
 		_watch(body)
 		body.destroyed.connect(func() -> void: felled.emit(body.global_position, glyph, 1.6), CONNECT_ONE_SHOT)
@@ -205,8 +206,11 @@ func _giant_down(final: bool) -> void:
 	track.gain(GIANT_WORTH)
 	_waves.enemy_down.emit()
 	if final:
+		_run.settled = true
 		_waves.halt()
 		escort.stop()
+		barrage.reset()
+		barrage.set_physics_process(false)
 		get_tree().create_timer(FALL_SECONDS, false, true).timeout.connect(_run.win_siege)
 
 ## Many enemies can hit within one second, which should not become noise.
