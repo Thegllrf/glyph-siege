@@ -40,5 +40,23 @@
     ],
     "utc": "2026-12-26T12:34:08.882666+00:00",
     "worker": "claude-chariot"
+  },
+  "S26-PERF": {
+    "branch": "feat/pace",
+    "paths": [
+      "game/core/drive/horizon.gd",
+      "game/core/drive/relief.gd",
+      "game/core/ground.gdshader",
+      "game/core/tests/pace.gd",
+      "game/core/tests/test_relief.gd",
+      "game/foes/iron.gdshaderinc",
+      "game/project.godot",
+      "game/scene/mason.gd",
+      "game/scene/rim.gd",
+      "game/scene/sea.gdshader",
+      "game/scene/tests/test_scene.gd"
+    ],
+    "utc": "2026-12-26T12:51:18.644227+00:00",
+    "worker": "claude-ranks"
   }
 }
