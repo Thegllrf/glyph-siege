@@ -93,14 +93,6 @@
     "utc": "2026-12-26T03:25:37.882997+00:00",
     "worker": "codex-workshop"
   },
-  "SW-FONT": {
-    "branch": "feat/chinese-font",
-    "paths": [
-      "game/fonts"
-    ],
-    "utc": "2026-12-26T03:25:14.931164+00:00",
-    "worker": "claude-font"
-  },
   "SW-TOOL": {
     "branch": "feat/balance-tool",
     "paths": [
