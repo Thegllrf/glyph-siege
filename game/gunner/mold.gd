@@ -1,20 +1,8 @@
 extends RefCounted
-## Meshes of the 砲 from blender/xuan/foes.py: 石 on the left, 包 on the right. The first stroke of 包 is the
-## mortar barrel, a mesh of its own that stands on its breech.
+## Meshes around the 砲: its shell and the splinters from blender/xuan/foes.py, and the ground under its mark.
 
 const Hull := preload("res://foes/hull.gd")
-const PIVOT := Vector3(0.08, 1.40, 0.10)
-const REST_LEAN := -0.46
-const BARREL_LENGTH := 1.08
 static var _ground: PlaneMesh
-
-
-static func body() -> Mesh:
-	return Hull.mesh(&"mortar")
-
-
-static func barrel() -> Mesh:
-	return Hull.mesh(&"barrel")
 
 
 ## Flies along +Y.

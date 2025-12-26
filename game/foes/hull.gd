@@ -1,7 +1,6 @@
 extends RefCounted
-## The shared meshes of 弩, 冲 and 砲, modelled in blender/xuan/foes.py: one surface each, painted like
-## the crowd by glyph/ranks.gdshader. The plate with the character faces the camera, the machine
-## below it has its origin on the board and drives towards +Z.
+## What 弩, 冲 and 砲 shoot and show besides their machine: bolt, shell and its splinters from
+## blender/xuan/foes.py, the line of the aim and the ripple of the ram's guard. The machines are in foes/army.gd.
 
 const FORGED := preload("res://foes/foes.glb")
 const GUARD_RADIUS := 1.5
@@ -28,11 +27,10 @@ static func mesh(id: StringName) -> Mesh:
 static func skin(id: StringName) -> ShaderMaterial:
 	if not _skins.has(id):
 		var made := ShaderMaterial.new()
-		if id in [&"hull", &"hurt"]:
+		if id == &"hull":
 			made.shader = load("res://glyph/ranks.gdshader")
 			made.set_shader_parameter("grounded", 1.0)
 			made.set_shader_parameter("tempo", 6.0)
-			made.set_shader_parameter("flash", float(id == &"hurt"))
 		else:
 			made.shader = load("res://foes/%s.gdshader" % id)
 		_skins[id] = made

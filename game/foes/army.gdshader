@@ -13,7 +13,8 @@ uniform float tempo = 8.5;
 uniform float stride = .15;
 uniform float step_height = .12;
 uniform float flutter = .1;
-// How far it is winding up, striking, hurt and broken, 0 to 1 each.
+// How far it is winding up, striking, hurt and broken, 0 to 1 each. Broken counts up from -1 while the
+// machine is put together.
 instance uniform vec4 act = vec4(0.);
 // How much it walks, where it heads, and a number of its own so that no two walk in step.
 instance uniform vec3 gait = vec3(1., 0., 0.);
@@ -24,6 +25,7 @@ varying vec3 spot;
 varying vec2 margin;	// Distance to the edge of the plate, and that of its middle.
 varying flat float dim;
 varying flat float lit;
+varying flat float ash;	// Grey and cold.
 
 #include "res://foes/iron.gdshaderinc"
 #include "res://foes/plate.gdshaderinc"
@@ -47,8 +49,11 @@ void vertex() {
 	int at = int(UV2.x + .5);
 	float beat = TIME * tempo + gait.z;
 	float idle = sin(TIME * 2.3 + gait.z * 3.);
-	float pace = gait.x * (1. - act.w);
-	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, act.x, act.y, act.z, act.w, mod(TIME * 2.6, TAU)};
+	float fall = max(act.w, 0.);
+	float birth = max(-act.w, 0.);
+	float pace = gait.x * (1. - fall) * (1. - birth);
+	// It lies on the board at .55 and then sinks.
+	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, act.x, act.y, act.z, min(1., fall / .55), mod(TIME * 2.6, TAU)};
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	int root = at;
@@ -68,8 +73,15 @@ void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 board = origin - vec3(0., ground * size, 0.);
 	if (root == 1) {
-		// The strokes fly off when it breaks, see fx/shatter.gd.
-		if (at == 2) p = mix(p, joint[2].xyz, smoothstep(0., .12, act.w));
+		if (at == 2) {
+			// The strokes fly off when it breaks, see fx/shatter.gd. Before, they came in one after another.
+			p = mix(p, joint[2].xyz, smoothstep(0., .12, fall));
+			float own = fract(UV2.y * .618);
+			float away = clamp(birth * 1.5 - own * .5, 0., 1.);
+			away *= away;
+			p = spin(p, vec3(0., 0., (own - .5) * 5. * away));
+			p += vec3(sin(own * TAU) * 1.7, .5 + cos(own * TAU) * 1.2, 1.4) * away;
+		} else p = mix(p, joint[1].xyz, birth * birth);
 		float glance = .30 * sin(gait.y);
 		p = (MODEL_MATRIX * vec4(yawed(p, glance), 1.)).xyz;
 		n = mat3(MODEL_MATRIX) * yawed(n, glance);
@@ -77,15 +89,18 @@ void vertex() {
 		float foot = max(0., UV2.y);
 		float own = beat + phase[at];
 		vec3 planted = VERTEX + vec3(0., max(0., cos(own)) * step_height, sin(own) * stride) * pace;
-		p = mix(p, planted, foot * (1. - act.w));
+		p = mix(p, planted, foot * (1. - fall));
+		p.y = mix(p.y, -ground, birth * birth);
+		p.xz *= 1. - birth * birth * .5;
 		p = board + yawed(p + vec3(0., ground, 0.), gait.y) * size;
 		n = yawed(n, gait.y);
 	}
-	p.y = max(p.y, board.y + .03 * size) - smoothstep(.55, 1., act.w) * 1.4 * size;
+	p.y = max(p.y, board.y + .03 * size) - smoothstep(.55, 1., fall) * 1.4 * size;
 	float loose = max(0., -UV2.y);
 	if (loose > 0.) p += drift(p, TIME + gait.z, loose, pace, gait.y) * flutter * size;
 	dim = 1. - front * (1. - smoothstep(9.6, 12.6, -(VIEW_MATRIX * vec4(board, 1.)).z));
-	lit = (1. + act.x * .8 + act.y * .5) * (1. - act.w * .85);
+	ash = smoothstep(.1, .5, fall);
+	lit = (1. + act.x * .8 + act.y * .5 + birth * 1.5) * (1. - ash);
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 }
@@ -95,7 +110,7 @@ void fragment() {
 	vec3 grid = fwidth(spot);
 	if (UV.x > .3 && UV.x < 1.5 && UV.y < .5) m = plated(m, spot, COLOR.rgb, margin, max(grid.x, max(grid.y, grid.z)), UV.x);
 	else if (UV.x > 1.5) m = element(m, spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
-	ALBEDO = m.albedo * dim;
+	ALBEDO = mix(m.albedo, vec3(dot(m.albedo, vec3(.33))) * .5 + .02, ash) * dim;
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	SPECULAR = .5 * dim;
