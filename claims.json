@@ -28,6 +28,14 @@
     "utc": "2026-12-26T06:34:39.290388+00:00",
     "worker": "claude-siege"
   },
+  "S12-ELEMENTS": {
+    "branch": "try/elements",
+    "paths": [
+      "game/five"
+    ],
+    "utc": "2026-12-26T06:40:03.164985+00:00",
+    "worker": "claude-elements"
+  },
   "S12-STAGE": {
     "branch": "feat/stage-2",
     "paths": [
