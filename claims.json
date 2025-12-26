@@ -1,12 +1,4 @@
 {
-  "S6-AUDIO": {
-    "branch": "feat/battle-audio",
-    "paths": [
-      "game/audio"
-    ],
-    "utc": "2026-12-26T03:46:01.361087+00:00",
-    "worker": "claude-audio"
-  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
