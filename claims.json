@@ -62,15 +62,5 @@
     ],
     "utc": "2026-12-26T05:40:13.886175+00:00",
     "worker": "claude-mech"
-  },
-  "SETUP": {
-    "branch": "feat/settings",
-    "paths": [
-      "game/core/drive/relief.gd",
-      "game/core/menu.gd",
-      "game/setup"
-    ],
-    "utc": "2026-12-26T05:56:36.402923+00:00",
-    "worker": "claude-setup"
   }
 }
