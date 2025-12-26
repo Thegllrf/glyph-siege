@@ -57,28 +57,31 @@ func _begin_round() -> void:
 
 
 ## New goods in every place that is not locked. The first new one always goes with something that the player
-## has already, so that nobody has to wait for luck alone.
+## has already, so that nobody has to wait for luck alone. Who has nothing yet gets two that go together.
 func _stock() -> void:
-	var fitting := true
+	var partner := owned()
+	var lone := partner == ""
 	for offer in offers:
 		if offer.locked and offer.piece:
 			continue
 		offer.locked = false
-		offer.piece = _draw(fitting)
-		fitting = false
+		offer.piece = _draw(partner)
+		partner = offer.piece if lone else ""
+		lone = false
 
 
-func _draw(fitting: bool) -> String:
+## A piece by chance. With a partner: one that forms a character with a piece of that text.
+func _draw(partner := "") -> String:
 	var chances := {}
 	for row: Array in Words.CHANCES:
 		if number >= row[0]:
 			chances = row[1]
 	var useful := {}
-	if fitting:
+	if partner:
 		for word: String in Words.WORDS:
 			var parts := Words.parts(word)
 			for piece in parts:
-				if owned().contains(parts.erase(parts.find(piece))) or parts.length() == 3 and owned().contains(piece):
+				if partner.contains(parts.erase(parts.find(piece))) or parts.length() == 3 and partner.contains(piece):
 					useful[piece] = true
 	var weights := {}
 	var sum := 0
@@ -89,7 +92,7 @@ func _draw(fitting: bool) -> String:
 				weights[piece] = chances[price] * 60 / pieces.size()
 				sum += weights[piece]
 	if sum == 0:
-		return _draw(false)
+		return _draw()
 	var at := dice.randi_range(1, sum)
 	for piece: String in weights:
 		at -= weights[piece]

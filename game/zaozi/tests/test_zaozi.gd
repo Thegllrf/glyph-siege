@@ -317,6 +317,11 @@ func _shop() -> void:
 					check(other.owned().length() == before + int(bought and from.x == Run.SHOP), "Pieces stay the same number")
 			check(other.coins >= 0 and other.coins + Words.price(other.owned()) <= Run.purse(other.number), "Not richer than the purse")
 			check(Board.from_text(other.board.to_text()) != null, "Always a board: " + other.board.to_text())
+	# A new player can form a character at once.
+	for start in 200:
+		var first := Run.new(start)
+		var pair: String = first.offers[0].piece + first.offers[1].piece
+		check(Words.WORDS.keys().any(func(word: String) -> bool: return Words.parts(word) in [pair, pair.reverse()]), "The first two go together: " + pair)
 	# What the shop has in each round.
 	for number in range(1, Run.ROUNDS + 1):
 		var prices := {}
