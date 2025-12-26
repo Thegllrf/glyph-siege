@@ -4,6 +4,10 @@ extends SceneTree
 const IMPACT_SCENE := preload("res://fx/impact.tscn")
 const RAIL_SCENE := preload("res://fx/rail_glow.tscn")
 const FxDirector := preload("res://fx/fx_director.gd")
+const Stage := preload("res://fx/stage.gd")
+const Shatter := preload("res://fx/shatter.gd")
+const Shake := preload("res://fx/shake.gd")
+const Factory := preload("res://glyph/factory.gd")
 
 var failures := 0
 var checks := 0
@@ -29,6 +33,9 @@ func _test() -> void:
 	await _test_impact()
 	await _test_rail_glow()
 	await _test_fx_director()
+	await _test_stage()
+	await _test_shatter()
+	await _test_shake()
 	print("FX ", checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)
 
@@ -209,3 +216,116 @@ func _test_fx_director() -> void:
 	await _step_frames(3)
 	_check(not is_instance_valid(fx) and not is_instance_valid(rail),
 		"director and rail teardown cleanly on scene reload")
+
+
+class Dummy extends Node3D:
+	func take_hit(_amount: int) -> void:
+		pass
+
+
+func _test_stage() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var foes: Array[Node3D] = []
+	for i in 12:
+		var foe := Dummy.new()
+		arena.add_child(foe)
+		foe.position = Vector3(2.0 + i, 0, 0.1 * (i % 3))
+		foe.add_to_group(&"mobs")
+		foes.append(foe)
+	var weapons: Array[Node3D] = []
+	for glyph in ["車", "馬", "炮"]:
+		var weapon: Node3D = load("res://shot/weapon.tscn").instantiate()
+		arena.add_child(weapon)
+		weapon.configure(glyph)
+		weapon.upgrade()
+		weapon.pierce = 3
+		weapons.append(weapon)
+	for weapon in weapons:
+		weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	var stage: Stage = get_first_node_in_group(Stage.GROUP)
+	_check(stage != null and stage.get_parent() == arena, "first shot makes the stage beside the weapon")
+	await _shoot(weapons, 300) # All pools go round several times.
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	await _shoot(weapons, 300)
+	_check(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) == nodes, "300 shots leave no node behind")
+	_check(int(Performance.get_monitor(Performance.OBJECT_COUNT)) <= objects + 5, "300 shots leave no objects behind") # The awaits hold a few.
+	_check(get_nodes_in_group(Stage.GROUP).size() == 1, "all weapons share one stage")
+	_check(stage.get_children().filter(func(child): return child is Light3D).size() == 2, "never more than two lights")
+	_check(stage.visible_pools() > 0, "pools are drawn while effects live")
+
+	weapons[2].burst(Vector3(3, 0, 0)) # An explosion without a shot.
+	var volley: Node = weapons[1].Volley.new("馬", false, false)
+	weapons[1].add_child(volley)
+	volley.critical(Vector3.RIGHT)
+	volley.counter(Vector3.RIGHT, Color.AQUA)
+	volley.fire(Vector3.UP, Vector3.RIGHT)
+
+	paused = true
+	var clock: float = stage.now
+	await _step_frames(5)
+	_check(stage.now == clock, "pause holds the effects")
+	paused = false
+	await _step_frames(100)
+	_check(stage.now > clock and stage.visible_pools() == 0, "a quiet stage draws nothing")
+	arena.free()
+	await process_frame
+	_check(get_nodes_in_group(Stage.GROUP).is_empty(), "the stage goes with the arena")
+
+
+func _shoot(weapons: Array[Node3D], count: int) -> void:
+	for i in count:
+		weapons[i % 3].shoot(Vector3.ZERO, Vector3.RIGHT)
+		if i % 10 == 9:
+			await process_frame
+	await _step_frames(3)
+
+
+func _test_shatter() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var shatter := Shatter.new()
+	arena.add_child(shatter)
+	_check(get_nodes_in_group(Stage.GROUP).size() == 1, "shatter prepares the stage")
+	for glyph: String in Shatter.STROKES:
+		var strokes: Array = Shatter.STROKES[glyph]
+		_check(strokes.size() % 4 == 0 and strokes.max() <= 1.0 and strokes.min() >= -1.0, "strokes of " + glyph)
+	for glyph: String in Factory.HEIGHT:
+		if not glyph in Factory.PLAYERS and glyph not in ["奶奶", "熙"]:
+			_check(Shatter.STROKES.has(glyph), "own strokes for " + glyph)
+	await _step_frames(3)
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var glyphs := Shatter.STROKES.keys()
+	for i in 60: # Two seconds with 30 deaths each.
+		shatter.burst(Vector3(i % 9, 0, 0), glyphs[i % glyphs.size()], Color.RED, 1.0)
+		await _step_frames(2)
+	shatter.burst(Vector3.ZERO, "無", Color.RED, 3.0)
+	_check(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) == nodes, "deaths make no nodes")
+	arena.free()
+	await process_frame
+
+
+func _test_shake() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	var shake := Shake.new()
+	camera.add_child(shake)
+	var place := camera.transform
+	var widest := 0.0
+	for i in 30:
+		shake.kick(1.0)
+		await process_frame
+		widest = maxf(widest, maxf(absf(camera.h_offset), absf(camera.v_offset)))
+	_check(widest > 0.02 and widest <= Shake.LIMIT, "many knocks stay within the limit")
+	_check(camera.transform == place, "a knock moves only the lens")
+	await _step_frames(60)
+	_check(camera.h_offset == 0.0 and camera.v_offset == 0.0 and not shake.is_processing(), "a knock ends at rest")
+	shake.kick(1.0)
+	await process_frame
+	shake.enabled = false
+	_check(camera.v_offset == 0.0, "switching off centres the camera")
+	shake.kick(1.0)
+	await process_frame
+	_check(camera.v_offset == 0.0, "no knocks while switched off")
+	camera.free()
