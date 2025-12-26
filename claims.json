@@ -31,17 +31,6 @@
     "utc": "2026-12-26T13:58:30.689288+00:00",
     "worker": "claude-elephant"
   },
-  "S27-WEB": {
-    "branch": "feat/web",
-    "paths": [
-      "game/export_presets.cfg",
-      "game/web",
-      "tools/serve_web.py",
-      "tools/web.sh"
-    ],
-    "utc": "2026-12-26T13:57:29.628533+00:00",
-    "worker": "claude-ranks"
-  },
   "S28-DRAGON": {
     "branch": "feat/dragon",
     "paths": [
