@@ -36,15 +36,18 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Pull out gently at the perimeter to keep incoming lines of fire visible.
+	var edge := maxf(absf(global_position.x), absf(global_position.z))
+	var boom := CAMERA_BOOM * (1.0 + 0.17 * smoothstep(5.0, 13.0, edge))
 	_camera.global_position = _camera.global_position.lerp(
-		_focus() + CAMERA_BOOM, 1.0 - exp(-12.0 * delta)
+		_focus() + boom, 1.0 - exp(-10.0 * delta)
 	)
 
 
 func _focus() -> Vector3:
 	# Keep threats in frame at the edges, leaving room below for the HUD.
-	return Vector3(clampf(global_position.x, -8.8, 8.8), 0.62,
-		clampf(global_position.z, -9.8, 10.6))
+	return Vector3(clampf(global_position.x, -6.5, 6.5), 0.62,
+		clampf(global_position.z, -7.25, 8.0))
 
 
 func _move(motion: Vector2, delta: float) -> void:

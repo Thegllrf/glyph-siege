@@ -84,8 +84,8 @@ func _draw() -> void:
 		draw_texture_rect(gradient,bounds,false)
 		for i in 3:
 			draw_rect(Rect2(114+13*i,77,7,23),CYAN)
-		label("G L Y P H   S I E G E",174,98,24,CYAN,true)
-		label("字阵围城",108,303,121,TEXT,true)
+		label("H A N Z I   M E C H A",174,98,24,CYAN,true)
+		label("汉字机甲",108,303,121,TEXT,true)
 		label("驾驶「弓」突破包围，装上竖轨进化为「引」。",114,376,26,DIM)
 		for i in 2:
 			var y := 508+108*i
@@ -96,9 +96,10 @@ func _draw() -> void:
 			draw_rect(k,c,false,1.5)
 			label(["ENTER","2"][i],561 if i==0 else 586,y-7,20,c,true)
 		label("WASD / 方向键    移动      自动射击      ESC    暂停",115,738,22,DIM)
-		label("机体   01     /     弓",996,801,25,CYAN,true)
-		draw_line(Vector2(112,827),Vector2(1492,827),Color("31465C"),1.3)
+		draw_line(Vector2(112,827),Vector2(683,827),Color("31465C"),1.3)
 		label("原型版本   "+str(ProjectSettings.get_setting("application/config/version")),114,861,17,DIM)
-		label("单人模式     /     本地运行",1280,861,17,DIM)
+		label("单人模式     /     本地运行",480,861,17,DIM)
+	if pausing:
+		draw_rect(Rect2(1240,40,312,67), Color("061421F0"))
 	label("M    静音" if not muted else "M    开启声音",1261,85,21,CYAN if buttons[5].is_hovered() else TEXT)
 	label("退出",1463,85,21,CYAN if buttons[6].is_hovered() else TEXT)
