@@ -77,6 +77,14 @@
     "utc": "2026-12-26T03:25:35.116742+00:00",
     "worker": "codex-stock"
   },
+  "R5-WORKSHOP": {
+    "branch": "feat/forge-art",
+    "paths": [
+      "game/workshop"
+    ],
+    "utc": "2026-12-26T03:25:37.882997+00:00",
+    "worker": "codex-workshop"
+  },
   "SW-FONT": {
     "branch": "feat/chinese-font",
     "paths": [
