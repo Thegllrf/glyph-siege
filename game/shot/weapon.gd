@@ -5,6 +5,7 @@ signal impact(point: Vector3, piercing: bool)
 signal discharged(piercing: bool)
 signal exploded(radius: float)
 signal countered(point: Vector3)
+signal landed(target: Node3D, dealt: int) # After the hit, so the target may be down.
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
@@ -198,6 +199,7 @@ func _strike(target: Node3D, volley: Volley) -> void:
 		countered.emit(target.global_position + HIT_HEIGHT)
 		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
 	target.call(&"take_hit", dealt)
+	landed.emit(target, dealt)
 
 
 func _whole(amount: float) -> int:

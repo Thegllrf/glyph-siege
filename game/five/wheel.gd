@@ -12,6 +12,9 @@ const FEEDS := [2, 3, 1, 4, 0]
 const BEATS := [1, 4, 3, 0, 2]
 ## The pair that begins with this element, such as 木生火.
 const FLOWS := ["寒锋", "薪火", "春汛", "熔岩", "开山"]
+## What some of the hits do, for the texts. See touch.gd.
+const TOUCHES := ["弹向下一个敌人", "修补太极核心", "冻住敌人", "引燃周围", "震退敌人"]
+const FLOW_TOUCHES := ["弹向下一个敌人，两个都冻住", "引燃周围，烧得越多核心修得越快", "冻住一小群，同时修补核心", "引燃一大片并震开", "震退敌人，再弹向三个"]
 
 ## What one token gives, with the stat keys of the items.
 const GIVES := [["damage", 0.02], ["max_hp", 0.2], ["speed", 0.01], ["rate", 0.02], ["core_max", 3.0]]
@@ -22,6 +25,8 @@ const STRONG := 30
 const FACTORS := {SINGLE: [1.3, 1.45], FLOW: [1.2, 1.3], CLASH: [0.8, 0.8], WHOLE: [1.1, 1.15]}
 ## More damage to enemies of the element that the leading one beats.
 const COUNTER := 1.3
+## Share of the hits that touch: with 10 tokens and with 30.
+const ODDS := {NONE: [0.0, 0.0], SINGLE: [0.3, 0.42], FLOW: [0.2, 0.3], CLASH: [0.12, 0.12], WHOLE: [0.2, 0.28]}
 
 const PRICE := 18
 const LEAST := 8
@@ -136,15 +141,49 @@ static func against(fate: Dictionary, element: String) -> float:
 	return COUNTER if fate.lead >= 0 and GLYPHS[BEATS[fate.lead]] == element else 1.0
 
 
+static func odds(fate: Dictionary) -> float:
+	return ODDS[fate.kind][int(fate.strong)]
+
+
+## Of a pair, the one that feeds or beats the other.
+static func source(fate: Dictionary) -> int:
+	return fate.lead if (FEEDS if fate.kind == FLOW else BEATS)[fate.lead] == fate.second else fate.second
+
+
+## One line on what it does, for the shop.
+static func effect(fate: Dictionary) -> String:
+	var share := "%d%% 的命中" % roundi(odds(fate) * 100.0)
+	match fate.kind:
+		SINGLE:
+			return "%s属性多 %d%%，%s%s" % [GLYPHS[fate.lead], _extra(fate), share, TOUCHES[fate.lead]]
+		FLOW:
+			return "两行属性多 %d%%，%s%s" % [_extra(fate), share, FLOW_TOUCHES[source(fate)]]
+		CLASH:
+			return "%s属性少 %d%%，只有%s%s" % [GLYPHS[fate.lead], -_extra(fate), share, TOUCHES[fate.lead]]
+		WHOLE:
+			return "全部属性多 %d%%，%s轮流带五行效果，大招五色齐发" % [_extra(fate), share]
+	return "攒满 %d 枚令牌后，按比例定下命格" % FORMED
+
+
+static func _extra(fate: Dictionary) -> int:
+	return roundi((FACTORS[fate.kind][int(fate.strong)] - 1.0) * 100.0)
+
+
+## What the tokens of one element give, short: "+26%", "+3".
+static func amount(index: int, stats: Dictionary) -> String:
+	var key: String = GIVES[index][0]
+	return "+%d" % stats[key] if key in WHOLE_NUMBERS else "+%d%%" % roundi(stats[key] * 100.0)
+
+
 static func title(fate: Dictionary) -> String:
 	match fate.kind:
 		SINGLE:
 			return "单行 · %s" % GLYPHS[fate.lead]
 		FLOW:
-			var from: int = fate.lead if FEEDS[fate.lead] == fate.second else fate.second
+			var from := source(fate)
 			return "%s生%s · %s" % [GLYPHS[from], GLYPHS[FEEDS[from]], FLOWS[from]]
 		CLASH:
-			var from: int = fate.lead if BEATS[fate.lead] == fate.second else fate.second
+			var from := source(fate)
 			return "相冲 · %s克%s" % [GLYPHS[from], GLYPHS[BEATS[from]]]
 		WHOLE:
 			return "混元"
