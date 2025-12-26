@@ -52,6 +52,8 @@ const DRIFT := 0.45  # From one group to the next. The open side moves slowly ar
 const LULL := 4.0
 const RUSH := 10.0  # The last seconds of every round but the first.
 const MARCH_PACE := 1.4
+const CALM := 4.0  # Before that a round has not begun properly, however empty the board is.
+const CALL_PACE := 0.5  # Of the groups that an early call brings along.
 const LANE_BEATS := 6
 const PLAYER_GAP := 7.0
 const REACH := 10.0  # From the player to the shapes around them.
@@ -76,6 +78,7 @@ var _round := 0
 var _began := 0.0
 var _ends := 0.0
 var _crests: Array[float] = []
+var closing := false  # Called early after the last formation: when the board is empty the round is over.
 var _orders: Array[Dictionary] = []  # Units on their way: at, kind, point, marches.
 var _owed := {}
 var _lane := 0.0
@@ -136,10 +139,41 @@ func begin_round(number: int, seconds: float) -> void:
 	_beat = 0
 	_orders.clear()
 	_crests.clear()
+	closing = false
 	var peaks: Array = _plan.crests
 	for i in peaks.size():
 		_crests.append(_elapsed + (seconds - RUSH) * (i + 1) / (peaks.size() + 0.5))
 	schedule.book(_elapsed + seconds * 0.5 if _round % ROUNDS.size() in RARE_ROUNDS else INF)
+
+## The next large formation: its shapes and the seconds until it comes. The last one is the closing rush.
+func outlook() -> Dictionary:
+	if _crests:
+		return {"forms": _plan.crests[_plan.crests.size() - _crests.size()].keys(), "left": _crests[0] - _elapsed}
+	return {"forms": [], "left": _ends - RUSH - _elapsed}
+
+## Nobody is here and nobody is on the way.
+func calm() -> bool:
+	return _elapsed > _began + CALM and _elapsed < _ends and _swarm.is_empty() and _orders.is_empty() and not is_instance_valid(rare)
+
+## The next formation comes now. The groups that would have come before it come along, so that it costs
+## no income. After the rush has begun these are the last ones. Gives the seconds that the round is shorter by.
+func hasten() -> float:
+	var left: float = outlook().left
+	var last := left <= 0.0
+	var gap := (_ends if last else _elapsed + left) - maxf(_next_beat, _elapsed)
+	var groups := roundi(gap / (_plan.beat * CALL_PACE * (0.5 if last and _round > 1 else 1.0)))
+	for i in clampi(groups, int(last), ceili(float(_plan.crowd) / _plan.group)):
+		_emit_group()
+	closing = last
+	_next_beat = INF if last else _elapsed
+	if last:
+		return 0.0
+	_began -= left
+	_ends -= left
+	schedule.next_at -= left
+	for i in _crests.size():
+		_crests[i] -= left
+	return left
 
 func _physics_process(delta: float) -> void:
 	var siege := is_instance_valid(keep)

@@ -6,6 +6,7 @@ signal spent(left: int)
 signal landed(kills: int)
 
 const Seal := preload("res://edict/seal.gd")
+const Numbers := preload("res://feel/numbers.gd")
 const RADIUS := 9.0
 const DAMAGE := 3
 const GIANT_DAMAGE := 12
@@ -117,7 +118,9 @@ func _strike() -> void:
 		# One death can remove other enemies before their turn.
 		if _left(mob):
 			continue
-		mob.call(&"take_hit", GIANT_DAMAGE if &"GIRTH" in mob else damage)
+		var amount := GIANT_DAMAGE if &"GIRTH" in mob else damage
+		Numbers.tell(mob, amount, Numbers.CRIT)
+		mob.call(&"take_hit", amount)
 		if _left(mob):
 			kills += 1
 	landed.emit(kills)

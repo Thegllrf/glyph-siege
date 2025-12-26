@@ -92,11 +92,11 @@ func _files() -> void:
 	check(Options.values.music == 30 and Options.values.sound == 100, "what makes sense is kept")
 	start_with("{\"music\": 30, \"piece\": 2, \"車 round\": 7}")
 	check(Options.values.music == 30 and not Options.values.has("piece") and Options.best["車"] == [7, 0], "a file from the days when the music could be chosen")
-	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0}
+	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0}
 	Options.best["馬"] = [10, 3]
 	Options.save()
 	again()
-	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0} and Options.best["馬"] == [10, 3], "saved and loaded")
+	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0} and Options.best["馬"] == [10, 3], "saved and loaded")
 	check(not FileAccess.file_exists(FILE + ".new"), "nothing is left over")
 
 
@@ -194,11 +194,11 @@ func _page() -> void:
 	key(KEY_UP)
 	key(KEY_UP)
 	key(KEY_SPACE)
-	check(page._row == 4 and Options.values.shake == 0 and heard[-1] == "shake", "from the first row up to the last")
+	check(page._row == 5 and Options.values.numbers == 0 and heard[-1] == "numbers", "from the first row up to the last")
 	var scale: Vector2 = page.size / page.FRAME
-	click(page._choice(4, 1).get_center() * scale)
+	click(page._choice(5, 1).get_center() * scale)
 	click(page._choice(2, 3).get_center() * scale)
-	check(Options.values.shake == 1 and Options.values.quality == 2, "choices by mouse")
+	check(Options.values.numbers == 1 and Options.values.quality == 2, "choices by mouse")
 	mouse(Vector2(page.TRACK.position.x + 100, page._middle(0)) * scale, true)
 	check(Options.values.music == 25, "the volume jumps to the mouse: %d" % Options.values.music)
 	point(Vector2(page.TRACK.end.x + 300, page._middle(3)) * scale)
