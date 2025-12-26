@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of every page, made with real mouse events. Give an empty folder after --, and `only=` the first letters of some.
+## Pictures of every page, made with real mouse events. Give an empty folder after --.
 ## xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path game -s res://zaozi/tests/preview_zaozi.gd -- <folder>
 
 const Run := preload("res://zaozi/run.gd")
@@ -43,6 +43,14 @@ func _mouse(at: Vector2, press := 0) -> void:
 
 func _review() -> void:
 	seed(5)
+	var title: Node = load("res://core/main.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	await _wait(90)
+	_mouse(Vector2(400, 724))
+	await _wait(2)
+	await _shot("0-title")
+	title.free()
 	app = load("res://zaozi/zaozi.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
