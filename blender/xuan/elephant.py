@@ -64,7 +64,7 @@ def character(m, o):
         depth = tusked if number in TUSKS else face
         z = {5: -.02, 11: .02}.get(number, 0.)
         m.put('Stroke_%d' % number, brush(points, width, taper, cuts, z=z, res=2.4).bend(lambda p: (p[0], p[1], p[2] + depth(p[0], p[1]))), move(*np.multiply(push, o)))
-    trunk(m, move(*np.multiply(lines[8][-1], o)))
+    trunk(m, move(*np.multiply(lines[8][-1], o)), o)
     for number in TUSKS:
         tusk(m, number, move(*np.multiply(lines[number][-1], o)), o)
     c = np.array((*JEWEL, face(*JEWEL) + .28))
@@ -74,16 +74,16 @@ def character(m, o):
     iris(m, 'Iris', c, .205, 6, 1.2, o, 'sun')
 
 
-def trunk(m, shift):
-    """Dark rings behind stroke 8. The last ones curl forward to a mouth of light."""
+def trunk(m, shift, o):
+    """Dark rings behind stroke 8. The last ones curl forward to a mouth that glows when open."""
     way = [np.array((x, y, face(x, y) - .30)) for x, y in TRUNK] + [np.array(p) for p in ((-.76, -2.36, .36), (-.78, -2.52, .74))]
     for i, (a, b) in enumerate(zip(way, way[1:])):
         r, n = .36 - .017*i, dist(a, b)
         m.put('Stroke_8', stack([(r*.84, 0), (r, .05), (r, n*.62), (r*.84, n*.80)], 9, 'obsidian', edge='gold' if i % 2 else 'edge', bevel=0), shift @ bone(a, b) @ spin(90, 'x'), texel=.7)
         m.put('Stroke_8', stack([(r*.72, n*.7), (r*.72, n*1.15)], 9, 'frame', bevel=0), shift @ bone(a, b) @ spin(90, 'x'), texel=.5)
     f = shift @ bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
-    m.put('Stroke_8', stack([(.17, 0), (.24, .05), (.24, .14), (.17, .16)], 9, 'gold', bevel=0), f)
-    m.put('Stroke_8', stack([(.15, .165), (.09, .19)], 9, 'sun', bevel=0), f)
+    m.put('Stroke_8', stack([(.17, 0), (.23, .05), (.23, .12), (.17, .15)], 9, 'obsidian', edge='gold', bevel=.012), f)
+    m.put('Stroke_8', stack([(.13, .10), (.09, .13)], 9, 'sun', bevel=0), f @ move(0, 0, .05*o))
 
 
 def tusk(m, number, shift, o):
@@ -118,7 +118,11 @@ def torso(m, o):
         # Collar.
         m.put('Armor', hull(((0, .20, .20, -.34, .05), (.50, .34, .28, -.46, .08), (1.10, .10, .08, -.14, .0))), bone((e*.34, 1.98, -.40), (e*1.45, 1.86, -.70)))
         strut(m, 'Armor', (e*1.20, -1.10, -.10), (e*1.05, -1.86, -.24), .07)
-    # Hip and three cloths of plate between the pillars.
+    # Hip and three cloths of plate between the pillars, one more over each thigh.
+    for e in (1, -1):
+        g = bone((e*1.42, -1.34, -.30), (e*2.02, -2.10, -.34), (e*.55, .2, 1)) @ move(0, 0, .10*o)
+        m.put('Armor', hull(((0, .34, .16, -.10, .04), (.34, .46, .24, -.10, .07), (.78, .38, .20, -.10, .05), (.98, .16, .10, -.08, .01))), g)
+        m.put('Armor', ticks(3, .09, light='sun'), g @ move(0, -.34, .32))
     m.put('Armor', hull(((0, 1.00, .30, -.80, .04), (.45, 1.32, .36, -.95, .06), (.95, .80, .24, -.70, .04)), trim=None, bevel=.03), move(0, -1.40, -.72), texel=.8)
     for x, n, fin in ((-.62, .86, 'obsidian'), (.62, .86, 'obsidian'), (0, 1.06, 'jade')):
         g = bone((x, -2.06, -.18), (x*1.12, -2.06 - n, -.02)) @ spin(-14*o, 'x')
@@ -159,7 +163,7 @@ def ears(m, o):
     for e, name in ((1, 'FinR'), (-1, 'FinL')):
         root = np.array((.12 + e*.56, 2.62, -.66))
         m.joint(name, root)
-        m.put(name, hinge(.20), move(*root) @ spin(90, 'x'))
+        m.put(name, stack([(.30, -.24), (.40, -.18), (.40, -.09), (.26, .04), (.16, .10)], 10, 'obsidian', edge='gold', bevel=.012), move(*root) @ spin(-e*(18 - 30*o), 'y'))
         for i in range(3):
             pts = [(r*cos(radians(a)), r*sin(radians(a))) for a, r in ((rim[2*i][0] - 1.5, .30), (rim[2*i][0] - 1.5, rim[2*i][1]), (rim[2*i + 1][0] + 1.5, rim[2*i + 1][1]), (rim[2*i + 1][0] + 1.5, .30))]
             if i < 2:                       # the plates touch, a thin gap is left between them
@@ -201,6 +205,7 @@ def pillar(m, node, a, b, k, o, front=(0, 0, 1)):
         m.put(node, s, f @ move(e*.15*k*o, 0, .02*o))
     for s, e in zip(shells(cut(form, .58*n, .86*n, .035*k), .020, 'jade', bevel=.016), (1, -1)):
         m.put(node, s, f @ move(e*.15*k*o, 0, .02*o))
+    m.put(node, hull(((-.46*k, .08*k, .24*k, .0, .05*k), (-.10*k, .36*k, .50*k, -.04*k, .14*k), (.24*k, .32*k, .62*k, .10*k, .12*k), (.62*k, .06*k, .58*k, .20*k, .02*k))), f @ move(0, .05*o, .04 + .10*o))
     for e in (1, -1):
         m.put(node, vents(3, .24*k, .10*k), f @ move(e*(.50*k + .15*k*o), -n*.30, -.08) @ spin(90*e, 'y'), texel=.6)
         strut(m, node, at(f, e*.20*k, -.06, -.60*k), at(f, e*.18*k, -n, -.52*k), .055*k)
@@ -220,9 +225,12 @@ def legs(m, o):
 
 
 def arms(m, o):
-    """The left front pillar stands on the board, the right one is lifted and shows its sole."""
+    """The left front pillar stands on the board, the right one is lifted and shows its sole.
+
+    Both are long enough to reach the board when they hang straight down from the shoulder.
+    """
     plan = (('L', -1, (-2.30, 1.10, -.78), (-3.12, -.42, -1.02), (-3.34, FLOOR + .57, .42), (0, -1, 0)),
-            ('R', 1, (2.30, 1.20, -.78), (3.26, .42, -1.24), (3.22, -.34, .56), (.04, -.52, .86)))
+            ('R', 1, (2.30, 1.20, -.78), (3.26, .42, -1.24), (3.24, -.74, 1.36), (.02, -.50, .87)))
     for side, e, shoulder, elbow, wrist, sole in plan:
         arm, fore, rail = 'Arm' + side, 'Fore' + side, 'Rail' + side
         s = np.array(shoulder)
@@ -232,6 +240,8 @@ def arms(m, o):
         plated(m, arm, ((.02, .32, .30, -.34, .04), (n*.5, .42, .38, -.44, .07), (n - .10, .32, .30, -.34, .04)), f, (n*.48,))
         strut(m, arm, at(f, 0, -.14, -.46), at(f, 0, -n + .04, -.44), .06)
         pauldron(m, arm, s + (-.52*e, .30, .06), s + (1.42*e, .52, -.18), 1.24, o, light='sun')
+        crest = bone(s + (-.36*e, .86 + .10*o, .02), s + (1.10*e, .92 + .22*o, -.18), (0, 1, .25))
+        m.put(arm, hull(((0, .06, .12, -.14, .03), (.45, .15, .30, -.14, .08), (1.05, .10, .20, -.14, .05), (1.46, .02, .04, -.06, .0)), 'jade', bevel=.018), crest)
         pillar(m, fore, elbow, wrist, 1.12, o, (e*.2, .5, 1))
         way = unit(sole)
         g = bone(wrist, np.add(wrist, way), (0, .5, 1) if way[2] < .5 else (0, 1, .4))
