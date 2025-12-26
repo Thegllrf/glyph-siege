@@ -1,15 +1,4 @@
 {
-  "S13-CANNON": {
-    "branch": "feat/cannon-2",
-    "paths": [
-      "blender/xuan/cannon.py",
-      "blender/xuan/cannon_block.py",
-      "blender/xuan/out/cannon.glb",
-      "game/glyph/models/cannon.glb"
-    ],
-    "utc": "2026-12-26T07:33:33.973272+00:00",
-    "worker": "claude-cannon"
-  },
   "S14-COMPAT": {
     "branch": "feat/compat-light",
     "paths": [
