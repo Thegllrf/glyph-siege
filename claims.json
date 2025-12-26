@@ -32,14 +32,6 @@
     "utc": "2026-12-26T04:38:18.699633+00:00",
     "worker": "claude-gunner"
   },
-  "S7-HORDE": {
-    "branch": "feat/long-horde",
-    "paths": [
-      "game/wave"
-    ],
-    "utc": "2026-12-26T04:34:22.970594+00:00",
-    "worker": "claude-horde"
-  },
   "S7-LONG": {
     "branch": "feat/long-game",
     "paths": [
