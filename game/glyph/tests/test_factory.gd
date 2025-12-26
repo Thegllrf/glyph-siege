@@ -134,6 +134,24 @@ func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## The front feet of 象 come down in turn, and the other one is up before the next stamp.
+func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
+	var up := drive.rails[1].global_position.y
+	for beat in 6:
+		var foot := 1 - beat % 2
+		unit.recoil(Vector3.RIGHT)
+		_check(drive.active == foot, "The feet do not take turns")
+		for i in 5:
+			drive._process(1.0 / 60.0)
+		_check(drive.rails[foot].global_position.y < up - 0.4, "Foot %d does not come down" % foot)
+		for i in 22:
+			drive._process(1.0 / 60.0)
+		_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+	drive._process(3.0)
+	drive._process(3.0)
+	_check(absf(drive.rails[1].global_position.y - up) < 0.1, "The right foot is not up at rest") # It sways a little.
+
+
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
@@ -168,6 +186,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_blades(unit, drive)
 	if text == "馬":
 		_check_lance(unit, drive)
+	if text == "象":
+		_check_feet(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
