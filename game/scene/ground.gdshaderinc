@@ -85,7 +85,8 @@ void fragment() {
 	// Slate, swept by the wind. Powder lies in the corners and along the walls.
 	vec3 stone = mix(vec3(.0110,.0170,.0235),vec3(.0230,.0365,.0500),smoke)*mix(.72,1.25,roll);
 	stone += vec3(.030,.050,.066)*smoothstep(.960,1.,vein)*smoke;
-	float powder = smoothstep(.50,.78,broad.r*.60+fine.r*.26+.30*smoothstep(8.5,14.2,border)-.10*smoothstep(.2,.9,cut));
+	float ripple = texture(grain,p*vec2(.21,.075)+broad.gb*.08).r;
+	float powder = smoothstep(.58,.70,broad.r*.52+ripple*.34+fine.r*.12+.24*smoothstep(8.5,14.2,border)-.08*smoothstep(.2,.9,cut));
 #elif FIELD == 2
 	// Cast iron, worn bare where feet drag over it, with rivets and a tread.
 	vec3 stone = mix(vec3(.0105,.0112,.0130),vec3(.0250,.0268,.0300),smoke)*mix(.66,1.30,roll);
@@ -107,12 +108,12 @@ void fragment() {
 	stone *= mix(1.50,.76,smoothstep(3.,16.,r));
 	float current = 1.-abs(texture(grain,vec2(p.x*.030-drift*.004,p.y*.17)+fine.rg*.03).r*2.-1.);
 #if FIELD == 1
-	stone = mix(stone,vec3(.060,.083,.108),powder*.62);
+	stone = mix(stone,vec3(.052,.072,.094),powder*.62);
 	// Ice: black water far below, cracks and bubbles at two depths, a little snow blown across.
 	float split = texture(grain,(p+sink*.10)*.105+broad.rg*.05).b;
 	float crack = (1.-smoothstep(.010,.050,split))*.9+(1.-smoothstep(.015,.085,texture(grain,(p+sink*.75)*.067+.4).b))*.35;
 	float bubble = smoothstep(.70,.80,texture(grain,(p+sink*.45)*.34).g);
-	vec3 ice = mix(vec3(.004,.024,.034),vec3(.016,.080,.098),deep)+vec3(.070,.135,.150)*crack+vec3(.03,.06,.065)*bubble;
+	vec3 ice = mix(vec3(.005,.020,.036),vec3(.022,.072,.105),deep)+vec3(.070,.135,.150)*crack+vec3(.03,.06,.065)*bubble;
 	ice = mix(ice,vec3(.075,.105,.130),smoothstep(.56,.76,texture(grain,p*vec2(.05,.16)+.2).r)*.6);
 	stone = mix(stone,ice,river);
 #elif FIELD == 2
@@ -168,7 +169,7 @@ void fragment() {
 	vec2 slope = vec2(dFdx(cut),dFdy(cut));
 	float bevel = (1.-smoothstep(.075,.135,cut))*smoothstep(.040,.075,cut)*inside;
 #if FIELD == 1
-	ALBEDO = mix(ALBEDO,vec3(.060,.083,.108),powder*.5*(1.-river)*(1.-.6*brass));
+	ALBEDO = mix(ALBEDO,vec3(.052,.072,.094),powder*.5*(1.-river)*(1.-.6*brass));
 #endif
 	NORMAL = normalize(NORMAL-vec3(normalize(slope+vec2(.00001))*vec2(1.,-1.)*bevel*.42,0.)
 		+vec3(fine.g-.5,fine.r-.5,0.)*.035);
