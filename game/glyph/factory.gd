@@ -454,21 +454,20 @@ class Rig extends Drive:
 		hull.rotation.y = twist
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
-	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The next
-	# shot of the arm is due after two beats, until then it is drawn back. Fast fire turns
-	# into an even weave of both blades.
+	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The arm
+	# goes back the same way, not through the body, and is drawn again after two beats, when
+	# its next shot is due. Fast fire turns into an even weave of both blades.
 	func _stroke(i: int) -> Vector2:
 		var time := since[i]
 		var turn := 2.0 * beat
 		var length := minf(0.14, 0.3 * turn)
 		var back := smoothstep(1.2 * length, 0.62 * turn, time)
 		var ready := smoothstep(0.62 * turn, 0.97 * turn, time)
-		var at := -1.0
-		if time < 0.62 * turn:
-			at = 1.0 - 2.0 * pow(maxf(0.0, 0.75 * (1.0 - time / length)), 2.5)
+		var at := 1.0 - 2.0 * pow(maxf(0.0, 0.75 * (1.0 - time / length)), 2.5)
+		at = lerpf(at, -1.0, smoothstep(0.0, 0.7, back))
 		var weave := smoothstep(0.15, 0.10, beat)
 		at = lerpf(at, 0.65 * sin(TAU * minf(time / turn, 1.0)), weave)
-		var out := lerpf(maxf(1.0 - back, ready), 1.0, weave)
+		var out := lerpf(maxf(1.0 - smoothstep(0.5, 1.0, back), ready), 1.0, weave)
 		return Vector2(out * (1.0 - smoothstep(turn + 0.15, turn + 0.6, time)), at)
 
 	# Turns shoulder, elbow and wrist until the weapon points into the stroke.
@@ -478,14 +477,21 @@ class Rig extends Drive:
 		var fore: Node3D = limbs["Fore" + suffix]
 		var local := (frame * Basis(hull.quaternion)).inverse()
 		var aim := local * aims[i]
-		# From the outside to the inside and downwards.
-		var cut := (0.85 * side * aim.cross(local.y) - 0.55 * local.y).normalized()
+		var inside := -aim.x * side
+		var limit := 0.0
+		if model == "車":
+			# A cut to the other side passes in front of the body, wherever the enemy stands.
+			limit = 0.6
+			aim.z = lerpf(aim.z, maxf(aim.z, 0.87), smoothstep(0.1, 0.45, inside))
+			aim.x = maxf(aim.x * side, -0.5) * side
+			aim = aim.normalized()
+		# In front from the outside to the inside and downwards, beside the body straight down.
+		var level := 0.85 * smoothstep(-0.2, 0.5, aim.z)
+		var cut := (level * side * aim.cross(local.y) - (1.0 - 0.5 * level) * local.y).slide(aim).normalized()
 		var angle := stroke.y * (REACH + 0.32 * open)
 		var way := aim * cos(angle) + cut * sin(angle)
-		# An arm does not reach through its own body. A cut passes in front of it, a lance
-		# stays beside it, or it would hide the character.
-		var inside := -way.x * side
-		var limit := lerpf(0.25, 0.75, smoothstep(-0.3, 0.5, way.z)) if model == "車" else 0.0
+		# A lance stays beside the body, or it would hide the character.
+		inside = -way.x * side
 		if inside > limit:
 			way = Vector3(-limit * side, way.y, way.z + inside - limit)
 		way = way.normalized()
