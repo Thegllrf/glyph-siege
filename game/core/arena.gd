@@ -10,6 +10,7 @@ const GOLD := 5
 const JADE := 6
 const LAMP := 7
 const Evening := preload("res://scene/evening.gd")
+const THROUGH := preload("res://pilot/through.gdshader")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
 const HERO := 1.695 # Height of the machine on the title page above the deck.
@@ -97,8 +98,31 @@ func _expect(guest: Node) -> void:
 ## The mech of the player, also after a change of character.
 func _outline(body: Node) -> void:
 	for part: GeometryInstance3D in body.find_children("*","GeometryInstance3D",true,false):
-		if part.name != "Cart": # Its level plates would throw that light into the view, brighter than the character.
+		# Level plates would throw that light into the view, brighter than the character.
+		if part.name != "Cart" and not part.name.begins_with("Track"):
 			part.layers |= EDGE
+		if part is MeshInstance3D:
+			_reveal(part)
+
+
+## Where enemies cover the character, its strokes shine through them, but not through the mech itself.
+func _reveal(part: MeshInstance3D) -> void:
+	for i in part.mesh.get_surface_count():
+		var metal := part.get_active_material(i) as BaseMaterial3D
+		if metal and metal.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			metal.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+			metal.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+			metal.stencil_reference = 1
+	if part.name.begins_with("Stroke"):
+		var through := ShaderMaterial.new()
+		through.shader = THROUGH
+		through.render_priority = 1
+		var skin: BaseMaterial3D = part.get_active_material(0)
+		through.set_shader_parameter(&"paint",skin.albedo_texture)
+		through.set_shader_parameter(&"light",skin.emission_texture)
+		part.material_overlay = through
+		# Off before the mech is freed, or the headless renderer looks for materials that are gone.
+		part.tree_exiting.connect(part.set_material_overlay.bind(null),CONNECT_ONE_SHOT)
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
