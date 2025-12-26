@@ -62,7 +62,7 @@ func _ready() -> void:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
 		light.light_specular = .46 if side == 0 else .9
-		light.shadow_enabled = side == 0
+		light.shadow_enabled = side == 0 and not OS.has_feature("web") # A third of all shaders and draw calls.
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		light.directional_shadow_max_distance = 48
 		add_child(light)

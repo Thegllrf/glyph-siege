@@ -28,7 +28,15 @@
 | `feat/web-split` | 先下一小份就能玩，其余的边玩边下 |
 | `feat/web-speed` | 着色器预热、每种敌人的实例变量（浏览器上限 1024 个）、弱电脑的低画质档 |
 
-三条分支都从 `feat/web-page` 出来，都还没有合进主线。旧的 `feat/web` 作废。
+`feat/web-page` 已经包含 `feat/web-speed` 到 760947f。旧的 `feat/web` 作废。
+
+**怎么打包：** `python3 tools/web.py <Godot> [文件夹]`，默认生成 `build/web`。整个文件夹放到任何静态网站的任何子目录都能玩，不需要特别的响应头。本机试玩：`python3 -m http.server 8060 --bind 127.0.0.1 --directory build/web`。
+
+- 需要同版本的 Web 导出模板和 `pip install fonttools`。
+- `tools/web_slim.py` 在项目的副本里缩小模型贴图、字体和声音，桌面版不变。字体只留游戏文件里出现的字，少一个字就停止打包。
+- 改了 `game/audio` 里的声音，先重跑 `music/web_ogg.py`（用 Blender），否则打包会停。
+- 改了着色器、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `node tools/web_probe.mjs build/web --record=game/warm/index.programs.json tour=1 from=1 to=5`，然后同样跑 `from=6 to=10`。
+- 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 
 ## 已经在主线上（0.10.0 和之后）
 
