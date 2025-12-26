@@ -23,6 +23,14 @@
     "utc": "2026-12-26T04:34:24.902123+00:00",
     "worker": "claude-foes"
   },
+  "S7-GUNNER": {
+    "branch": "feat/long-gunner",
+    "paths": [
+      "game/gunner"
+    ],
+    "utc": "2026-12-26T04:38:18.699633+00:00",
+    "worker": "claude-gunner"
+  },
   "S7-HORDE": {
     "branch": "feat/long-horde",
     "paths": [
