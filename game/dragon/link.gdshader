@@ -17,8 +17,9 @@ void vertex() {
 void fragment() {
 	Iron m = iron(spot + own.z, COLOR.rgb, UV, dot(NORMAL, VIEW));
 	ALBEDO = m.albedo;
-	METALLIC = m.metallic;
-	ROUGHNESS = m.roughness;
+	// Worn steel: many small plates that mirror the moon would sparkle.
+	METALLIC = m.metallic * .5;
+	ROUGHNESS = min(1., m.roughness + .25);
 	// The fire runs from the head to the tail.
 	float pulse = .80 + .20 * sin(clock * 5. - own.z);
 	vec3 fire = mix(light_of(ember), COLOR.rgb, smoothstep(.15, .45, COLOR.g)) * 1.7 * UV.y * min(own.x * heat, sqrt(own.x * heat)) * pulse;

@@ -69,9 +69,11 @@ func _run() -> void:
 
 func _arrivals() -> void:
 	check(load("res://finale/arrival.gd").LANDING["將"] == General.ENTRY, "the ground shakes when the general lands")
-	for number: int in [5, 10]:
+	var arrival: GDScript = load("res://finale/arrival.gd")
+	check(is_equal_approx(arrival.LANDING["龍"] + arrival.FLIGHT["龍"], load("res://dragon/dragon.gd").ENTRY), "and when the dragon does")
+	for number: int in [5, 10, 15]:
 		await _game(number)
-		var glyph := "死" if number == 5 else "將"
+		var glyph: String = {5: "死", 10: "將", 15: "龍"}[number]
 		var card: Control = app.arrival.card
 		check(not card.playing(), "no card before the arrival")
 		var told: Array[String] = []
