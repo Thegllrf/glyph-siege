@@ -20,27 +20,6 @@
     "utc": "2026-12-26T14:38:11.942078+00:00",
     "worker": "claude-music"
   },
-  "S28-DRAGON": {
-    "branch": "feat/dragon",
-    "paths": [
-      "blender/xuan/dragon.py",
-      "docs/HANDOFF.md",
-      "game/core/drive/siege.gd",
-      "game/dragon",
-      "game/finale/arrival.gd",
-      "game/finale/arrival.gdshader",
-      "game/finale/card.gd",
-      "game/finale/preview_finale.gd",
-      "game/finale/report.gd",
-      "game/finale/test_finale.gd",
-      "game/fx/shatter.gd",
-      "game/giant/plating.gd",
-      "game/round/tiers.gd",
-      "game/wave/tests/test_siege.gd"
-    ],
-    "utc": "2026-12-26T14:30:07.237615+00:00",
-    "worker": "claude-dragon"
-  },
   "S29-ENEMIES": {
     "branch": "feat/foes-art",
     "paths": [
