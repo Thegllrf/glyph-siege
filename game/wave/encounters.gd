@@ -5,6 +5,7 @@ const SURVIVAL := 180
 const ROSTER := ["奶奶", "熙", "雨"]
 const SURVIVAL_TIMES := [66.0, 106.0, 144.0]
 
+var times: Array = SURVIVAL_TIMES
 var order: Array = []
 var index := 0
 var active := ""
@@ -19,11 +20,23 @@ func begin(duration: int) -> void:
 	order = ROSTER.duplicate() if drill or duration == SURVIVAL else []
 	if duration == SURVIVAL:
 		order.shuffle()
+	times = SURVIVAL_TIMES
 	index = 0
 	defeated = 0
 	active = ""
 	next_at = 0.65 if drill else SURVIVAL_TIMES[0]
 	ended = order.is_empty()
+
+
+## All three in a random order, each when a round books it.
+func begin_siege() -> void:
+	begin(SURVIVAL)
+	times = [INF, INF, INF]
+	next_at = INF
+
+
+func book(seconds: float) -> void:
+	next_at = seconds
 
 
 func poll(seconds: float, room_available: bool) -> String:
@@ -47,5 +60,5 @@ func depart(seconds: float, killed: bool) -> void:
 	var gap := 4.4 if active == "奶奶" and killed else 1.4
 	next_at = seconds + gap
 	if not drill and index < order.size():
-		next_at = maxf(next_at, SURVIVAL_TIMES[index])
+		next_at = maxf(next_at, times[index])
 	active = ""

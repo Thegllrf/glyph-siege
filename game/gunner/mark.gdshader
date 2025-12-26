@@ -16,18 +16,19 @@ void fragment() {
 	float t = min(progress, 1.0);
 	float shock = clamp(progress - 1.0, 0.0, 1.0);
 	float dash = smoothstep(.18, .24, abs(sin(atan(p.y, p.x) * 6.0)));
-	float rim = band(r - .94, .045) * dash;
+	float rim = band(r - .925, .055) * dash;
 	// Brackets that move in towards the centre.
-	vec2 q = abs(p) - mix(.34, .15, t);
-	float arm = step(max(q.x, q.y), .30);
-	float bracket = max(band(q.x, .032) * step(-.032, q.y), band(q.y, .032) * step(-.032, q.x)) * arm;
-	float hatch = step(.62, fract((p.x + p.y) * 3.5)) * .30;
-	float disc = (.16 + .22 * t + hatch * (.5 + .5 * t)) * step(r, .94);
+	vec2 q = abs(p) - mix(.30, .13, t);
+	float arm = step(max(q.x, q.y), .27);
+	float bracket = max(band(q.x, .03) * step(-.03, q.y), band(q.y, .03) * step(-.03, q.x)) * arm;
+	float hatch = step(.55, fract((p.x + p.y) * 3.0)) * .26;
+	float disc = (.10 + .16 * t + hatch) * step(r, .94);
 	float timer = band(r - .94 * (1.0 - t), .035);
 	float inside = step(r, .985);
-	float warn = max(max(rim, bracket), max(disc, timer)) * inside;
+	float light = max(timer, bracket);
+	float warn = max(max(rim, light), disc) * inside;
 	float wave = (band(r - .30 - .62 * shock, .09) + .7 * (1.0 - shock)) * (1.0 - shock) * inside;
 	float landed = step(1.0, progress);
 	ALPHA = clamp(mix(warn, wave, landed), 0.0, 1.0);
-	ALBEDO = mix(tint * 1.25, vec3(1.5, 1.35, 1.4), max(timer * (1.0 - landed), landed * .6 * (1.0 - shock)));
+	ALBEDO = mix(tint * 1.25, vec3(1.5, 1.35, 1.4), mix(light, .45 * (1.0 - shock), landed));
 }
