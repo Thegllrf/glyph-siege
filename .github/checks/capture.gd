@@ -1,10 +1,11 @@
 extends SceneTree
-## Saves pictures of the title and of a battle, and checks that the machine has
+## Saves pictures of the title, of a battle and of the shop, and checks that the machine has
 ## a font for the Chinese text. Runs on machines without a graphics card: only
 ## the saved frames are drawn.
 ## Usage: <game> --fixed-fps 60 -s capture.gd -- <output folder>
 
-const TEXT := "汉字机甲快速出击生存挑战暂停重开"
+const TEXT := "汉字机甲快速出击守核挑战暂停重开弩砲冲將尸炎森"
+const CATALOG := "res://items/catalog.gd"
 const BATTLE_SECONDS := [8, 30]
 
 
@@ -29,6 +30,11 @@ func _run() -> void:
 		await _wait((second - passed) * 60)
 		passed = second
 		saved = _save(folder + "/battle-%02d.png" % second) and saved
+	current_scene._reload(480)
+	await _wait(60)
+	current_scene._open_shop()
+	await _wait(60)
+	saved = _save(folder + "/shop.png") and saved
 	if missing != "":
 		print("FAIL no font for: ", missing)
 	if not saved:
@@ -44,14 +50,17 @@ func _wait(frames: int) -> void:
 func _missing_glyphs() -> String:
 	var server := TextServerManager.get_primary_interface()
 	var line := server.create_shaped_text()
-	server.shaped_text_add_string(line, TEXT, root.get_theme_default_font().get_rids(), 32)
+	var text := TEXT
+	for item: Dictionary in load(CATALOG).ITEMS.values():
+		text += item.glyph + item.title
+	server.shaped_text_add_string(line, text, root.get_theme_default_font().get_rids(), 32)
 	var missing := ""
 	var fonts := {}
 	for glyph: Dictionary in server.shaped_text_get_glyphs(line):
 		if glyph.font_rid.is_valid() and glyph.index != 0:
 			fonts[server.font_get_name(glyph.font_rid)] = true
 		else:
-			missing += TEXT[glyph.start]
+			missing += text[glyph.start]
 	server.free_rid(line)
 	print("fonts=", fonts.keys())
 	return missing

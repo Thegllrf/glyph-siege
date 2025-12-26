@@ -15,7 +15,7 @@ var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
 const GLYPHS := ["車","馬","炮"]
-const SPECS := ["多束激光","四发连射","远程聚能"]
+const SPECS := ["双剑剑气","四发连射","远程聚能"]
 const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。"]
 
 func _ready() -> void:
@@ -115,7 +115,7 @@ func _draw() -> void:
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
 		label("守核挑战",141,559,36,pen,true)
-		label("3 回合",330,557,24,pen)
+		label("10 回合",330,557,24,pen)
 		label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i
@@ -125,7 +125,7 @@ func _draw() -> void:
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动       F  切换视角       Tab  五行工坊       1 2 3  换字",113,807,21,DIM)
+		label("WASD  移动       F  切换视角       Tab  工坊或道具       1 2 3  换字",113,807,21,DIM)
 		label("Z X C V B  切换五行       空格  施放       G  天令       ESC  暂停",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))

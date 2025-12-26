@@ -31,6 +31,7 @@ const NEW_CUES: PackedStringArray = [
 	"mortar",
 	"element",
 	"award",
+	"slash",
 ]
 
 const CUE_IDS: PackedStringArray = [
@@ -53,6 +54,7 @@ const CUE_IDS: PackedStringArray = [
 	"mortar",
 	"element",
 	"award",
+	"slash",
 	"core_hit",
 	"core_low",
 	"core_lost",
@@ -96,6 +98,7 @@ static func build_bank() -> Dictionary:
 	bank["shell"] = [_synth_shell(0.28), -12.0]
 	bank["flash"] = [_synth_flash(0.34), -13.0]
 	bank["laser"] = [_synth_laser(0.22), -16.0]
+	bank["slash"] = [_synth_slash(0.2), -17.0]
 	bank["gallop"] = [_synth_gallop(0.24), -14.0]
 	bank["mortar"] = [_synth_mortar(0.48), -10.0]
 	bank["element"] = [_synth_element(0.38), -14.0]
@@ -307,6 +310,29 @@ static func _synth_laser(seconds: float) -> AudioStreamWAV:
 		var zap := 0.35 * sin(TAU * lerpf(2100.0, 700.0, minf(t / 0.03, 1.0)) * t) * exp(-85.0 * t)
 		var env := minf(t * 600.0, 1.0) * pow(1.0 - f, 1.15)
 		_encode_sample(bytes, i, (body * pulse + zap) * env)
+	wave.data = bytes
+	return wave
+
+
+static func _synth_slash(seconds: float) -> AudioStreamWAV:
+	# A sword of 車 cuts the air: a rush of noise that falls in pitch, and a short ring of the blade.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 731
+	var wave := _new_wave(seconds)
+	var bytes := wave.data
+	var count := bytes.size() / 2
+	var band := 0.0
+	var low := 0.0
+	for i in count:
+		var t := float(i) / float(MIX_RATE)
+		var f := float(i) / float(count)
+		# Band-passed noise. Its middle falls while the blade slows down.
+		var reach := lerpf(0.62, 0.12, sqrt(f))
+		band += reach * (rng.randf_range(-1.0, 1.0) - band)
+		low += reach * 0.3 * (band - low)
+		var rush := (band - low) * 1.5 * sin(PI * pow(f, 0.45))
+		var ring := (0.16 * sin(TAU * 2310.0 * t) + 0.1 * sin(TAU * 3470.0 * t)) * exp(-26.0 * t)
+		_encode_sample(bytes, i, (rush + ring) * minf(t * 500.0, 1.0) * pow(1.0 - f, 0.8))
 	wave.data = bytes
 	return wave
 

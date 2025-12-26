@@ -1,0 +1,868 @@
+extends Control
+## The shop between two rounds, and with `shopping` false the same page as an overview during a fight.
+## A passive view: it emits what the player wants and shows whatever the next `present` contains.
+signal sell(index: int, all: bool)
+signal buy(index: int)
+signal lock(index: int)
+signal reroll()
+signal closed()
+
+const FRAME := Vector2(1600, 900)
+const BRASS := Color("e3bf7c")
+const PAPER := Color("f4eedf")
+const FADED := Color("b1bcb4")
+const HAIR := Color("655b43")
+const INK := Color("0d1718")
+const CINNABAR := Color("a53c28")
+const GAIN := Color("82e6ba")
+const LOSS := Color("ff9c79")
+const TINT := [Color("ffd34f"), Color("44ef87"), Color("3bbcff"), Color("ff5835"), Color("d18e60")]
+const ELEMENTS := ["金", "木", "水", "火", "土"]
+const KEYS := ["Z", "X", "C", "V", "B"]
+## Iron, patina, brass, lacquer. The frame and the emblem differ too, see `_frame` and `_emblem`.
+const TIERS := [
+	{"name": "凡", "tone": Color("c3cac2"), "base": Color("141f20"), "edge": Color("5b6661")},
+	{"name": "良", "tone": Color("86d6ba"), "base": Color("11241f"), "edge": Color("4c9a83")},
+	{"name": "珍", "tone": Color("e3bf7c"), "base": Color("272216"), "edge": Color("c9a45f")},
+	{"name": "绝", "tone": Color("ffdf9c"), "base": Color("2b1512"), "edge": Color("ffcf7d")},
+]
+## The eight trigrams clockwise from the top, the innermost line in the lowest bit.
+const TRIGRAMS := [7, 6, 2, 4, 0, 1, 5, 3]
+const BLANK := {"round": 1, "rounds": 10, "wallet": 0, "stock": [0, 0, 0, 0, 0], "prices": [0, 0, 0, 0, 0], "offers": [],
+	"reroll_price": 0, "owned": [], "sheet": [], "message": "", "shopping": true}
+
+const CARD := Vector2(280, 406)
+const SHELF := Vector2(64, 126)
+const STEP := 296.0
+const BUY := Rect2(14, 346, 252, 48) # On the card, like LOCK and TEXT.
+const LOCK := Rect2(226, 12, 42, 42)
+const TEXT := Rect2(18, 206, 244, 132)
+const REROLL := Rect2(952, 544, 280, 48)
+const LEDGER := Vector2(64, 646)
+const LEDGER_STEP := 117.0
+const BAG := Rect2(674, 646, 558, 218)
+## Columns, tile and gap of the owned items, the first one that holds them all.
+const GRIDS := [[8, 64, 6], [10, 50, 6], [12, 41, 5], [14, 35, 4], [18, 26, 4]]
+const SHEET := Rect2(1258, 152, 278, 520)
+const CLOSE := Rect2(1258, 690, 278, 174)
+## Players still hammer keys when a round ends, so the first moments take no input.
+const GUARD := 0.2
+
+var _song := SystemFont.new()
+var _state := BLANK.duplicate(true)
+var _before: Array = [{}, {}, {}, {}] # What each slot showed before its card turned over.
+var _guard := 0.0
+var _fresh := false
+var _rolling := false
+var _gain := 0
+var _beats := {} # Running reactions: name -> [seconds left, whole length]
+var _buttons := {}
+var _boxes := {}
+var _card_under := -1
+var _tile_under := -1
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	hide()
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_song.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "serif"])
+	_song.font_weight = 700
+	for i in 4:
+		var corner := SHELF + Vector2(i * STEP, 0)
+		_button("Buy%d" % i, Rect2(corner + BUY.position, BUY.size), _buy.bind(i))
+		_button("Lock%d" % i, Rect2(corner + LOCK.position, LOCK.size), _lock.bind(i))
+	_button("Reroll", REROLL, _reroll)
+	for i in 5:
+		var corner := LEDGER + Vector2(i * LEDGER_STEP, 0)
+		_button("Sell%d" % i, Rect2(corner + Vector2(0, 126), Vector2(108, 42)), _sell.bind(i, false))
+		_button("All%d" % i, Rect2(corner + Vector2(0, 174), Vector2(108, 42)), _sell.bind(i, true))
+	_button("Close", CLOSE, _close)
+	resized.connect(_layout)
+	_layout()
+	_refresh()
+
+
+func present(state: Dictionary) -> void:
+	var old := _state
+	_state = state.duplicate(true)
+	_state.merge(BLANK.duplicate(true))
+	if visible:
+		_compare(old)
+	else:
+		_open()
+	_rolling = false
+	_refresh()
+	show()
+
+
+func close() -> void:
+	_beats.clear()
+	hide()
+
+
+func _open() -> void:
+	_guard = GUARD
+	_fresh = true
+	_beats.clear()
+	_kick("open", 0.14)
+	for i in _state.offers.size():
+		_turn(i, {})
+
+
+## Starts a reaction for everything that the player should notice.
+func _compare(old: Dictionary) -> void:
+	var change: int = _state.wallet - old.wallet
+	if change != 0:
+		# Quick sales add up in one number.
+		if _beat("wallet") < 0.6 or signi(change) != signi(_gain):
+			_gain = 0
+		_gain += change
+		_kick("wallet", 1.0)
+	for i in 5:
+		if _state.stock[i] != old.stock[i]:
+			_kick("stock%d" % i, 0.3)
+	for i in _state.offers.size():
+		var now: Dictionary = _state.offers[i]
+		var last: Dictionary = old.offers[i] if i < old.offers.size() else {}
+		if last.is_empty() or now.id != last.id or last.sold and not now.sold or _rolling and change < 0 and not now.locked:
+			_turn(i, last)
+		elif now.sold and not last.sold:
+			_kick("stamp%d" % i, 0.18)
+		elif now.locked != last.locked:
+			_kick("lock%d" % i, 0.22)
+	var counts := {}
+	for item: Dictionary in old.owned:
+		counts[item.id] = item.count
+	for item: Dictionary in _state.owned:
+		if item.count > counts.get(item.id, 0):
+			_kick("own " + item.id, 0.45)
+	var values := {}
+	for row: Dictionary in old.sheet:
+		values[row.name] = row.value
+	for row: Dictionary in _state.sheet:
+		if row.value != values.get(row.name, row.value):
+			_kick("row " + row.name, 1.2)
+	if _state.message != old.message:
+		_kick("message", 0.4)
+
+
+func _turn(slot: int, last: Dictionary) -> void:
+	if slot < 4:
+		_before[slot] = last
+		_kick("turn%d" % slot, 0.15 + 0.03 * slot)
+
+
+func _kick(what: String, seconds: float) -> void:
+	_beats[what] = [seconds, seconds]
+	queue_redraw()
+
+
+## 1 when the reaction starts, 0 at its end.
+func _beat(what: String) -> float:
+	return _beats[what][0] / _beats[what][1] if what in _beats else 0.0
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if _fresh:
+		# This delta belongs to the frame before the panel opened.
+		_fresh = false
+		return
+	if _guard > 0.0:
+		_guard -= delta
+		if _guard <= 0.0:
+			_refresh()
+	# A full drawing takes some milliseconds, so a page at rest is not drawn again.
+	if not _beats.is_empty():
+		queue_redraw()
+	for what: String in _beats.keys():
+		_beats[what][0] -= delta
+		if _beats[what][0] <= 0.0:
+			_beats.erase(what)
+	var at := get_local_mouse_position() * FRAME / size
+	var before := [_card_under, _tile_under]
+	_card_under = -1
+	for i in _state.offers.size():
+		if Rect2(SHELF + Vector2(i * STEP, 0), CARD).has_point(at):
+			_card_under = i
+	_tile_under = -1
+	for i in _state.owned.size():
+		if _tile(i).has_point(at):
+			_tile_under = i
+	if before != [_card_under, _tile_under]:
+		queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed:
+		return
+	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	var code: Key = event.keycode
+	var digit := maxi([KEY_1, KEY_2, KEY_3, KEY_4].find(code), [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(code))
+	if digit < 0: # Layouts on which Shift changes the key itself.
+		digit = [KEY_1, KEY_2, KEY_3, KEY_4].find(event.physical_keycode)
+	var element := [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B].find(code)
+	var leave := code in [KEY_ENTER, KEY_KP_ENTER, KEY_TAB]
+	if digit < 0 and element < 0 and not leave and code != KEY_R:
+		return
+	get_viewport().set_input_as_handled()
+	if event.echo or _guard > 0.0:
+		return
+	if digit >= 0 and event.shift_pressed:
+		_kick("hit Lock%d" % digit, 0.1)
+		_lock(digit)
+	elif digit >= 0:
+		_kick("hit Buy%d" % digit, 0.1)
+		_buy(digit)
+	elif element >= 0:
+		_kick("hit %s%d" % ["All" if event.shift_pressed else "Sell", element], 0.1)
+		_sell(element, event.shift_pressed)
+	elif leave:
+		_close()
+	else:
+		_kick("hit Reroll", 0.1)
+		_reroll()
+
+
+func _offered(index: int) -> bool:
+	return index < _state.offers.size() and not _state.offers[index].sold
+
+
+func _lockable(index: int) -> bool:
+	return _state.shopping and _offered(index)
+
+
+## Nothing would change if every card is kept.
+func _rollable() -> bool:
+	return _state.shopping and not (_state.offers.size() > 0 and
+		_state.offers.all(func(offer: Dictionary) -> bool: return offer.locked and not offer.sold))
+
+
+func _ready_for_input() -> bool:
+	return is_visible_in_tree() and _guard <= 0.0
+
+
+## Says no: the thing shakes, and the wallet too if money is the reason.
+func _refuse(what: String, poor := false) -> void:
+	_kick("no " + what if _state.shopping else "message", 0.28)
+	if poor:
+		_kick("poor", 0.5)
+
+
+func _buy(index: int) -> void:
+	if not _ready_for_input():
+		return
+	if not _state.shopping or not _offered(index):
+		_refuse("Buy%d" % index)
+	elif _state.wallet < _state.offers[index].price:
+		_refuse("Buy%d" % index, true)
+	else:
+		buy.emit(index)
+
+
+func _lock(index: int) -> void:
+	if not _ready_for_input():
+		return
+	if _lockable(index):
+		lock.emit(index)
+	else:
+		_refuse("Buy%d" % index)
+
+
+func _reroll() -> void:
+	if not _ready_for_input():
+		return
+	if not _rollable():
+		_refuse("Reroll")
+	elif _state.wallet < _state.reroll_price:
+		_refuse("Reroll", true)
+	else:
+		_rolling = true
+		reroll.emit()
+
+
+func _sell(index: int, all: bool) -> void:
+	if not _ready_for_input():
+		return
+	if _state.shopping and _state.stock[index] > 0:
+		sell.emit(index, all)
+	else:
+		_refuse("Sell%d" % index)
+
+
+func _close() -> void:
+	if _ready_for_input():
+		closed.emit()
+
+
+func _refresh() -> void:
+	if not is_node_ready():
+		return
+	for i in 4:
+		# A card that is only too expensive still takes the click, to say no.
+		_enable("Buy%d" % i, _state.shopping and _offered(i), _offered(i) and _state.wallet >= _state.offers[i].price)
+		_enable("Lock%d" % i, _lockable(i))
+	_enable("Reroll", _rollable(), _state.wallet >= _state.reroll_price)
+	for i in 5:
+		for each: String in ["Sell%d", "All%d"]:
+			_enable(each % i, _state.shopping and _state.stock[i] > 0)
+	_enable("Close", true)
+	queue_redraw()
+
+
+func _enable(what: String, usable: bool, affordable := true) -> void:
+	var b: Button = _buttons[what]
+	# Disabling also drops a press that began before this page opened.
+	b.disabled = not usable or _guard > 0.0
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND if usable and affordable else CURSOR_ARROW
+
+
+func _button(node_name: String, box: Rect2, action: Callable) -> void:
+	var b := Button.new()
+	b.name = node_name
+	b.focus_mode = FOCUS_NONE
+	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.pressed.connect(action)
+	for change: Signal in [b.mouse_entered, b.mouse_exited, b.button_down, b.button_up]:
+		change.connect(queue_redraw)
+	_buttons[node_name] = b
+	_boxes[node_name] = box
+	add_child(b)
+
+
+func _layout() -> void:
+	for what: String in _buttons:
+		_buttons[what].position = _boxes[what].position * size / FRAME
+		_buttons[what].size = _boxes[what].size * size / FRAME
+
+
+func _hot(what: String) -> bool:
+	return _buttons[what].is_hovered() and not _buttons[what].disabled
+
+
+func _down(what: String) -> bool:
+	return _buttons[what].button_pressed or _beat("hit " + what) > 0.0
+
+
+func _shake(what: String) -> float:
+	var left := _beat("no " + what)
+	return sin(left * 22.0) * 9.0 * left
+
+
+## Breaks a text into rows. Numbers and Latin words stay whole.
+func _wrap(text: String, font: Font, px: int, width: float) -> PackedStringArray:
+	var rows := PackedStringArray([""])
+	var word := ""
+	for i in text.length():
+		word += text[i]
+		var next := text[i + 1] if i + 1 < text.length() else ""
+		if next != "" and (next in "，。、；：）%" or text[i] in "+-−（" or next.unicode_at(0) in range(33, 127) and text.unicode_at(i) in range(33, 127)):
+			continue
+		var row := rows[-1] + word
+		if rows[-1] != "" and font.get_string_size(row.strip_edges(), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			rows.append(word.strip_edges())
+		else:
+			rows[-1] = row
+		word = ""
+	return rows
+
+
+## The largest size at which all effect lines of a card fit into TEXT.
+func _compose(lines: Array) -> Dictionary:
+	var font := get_theme_default_font()
+	var made := {}
+	for px: int in [23, 22, 21, 20, 19, 18, 17, 16]:
+		var pitch := px + 6
+		var parts := []
+		var height := -7.0
+		for line: Dictionary in lines.slice(0, 4):
+			var rows := _wrap(line.text.replace("\n", " "), font, px, TEXT.size.x - 34)
+			parts.append({"rows": rows, "good": line.good})
+			height += rows.size() * pitch + 7
+		made = {"px": px, "pitch": pitch, "parts": parts, "height": height}
+		if height <= TEXT.size.y:
+			break
+	return made
+
+
+func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, align := 0.0, song := false) -> void:
+	var font: Font = _song if song else get_theme_default_font()
+	var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if measured > width:
+		px = maxi(mini(px, 16), floori(width * px / measured))
+		while text.length() > 1 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			text = text.left(text.length() - 2) + "…"
+		measured = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	draw_string(font, Vector2(x - measured * align, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+
+
+func _outline(r: Rect2, cut: float) -> PackedVector2Array:
+	var a := r.position
+	var b := r.end
+	return PackedVector2Array([a + Vector2(cut, 0), Vector2(b.x, a.y), b - Vector2(0, cut),
+		b - Vector2(cut, 0), Vector2(a.x, b.y), a + Vector2(0, cut)])
+
+
+func _plate(r: Rect2, base: Color, edge: Color, cut := 8.0, wide := 1.5) -> void:
+	var shape := _outline(r, cut)
+	draw_colored_polygon(shape, base)
+	shape.append(shape[0])
+	draw_polyline(shape, edge, wide, true)
+
+
+## Moves the pen: everything after this is drawn in `local` coordinates of the frame.
+func _pen(local := Transform2D.IDENTITY) -> void:
+	draw_set_transform_matrix(Transform2D(0.0, size / FRAME, 0.0, Vector2.ZERO) * local)
+
+
+## Scaled around a point, for things that pop or turn.
+func _pen_around(p: Vector2, zoom: Vector2, angle := 0.0, shift := Vector2.ZERO) -> void:
+	_pen(Transform2D(angle, zoom, 0.0, p + shift) * Transform2D(0.0, -p))
+
+
+func _cash(p: Vector2, r: float) -> void:
+	draw_circle(p, r, Color("6a4a24"), true, -1, true)
+	draw_circle(p, r * 0.9, BRASS, true, -1, true)
+	draw_circle(p, r * 0.71, Color("83562d"), false, r * 0.08, true)
+	draw_rect(Rect2(p - Vector2.ONE * r * 0.3, Vector2.ONE * r * 0.6), INK)
+
+
+func _keycap(text: String, r: Rect2, ink: Color) -> void:
+	draw_rect(r, ink, false, 1.25)
+	_label(text, r.get_center().x, r.get_center().y + 7.5, 20, ink, r.size.x - 4, 0.5)
+
+
+## An arrow: up for a gain, down for a loss, so that the colour is not needed.
+func _arrow(p: Vector2, good: bool, tint: Color, r := 6.5) -> void:
+	var tip := Vector2(0, -r if good else r)
+	draw_colored_polygon(PackedVector2Array([p + tip, p + Vector2(r, -tip.y * 0.75), p + Vector2(-r, -tip.y * 0.75)]), tint)
+
+
+func _diamond(p: Vector2, r: float, tint: Color, filled := true) -> void:
+	var shape := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+	if filled:
+		draw_colored_polygon(shape, tint)
+	else:
+		shape.append(shape[0])
+		draw_polyline(shape, tint, 1.5, true)
+
+
+func _draw() -> void:
+	modulate.a = 1.0 - _beat("open")
+	_pen()
+	draw_rect(Rect2(Vector2.ZERO, FRAME), Color("030708c8"))
+	_plate(Rect2(32, 20, 1536, 860), Color("0c1516fa"), BRASS, 32)
+	_plate(Rect2(40, 28, 1520, 844), Color("0d1718ea"), HAIR, 27)
+	_heading()
+	_shelf()
+	_counter()
+	_ledger()
+	_bag()
+	_sheet()
+	_exit()
+
+
+func _heading() -> void:
+	var shopping: bool = _state.shopping
+	_label("字铺" if shopping else "行囊", 72, 90, 54, PAPER, 140, 0.0, true)
+	draw_rect(Rect2(196, 42, 33, 58), CINNABAR)
+	draw_rect(Rect2(199, 45, 27, 52), Color("f6ce98"), false, 1)
+	for i in 2:
+		_label(("歇战" if shopping else "暂停")[i], 212.5, 67 + i * 24, 21, PAPER, 26, 0.5, true)
+	var number: int = maxi(1, _state.round)
+	_label(("第 %d 回合守住了" if shopping else "第 %d 回合") % number, 262, 79, 24, PAPER, 260)
+	for i: int in _state.rounds:
+		var p := Vector2(540 + i * 34, 71)
+		if i > 0:
+			draw_line(p - Vector2(24, 0), p - Vector2(10, 0), BRASS if i < number else HAIR, 1.5)
+		if i < number:
+			_diamond(p, 8, BRASS)
+		else:
+			_diamond(p, 8, PAPER if shopping and i == number else HAIR, false)
+	# The wallet.
+	var poor := _beat("poor")
+	var left := _beat("wallet")
+	var tone := BRASS.lerp(LOSS, minf(1.0, poor * 2.0))
+	if left > 0.0:
+		tone = tone.lerp(GAIN if _gain > 0 else PAPER, left * left)
+		_label("%+d" % _gain, 1238 - 12, 82 - 10 * (1.0 - left), 28, Color(GAIN if _gain > 0 else LOSS, minf(1.0, left * 2.0)), 130, 1.0)
+	var sway := sin(poor * 22.0) * 8.0 * poor
+	_cash(Vector2(1280 + sway, 70), 23)
+	_pen_around(Vector2(1318, 70), Vector2.ONE * (1.0 + 0.16 * pow(left, 6.0)), 0.0, Vector2(sway, 0))
+	_label("%d 文" % _state.wallet, 1318, 86, 44, tone, 212)
+	_pen()
+
+
+## The cards hang from a rail like the signs of an old shop.
+func _shelf() -> void:
+	draw_line(Vector2(64, 112), Vector2(1232, 112), HAIR, 3)
+	for i in 4:
+		_diamond(Vector2(64 + i * STEP - 8, 112) if i else Vector2(64, 112), 5, BRASS)
+	_diamond(Vector2(1232, 112), 5, BRASS)
+	for i in 4:
+		var corner := SHELF + Vector2(i * STEP, 0)
+		var offer: Dictionary = _state.offers[i] if i < _state.offers.size() else {}
+		var kept: bool = not offer.is_empty() and offer.locked
+		_pen()
+		for x: float in [44.0, CARD.x - 44.0]:
+			draw_line(corner + Vector2(x, -14), corner + Vector2(x, 2), BRASS if kept else HAIR, 6 if kept else 2)
+		var zoom := 1.0
+		var p := 1.0 - _beat("turn%d" % i)
+		if p < 0.4:
+			offer = _before[i]
+			zoom = 1.0 - p / 0.4
+		elif p < 1.0:
+			zoom = ease((p - 0.4) / 0.6, 0.5)
+		var shift := Vector2(_shake("Buy%d" % i), 0)
+		zoom = maxf(0.02, zoom)
+		_pen(Transform2D(0.0, Vector2(zoom, 1), 0.0, corner + shift + Vector2(CARD.x * 0.5 * (1.0 - zoom), 0)))
+		if offer.is_empty():
+			_plate(Rect2(Vector2.ZERO, CARD), Color("10191a"), Color("26312f"), 20)
+			_label("空", CARD.x * 0.5, 230, 60, Color("26312f"), 80, 0.5, true)
+		else:
+			_card(i, offer)
+			if offer.sold:
+				_stamp(i)
+			elif not _state.shopping:
+				draw_colored_polygon(_outline(Rect2(Vector2.ZERO, CARD), 20), Color("0d171878"))
+	_pen()
+
+
+func _card(i: int, offer: Dictionary) -> void:
+	var look: Dictionary = TIERS[clampi(offer.tier, 0, 3)]
+	var shopping: bool = _state.shopping
+	var hot: bool = shopping and _card_under == i and not offer.sold
+	_frame(offer.tier, look, hot)
+	_emblem(offer.tier, look, Vector2(CARD.x * 0.5, 94), i)
+	_label(offer.glyph, CARD.x * 0.5, 94 + 30, 84, PAPER if offer.tier == 0 else look.tone.lightened(0.25 if hot else 0.0), 110, 0.5, true)
+	# The mark of the tier: its name and one to four pips.
+	draw_rect(Rect2(14, 14, 32, 32), look.tone, offer.tier == 3)
+	_label(look.name, 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
+	for k: int in offer.tier + 1:
+		_diamond(Vector2(56 + k * 13, 30), 5, look.tone)
+	if offer.max > 0 or offer.owned > 0:
+		var tint: Color = look.tone if offer.tier == 3 else FADED
+		_label("已有", CARD.x - 16, 116, 17, tint, 50, 1.0)
+		_label(("%d / %d" % [offer.owned, offer.max]) if offer.max > 0 else str(offer.owned), CARD.x - 16, 139, 21, tint, 54, 1.0)
+	_label(offer.title, CARD.x * 0.5, 194, 31, PAPER, 244, 0.5, true)
+	_effects(offer)
+	_price(i, offer)
+	_padlock(i, offer)
+	if offer.sold:
+		draw_colored_polygon(_outline(Rect2(Vector2.ZERO, CARD), 20), Color("0d1718a8"))
+
+
+func _frame(tier: int, look: Dictionary, hot: bool) -> void:
+	var r := Rect2(Vector2.ZERO, CARD)
+	var edge: Color = look.edge.lerp(Color("ffe5b9"), 0.6 if hot else 0.0)
+	var base: Color = look.base.lerp(look.tone, 0.07 if hot else 0.0)
+	_plate(r, base, edge, 20, 1.5 + tier * 0.5)
+	if tier == 0:
+		return
+	if tier == 3:
+		# Lacquer behind the glyph.
+		var top := PackedVector2Array([Vector2(20, 2), Vector2(CARD.x - 2, 2), Vector2(CARD.x - 2, 150), Vector2(CARD.x * 0.5, 166), Vector2(2, 150), Vector2(2, 20)])
+		draw_colored_polygon(top, Color("8d2d1d"))
+		draw_polyline(PackedVector2Array([Vector2(2, 150), Vector2(CARD.x * 0.5, 166), Vector2(CARD.x - 2, 150)]), edge, 2.5, true)
+	if tier >= 2:
+		var inner := _outline(r.grow(-7), 17)
+		inner.append(inner[0])
+		draw_polyline(inner, Color(edge, 0.5), 1.25, true)
+	# Brackets in the corners that are not cut.
+	for side: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
+		var p := side * CARD + Vector2(2 - 4 * side.x, 2 - 4 * side.y)
+		var turn := Vector2(1 - 2 * side.x, 1 - 2 * side.y)
+		draw_polyline(PackedVector2Array([p + turn * Vector2(30, 0), p, p + turn * Vector2(0, 30)]), edge, 5, true)
+
+
+func _emblem(tier: int, look: Dictionary, p: Vector2, turn: int) -> void:
+	var faint: Color = look.tone.lerp(look.base, 0.62)
+	match tier:
+		0: # The grid of a copybook.
+			draw_rect(Rect2(p - Vector2(52, 52), Vector2(104, 104)), faint, false, 1.5)
+			draw_dashed_line(p - Vector2(52, 0), p + Vector2(52, 0), faint, 1.25, 6)
+			draw_dashed_line(p - Vector2(0, 52), p + Vector2(0, 52), faint, 1.25, 6)
+		1: # Two rings.
+			draw_circle(p, 56, faint, false, 1.5, true)
+			draw_circle(p, 50, faint, false, 4, true)
+		_: # The trigrams, and for the highest tier rays behind them.
+			var tint: Color = look.edge
+			if tier == 3:
+				for k in 8:
+					var ray := Vector2.UP.rotated((k + 0.5 + turn / 4.0) * TAU / 8)
+					draw_line(p + ray * 50, p + ray * 74, Color("ffcf7d"), 3, true)
+					_diamond(p + ray * 74, 4, Color("ffcf7d"))
+				draw_circle(p, 51, Color("6d1f14"), true, -1, true)
+			draw_circle(p, 51, tint, false, 2, true)
+			for k in 8:
+				var out := Vector2.UP.rotated((k + turn / 4.0) * TAU / 8)
+				var side := out.orthogonal()
+				for j in 3:
+					var at := p + out * (57.0 + j * 5.0)
+					if TRIGRAMS[k] >> j & 1:
+						draw_line(at - side * 10, at + side * 10, tint, 2.25, true)
+					else:
+						draw_line(at - side * 10, at - side * 2.5, tint, 2.25, true)
+						draw_line(at + side * 2.5, at + side * 10, tint, 2.25, true)
+
+
+func _effects(offer: Dictionary) -> void:
+	if not offer.has("text"):
+		offer.text = _compose(offer.lines)
+	var text: Dictionary = offer.text
+	var y: float = TEXT.position.y + minf(8.0, (TEXT.size.y - text.height) * 0.5)
+	for part: Dictionary in text.parts:
+		var height: float = part.rows.size() * text.pitch
+		if not part.good:
+			draw_rect(Rect2(TEXT.position.x - 4, y - 2, TEXT.size.x + 8, height + 3), Color(CINNABAR, 0.3))
+		_arrow(Vector2(TEXT.position.x + 11, y + text.pitch * 0.5), part.good, GAIN if part.good else LOSS)
+		for row: String in part.rows:
+			_label(row, TEXT.position.x + 30, y + text.px * 0.98, text.px, PAPER if part.good else Color("ffc0a4"), TEXT.size.x - 30)
+			y += text.pitch
+		y += 7
+
+
+func _price(i: int, offer: Dictionary) -> void:
+	var what := "Buy%d" % i
+	var short: int = offer.price - _state.wallet
+	var r := BUY
+	var fill := BRASS
+	var ink := INK
+	if offer.sold or not _state.shopping:
+		fill = Color("162021")
+		ink = FADED
+	elif short > 0:
+		fill = Color("2c2422").lerp(CINNABAR, _beat("no " + what))
+		ink = LOSS
+	elif _down(what):
+		fill = Color("ad884e")
+		r.position.y += 2
+	elif _hot(what):
+		fill = Color("ffdda0")
+	_plate(r, fill, fill.lightened(0.15))
+	if _state.shopping:
+		_keycap(str(i + 1), Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
+	_label("%d 文" % offer.price, r.get_center().x, r.position.y + 34, 27, ink, 110, 0.5)
+	if short > 0 and _state.shopping and not offer.sold:
+		_label("差 %d" % short, r.end.x - 12, r.position.y + 32, 19, ink, 70, 1.0)
+
+
+func _padlock(i: int, offer: Dictionary) -> void:
+	if offer.sold or not _state.shopping and not offer.locked:
+		return
+	var what := "Lock%d" % i
+	var hot := _hot(what)
+	var p := LOCK.get_center()
+	var pop := 1.0 + 0.45 * _beat("lock%d" % i)
+	var ink := INK if offer.locked else BRASS if hot else FADED
+	if offer.locked or hot:
+		_plate(LOCK.grow(3.0 * (pop - 1.0) / 0.45), BRASS if offer.locked else Color("38433b"), BRASS)
+	draw_rect(Rect2(p + Vector2(-9, -1) * pop, Vector2(18, 13) * pop), ink)
+	var hinge := p + Vector2(0 if offer.locked else 5, -2) * pop
+	draw_arc(hinge, 6.0 * pop, PI, TAU, 12, ink, 2.75, true)
+	if not offer.locked:
+		draw_line(hinge + Vector2(-6, 0), hinge + Vector2(-6, 3), ink, 2.75)
+
+
+func _stamp(i: int) -> void:
+	var fall := _beat("stamp%d" % i)
+	var tint := Color(Color("e8604a"), 1.0 - fall * 0.7)
+	var p := SHELF + Vector2(i * STEP, 0) + Vector2(CARD.x * 0.5, 270)
+	_pen_around(p, Vector2.ONE * (1.0 + fall * 0.9), -0.2)
+	draw_rect(Rect2(p - Vector2(82, 48), Vector2(164, 96)), tint, false, 5)
+	draw_rect(Rect2(p - Vector2(74, 40), Vector2(148, 80)), tint, false, 1.5)
+	_label("已售", p.x, p.y + 22, 62, tint, 140, 0.5, true)
+	_pen()
+
+
+func _counter() -> void:
+	var shopping: bool = _state.shopping
+	var text: String = _state.message.replace("\n", " ").strip_edges()
+	var tone := BRASS
+	if text == "":
+		text = "按 1 到 4 购买，Shift 加数字锁住，留到下回合。" if shopping else "战斗中只能查看，回合结束后才能买卖。"
+		tone = FADED
+	tone = tone.lerp(PAPER, _beat("message"))
+	for i in _state.offers.size():
+		if _hot("Lock%d" % i):
+			text = ("Shift + %d 解开这张卡的锁。" if _state.offers[i].locked else "Shift + %d 锁住这张卡，换一批和下回合都留着。") % (i + 1)
+			tone = PAPER
+	draw_rect(Rect2(68, 555, 5, 26), tone)
+	_label(text, 88, 577, 23, tone, 840)
+	var usable := _rollable()
+	var short: int = _state.reroll_price - _state.wallet
+	var r := REROLL
+	r.position.x += _shake("Reroll")
+	var fill := Color("1e2a2a")
+	var ink := BRASS
+	if not usable:
+		ink = Color("88928a")
+	elif short > 0:
+		ink = LOSS
+	elif _down("Reroll"):
+		fill = Color("3c4638")
+		r.position.y += 2
+	elif _hot("Reroll"):
+		fill = Color("38433b")
+		ink = Color("ffe5b9")
+	_plate(r, fill, Color("9b875f") if usable and short <= 0 else Color("34413f"))
+	if shopping:
+		_keycap("R", Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
+	_label("换一批", r.position.x + 58, r.position.y + 33, 25, ink, 90)
+	_label("%d 文" % _state.reroll_price, r.end.x - 14, r.position.y + 33, 25, ink, 100, 1.0)
+	draw_line(Vector2(64, 603), Vector2(1232, 603), HAIR, 1.25)
+	draw_line(Vector2(1245, 112), Vector2(1245, 864), HAIR, 1.25)
+
+
+func _ledger() -> void:
+	var shopping: bool = _state.shopping
+	_label("五行令牌", 64, 635, 27, PAPER, 130, 0.0, true)
+	if shopping:
+		_label("按键卖一枚，加 Shift 全卖", 640, 633, 19, FADED, 380, 1.0)
+	for i in 5:
+		var a := LEDGER + Vector2(i * LEDGER_STEP + _shake("Sell%d" % i), 0)
+		var held: int = _state.stock[i]
+		var tint: Color = TINT[i].lerp(PAPER, 0.18)
+		if held == 0:
+			tint = tint.lerp(INK, 0.45)
+		var p := a + Vector2(30, 31)
+		draw_circle(p, 27, INK.lerp(tint, 0.13), true, -1, true)
+		draw_circle(p, 27, tint, false, 1.7, true)
+		_label(ELEMENTS[i], p.x, p.y + 11, 31, tint, 40, 0.5, true)
+		var pulse := _beat("stock%d" % i)
+		_label(str(held), a.x + 84, a.y + 42, 32, (PAPER if held else Color("88928a")).lerp(BRASS, pulse), 48, 0.5)
+		_label("单价 %d 文" % _state.prices[i], a.x + 54, a.y + 94, 20, BRASS if held else FADED, 108, 0.5)
+		for all: bool in [false, true]:
+			var what := ("All%d" if all else "Sell%d") % i
+			var r: Rect2 = _boxes[what]
+			r.position.x += a.x - LEDGER.x - i * LEDGER_STEP
+			var fill := Color("1e2a2a")
+			var ink := BRASS
+			var edge := Color("9b875f")
+			if held == 0 or not shopping:
+				fill = Color("121b1c")
+				ink = Color("6f7a74")
+				edge = Color("2c3836")
+			elif _down(what):
+				fill = Color("4a4a35")
+				r.position.y += 2
+			elif _hot(what):
+				fill = Color("38433b")
+				ink = Color("ffe5b9")
+				edge = ink
+			_plate(r, fill, edge)
+			if not all:
+				if shopping:
+					_keycap(KEYS[i], Rect2(r.position + Vector2(8, 7), Vector2(28, 28)), ink)
+				_label("卖一", r.position.x + (72 if shopping else 54), r.position.y + 29, 21, ink, 60, 0.5)
+			else:
+				_label("全部卖出", r.get_center().x, r.position.y + 29, 20, ink, 96, 0.5)
+
+
+## The place of one owned item.
+func _tile(index: int) -> Rect2:
+	for grid: Array in GRIDS:
+		var pitch: int = grid[1] + grid[2]
+		if grid[0] * floori((BAG.size.y + grid[2]) / pitch) >= _state.owned.size() or grid == GRIDS[-1]:
+			return Rect2(BAG.position + Vector2(index % int(grid[0]), index / int(grid[0])) * pitch, Vector2.ONE * grid[1])
+	return Rect2()
+
+
+func _bag() -> void:
+	draw_line(Vector2(657, 620), Vector2(657, 864), HAIR, 1.25)
+	var owned: Array = _state.owned
+	_label("已有道具", 674, 635, 27, PAPER, 130, 0.0, true)
+	var note := "%d 种" % owned.size()
+	var tone := FADED
+	if _tile_under >= 0 and _tile_under < owned.size():
+		var item: Dictionary = owned[_tile_under]
+		note = "%s ×%d" % [item.title, item.count]
+		for line: Dictionary in item.get("lines", []):
+			note += "  " + line.text
+		tone = TIERS[clampi(item.tier, 0, 3)].tone
+	_label(note, 1232, 633, 21, tone, 400, 1.0)
+	# Empty drawers, as many as still fit.
+	var drawer := owned.size()
+	while BAG.grow(1).encloses(_tile(drawer)):
+		_plate(_tile(drawer), Color("0f191a"), Color("1f2a29"), 7, 1)
+		drawer += 1
+	for i in owned.size():
+		var item: Dictionary = owned[i]
+		var look: Dictionary = TIERS[clampi(item.tier, 0, 3)]
+		var r := _tile(i)
+		var pop := _beat("own " + item.id)
+		if pop > 0.0:
+			_pen_around(r.get_center(), Vector2.ONE * (1.0 + 0.35 * pop * pop))
+		var base: Color = look.base.lerp(look.tone, 0.12 + 0.5 * pop)
+		if item.tier == 3:
+			base = Color("8d2d1d").lerp(look.tone, 0.5 * pop)
+		_plate(r, base, PAPER if i == _tile_under else look.edge, 7, 1.0 + 0.5 * item.tier)
+		if item.tier == 2:
+			draw_rect(r.grow(-4), Color(look.edge, 0.55), false, 1)
+		_label(item.glyph, r.get_center().x, r.get_center().y + r.size.y * 0.21, roundi(r.size.y * 0.58), look.tone, r.size.x, 0.5, true)
+		if item.count > 1:
+			var badge := Rect2(r.end - Vector2(21, 17), Vector2(25, 21))
+			draw_rect(badge, INK)
+			draw_rect(badge, look.edge, false, 1)
+			_label(str(item.count), badge.get_center().x, badge.end.y - 4, 18, PAPER, 24, 0.5)
+		if pop > 0.0:
+			_pen()
+
+
+func _sheet() -> void:
+	_label("机甲属性", 1258, 139, 27, PAPER, 130, 0.0, true)
+	var rows: Array = _state.sheet
+	var pitch := minf(37.0, SHEET.size.y / maxf(1.0, rows.size()))
+	var px := mini(22, floori(pitch * 0.62))
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		var r := Rect2(SHEET.position.x, SHEET.position.y + i * pitch, SHEET.size.x, pitch)
+		var pulse := _beat("row " + row.name)
+		if pulse > 0.0:
+			draw_rect(r, Color(GAIN if row.good else LOSS, 0.3 * pulse))
+		elif i % 2 == 0:
+			draw_rect(r, Color("152122"))
+		var y := r.position.y + pitch * 0.5 + px * 0.37
+		var plain: bool = _is_zero(row.value)
+		_label(row.name, r.position.x + 10, y, px, FADED, 130)
+		_label(row.value, r.end.x - 32, y, px + 1, Color("7d8882") if plain else PAPER if row.good else LOSS, 120, 1.0)
+		if not plain and (row.value.begins_with("+") or not row.good):
+			_arrow(Vector2(r.end.x - 15, r.get_center().y), row.good, GAIN if row.good else LOSS, 5.5)
+
+
+func _is_zero(value: String) -> bool:
+	for digit in "123456789":
+		if digit in value:
+			return false
+	return true
+
+
+func _exit() -> void:
+	var r := CLOSE
+	var fill := BRASS
+	if _down("Close"):
+		fill = Color("ad884e")
+		r.position.y += 2
+	elif _hot("Close"):
+		fill = Color("ffdda0")
+	_plate(r, fill, fill, 24)
+	var inner := _outline(r.grow(-7), 20)
+	inner.append(inner[0])
+	draw_polyline(inner, Color("83562d"), 1.5, true)
+	var x := r.get_center().x
+	var y := r.position.y
+	if _state.shopping:
+		_label("第 %d 回合" % (_state.round + 1), x, y + 40, 24, INK, 240, 0.5)
+		_label("迎战", x, y + 103, 62, INK, 240, 0.5, true)
+	else:
+		_label("返回战斗", x, y + 92, 52, INK, 240, 0.5, true)
+	_keycap("Enter", Rect2(x - 78, y + 127, 80, 30), INK)
+	_keycap("Tab", Rect2(x + 14, y + 127, 62, 30), INK)

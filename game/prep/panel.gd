@@ -221,11 +221,12 @@ func _strip() -> void:
 		_label("第 %d 回合结束" % _round,129,36,23,PAPER,170)
 		for i in 3:
 			_arrow(i,Vector2(322+i*196,9))
-	var tone := ALARM if urgent else PAPER
-	_label("剩余",990,35,21,ALARM if urgent else FADED,50)
-	_label(str(ceili(_left)),1070,39,roundi(33+5*beat),tone,60,true)
-	draw_rect(Rect2(1110,25,156,5),Color("2a3430"))
-	draw_rect(Rect2(1110,25,156*clampf(_left/_total,0.,1.),5),ALARM if urgent else BRASS)
+	if is_finite(_left):
+		var tone := ALARM if urgent else PAPER
+		_label("剩余",990,35,21,ALARM if urgent else FADED,50)
+		_label(str(ceili(_left)),1070,39,roundi(33+5*beat),tone,60,true)
+		draw_rect(Rect2(1110,25,156,5),Color("2a3430"))
+		draw_rect(Rect2(1110,25,156*clampf(_left/_total,0.,1.),5),ALARM if urgent else BRASS)
 	var b := _buttons[3]
 	var fill := BRASS
 	if b.button_pressed:
