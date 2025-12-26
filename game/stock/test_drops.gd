@@ -32,7 +32,7 @@ func _test() -> void:
 	field.setup(pilot)
 	field.collected.connect(func(index: int, amount: int): items.append(Vector2i(index, amount)))
 	field.drop(Vector3.ZERO, -1, 1)
-	field.drop(Vector3.ZERO, 5, 1)
+	field.drop(Vector3.ZERO, field.GLYPHS.size(), 1)
 	field.drop(Vector3.ZERO, 1, 0)
 	_check(field.get_child_count() == 0, "Invalid element accepted")
 	field.drop(Vector3(4, 0, 0), 3, 7)
