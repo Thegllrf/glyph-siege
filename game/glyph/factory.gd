@@ -276,7 +276,6 @@ class Rig extends Drive:
 	# The front legs of 象: upper arm, forearm and sole of the right one, lifted and on the ground.
 	const LIFTED: Array[Vector3] = [Vector3(0.96, -0.78, -0.46), Vector3(-0.04, -0.76, 1.80), Vector3(0.04, -0.52, 0.86)]
 	const PLANTED: Array[Vector3] = [Vector3(0.45, -1.60, 0.05), Vector3(0.15, -2.80, 0.50), Vector3.DOWN]
-	const STRETCH := 0.3 # The right leg is modelled lifted and is too short for the ground.
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
@@ -490,7 +489,6 @@ class Rig extends Drive:
 				var turn := Quaternion(from[k].normalized(), (turned.inverse() * way).normalized())
 				turned *= turn
 				parts[k].quaternion *= Quaternion.IDENTITY.slerp(turn, amount)
-			rails[i].position = sockets[i] + sockets[i].normalized() * STRETCH * amount * i
 			fins[i].rotation = Vector3(0.0, side * (0.05 * sin(age * 1.7 + i) + 0.35 * force + 0.25 * turning), 0.0)
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
