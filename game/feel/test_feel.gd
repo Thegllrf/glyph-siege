@@ -50,7 +50,10 @@ func _press(code: Key) -> void:
 	await _frames(2)
 
 
-func _clear() -> void:
+## The board, and what an early call still owes unless it is to `follow`.
+func _clear(follow := false) -> void:
+	if not follow:
+		app.waves._late = 0
 	app.waves._orders.clear()
 	for unit: Node in app.waves._swarm.duplicate():
 		app.waves._swarm.erase(unit)
@@ -99,12 +102,23 @@ func _next() -> void:
 	var left: float = waves.outlook().left
 	var sum: float = app.run.elapsed + waves._ends - waves._elapsed
 	await _press(KEY_ENTER)
-	_check(absf(app.run.skipped - left) < 0.1, "the clock jumps to the formation: %.2f of %.2f" % [app.run.skipped, left])
+	_check(absf(app.run.skipped - left + waves.GRACE) < 0.1, "the clock jumps, a second less than the wait: %.2f of %.2f" % [app.run.skipped, left])
 	_check(absf(waves._elapsed + app.run.skipped - app.run.elapsed) < 0.1, "both clocks agree")
 	_check(absf(app.run.elapsed + waves._ends - waves._elapsed - sum) < 0.1, "the round still ends at its time")
 	await _frames(40)
 	_check(waves._swarm.size() + waves._orders.size() >= 7, "the formation and what it skipped are here: %d" % waves._swarm.size())
 	_check(waves.outlook().forms.is_empty(), "then only the end is left")
+	var come := [0]
+	waves.spawned.connect(func(_body: Node3D, _glyph: String) -> void: come[0] += 1)
+	waves._late = 3
+	waves._next_beat = waves._elapsed + 9.0
+	_clear(true)
+	_check(not waves.calm(), "no second call while skipped groups are due")
+	for i in 4: # The mech does not get to shoot them.
+		await _frames(45)
+		_clear(true)
+	_check(waves._late == 0 and come[0] >= 8, "the skipped groups follow into the empty board: %d" % come[0])
+	_check(waves._next_beat > waves._elapsed + 5.0, "beside the plan")
 	# An empty board after the last formation: what is left comes, and then the round is over.
 	waves._ends = waves._elapsed + 6.0
 	app.run.elapsed = app.run.Schedule.ends(1) - 6.0
