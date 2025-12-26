@@ -1,12 +1,4 @@
 {
-  "S7-BAZAAR": {
-    "branch": "feat/long-bazaar",
-    "paths": [
-      "game/bazaar"
-    ],
-    "utc": "2026-12-26T04:34:21.061459+00:00",
-    "worker": "claude-bazaar"
-  },
   "S7-BOSS": {
     "branch": "feat/long-boss",
     "paths": [
