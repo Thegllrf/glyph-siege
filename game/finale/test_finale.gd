@@ -45,6 +45,7 @@ func _game(number: int, seconds := 480) -> void:
 	current_scene = app
 	app.sfx.muted = true
 	app.start(seconds)
+	app.run.endless = number > 10
 	if number:
 		app.run.held = number - 1
 		app.run.elapsed = app.run.Schedule.ends(number - 1)
