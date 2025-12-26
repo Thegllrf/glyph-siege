@@ -5,6 +5,11 @@ extends Node3D
 const FORGED := preload("res://specials/rare.glb")
 const PAINT := preload("res://specials/rare.gdshader")
 const NODES := {"奶奶": "Granny", "熙": "Herald", "区": "Imp", "雨": "Cloud", "鸡": "Chick"}
+static var POLE := Vector3(-0.36, 0.44, -0.82).normalized() # The pole of the umbrella, as in rare.py.
+static var CHEEK := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.45, 0.72, 1.60).normalized()) # The free arm of 雨 at rest: the hand near the cheek.
+static var CLAW := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(-1.05, 0.95, 1.40).normalized())
+static var VEIL := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.80, 1.05, 1.60).normalized()) # The arm of 雨 before her face.
+const CHANGE := 0.3 # Seconds in which the make-up of 雨 goes from one stage to the next.
 const FALL := 1.1 # Seconds from the last hit until nothing is left.
 
 static var _kinds := {} # Character -> {"pivot": height, "pieces": [[name, mesh, place, notes]]}
@@ -22,10 +27,16 @@ var _homes := {}
 var _age := 0.0
 var _beat := 0.0 # Phase of the steps.
 var _hit := 0.0 # 1 when hit, then falling to 0.
+var _shy := 0.0 # 1 when 雨 has been hit, then slowly falling to 0.
 var _down := -1.0 # Seconds since it was beaten.
 var _last := Vector3.ZERO
 var _way := Vector3.ZERO # Smoothed velocity.
 var _swing := Vector2.ZERO # A weight on a string: angle and speed.
+var _stages := {} # Piece of 雨 -> the numbers of lit lamps at which it is there.
+var _stage := 4 # The lamps that are lit, and the stage that is shown; the change takes a moment.
+var _shown := 4
+var _change := 0.0
+var _ruin := 0.0 # 0 perfect, 1 the last stage.
 var _flying := {} # After bursting: piece -> [speed, spin].
 
 
@@ -67,6 +78,10 @@ func _init(text: String) -> void:
 			view.name = id
 			view.mesh = piece[1]
 			_parts[id] = view
+			var when: String = str(piece[3].get("when", ""))
+			if when:
+				_stages[view] = when
+				view.visible = "4" in when
 	for piece: Array in kind.pieces:
 		var on: String = piece[3].get("on", "")
 		var above: Node3D = _parts[on] if on else (_body if piece[3].get("lean", 0) else _ground)
@@ -93,11 +108,15 @@ func _ready() -> void:
 
 func set_lamps(count: float) -> void:
 	_tell(&"lamps", count)
+	if _stages and count >= 1.0 and int(count) != _stage:
+		_stage = int(count)
+		_change = CHANGE
 
 
 ## A hit that it survives.
 func hurt() -> void:
 	_hit = 1.0
+	_shy = 1.0
 	_swing.y += 7.0
 
 
@@ -322,36 +341,93 @@ func _imp(delta: float) -> void:
 	_part("Head").position = _homes.Head + Vector3.UP * (absf(sin(_beat + 0.7)) * 0.05 * force + 0.12 * _hit)
 
 
-# Impatient on its two feet. It throws a drop into the sky before each of the four that come down.
-func _cloud(_delta: float) -> void:
+# A dancer: the hips lead, the shoulders answer, the sleeves come after. Before each volley she looks away over
+# her shoulder and back again; every drop is thrown by a turn of the umbrella. When hit she hides behind it.
+func _cloud(delta: float) -> void:
 	var kick := 0.0
+	var since := 9.0 # Seconds since the last drop was thrown.
 	var drop := _part("Drop")
 	drop.visible = false
 	for i in 4:
 		var t := clock - (1.05 + 0.4 * i - 0.72)
 		if t >= 0.0:
-			kick = maxf(kick, exp(-9.0 * t))
+			since = t
+			kick = maxf(kick, exp(-7.0 * t))
 			if t < 0.36:
 				drop.visible = true
 				drop.position = _homes.Drop + Vector3.UP * t * 15.0
 				drop.scale = Vector3(1.0 - t, 1.0 + 2.4 * t, 1.0 - t)
-	var gather := _at(clock, 0.0, 0.3) * (1.0 - _at(clock, 1.5, 0.3)) # It ducks while it fires.
-	var tread := _age * (3.2 + 5.0 * wear)
-	var rock := sin(tread) * (0.035 + 0.05 * wear)
-	var fall := _at(_down, 0.0, 0.4)
-	_body.position = Vector3(0.0, absf(cos(tread)) * 0.035 - 0.07 * gather - 0.10 * kick, 0.0)
-	_body.rotation = Vector3(0.05 * kick + 0.13 * _hit - 1.1 * fall, 0.0, rock + 0.06 * _hit * signf(rock))
+	if _change > 0.0:
+		_change -= delta
+		if _change <= CHANGE * 0.5 and _shown != _stage:
+			_shown = _stage
+			for piece: Node3D in _stages:
+				piece.visible = str(_shown) in _stages[piece]
+	_ruin = lerpf(_ruin, [1.0, 1.0, 0.42, 0.12, 0.0][_shown], 1.0 - exp(-12.0 * delta))
+	var wild := smoothstep(0.5, 1.0, _ruin) # Only in the last stage: hunched, jerky, no manners.
+	var jolt := sin(PI * clampf(_change / CHANGE, 0.0, 1.0))
+	_shy = maxf(0.0, _shy - delta * 1.25)
+	var hidden := smoothstep(0.0, 0.7, _shy)
+	var shy := hidden * (1.0 - wild)
+	var away := maxf(_at(clock, 0.0, 0.14) * (1.0 - _at(clock, 0.26, 0.12)), _at(clock, 3.2, 0.3))
+	var thrust := maxf(away, hidden) * wild # The face comes forward instead.
+	away *= 1.0 - wild
+	var t := _age * 2.3
+	var twitch := (clampf(sin(t * 1.9) * 7.0, -1.0, 1.0) + 0.25 * sin(_age * 31.0) * maxf(0.0, sin(_age * 4.3))) * wild
+	var hip := sin(t) * (1.0 - wild) + twitch * 0.9
+	# Her weight rests on one leg: that hip is out, the shoulder above it lower.
+	_body.position = Vector3(hip * 0.07, absf(cos(t)) * 0.03 - 0.05 * shy - 0.20 * wild, 0.0)
+	_body.rotation = Vector3(0.03 * kick + 0.05 * shy + 0.17 * wild + 0.10 * thrust, (0.12 + 0.10 * sin(t * 0.5) - 0.16 * away) * (1.0 - wild), -0.075 * (1.0 - 2.2 * wild) - hip * 0.045 - 0.04 * away + 0.10 * jolt)
+	_part("Skirt").position = _homes.Skirt + Vector3(-0.13 - 0.05 * hip, 0.0, 0.0)
+	_part("Skirt").rotation = Vector3(0.03 * sin(t * 2.0), 0.16 * sin(t - 0.4) + 0.25 * away + 0.3 * jolt, 0.17 * (1.0 - 1.6 * wild) + hip * 0.11 + 0.06 * away)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
-		var lift := maxf(0.0, sin(tread) * -e)
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3.UP * (lift * 0.09 - 0.05 * gather)
-		_part("Foot" + side).rotation.x = -0.12 * lift - 0.06 * gather
-		_part("Shin" + side).rotation.x = 0.35 * lift + 0.20 * gather
 		var half := _part("Half" + side)
-		half.position = _homes["Half" + side] + Vector3(e * (0.065 * wear + 0.06 * _hit), 0.0, 0.0)
-		half.rotation.z = -e * (0.03 * wear + 0.03 * _hit + 0.012 * sin(_age * 27.0 + e) * wear)
-	_part("Hat").position = _homes.Hat + Vector3.UP * (0.14 * _hit - 0.13 * kick + 0.05 * wear)
-	_part("Hat").rotation = Vector3(0.10 * _hit, 0.05 * sin(_age * 1.3), -rock * 0.8 + 0.09 * wear * sin(_age * 8.0))
+		half.position = _homes["Half" + side] + Vector3(e * (0.05 * wear + 0.04 * _hit), 0.0, 0.0)
+		half.rotation.z = -e * (0.02 * wear + 0.03 * _hit)
+		var lift := maxf(0.0, hip * e)
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(hip * 0.05 + (0.14 if e > 0.0 else -0.02), lift * 0.07, 0.05 * lift + (0.20 if e > 0.0 else 0.0))
+		_part("Foot" + side).rotation.x = -0.14 * lift
+	# The glance, and a wink when the eyes come back.
+	var to := gaze - global_position
+	var head := _part("Head")
+	head.position = _homes.Head + Vector3(-hip * 0.02, 0.05 * _hit + 0.12 * wild - 0.10 * thrust, 0.62 * wild + 0.70 * thrust)
+	head.rotation = Vector3(0.05 + 0.14 * shy - 0.26 * wild - 0.15 * thrust, lerpf(clampf(to.x * 0.10, -0.45, 0.45), -0.85, away) + 0.5 * jolt, (-0.17 + 0.07 * sin(t - 0.5)) * (1.0 - _ruin) + 0.26 * away - 0.05 * shy + 0.14 * _ruin + 0.10 * twitch)
+	var blink := maxf(_at(clock, 0.40, 0.07) * (1.0 - _at(clock, 0.52, 0.08)), 1.0 if fmod(_age, 2.7) < 0.10 else 0.0) * (1.0 - wild)
+	_part("Lids").rotation.x = 0.55 * blink + 0.20 * shy
+	_part("Face%d" % _shown).set_instance_shader_parameter(&"lamps", 0.0 if blink > 0.5 or wild > 0.5 and fmod(_age, 1.1) < 0.07 else 1.0)
+	_part("Jaw").rotation.x = 0.10 + 0.32 * thrust + 0.10 * absf(sin(_age * 17.0)) * maxf(0.0, sin(_age * 2.9))
+	# The headdress slips to one side, then over the other eye.
+	_part("Crown").rotation = Vector3(0.10 * wild, 0.0, -0.42 * smoothstep(0.05, 0.42, _ruin) - 0.38 * wild + 0.05 * twitch)
+	_part("Crown").position = _homes.Crown + Vector3(0.16 * smoothstep(0.05, 0.42, _ruin) + 0.34 * wild, 0.02 * _ruin, -0.10 * wild)
+	for side: String in ["TassL", "TassR"]:
+		_part(side).rotation = Vector3(0.10 * sin(t * 1.7), 0.0, 0.22 * sin(t - 1.1) - head.rotation.z - 0.25 * away * sin(_age * 9.0))
+	# The umbrella turns all the time, whirls for every drop and dips in front of the face. Torn, it hangs down.
+	_beat += delta * (0.8 * (1.0 - wild) + 15.0 * kick)
+	var bow := 0.42 * shy + 0.07 * sin(t * 0.5 + 1.0) + 0.10 * twitch
+	var umbrella := Basis(Vector3.RIGHT, bow) * Basis(Vector3.BACK, 0.07 * sin(t - 0.7) - 0.13 * _ruin - 0.42 * wild) * Basis(POLE, _beat)
+	for id: String in ["Umbrella", "Torn"]:
+		_part(id).basis = umbrella
+		_part(id).position = _homes[id] + Vector3.UP * 0.06 * kick
+	_part("ArmR").position = _homes.ArmR + Vector3.UP * 0.05 * kick
+	# The free hand rests near the cheek; when she is hit it draws a sleeve across the face, up to the eyes.
+	# In the last stage it is a claw.
+	var arm := _part("ArmL")
+	var throw := _at(clock, 0.15, 0.3) * (1.0 - _at(clock, 2.55, 0.5)) # Stretched out while the drops fly.
+	arm.basis = Basis(CHEEK).slerp(Basis.IDENTITY, throw).slerp(Basis(VEIL), shy).slerp(Basis(CLAW), wild * (1.0 - 0.5 * throw)) * Basis(Vector3.BACK, 0.07 * sin(t - 0.4) - 0.45 * kick + 0.10 * twitch)
+	for i in 4:
+		var flick := exp(-2.6 * since) * sin(9.0 * since - 1.1 * i)
+		for side: String in ["L", "R"]:
+			var e := -1.0 if side == "L" else 1.0
+			var share := 1.0 if side == "L" else 0.35
+			var angle := (0.09 + 0.045 * i) * sin(t - 0.9 - 0.6 * i) + e * share * 0.55 * flick + 0.08 * twitch
+			if side == "L":
+				angle += (-0.62 if i == 0 else 0.13) * (1.0 - throw) # Off the character.
+				angle = lerpf(angle, 1.62 if i == 0 else -0.04, shy)
+			var hang := Basis(Vector3.BACK, angle) * Basis(Vector3.RIGHT, (0.05 + 0.03 * i) * sin(t * 1.3 - 0.7 * i))
+			if i == 0: # The first plate hangs straight down, however the arm is held.
+				hang = (_part("Arm" + side).basis.inverse() * Basis(Vector3.BACK, -_body.rotation.z) * hang).orthonormalized()
+			_part("Slv%s%d" % [side, i]).basis = hang
 
 
 # Shakes its wings free, then ducks and hops at the player, twice. In between it pecks the ground.

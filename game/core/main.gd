@@ -35,6 +35,7 @@ var evolved := false
 var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
+var peck: Node3D # 鸡 changes the camera.
 const Forge := preload("res://core/drive/forge.gd")
 const Purse := preload("res://five/purse.gd")
 var forge: Forge
@@ -203,6 +204,9 @@ func start(seconds: int) -> void:
 	ending = preload("res://finale/ending.gd").new()
 	arena.add_child(ending)
 	ending.setup(self)
+	peck = preload("res://specials/peck.gd").new()
+	arena.add_child(peck)
+	peck.setup(pilot,run,waves,sfx)
 	waves.start(pilot,seconds)
 	if siege:
 		arrival = preload("res://finale/arrival.gd").new()
@@ -534,7 +538,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_reload(0)
 		elif mode in [Mode.PAUSED,Mode.RUNNING,Mode.PREP]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
-	elif key == KEY_F and mode == Mode.RUNNING:
+	elif key == KEY_F and mode == Mode.RUNNING and not peck.holds():
 		pilot.switch_view()
 		if siege:
 			overhead = pilot.wide
