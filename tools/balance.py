@@ -10,6 +10,10 @@ roughly) for 60 s, human and kite (dodges well) for 180 s with upgrade cards 1 t
   end      median second at which the round ended, the full time if most were won
   hits     median hits taken
   evolved  median second of the evolution, over the rounds that got that far
+Where the 180 s game is a siege around a core, a guard bot that defends the core plays too, and:
+  held     mean number of siege rounds survived, 0 to 3
+  core     median health the core had left
+  lost     lost through the mech / through the core
 
 How to read it:
 - Few rounds mislead. Here 8 rounds could not tell 1/8 from 10/16. With 24 a win rate is good to
@@ -28,7 +32,8 @@ import os
 from pathlib import Path
 import re
 import shutil
-from statistics import median
+import signal
+from statistics import mean, median
 import subprocess
 import sys
 import tempfile
@@ -37,7 +42,6 @@ import unicodedata
 CASES = [("idle", 60), ("human", 60), ("human", 180), ("kite", 180)]
 BOT = "checks/play_round.gd"
 TIMEOUT = 60  # A round takes about a second.
-RESULT = re.compile(r"^bot=.* won=(\w+) end=([\d.]+)s .*hits=(\d+) .* at (-?[\d.]+)s", re.M)
 PROBLEM = re.compile(r"^FAIL .*|SCRIPT ERROR.*", re.M)
 
 
@@ -50,16 +54,21 @@ def run(*command):
 
 
 def mechs(game):
-    menu = game / "core/menu.gd"
-    text = menu.read_text(encoding="utf8")
+    text = (game / "core/menu.gd").read_text(encoding="utf8")
     found = re.search(r"^const GLYPHS\b[^=]*=\s*\[(.*?)\]", text, re.M | re.S)
     if not found:
-        sys.exit(f"No mech list (const GLYPHS) in {menu}")
+        sys.exit(f"No mech list (const GLYPHS) in {game}/core/menu.gd")
     return re.findall(r'"(.+?)"', found[1])
 
 
+def cases(game):
+    # An older bot takes a name it does not know for kite, so ask for guard only where it exists.
+    guard = re.search(r"\bguard\b", (game / BOT).read_text(encoding="utf8"))
+    return CASES + [("guard", 180)] if guard else CASES
+
+
 def play(godot, game, mech, bot, seconds, seed):
-    """Plays one round. Returns (won, end, hits, evolved) or None, and its problems."""
+    """Plays one round. Returns the fields of its result line, or None, and its problems."""
     command = [godot, "--headless", "--fixed-fps", "60", "--path", str(game), "-s", "res://" + BOT,
                "--", f"--bot={bot}", f"--duration={seconds}", f"--chassis={mech}",
                f"--seed={seed}", f"--pick={(seed - 1) % 3 + 1}"]
@@ -70,37 +79,49 @@ def play(godot, game, mech, bot, seconds, seed):
     except subprocess.TimeoutExpired as late:
         output, code = (late.stdout or b"") + b"\nFAIL stopped after %d s" % TIMEOUT, 1
     text = output.decode("utf8", "replace")
-    found = RESULT.search(text)
+    line = re.search(r"^bot=.*", text, re.M)
+    # "evolved=1 at 2.7s" is the only field without its own "=".
+    fields = dict(re.findall(r"(\w+)=(\S+)", line[0].replace(" at ", " at="))) if line else {}
+    finished = "won" in fields and not fields.get("end", "-").startswith("-")
     problems = list(dict.fromkeys(PROBLEM.findall(text)))
-    if not problems and (code or not found):
-        problems = [f"exit code {code}" + ("" if found else ", no result")]
-    if not found:
-        return None, problems
-    return (found[1] == "true", float(found[2]), int(found[3]), float(found[4])), problems
+    if not problems and (code or not finished):
+        problems = [f"exit code {code}" + ("" if finished else ", no result")]
+    return fields if finished else None, problems
 
 
-def summary(rounds):
-    if not rounds:
-        return ["-"] * 4
-    won, end, hits, evolved = zip(*rounds)
-    evolved = [second for second in evolved if second >= 0]
-    return [f"{sum(won)}/{len(won)}", f"{median(end):.1f}", f"{median(hits):g}",
-            f"{median(evolved):.1f}" if evolved else "-"]
+def middle(values, average=median):
+    numbers = [float(value.rstrip("s")) for value in values if not value.startswith("-")]
+    return f"{average(numbers):.1f}" if numbers else "-"
 
 
-def print_table(results, sides, names, rounds):
-    sizes = {"wins": 2 * len(str(rounds)) + 1, "end": 5, "hits": 4, "evolved": 4}
-    full = [max(len(head), (size + 4) * len(sides) - 4) + 3 for head, size in sizes.items()]
-    print(" " * 14 + "".join(head.rjust(size) for head, size in zip(sizes, full)))
-    for name in names:
+# Heading: the field it reads, and how the values of all rounds become one cell.
+COLUMNS = {
+    "wins": ("won", lambda values: f"{values.count('true')}/{len(values)}"),
+    "end": ("end", middle),
+    "hits": ("hits", middle),
+    "evolved": ("at", middle),
+    "held": ("held", lambda values: middle(values, mean)),
+    "core": ("core", middle),
+    "lost": ("lost", lambda values: f"{values.count('mech')}/{values.count('core')}"),
+}
+
+
+def print_table(results, sides, rows):
+    columns = []
+    for heading, (field, show) in COLUMNS.items():
+        values = [[[each[field] for each in results.get((side, *row), []) if field in each]
+                   for side in sides] for row in rows]
+        if not any(map(any, values)):
+            continue  # Only the siege has the last three.
+        cells = [[show(some) if some else "-" for some in pair] for pair in values]
+        size = max(len(cell) for pair in cells for cell in pair)
+        texts = [heading] + [" -> ".join(cell.rjust(size) for cell in pair) for pair in cells]
+        columns.append([text.rjust(max(map(len, texts)) + 3) for text in texts])
+    labels = [""] + [f"{mech} {bot} {seconds}" for mech, bot, seconds in rows]
+    for label, *texts in zip(labels, *columns):
         # Chinese characters take two columns.
-        wide = sum(unicodedata.east_asian_width(char) in "WF" for char in name)
-        for bot, seconds in CASES:
-            cells = zip(*(summary(results.get((side, name, bot, seconds))) for side in sides))
-            joined = (" -> ".join(cell.rjust(size) for cell in pair)
-                      for pair, size in zip(cells, sizes.values()))
-            print(f"{name} {bot} {seconds}".ljust(14 - wide)
-                  + "".join(cell.rjust(size) for cell, size in zip(joined, full)))
+        wide = sum(unicodedata.east_asian_width(char) in "WF" for char in label)
+        print(label.ljust(14 - wide) + "".join(texts))
 
 
 def measure(godot, games, rounds, jobs):
@@ -111,7 +132,7 @@ def measure(godot, games, rounds, jobs):
     for game in games.values():
         run(godot, "--headless", "--path", str(game), "--import")
     todo = [(side, mech, bot, seconds, seed) for side in games for mech in offered[side]
-            for bot, seconds in CASES for seed in range(1, rounds + 1)]
+            for bot, seconds in cases(games[side]) for seed in range(1, rounds + 1)]
     print(f"{len(todo)} rounds, {jobs} at a time\n", flush=True)
     results, problems = {}, {}
     pool = ThreadPoolExecutor(jobs)
@@ -124,8 +145,10 @@ def measure(godot, games, rounds, jobs):
                 problems.setdefault((*case, problem), []).append(str(seed))
     finally:
         pool.shutdown(cancel_futures=True)
-    print_table(results, list(games), list(dict.fromkeys(sum(offered.values(), []))), rounds)
-    print("\nProblems:" if problems else "\nNo crashes or errors.")
+    names = sum(offered.values(), [])
+    rows = sorted(dict.fromkeys(job[1:4] for job in todo), key=lambda row: names.index(row[0]))
+    print_table(results, list(games), rows)
+    print("\nProblems:" if problems else "\nNo FAIL, SCRIPT ERROR or crash.")
     for (side, mech, bot, seconds, problem), seeds in problems.items():
         print(f"  {side}: {mech} {bot} {seconds}, seed {' '.join(seeds)}: {problem}")
     return not problems
@@ -159,9 +182,9 @@ def main():
 
 
 if __name__ == "__main__":
+    for stop in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(stop, lambda *_: sys.exit(130))  # Still removes the temporary folder.
     try:
         sys.exit(0 if main() else 1)
-    except KeyboardInterrupt:
-        sys.exit(130)
     except OSError as exc:
         sys.exit(str(exc))
