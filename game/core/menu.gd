@@ -3,6 +3,7 @@ extends Control
 signal select(action: String)
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
+const Web := preload("res://web/bridge.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -165,4 +166,4 @@ func _draw() -> void:
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
 	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))
 	label("M    静音" if not muted else "M    开启声音",1261,82,21,CYAN if buttons[5].is_hovered() else TEXT)
-	label("退出",1463,82,21,CYAN if buttons[6].is_hovered() else TEXT)
+	label("全屏" if Web.on else "退出",1463,82,21,CYAN if buttons[6].is_hovered() else TEXT)

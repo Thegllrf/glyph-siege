@@ -9,6 +9,7 @@ const RarePanel := preload("res://core/rare_panel.gd")
 const Names := preload("res://core/names.gd")
 const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
+const Web := preload("res://web/bridge.gd")
 const PILOT := "res://pilot/pilot.tscn"
 const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
@@ -91,6 +92,8 @@ func _ready() -> void:
 	else:
 		arena.showroom()
 		_select_chassis(selected)
+	if Web.on:
+		add_child(Web.new())
 
 func _select_chassis(glyph: String) -> void:
 	if mode != Mode.TITLE or not glyph in Menu.GLYPHS:
@@ -464,7 +467,11 @@ func _action(action: String) -> void:
 			sfx.muted = muted
 			menu.queue_redraw()
 			sfx.cue("start")
-		"exit": get_tree().quit()
+		"exit":
+			if Web.on:
+				Web.switch_full()
+			else:
+				get_tree().quit()
 
 ## The settings page changed something that the menu cannot reach.
 func _tuned(what: String) -> void:
