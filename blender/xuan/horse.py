@@ -56,7 +56,7 @@ def hinge(size):
 # ------------------------------------------------------------ strokes 1 to 6
 
 def character(m, o):
-    even, bent = dict(res=1.5, clasp='gold'), dict(res=2.4, clasp='gold')
+    even, bent = dict(res=1.5), dict(res=2.4)
     bar = lambda n: prof((0, .180), (.5*n, .172), (.76*n, .215), (n, .17))
     hip = [(-1.70, -.64), (1.60, -.64), (1.58, -1.84), (1.48, -2.16), (1.22, -2.31), (.80, -2.10)]
     n = sum(dist(a, b) for a, b in zip(hip, hip[1:]))
@@ -102,7 +102,7 @@ def leg(m, number, o):
     m.put(top, hull(((-.14, .06, .10, -.42, .0), (.24, .10, .18, -.56, .03), (.74*n, .04, .06, -.30, .0)), 'jade', 'jade'), f @ move((.41 + .05*o)*e, 0, -.02))
     k = dist(a, b)
     slope = (knee[2] - hip[2])/(knee[1] - hip[1])
-    dot = brush([a, b], prof((0, .16), (.35*k, .20), (.72*k, .255), (k, .21)), (.42*k, .17), slot=.010, res=3.4)
+    dot = brush([a, b], prof((0, .16), (.35*k, .20), (.72*k, .255), (k, .21)), (.42*k, .17), slot=.024, res=3.4)
     m.put(top, dot.bend(drape(lambda x, y: hip[2] + slope*(y - hip[1]) + .40)), move(0, 0, .10*o))
     strut(m, top, at(f, .12*e, -.30, -.52), at(f, .10*e, -n - .06, -.33), .048)
     # Cannon bone: a lit frame between two shells, a knee cap and a spur.
