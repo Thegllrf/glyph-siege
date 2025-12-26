@@ -1,1 +1,10 @@
-{}
+{
+  "S14-HANDOFF": {
+    "branch": "docs/handoff-8",
+    "paths": [
+      "docs/HANDOFF.md"
+    ],
+    "utc": "2026-12-26T07:27:05.791168+00:00",
+    "worker": "claude-siege"
+  }
+}
