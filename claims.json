@@ -43,5 +43,15 @@
     ],
     "utc": "2026-12-26T08:33:49.630950+00:00",
     "worker": "claude-elements"
+  },
+  "S19-PAWN": {
+    "branch": "feat/pawn-2",
+    "paths": [
+      "blender/xuan/pawn.py",
+      "blender/xuan/ranks_look.gd",
+      "game/ally"
+    ],
+    "utc": "2026-12-26T08:48:56.156475+00:00",
+    "worker": "claude-ranks"
   }
 }
