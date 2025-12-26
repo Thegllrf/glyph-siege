@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, fog_disabled;
+#include "res://scene/renderer.gdshaderinc"
 
 uniform float age;
 uniform vec3 beats; // written, landed, gone
@@ -48,4 +49,6 @@ void fragment() {
 	vec3 mark = mix(mix(gold*.55,cinnabar*.75,rim),gold*1.5,heat)*(1.-.6*burn);
 	mark += cinnabar*(1.-smoothstep(0.,.12,left))*burn*1.4;
 	EMISSION = mix(leaf,mark,struck);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }
