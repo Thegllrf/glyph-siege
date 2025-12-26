@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 stencil_mode read, compare_not_equal, 1; // Never over the character of the player, see core/arena.gd.
 // One instance is a whole spray. VERTEX.z is the number of the spark, which decides its way.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
@@ -13,6 +14,7 @@ const float DRAG = 5.0;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // speed, birth, life
+	vec4 hue = hue_of(form);
 	vec3 look = MODEL_MATRIX[1].xyz; // number of sparks, colour, seed
 	vec3 aim = MODEL_MATRIX[2].xyz; // direction, its length is the focus
 	float age = now - form.y;
@@ -34,6 +36,7 @@ void vertex() {
 	at += along * VERTEX.x * (0.10 + length(speed) * 0.045) * alive + side * VERTEX.y * size * 2.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 	tone = look.y < 0.5 ? JADE * 1.2 : (look.y < 1.5 ? GOLD : mix(EMBER * 1.2, JADE * 1.1, step(0.8, luck)));
+	tone = dye(tone, hue);
 	face = vec3(VERTEX.xy * 2.0, clamp(t, 0.0, 1.0));
 }
 
@@ -43,4 +46,6 @@ void fragment() {
 	float mask = (1.0 - smoothstep(0.6, 1.0, d)) * (1.0 - smoothstep(0.6, 1.0, face.z)) * (1.0 - smoothstep(0.8, 1.0, face.x));
 	ALBEDO = c * mask;
 	ALPHA = mask * 0.6;
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }

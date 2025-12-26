@@ -221,30 +221,22 @@ def main(folder, stems, game):
 
 
 def for_game(folder, song, rooms, states):
-    """What the demo does not have: a title without drums, a defeat, and strokes that lead from one state into the next."""
-    more = Song("B", 128.0, 9, 3.0, parts=((0, 3), (4.5, 0.75), (7, 1)), seed=24, rooms=rooms)
+    """What the demo does not have: strokes that lead from one state into the next."""
+    more = Song("B", 128.0, 9, 3.0, parts=((4.5, 0.75), (7, 1)), seed=24, rooms=rooms)
     more.follow(song, 0)
     put, at = more.desk.put, more.at
-    machine = lambda *a, **k: more.hits(*a, spread=0.0, **k)
-    # The defeat: the riff sinks and its echoes go on without it.
-    put("fx", Y.boom(3.0, 41.2), 0.0, 4, 0, 0.2)
-    zheng_line(more, more.line("e5:.75^ d5:.75 b4:.5 a4:2^~ | g4:.75 a4:.75 e4:2.5^~", 0, force=0.85), 0, 0, 0.36, echo=5)
-    for i, (chord, cut) in enumerate((("Em", 2400), ("C", 1100), ("Em", 500))):
-        put("pad", Y.pad(CHORDS[chord], at(1), [cut, cut * 0.45], 0.02 if i == 0 else 0.15, 0.7), at(i), 1, 0, 0.32)
-    machine("kick", lambda f: Y.kick(f, 50.0, 0.3), 0, "X....... X....... | X....... ........ | X.......", -2, 0, 0.1, grow=(1.0, 0.5))
     # Into a stronger state: a roll and a rush of air, then the stroke.
-    machine("snare", lambda f: Y.snare(f, tail=0.13, f=205.0), 4, "........ ........ x.x.x.x. xxxxXXXX", 0, 0, 0.18, grow=(0.4, 1.0), room="plate", grid=8)
+    more.hits("snare", lambda f: Y.snare(f, tail=0.13, f=205.0), 4, "........ ........ x.x.x.x. xxxxXXXX", 0, 0, 0.18, grow=(0.4, 1.0), room="plate", grid=8, spread=0.0)
     put("fx", Y.riser(at(0, 2), 500, 10000), at(4, 2), 3, 0, 0.14)
     put("kick", Y.kick(1.0, 50.0, 0.3), at(5), 1, 0, 0.05)
     put("fx", Y.boom(2.0, 41.2), at(5), 3, 0, 0.14)
     put("cymbal", D.cymbal(1.0, 2.0), at(5), 2, 0, 0.26)
-    # Into a calmer one: one low stroke and an echo.
+    # Into a calmer one, and the break before a boss: one low stroke and an echo.
     put("fx", Y.boom(2.6, 41.2), at(7), 2, 0, 0.2)
     put("cymbal", D.cymbal(0.6, 1.8), at(7), -3, 0, 0.34)
     zheng_line(more, more.line("b5:.5 e5:.5", 7, force=0.7), 0, 0, 0.36, echo=5)
-    loops = {name: song.cut(*state)[0] for name, state in states.items()}
-    loops["title"] = song.cut((16, 8), ["pad", "arp", "zheng", "dizi", "fx"], 0)[0]
-    pack(folder, song, loops, {"win": song.take((26, 2), 3.0), "defeat": more.take((0, 3), 2.8), "rise": more.take((4.5, 0.75), 2.0), "fall": more.take((7, 1), 2.8)}, {"rise": 2})
+    loops = {name: song.cut(*states[name])[0] for name in ("calm", "battle", "storm")}
+    pack(folder, song, loops, {"rise": more.take((4.5, 0.75), 2.0), "fall": more.take((7, 1), 2.8)}, {"rise": 2})
 
 
 if __name__ == "__main__":
