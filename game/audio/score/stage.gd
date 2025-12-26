@@ -36,9 +36,8 @@ var muted := false:
 			child.muted = value
 ## Accelerated headless runs have no audio output: nothing is loaded or played there.
 var silent := DisplayServer.get_name() == "headless" and AudioServer.get_driver_name() == "Dummy"
-var shelf := {} # id -> piece with its streams, once it has been loaded.
+var shelf := {} # id -> piece with its streams.
 
-var _asked := []
 var _playing := "" # The part that the deck plays.
 var _bridge := {} # to: a part, at: when the next deck begins, by the time of this one, take, late
 var _entrance := "" # The take of the boss that comes.
@@ -84,10 +83,12 @@ func _init() -> void:
 func _ready() -> void:
 	if silent:
 		return
+	# At once and not with load_threaded_request(): all of it takes 10 ms, and that one leaks now and then.
 	for id: String in Pieces.LIST:
-		_asked.append(id)
+		var streams := {}
 		for file: String in Pieces.parts(id):
-			ResourceLoader.load_threaded_request(Pieces.path(id, file))
+			streams[file] = load(Pieces.path(id, file))
+		shelf[id] = Pieces.ready(id, streams)
 	var bus := AudioServer.get_bus_index("Music")
 	if bus < 0:
 		return
@@ -109,8 +110,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for id: String in _asked.duplicate():
-		_shelve(id, true)
 	if get_child_count():
 		for child in get_children():
 			child.free()
@@ -121,29 +120,14 @@ func _exit_tree() -> void:
 			AudioServer.remove_bus_effect(bus, i)
 
 
-## Takes a piece from the loader when all of it is there, or waits for it.
-func _shelve(id: String, wait := false) -> void:
-	var files := Pieces.parts(id)
-	for file: String in files:
-		if not wait and ResourceLoader.load_threaded_get_status(Pieces.path(id, file)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
-	var streams := {}
-	for file: String in files:
-		streams[file] = ResourceLoader.load_threaded_get(Pieces.path(id, file))
-	shelf[id] = Pieces.ready(id, streams)
-	_asked.erase(id)
-
-
 func _process(delta: float) -> void:
 	var app := get_tree().current_scene
 	if app and "siege" in app and "mode" in app:
 		_read(app, delta)
 	if silent:
 		return
-	for id: String in _asked.duplicate():
-		_shelve(id)
 	_soften(minf(delta, 0.05))
-	if not muted and shelf.has(PIECE[part]):
+	if not muted:
 		_lead()
 
 

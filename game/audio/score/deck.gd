@@ -171,8 +171,9 @@ func _process(delta: float) -> void:
 			return
 	if _opening < 1.0:
 		_opening = minf(1.0, _opening + minf(delta, 0.05) / _opens)
+	var time := now() # Also when nothing changes, or a turn would be missed.
 	if _change:
-		_follow(now())
+		_follow(time)
 	elif _free and heard == "" and not _voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.playing):
 		_stop()
 		queue_free()
