@@ -4,7 +4,7 @@ extends RefCounted
 
 const Relief := preload("res://core/drive/relief.gd")
 const ROUNDS := 10
-const GLYPHS := ["車", "馬", "炮"]
+const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
 const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1}
 const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1]}

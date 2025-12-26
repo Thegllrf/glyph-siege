@@ -4,7 +4,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
 ## and steers roughly), idle (stands still), guard (like human, but goes for the enemies that
-## head for the core). --pick=1|2|3 chooses the level cards of the 480 s siege.
+## head for the core). With 象 human and guard stay about 2 m from the nearest enemy. --pick=1|2|3 chooses the level cards of the 480 s siege.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
@@ -135,15 +135,23 @@ func steer() -> void:
 		steer_wait = chance.randi_range(15, 27)  # 0.25 to 0.45 s between decisions
 	if bot != "idle":
 		var here := Vector2(pilot.global_position.x, pilot.global_position.z)
+		# 象 only reaches what is close to it.
+		var close: bool = human and run.chassis == "象"
+		var room := (1.6 if close else 4.5) if human else 8.0
+		var nearest := Vector2.INF
 		for mob: Node in get_nodes_in_group("mobs"):
 			var body := mob as Node3D
 			var away := here - Vector2(body.global_position.x, body.global_position.z)
 			var dist := maxf(away.length(), 0.2)
-			if dist < (4.5 if human else 8.0):
+			if dist < room:
 				push += away / dist * (1.0 / (dist * dist))
+			if away.length() < nearest.length():
+				nearest = away
 		# Circle the arena instead of being pinned against a wall.
 		push += Vector2(-here.y, here.x).normalized() * 0.12
 		push -= here * maxf(here.length() - 8.0, 0.0) * 0.03
+		if close and nearest.is_finite() and nearest.length() > 2.4:
+			push -= nearest.normalized()
 		push = push.normalized()
 		if bot == "guard" and siege:
 			push = (push + defend(here) * 1.4).normalized()
