@@ -1,4 +1,21 @@
 {
+  "S20-MUSIC": {
+    "branch": "try/score",
+    "paths": [
+      "game/audio/music.gd",
+      "game/audio/score",
+      "game/audio/score.gd",
+      "game/audio/test_music.gd",
+      "game/checks/chaos.gd",
+      "game/core/sfx.gd",
+      "game/setup/options.gd",
+      "game/setup/panel.gd",
+      "game/setup/tests",
+      "music"
+    ],
+    "utc": "2026-12-26T13:46:14.745523+00:00",
+    "worker": "claude-music"
+  },
   "S25-FINALE": {
     "branch": "feat/finale",
     "paths": [
