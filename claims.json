@@ -35,6 +35,18 @@
     "utc": "2026-12-26T16:49:35.432603+00:00",
     "worker": "claude-ready"
   },
+  "S37-WEB-PAGE-3": {
+    "branch": "feat/web-page",
+    "paths": [
+      "music/ogg.py",
+      "music/oggfile.py",
+      "music/web",
+      "music/web_ogg.py",
+      "tools/web_slim.py"
+    ],
+    "utc": "2026-12-26T16:55:18.600704+00:00",
+    "worker": "claude-ready"
+  },
   "S37-WEB-SPEED": {
     "branch": "feat/web-speed",
     "paths": [
