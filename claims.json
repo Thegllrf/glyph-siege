@@ -56,6 +56,14 @@
     "utc": "2026-12-26T03:41:31.945836+00:00",
     "worker": "claude-siege"
   },
+  "S6-SWAP": {
+    "branch": "feat/mech-swap",
+    "paths": [
+      "game/swap"
+    ],
+    "utc": "2026-12-26T03:45:55.273401+00:00",
+    "worker": "claude-swap"
+  },
   "SW-TOOL": {
     "branch": "feat/balance-tool",
     "paths": [
