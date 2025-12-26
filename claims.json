@@ -19,18 +19,6 @@
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
   },
-  "S12-ELEMENTS-2": {
-    "branch": "try/elements",
-    "paths": [
-      "game/core/drive/forge.gd",
-      "game/items",
-      "game/phases",
-      "game/shot/weapon.gd",
-      "game/stock"
-    ],
-    "utc": "2026-12-26T06:42:18.161234+00:00",
-    "worker": "claude-elements"
-  },
   "S12-STAGE": {
     "branch": "feat/stage-2",
     "paths": [
