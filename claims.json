@@ -67,15 +67,6 @@
     "utc": "2026-12-26T05:37:25.226425+00:00",
     "worker": "claude-boss"
   },
-  "S9-PACE": {
-    "branch": "feat/pace",
-    "paths": [
-      "game/core/drive/relief.gd",
-      "game/core/drive/relief.gd.uid"
-    ],
-    "utc": "2026-12-26T05:45:54.124297+00:00",
-    "worker": "claude-siege"
-  },
   "S9-RANKS": {
     "branch": "feat/xuan-ranks",
     "paths": [
