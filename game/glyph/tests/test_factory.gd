@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Factory := preload("res://glyph/factory.gd")
-const Rack := preload("res://swap/rack.gd")
+const Body := preload("res://swap/body.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Pilot := preload("res://pilot/pilot.gd")
 var failures := 0
@@ -238,6 +238,25 @@ func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 				for k in 4:
 					_check(feet[k].global_basis.y.normalized().dot(Vector3.UP) > 0.999, "Foot %d is not level" % k)
 			_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+		for beat: int in [23, 9]: # At rest and in fast fire it rears up on its hind legs, and both forefeet hit at the shot.
+			for i in 4:
+				unit.recoil(Vector3.RIGHT)
+				for k in beat:
+					drive._process(1.0 / 60.0)
+			var head: float = drive.limbs["Head"].global_position.y
+			unit.recoil(Vector3.RIGHT)
+			unit.brace(true)
+			for i in beat:
+				drive._process(1.0 / 60.0)
+				for k in [0, 2]:
+					_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Hind foot %d slides by %.3f when it rears up" % [k, feet[k].global_position.distance_to(stand[k])])
+			_check(minf(drive.raised[0], drive.raised[1]) > 0.9, "象 does not rear up every %d ticks" % beat)
+			_check(drive.limbs["Head"].global_position.y > head + 0.2, "The head rises by only %.3f every %d ticks" % [drive.limbs["Head"].global_position.y - head, beat])
+			unit.recoil(Vector3.RIGHT)
+			unit.brace(false)
+			for i in 5:
+				drive._process(1.0 / 60.0)
+			_check(minf(drive.raised[0], drive.raised[1]) == 0.0, "象 is still up after the strong stamp")
 		unit.track(Vector3.ZERO)
 		drive._process(3.0)
 		drive._process(3.0)
@@ -433,9 +452,12 @@ func _check_cart(text: String) -> void:
 		drive._process(3.0)
 	var dot := armor.get_node("Stroke_8") as MeshInstance3D
 	var stands := dot.global_transform
-	var mech := Rack.Mech.new(text, unit)
-	mech.pose(0.3)
-	mech.settle()
+	var mech := Body.new(text, unit)
+	mech.start()
+	mech.amount = 0.3
+	mech.step(0.0)
+	mech.step(0.0)
+	mech.finish()
 	_check(dot.global_transform.is_equal_approx(stands), "%s: the change of mechs moves a stroke" % text)
 	# Towards the camera the top of the wheels goes ahead.
 	var wheel := cart.get_node("WheelR") as MeshInstance3D
