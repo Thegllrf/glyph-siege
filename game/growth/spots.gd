@@ -116,8 +116,8 @@ const ITEMS := {
 	},
 	"象": {
 		"power": [
-			[["edge", "Head", Vector3(-3.75, 1.28, 2.15), Vector3(-.60, .05, .75), Vector3(.2, 1.0, .2), 1.2],
-				["edge", "Head", Vector3(-4.45, 1.62, 1.15), Vector3(-.80, .05, .55), Vector3(.2, 1.0, .2), 1.2]],
+			[["edge", "Head", Vector3(-3.30, 1.36, 1.70), Vector3(-.60, -.05, .75), Vector3(.2, 1.0, .2), 1.2],
+				["edge", "Head", Vector3(-4.00, 1.68, .85), Vector3(-.80, -.05, .55), Vector3(.2, 1.0, .2), 1.2]],
 			[["fang", "RailL", Vector3(-2.45, -3.45, .30), Vector3(-.40, .15, 1.0), Vector3.UP, 1.0],
 				["fang", "RailL", Vector3(-1.75, -3.45, .40), Vector3(.05, .15, 1.0), Vector3.UP, 1.0],
 				["fang", "RailR", Vector3(1.55, -3.45, .30), Vector3(-.05, .15, 1.0), Vector3.UP, 1.0],

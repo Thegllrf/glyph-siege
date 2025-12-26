@@ -6,6 +6,7 @@ const Looks := preload("res://growth/looks.gd")
 const Spots := preload("res://growth/spots.gd")
 const Factory := preload("res://glyph/factory.gd")
 const Wheel := preload("res://five/wheel.gd")
+const Body := preload("res://swap/body.gd")
 const GEAR := preload("res://growth/gear.glb")
 const SPROUTS := ["metal", "wood", "water", "fire", "earth"]
 const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
@@ -46,10 +47,13 @@ class Loose:
 
 class Mech:
 	var glyph: String
+	var body: Body
 	var unit: Node3D
 	var nodes := {}
 	var feet := {} # Where each node sits in the model.
 	var worn := {} # The parts by their place in the lists.
+	var homes := {} # The transform of each part.
+	var folded := false
 	var plain := {} # The materials of the body without an element.
 	var skins: Array[ShaderMaterial] = []
 
@@ -70,8 +74,9 @@ func setup(rack: Node, bag: RefCounted) -> void:
 	_steel.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM # As in arena.gd: the strokes do not shine through it.
 	_steel.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 	_steel.stencil_reference = 2
-	for glyph: String in rack.units():
-		_mechs[glyph] = _survey(glyph, rack.units()[glyph])
+	var bodies: Dictionary = rack.bodies()
+	for glyph: String in bodies:
+		_mechs[glyph] = _survey(glyph, bodies[glyph])
 	bag.changed.connect(func() -> void: _due = true)
 	rack.changed.connect(func(_glyph: String) -> void: _settle())
 	_rehearse()
@@ -89,9 +94,11 @@ func _rehearse() -> void:
 		_samples.append(sample)
 
 
-func _survey(glyph: String, unit: Node3D) -> Mech:
+func _survey(glyph: String, body: Body) -> Mech:
 	var mech := Mech.new()
+	var unit := body.unit
 	mech.glyph = glyph
+	mech.body = body
 	mech.unit = unit
 	var armor := unit.get_node("Chassis/Armor")
 	mech.nodes["Armor"] = armor
@@ -108,8 +115,6 @@ func _survey(glyph: String, unit: Node3D) -> Mech:
 
 
 ## Shows it at once.
-
-
 func wear(items: Dictionary, element: Dictionary) -> void:
 	steps = items
 	fate = element
@@ -134,6 +139,7 @@ func _dress(mech: Mech) -> void:
 			_list(mech, wanted, "ring", 0, [Spots.RING[mech.glyph]])
 	for key: String in mech.worn.keys():
 		if not wanted.has(key):
+			mech.homes.erase(mech.worn[key])
 			mech.worn[key].queue_free()
 			mech.worn.erase(key)
 	for key: String in wanted:
@@ -190,7 +196,16 @@ func _put(mech: Mech, spot: Array) -> MeshInstance3D:
 	var above: Node3D = mech.nodes[spot[1]]
 	part.layers = mech.nodes["Armor"].layers
 	above.add_child(part)
+	mech.homes[part] = place
 	return part
+
+
+# While the machine changes, its parts come out last and go in first: folded up they would look out of the ground.
+func _fold(mech: Mech) -> void:
+	mech.folded = mech.body.moving
+	var size := smoothstep(Body.WEAPONS.x, Body.WEAPONS.y, mech.body.amount) if mech.folded else 1.0
+	for part: MeshInstance3D in mech.homes:
+		part.transform = mech.homes[part].scaled_local(Vector3.ONE * maxf(0.001, size))
 
 
 func _paint(mech: Mech) -> void:
@@ -241,6 +256,9 @@ func _process(delta: float) -> void:
 		_fly(delta)
 	elif _bare:
 		_dress(_bare.pop_back())
+	for mech: Mech in _mechs.values():
+		if mech.body.moving or mech.folded:
+			_fold(mech)
 	_warm -= delta
 	if _samples and _warm < 0.0:
 		for sample in _samples:
@@ -273,7 +291,7 @@ func _grow(items: Dictionary, element: Dictionary) -> void:
 		if not part in before:
 			var loose := Loose.new()
 			loose.part = part
-			loose.home = part.transform
+			loose.home = mech.homes[part]
 			_loose.append(loose)
 	# From below to the top.
 	_loose.sort_custom(func(a: Loose, b: Loose) -> bool: return a.part.global_position.y < b.part.global_position.y)
