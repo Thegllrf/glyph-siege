@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://round/run.gd" id="1"]
+
+[node name="Run" type="CanvasLayer"]
+layer = 10
+process_mode = 3
+process_priority = 100
+script = ExtResource("1")
