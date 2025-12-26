@@ -12,8 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
 
-kit.HEX.update(steel='E6DDC2', ice='6FB6DC', leaf='1C8A4C', stone='51473D', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
-kit.SURFACE.update(steel=(.9, .24), ice=(.2, .12), leaf=(.15, .34), stone=(.0, .80))
+kit.HEX.update(steel='F0E8D0', ice='6FB6DC', leaf='1C8A4C', stone='423A33', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
+kit.SURFACE.update(steel=(.35, .28), ice=(.2, .12), leaf=(.15, .34), stone=(.0, .80))
 kit.SOLID = tuple(kit.SURFACE)
 kit.LIGHTS = kit.LIGHTS + ('frost', 'sprout', 'clay', 'blaze', 'plume')
 from kit import *  # noqa: E402,F403
@@ -295,14 +295,10 @@ def earth_1(m, n):
 
 
 def earth_2(m, n):
-    """A slab that has cracked."""
-    out = [(-.50, .02), (-.18, -.08), (.30, -.05), (.54, .22), (.50, .66), (.18, .96), (-.26, .92), (-.56, .52)]
-    mid, right, top = (-.02, .40), (.16, .46), (-.08, .56)
-    m.put(n, plate(sized(out, .93), -.12, .08, 'clay', 'stone', edge='stone', bevel=0))
-    for poly, z in (([out[0], out[1], mid, top, out[7]], .20), ([out[1], out[2], out[3], right, mid], .16), ([right, out[3], out[4], out[5]], .22), ([top, mid, right, out[5], out[6], out[7]], .17)):
-        if poly[0] == top:
-            poly = [top, mid, right, out[5], out[6]]
-        m.put(n, plate(sized(poly, .90), -.10, z, 'stone', edge='stone', bevel=.04))
+    """Three small ones."""
+    for x, z, high, r, lean, turn in ((-.08, 0, 1.05, .30, .02, .5), (.32, .05, .70, .26, .22, 1.2), (-.42, .06, .62, .24, -.20, .1)):
+        rock(m, n, x, z, high, r, lean, turn)
+    m.put(n, stack([(.36, -.1), (.30, .20), (.14, .32)], 6, 'clay', stretch=(1, .6), bevel=0), LIE)
 
 
 def halo(m, n):
