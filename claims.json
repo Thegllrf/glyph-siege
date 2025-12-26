@@ -50,14 +50,6 @@
     "utc": "2026-12-26T05:33:35.161812+00:00",
     "worker": "claude-siege"
   },
-  "S9-GIANT": {
-    "branch": "feat/xuan-lords",
-    "paths": [
-      "game/giant"
-    ],
-    "utc": "2026-12-26T05:38:19.706497+00:00",
-    "worker": "claude-boss"
-  },
   "S9-RANKS": {
     "branch": "feat/xuan-ranks",
     "paths": [
