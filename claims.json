@@ -94,14 +94,6 @@
     "utc": "2026-12-26T07:27:25.136501+00:00",
     "worker": "claude-ranks"
   },
-  "S16-BALANCE": {
-    "branch": "fix/balance-four",
-    "paths": [
-      "game/core/main.gd"
-    ],
-    "utc": "2026-12-26T07:50:22.372641+00:00",
-    "worker": "claude-siege"
-  },
   "S16-LORDS": {
     "branch": "feat/ranks-3",
     "paths": [
