@@ -2,7 +2,7 @@ extends Node
 ## Short, synthesized cues backed by pre-baked PCM buffers. No streams are allocated during combat.
 
 const Synth := preload("res://audio/synth.gd")
-const Music := preload("res://audio/music.gd")
+const Music := preload("res://audio/score/stage.gd")
 const VOICE_COUNT := 12
 const MIN_PITCH := 0.5
 const MAX_PITCH := 2.0
