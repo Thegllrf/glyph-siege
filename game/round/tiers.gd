@@ -6,7 +6,7 @@ extends RefCounted
 ## drop: kills for one token. giant: factor on the health of 死 and 將.
 const LEVELS := [
 	{"name": "普通", "early": 0, "crowd": 1.0, "beat": 1.0, "speed": 1.0, "health": 1.0, "elites": 1.0, "group": 0, "raiders": 0, "drop": 12, "giant": 1.0},
-	{"name": "困难", "early": 1, "crowd": 1.2, "beat": 0.92, "speed": 1.05, "health": 1.25, "elites": 1.5, "group": 1, "raiders": 1, "drop": 14, "giant": 1.3},
+	{"name": "困难", "early": 1, "crowd": 1.1, "beat": 0.96, "speed": 1.03, "health": 1.1, "elites": 1.0, "group": 0, "raiders": 0, "drop": 13, "giant": 1.15},
 	{"name": "炼狱", "early": 2, "crowd": 1.35, "beat": 0.85, "speed": 1.1, "health": 1.6, "elites": 2.0, "group": 2, "raiders": 2, "drop": 16, "giant": 1.7},
 ]
 const ROUNDS := 10

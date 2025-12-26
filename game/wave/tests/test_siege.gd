@@ -106,6 +106,7 @@ func _run() -> void:
 	_check(_mobs().all(func(mob): return not mob is Drone or mob.quarry == player), "Without a core all hunt the player")
 	host.keep_hit.connect(func(amount: int): strikes.append(amount))
 	host.keep = core
+	_tiers()
 	_rounds()
 	_full()
 	_shapes()
@@ -120,6 +121,42 @@ func _run() -> void:
 	await process_frame
 	print("Siege test failures: ", failures)
 	quit(1 if failures else 0)
+
+func _tiers() -> void:
+	const Tiers := preload("res://round/tiers.gd")
+	for number in range(1, 11):
+		_check(Tiers.plan(Director.ROUNDS, number, 0) == Director.ROUNDS[number - 1] and Tiers.giant(number, 0) == 1.0, "The first difficulty is the table")
+		_check(Tiers.craft(number, 0) == number, "and the roster")
+	var copy := str(Director.ROUNDS)
+	for tier in 3:
+		var before := {}
+		for number in range(1, 41):
+			var plan := Tiers.plan(Director.ROUNDS, number, tier)
+			_check(plan.crowd <= Tiers.MOST and plan.beat > 0.8 and plan.speed < 3.0, "Round %d stays playable" % number)
+			_check(plan.health.all(func(points: Variant) -> bool: return points is int and points > 0), "Whole points of health")
+			if tier:
+				var easier := Tiers.plan(Director.ROUNDS, number, tier - 1)
+				_check(plan.crowd >= easier.crowd and plan.beat < easier.beat and plan.health[3] >= easier.health[3], "Harder than the difficulty before")
+			if number > 10:
+				_check(plan.crowd >= before.crowd and plan.health[0] >= before.health[0] and plan.health[3] > before.health[3], "Harder than the round before")
+			before = plan
+	_check(copy == str(Director.ROUNDS), "The table itself never changes")
+	host.tier = 2
+	host.start(player, 480)
+	for number in [2, 9, 11, 13, 15, 26]:
+		host.begin_round(number, 60.0)
+		var elites := 0
+		var rares := host.schedule.index
+		for i in 3600:
+			host._physics_process(1.0 / 60.0)
+			elites += int(host._swarm.any(func(unit: Node3D) -> bool: return unit is Drone and unit.quarry == core))
+			if _mobs().size() > 100:
+				_nearest().take_hit(1000)
+		_check(elites > 0 and _mobs().size() <= 120, "Round %d runs" % number)
+		_check(host.schedule.index == rares + int(number in [13, 26]), "A rare one in round %d" % number)
+		host.halt()
+	host.tier = 0
+
 
 # Ten rounds against a mech that clears what comes close, and clears more in every round.
 func _rounds() -> void:
