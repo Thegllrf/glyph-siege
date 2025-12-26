@@ -15,7 +15,7 @@ const float TAIL = 2.3;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
-	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit
+	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit. For smoke: how much it hides halfway, height of its bow
 	vec3 beam = MODEL_MATRIX[2].xyz;
 	float age = now - form.y;
 	// The weapon is above the enemies. A shot comes down to them early and then stays level.
@@ -65,6 +65,11 @@ void vertex() {
 		float x = mix(reach.x, reach.y, VERTEX.x + 0.5);
 		at += axis * x;
 		at.y += drop * clamp(x / clamp(look.y, 0.1, span), 0.0, 1.0);
+		if (look.x > 3.5) {
+			float u = x / span;
+			at.y += 4.0 * look.z * u * (1.0 - u);
+			axis = normalize(beam + vec3(0.0, 4.0 * look.z * (1.0 - 2.0 * u), 0.0));
+		}
 		vec3 side = cross(axis, CAMERA_POSITION_WORLD - at);
 		side = length(side) > 0.0001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
 		// The four darts leave close together, spread and meet at the target.
@@ -146,13 +151,14 @@ vec4 dart(float x, float y) {
 
 vec4 smoke(float x, float y) {
 	float u = x / size.x;
-	float since = info.y - u * 0.075 - 0.02;
+	float since = info.y - u * 0.10 - 0.02;
 	float t = clamp(since / 0.34, 0.0, 1.0);
 	float puff = noise(vec2(x * 1.5 + info.w * 40.0, y * 1.6 + info.y * 1.8)) * 0.65 + noise(vec2(x * 4.2, y * 4.0 - info.y * 3.0)) * 0.35;
 	float d = abs(y + (puff - 0.5) * 0.55) / (0.34 + 0.46 * t);
-	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u);
+	float shown = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.76, 0.92, u));
+	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * shown;
 	float ash = body * smoothstep(t * 1.05 - 0.22, t * 1.05, puff) * 0.46;
-	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since);
+	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * shown;
 	vec4 hot = glow(EMBER * 1.2 + GOLD * exp(-d * d * 26.0) + JADE * 0.55 * line(d - 0.86, 0.16), heat + 0.25 * body * (1.0 - smoothstep(0.0, 0.09, since)));
 	return over(hot, vec4(vec3(0.030, 0.030, 0.032) * ash, ash));
 }
