@@ -48,6 +48,11 @@ func begin(number: int, seconds: float) -> void:
 	_clock = LEAD + _pause * 0.5
 
 
+## The round got shorter by this.
+func skip(seconds: float) -> void:
+	_clock -= seconds
+
+
 func stop() -> void:
 	_queue.clear()
 
