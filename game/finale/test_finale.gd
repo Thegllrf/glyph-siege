@@ -209,13 +209,13 @@ func _defeats() -> void:
 	load("res://core/main.gd").selected = "車"
 	await _game(7)
 	await _wait(300)
+	get_nodes_in_group(&"mobs")[0].global_position = Vector3(1, 0, 1)
 	app.siege.keep.hurt(9999)
 	var ending: Node3D = app.ending
 	check(ending.kind == ending.Kind.CORE and app.chassis.visible, "the core breaks, the mech stands")
 	await _wait(100)
 	check(app.siege.keep._wreck == 1.0, "the core breaks to the end while the game is paused")
-	for mob: Node3D in get_nodes_in_group(&"mobs"):
-		check(mob.global_position.length() > 3.0, "nobody hides the broken core")
+	check(get_nodes_in_group(&"mobs").all(func(mob: Node3D) -> bool: return mob.global_position.length() > 3.0), "nobody hides the broken core")
 	check(app.run.held == 6 and app.waves._elapsed <= app.run.elapsed + .1, "the clocks stand still")
 
 
