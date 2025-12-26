@@ -1,12 +1,4 @@
 {
-  "S31-FEEL-6": {
-    "branch": "feat/feel",
-    "paths": [
-      "game/items/test_items.gd"
-    ],
-    "utc": "2026-12-26T16:15:58.528698+00:00",
-    "worker": "claude-feel"
-  },
   "S34-CHICK": {
     "branch": "feat/rare-chick",
     "paths": [
