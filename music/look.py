@@ -2,6 +2,7 @@
 
 uv run --with numpy --with scipy --with pillow python music/look.py FOLDER/A.wav [FOLDER/other.wav ...]
 With the stems next to it (A_low.wav ...) it also tells how far each stem stands out of the rest.
+A file named A_loop_calm.wav is checked at its seam.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -119,6 +120,34 @@ def draw(path, x, short, marks):
     img.save(path.with_suffix(".png"))
 
 
+def seam(path):
+    """Is the end of a loop as smooth as its other bar lines? Compares step, level and change of the spectrum there."""
+    path = pathlib.Path(path)
+    name, state = path.stem.split("_loop_")
+    note = json.loads(path.with_name(f"{name}_loops.json").read_text())[state]
+    x = kit.load(path)
+    n = len(x)
+    twice = np.concatenate([x, x, x])
+    bar = n / note["bars"]
+    lines = [n + int(round(i * bar)) for i in range(note["bars"])]
+    f, t, z = signal.stft(twice.mean(axis=1), SR, nperseg=1024, noverlap=1024 - 64)
+    mag = np.log1p(300 * np.abs(z))
+    flux = np.abs(np.diff(mag, axis=1)).mean(axis=0)
+
+    def at(i, half=0.012):
+        a, b = np.searchsorted(t, [(i / SR) - half, (i / SR) + half])
+        return flux[a:b].max()
+
+    step = np.abs(np.diff(twice, axis=0)).max(axis=1)
+    level = lambda i: 10 * np.log10((twice[i - 2205:i] ** 2).mean() + 1e-12)
+    grid = [at(i) for i in lines[1:]]
+    hush = [level(i) for i in lines[1:]]
+    near = step[n - 4410:n + 4410]
+    print(f"   {path.stem:16s} {n / SR:6.2f} s ({n} samples, {note['bars']} bars)  {kit.lufs(x):6.1f} LUFS  step at the seam {step[n - 1]:.4f}, "
+          f"largest within 0.1 s {near.max():.4f}  spectral change {at(n):.2f}, other bar lines {min(grid):.2f}-{max(grid):.2f}  "
+          f"level before it {level(n):.0f} dB, other bar lines {min(hush):.0f} to {max(hush):.0f}  turn-to-turn error {note['seam_error']}")
+
+
 if __name__ == "__main__":
     for item in sys.argv[1:]:
-        report(item)
+        (seam if "_loop_" in item else report)(item)

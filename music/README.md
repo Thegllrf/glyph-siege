@@ -1,36 +1,27 @@
-# 音乐方向小样（离线试听）
+# 三首样曲（离线试听，还没有接进游戏）
 
-三首独立合成的 44.1 kHz 立体声战斗音乐小样（均以 -14.0 LUFS、真峰值 ≤ -1.0 dBTP 母带输出，附带 `.wav`、`.mp3`、结构 `.json` 及可选分轨 `--stems`）。**选定方向后再接入游戏**，渲染产物不提交进仓库。
+| 样曲 | 速度与调 | 主题（各有各的） | 时间感 | 高潮处新加的东西 |
+|---|---|---|---|---|
+| **A 战鼓国乐** `demo_a.py` | 112.5，D 小调五声 | 附点，向上跳五度；琵琶先奏，唢呐再现 | 人打的鼓，有松有紧 | 唢呐主奏、笛子独立的高音线、铜管 |
+| **B 赛博国风** `demo_b.py` | 128，E 小调五声 | 3+3+2 切分，向下四度再弹回来，留空；古筝 | 机器绝对准，只有弦、笛、皮鼓有呼吸 | 锯齿波齐奏主题、三三二和弦、滚动贝斯、笛子对旋律 |
+| **C 重装机甲** `demo_c.py` | 75（半速），C 小调带降二级和三全音 | 低音失真 riff，不是五声；铜管在上方五度唱同样的走向 | 重拍很准，太鼓三连音填充 | 铜管长音旋律、全体合唱、后半铁砧和太鼓加密 |
 
-| 小样 | 方向 | 调性 / 速度 | 核心编制 |
-|---|---|---|---|
-| `demo_a.py` | **A 战鼓国乐** | D 小调五声 / 112.5 BPM | 大鼓、堂鼓、板鼓、大锣/小锣/钹、琵琶、古筝、笛子、唢呐、弦乐与铜管 |
-| `demo_b.py` | **B 赛博国风** | E 小调五声 / 128.0 BPM | 电子底鼓/军鼓/踩镲、脉冲合成贝斯、侧链铺底与 16 分音符琶音、琵琶、古筝、笛子 |
-| `demo_c.py` | **C 重装机甲** | C 小调 / 110.0 BPM | 巨型机甲铜管/号角、重失真吉他 riff、铁砧打击与战鼓群、史诗合唱、琵琶与唢呐点睛 |
+低频分工（从下往上）：B 底鼓 50 Hz，贝斯最低 65 Hz，而且空出底鼓的位置；C 底鼓 46 Hz，贝斯 52–78 Hz，吉他 100 Hz 以上，太鼓 86–142 Hz。
 
-## 渲染与对比（可直接复制运行）
-
-依赖 `uv`（自动拉取 `numpy`、`scipy`、`pillow`）以及系统 `lame`（导出 MP3）。
+## 渲染与检查
 
 ```sh
-# 1. 分别渲染三首小样到 /tmp/music-demos-out（加 --stems 同时输出各声部分轨）
-uv run --with numpy --with scipy python music/demo_a.py /tmp/music-demos-out/a --stems
-uv run --with numpy --with scipy python music/demo_b.py /tmp/music-demos-out/b --stems
-uv run --with numpy --with scipy python music/demo_c.py /tmp/music-demos-out/c --stems
-
-# 2. 用 look.py 一次性对比响度、动态、频谱、声场与分轨分离度（并生成频谱波形图 .png）
-uv run --with numpy --with scipy --with pillow python music/look.py \
-  /tmp/music-demos-out/a/A.wav \
-  /tmp/music-demos-out/b/B.wav \
-  /tmp/music-demos-out/c/C.wav
+uv run --with numpy --with scipy python music/demo_a.py OUT --stems     # demo_b.py、demo_c.py 相同
+uv run --with numpy --with scipy --with pillow python music/look.py OUT/A.wav OUT/A_loop_*.wav
 ```
 
-无网络环境可给每条 `uv run` 加上 `--offline`（前提是本地已有缓存）。
+每次渲染得到：
 
-## 试听输出位置
+- `A.wav`、`A.mp3`：完整样曲，约 56–59 秒，-14 LUFS。
+- `A_loop_calm|battle|storm|boss.wav`：四种战况的无缝循环，同速同调，按小节对齐。混响尾音绕回开头，压缩器和限幅器已经先转过一圈。
+- `A_loops.mp3`：四种战况依次各放两遍，在小节线上切换，用来听接缝。
+- `A_loops.json`：每个循环的小节、样本数、用到的声部。
 
-渲染完成后可直接播放：
+`look.py` 给出响度、频段、立体声、每个声部有没有被盖住，画出频谱图；对循环检查接缝处是否比别的小节线更突兀。它听不出好不好听。
 
-- `/tmp/music-demos-out/a/A.wav`（或 `A.mp3`）— 战鼓国乐
-- `/tmp/music-demos-out/b/B.wav`（或 `B.mp3`）— 赛博国风
-- `/tmp/music-demos-out/c/C.wav`（或 `C.mp3`）— 重装机甲
+渲染结果不提交进仓库。选定之后再接 `game/audio/music.gd`。

@@ -105,6 +105,28 @@ def noise(n):
     return rng.standard_normal(n)
 
 
+def echo(x, gap, times=4, keep=0.5, spread=0.7, dark=2600):
+    """Repeats that jump from side to side and lose their highs. Stereo."""
+    x = np.column_stack([x, x]) if x.ndim == 1 else x
+    late = seconds(gap)
+    out = np.zeros((len(x) + late * times, 2))
+    out[:len(x)] += x
+    for i in range(1, times + 1):
+        x = eq(eq(x, "low", dark), "high", 200) * keep
+        side = spread * (1 if i % 2 else -1)
+        out[late * i:late * i + len(x)] += x * [1 - max(side, 0), 1 + min(side, 0)]
+    return out
+
+
+def gate(x, step, pattern, floor=0.15, shift=1):
+    """Chops a held sound in steps of `step` seconds; the right ear runs `shift` steps behind, so the sound wanders."""
+    level = np.array([{"X": 1.0, "x": 0.7, "o": 0.4}.get(c, floor) for c in pattern])
+    at = (np.arange(len(x)) / SR / step).astype(int)
+    k = max(1, seconds(min(0.008, step / 6)))
+    sides = [np.convolve(level[(at - s) % len(level)], np.ones(k) / k, "same") for s in (0, shift)]
+    return x * np.column_stack(sides)
+
+
 # --- room ----------------------------------------------------------------------------------------
 
 def hall(t60=1.8, dark=0.45, predelay=0.018, first=0.35, size=1.0, seed=7):
@@ -149,6 +171,7 @@ class Desk:
         self.rooms = rooms
         self.dry = {}
         self.sends = {}
+        self.windows = {}
 
     def stem(self, name):
         if name not in self.dry:
@@ -168,12 +191,34 @@ class Desk:
             wide[(late if pan < 0 else 0):(late if pan < 0 else 0) + len(x), 1] = x * np.sin(angle) * 1.4142
             x = wide
         start = seconds(at)
+        for (first, last), other in self.windows.items():
+            # A sound belongs to the part in which it is first heard; a player may be a little early.
+            loud = np.abs(x).max(axis=1)
+            onset = start + int(np.argmax(loud > 0.02 * loud.max()))
+            if first - seconds(0.05) <= onset < last - seconds(0.05):
+                other.put(name, x, (start - first) / SR + other.early, 0.0, 0.0, send, room)
         if start < 0:
             x, start = x[-start:], 0
         x = x[:max(0, self.n - start)]
         track[start:start + len(x)] += x
         if send:
             self.sends[name][room or next(iter(self.rooms))][start:start + len(x)] += x * send
+
+    def window(self, first, last, tail=9.0, early=0.1):
+        """Collects the sounds of one part a second time, for a loop."""
+        other = Desk((last - first) / SR + tail + early, self.rooms)
+        other.early = early
+        self.windows[first, last] = other
+
+    def ring(self, key, name):
+        """One part of one stem as a circle: what rings on after its end sounds at its start."""
+        first, last = key
+        other = self.windows[key]
+        x = other.render(name)
+        n = last - first
+        out = np.zeros((n, 2))
+        np.add.at(out, (np.arange(len(x)) - seconds(other.early)) % n, x)
+        return out
 
     def render(self, name):
         out = self.stem(name).copy()
@@ -269,15 +314,29 @@ def limit(x, ceiling=-1.3, ahead=0.004, release=0.09):
     return x * smooth[:, None]
 
 
-def master(x, target=-14.0, ceiling=-1.3):
-    """Rumble out, light glue, then loudness and peaks. Returns the master and the gain curve that was applied."""
+def duck(stems, key, names, depth, release=0.13):
+    """Stems step back while `key` sounds. Does nothing where one of them is missing."""
+    if key not in stems:
+        return
+    level = follow(stems[key], 0.002, release)
+    level = np.clip(level / (np.percentile(level, 99) + 1e-9), 0, 1)
+    for name in names:
+        if name in stems:
+            stems[name] = stems[name] * (1 - depth * level)[:, None]
+
+
+def master(x, target=-14.0, ceiling=-1.3, gains=None):
+    """Rumble out, light glue, then loudness and peaks. Returns the master and its two gains.
+    With `gains` of an earlier master the target is ignored."""
     x = eq(x, "high", 27, order=2)
     x = width(x, 1.0, 110)
-    x = squeeze(x * gain(-18 - lufs(x)), -9, 1.6, 0.03, 0.2)
+    if gains:
+        return limit(squeeze(x * gains[0], -9, 1.6, 0.03, 0.2) * gains[1], ceiling), gains
+    first, second = gain(-18 - lufs(x)), 1.0
+    x = squeeze(x * first, -9, 1.6, 0.03, 0.2)
     for _ in range(4):
-        out = limit(x, ceiling)
-        x = x * gain(target - lufs(out))
-    return limit(x, ceiling)
+        second *= gain(target - lufs(limit(x * second, ceiling)))
+    return limit(x * second, ceiling), (first, second)
 
 
 def save(path, x):

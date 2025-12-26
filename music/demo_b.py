@@ -1,4 +1,4 @@
-"""B 赛博国风: cyber bass, shimmering synth arps, pumping pads, punchy drums with pipa, zheng and dizi. E minor pentatonic, 128 BPM.
+"""B 赛博国风: a zheng riff over a machine. Straight drums, bass between the kicks, gated pads, saws. E minor pentatonic, 128 beats a minute.
 
 uv run --with numpy --with scipy python music/demo_b.py OUT_FOLDER [--stems]
 """
@@ -8,293 +8,213 @@ import numpy as np
 import kit
 import drums as D
 import strings as S
-import winds as W
 import synth as Y
+import winds as W
 from song import Song
 
-INTRO_FLUTE = """b4:2.5~ d5:.5 e5:1 | g5:1.5 e5:.5 d5:1 b4:1 | a4:1.5 b4:1.5 -:1"""
-
-THEME_A = """e5:.75^ g5:.75 b5:.5 a5:.5 g5:.5 e5:1 | d5:.75^ e5:.75 g5:.5 e5:1.5 -:.5 |
-             g5:.75^ a5:.75 b5:.5 d6:1^ b5:1 | a5:1.5^ g5:.5 a5:1.5 -:.5 |
-             e5:.75^ g5:.75 b5:.5 d6:.5^ b5:.5 a5:1 | g5:.75^ a5:.75 b5:.5 g5:1.5 -:.5 |
-             a5:.75^ b5:.75 d6:.5 e6:1^ d6:1 | b5:2^ a5:1 g5:.5 e5:.5"""
-
-THEME_B = """g5:1.5~ a5:.5 b5:1 d6:1 | e6:1.5^ d6:.5 b5:1 a5:1 |
-             b5:1.5~ d6:.5 e6:1 g6:1^ | e6:1.5^ d6:.5 b5:1.25 -:.75"""
-
-PEAK = """e6:1.5^~ g6:.5 e6:.5 d6:.5 b5:1 | g5:.75^ a5:.75 b5:.5 d6:1.5^ b5:.5 |
-          d6:1.5^~ e6:.5 g6:1^ e6:.5 d6:.5 | b5:1.5^ a5:.5 a5:1.5 -:.5 |
-          e6:1.5^~ g6:.5 e6:.5 d6:.5 b5:1 | g5:.75^ a5:.75 b5:.5 e6:1.5^ d6:.5 |
-          e6:1^ g6:.5 e6:.5 d6:1^ b5:1 | b5:1^ d6:1^ e6:2^~"""
-
-BREAK_FLUTE = """b5:2~ a5:1 g5:1 | a5:2.5~ g5:.5 e5:1 | g5:1.5~ a5:.5 b5:2 | d6:1.5^ b5:1.5 -:1"""
-
-RETURN_HOOK = """e5:.75^ g5:.75 b5:.5 d6:.5^ b5:.5 a5:1 | g5:.75^ a5:.75 b5:.5 d6:1^ e6:1^ |
-                 d6:.75^ b5:.75 a5:.5 b5:1^ d6:1^ | e6:.75^ -:.25 b5:.75^ -:.25 e6:1.5^~ -:.5"""
-
+# The riff falls a fourth, comes back and stops: 3 + 3 + 2 sixteenths, then air.
+HOOK = """e5:.75^ b4:.75 d5:.5 e5:.5^ -:.5 g5:.5 a5:.5 | b5:1.5^~ a5:.25 g5:.25 e5:1^ -:1
+          e5:.75^ b4:.75 d5:.5 e5:.5^ -:.5 g5:.5 e5:.5 | d5:1.5^~ b4:.25 d5:.25 a4:1^ -:1
+          e5:.75^ b4:.75 d5:.5 e5:.5^ -:.5 g5:.5 a5:.5 | b5:1.5^~ a5:.5 d6:.75^ b5:.75 g5:.5
+          a5:.75^ g5:.75 e5:.5 d5:.75^ e5:.75 g5:.5 | e5:2^~ -:2"""
+CHORDS = {"Em": ("e3", "b3", "d4", "g4"), "C": ("c3", "g3", "d4", "e4"), "G": ("d3", "g3", "b3", "d4"), "D": ("d3", "a3", "d4", "e4"),
+          "Am": ("c3", "a3", "e4", "g4"), "Bm": ("d3", "b3", "d4", "f#4")}
+# The bass stays above the kick: its lowest note is C2, 65 Hz.
+ROOT = {"Em": "e2", "C": "c2", "G": "g2", "D": "d2", "Am": "a2", "Bm": "b2"}
+TUNE = "Em Em C C G G D D Em Em G G Am Am C D".split()
 FIVE = [0, 3, 5, 7, 10]
-
-# Bar-level chord voicings (all diatonic to E natural minor / E minor pentatonic).
-CHORDS = {
-    "Em": ("e3", "b3", "d4", "g4"),
-    "C":  ("c3", "g3", "b3", "e4"),
-    "D":  ("d3", "a3", "d4", "e4"),
-    "G":  ("g3", "b3", "d4", "g4"),
-    "Am": ("a3", "e4", "g4", "a4"),
-    "Bm": ("b2", "f#3", "b3", "d4"),
-}
-ROOT_BASS = {"Em": "e1", "C": "c2", "D": "d2", "G": "g1", "Am": "a1", "Bm": "b1"}
-
-ARP_A = ["Em", "Em", "C", "D", "Em", "G", "Am", "Bm"]
-ARP_B = ["C", "D", "Em", "Bm"]
-ARP_PEAK = ["Em", "C", "G", "D", "Em", "C", "Am", "Bm"]
-ARP_BREAK = ["C", "D", "Em", "Bm"]
-ARP_RETURN = ["Em", "C", "D", "Em"]
 
 
 def scale(low, count):
-    """E minor pentatonic steps upward from a note."""
     low = kit.midi(low)
-    notes = [i for i in range(low, low + 64) if (i - 64) % 12 in FIVE]
-    return notes[:count]
+    return [i for i in range(low, low + 64) if (i - 64) % 12 in FIVE][:count]
 
 
-def gliss(song, notes, at, step, forces, db, send=0.28, spread=0.55, length=2.0):
-    for i, note in enumerate(notes):
-        force = np.interp(i / max(1, len(notes) - 1), np.linspace(0, 1, len(forces)), forces)
-        pan = np.interp(i, (0, max(1, len(notes) - 1)), (-spread, spread))
-        song.desk.put("zheng", S.zheng(note, length, force), at + i * step + song.human(0.002), db + 12 * np.log10(force), pan, send)
-
-
-def pipa_line(song, notes, db, pan, octave_low=True, roll_rate=16.0):
-    """Crisp cyber-pipa: staccato syncopated plucks with rapid 轮指 on held notes."""
+def zheng_line(song, notes, db, pan, send, echo=0, low=True):
+    """The left hand bends the accents up and shakes what is held."""
     for note in notes:
         at, length, pitch, force = note[:4]
-        long_ = length > 0.65
-        x = S.pipa(pitch, length + 0.25, force, hold=length * 0.94, roll=roll_rate if long_ else 0,
-                   swell=[0.6, 0.85, 1.0, 0.8] if long_ else None)
-        song.desk.put("pipa", x, at, db, pan, 0.16)
-        if octave_low:
-            song.desk.put("pipa", S.pipa(pitch - 12, min(length, 0.55) + 0.2, force * 0.72, hold=min(length, 0.55)),
-                          at + 0.004, db - 6, pan - 0.12, 0.12)
+        x = S.zheng(pitch, length + 0.6, force, slide=200 if len(note) > 4 else 0, shake=30 if length > 0.5 else 0, bend_time=0.10)
+        if low:
+            deep = S.zheng(pitch - 12, length + 0.4, force * 0.8)
+            x[:len(deep)] += 0.45 * deep
+        song.desk.put("zheng", kit.echo(x, song.beat * 0.75, echo) if echo else x, at, db, 0.0 if echo else pan, send)
 
 
-def add_arp(song, start_bar, prog, db, cutoff=4600.0, density=16, octave=1, grow=(1.0, 1.0)):
-    """Shimmering 16th- or 8th-note stereo pentatonic synth arpeggios."""
-    step_beats = 4.0 / density
-    total = len(prog) * density
-    for bar_i, cname in enumerate(prog):
-        root = kit.midi(ROOT_BASS[cname]) + 12 * (octave + 1)
-        pool = scale(root, 6)
-        pattern = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1, 2, 4, 3, 1] if density == 16 else [0, 2, 3, 4, 2, 3, 1, 2]
-        for s in range(density):
-            idx = bar_i * density + s
-            force = (0.95 if s % 4 == 0 else (0.72 if s % 2 == 0 else 0.55)) * np.interp(idx / max(1, total - 1), (0, 1), grow)
-            note = pool[pattern[s % len(pattern)]]
-            when = song.at(start_bar + bar_i, s * step_beats) + song.human(0.002)
-            x = Y.pluck(note, length=0.22 if density == 16 else 0.34, force=force, cutoff=cutoff, decay=0.075)
-            song.desk.put("arp", x, when, db + 8 * np.log10(force), 0.0, 0.24)
+def arp(song, bar, chords, db, low, high, turns, octave=2, grow=(1.0, 1.0)):
+    """Sixteenths through the chord while the filter opens and closes `turns` times."""
+    order = [0, 2, 4, 1, 3, 5, 2, 4, 1, 3, 5, 2, 4, 3, 1, 2]
+    total = len(chords) * 8
+    for i in range(total):
+        pool = scale(kit.midi(ROOT[chords[i // 8]]) + 12 * octave - 12, 6)
+        cut = low * (high / low) ** (0.5 - 0.5 * np.cos(2 * np.pi * turns * i / total))
+        force = [1.0, 0.5, 0.65, 0.85, 0.5, 0.65, 0.9, 0.55][i % 8] * np.interp(i / total, (0, 1), grow) * kit.rng.uniform(0.92, 1.05)
+        x = Y.pluck(pool[order[i % 16]], 0.2, min(1, force), cut, 0.06)
+        side = 0.5 * np.sin(2 * np.pi * i / 24)
+        song.desk.put("arp", x * [1 - max(side, 0), 1 + min(side, 0)], song.at(bar, i / 4), db + 6 * np.log10(force), 0, 0.2)
 
 
-def add_bass(song, start_bar, prog, pattern, db, cutoff=950.0, snap=2200.0, dirt=2.4):
-    """Tight pulsing cyber bassline locked to the kick groove."""
-    for bar_i, cname in enumerate(prog):
-        root = kit.midi(ROOT_BASS[cname])
-        for s, ch in enumerate(pattern):
-            if ch == ".":
-                continue
-            pitch = root + (12 if ch == "H" else (7 if ch == "5" else 0))
-            force = 1.0 if ch in ("X", "H") else 0.78
-            length = 0.24 if ch == "x" else 0.36
-            when = song.at(start_bar + bar_i, s / 4)
-            x = Y.bass(pitch, length * song.beat * 1.4, force=force, cutoff=cutoff, snap=snap, dirt=dirt)
-            song.desk.put("bass", x, when, db, 0.0, 0.04)
+def bass(song, bar, chords, pattern, db, cutoff, snap, dirt):
+    """`pattern`: two bars at most, a character per sixteenth; H is an octave up. The places of the kick stay empty."""
+    pattern = pattern.replace(" ", "").replace("|", "")
+    for i in range(len(chords) * 8):
+        sign = pattern[i % len(pattern)]
+        if sign == ".":
+            continue
+        note = kit.midi(ROOT[chords[i // 8]]) + (12 if sign == "H" else 0)
+        long_ = pattern[(i + 1) % len(pattern)] == "."
+        song.desk.put("bass", Y.bass(note, song.beat * (0.42 if long_ else 0.22), 1.0 if sign != "x" else 0.8, cutoff, snap, dirt), song.at(bar, i / 4), db, 0, 0.03)
+
+
+def pads(song, bar, chords, db, cutoff, pattern=None, floor=0.2, attack=0.05, send=0.26):
+    """One held sound per chord. The filter breathes; with `pattern` the sound is chopped in sixteenths and wanders."""
+    i = 0
+    while i < len(chords):
+        n = 1
+        while i + n < len(chords) and chords[i + n] == chords[i] and n < 2:
+            n += 1
+        length = n * 2 * song.beat
+        low, high = cutoff
+        x = Y.pad(CHORDS[chords[i]], length, [low, high, low * 1.3, high * 1.2] if n > 1 else [low, high], attack, 0.18)
+        if pattern:
+            x = kit.gate(x, song.beat / 4, pattern, floor)
+        song.desk.put("pad", x, song.at(bar, i * 2), db, 0, send)
+        i += n
 
 
 def main(folder, stems):
-    rooms = {
-        "hall": kit.hall(1.6, 0.58, 0.016, 0.38, 0.9, seed=21),
-        "plate": kit.hall(1.1, 0.68, 0.010, 0.45, 0.7, seed=29),
-    }
-    song = Song("B", 128.0, 32, 2.0, rooms, seed=23)
-    put, hits, at = song.desk.put, song.hits, song.at
+    song = Song("B", 128.0, 28, 3.0, parts=((4, 8), (16, 8)), seed=23,
+                rooms={"hall": kit.hall(1.7, 0.58, 0.016, 0.36, 0.9, seed=21), "plate": kit.hall(0.8, 0.7, 0.006, 0.45, 0.6, seed=29)})
+    put, at = song.desk.put, song.at
+    # The machine keeps exact time; only strings, flute and skins breathe.
+    machine = lambda *a, **k: song.hits(*a, spread=0.0, **k)
+    kick = lambda f: Y.kick(f, f=50.0, length=0.30)
+    snare = lambda f: Y.snare(f, tail=0.13, f=205.0)
+    shut, open_ = (lambda f: Y.hat(f)), (lambda f: Y.hat(f, open_=True))
+    tang = lambda f: D.tang(f, 124.0)
 
-    kick_hit = lambda f: Y.kick(f, f=46.0, length=0.38)
-    snare_hit = lambda f: Y.snare(f, tail=0.14, f=198.0)
-    clap_hit = lambda f: Y.clap(f)
-    hat_c = lambda f: Y.hat(f, open_=False)
-    hat_o = lambda f: Y.hat(f, open_=True)
-    tang_hit = lambda f: D.tang(f, 118.0)
-
-    # 0-3 Intro: neon pulse wakes up, filtered arp & bamboo flute call.
+    # 0-3 A light goes on: the first words of the riff, alone, with their echoes.
     song.mark(0, "intro")
-    put("fx", Y.boom(2.6, 41.2), at(0), -4, 0, 0.18)
-    put("pad", Y.pad(CHORDS["Em"], at(4), [450, 1200, 2200], attack=0.6, release=0.5), at(0), -2, 0, 0.28)
-    add_arp(song, 0, ["Em", "Em", "C", "D"], db=-3, cutoff=2800, density=8, octave=1, grow=(0.45, 1.0))
-    add_bass(song, 2, ["C", "D"], "X..x..x. X..x..x.", db=-4, cutoff=600, snap=1200, dirt=1.8)
-    hits("kick", kick_hit, 0, "X...X...X...X... | X...X...X...X... | X...X...X...X... | X...X...X..xX.X.", -4, 0, 0.06, grow=(0.55, 0.95))
-    hits("hat", hat_c, 2, "..o...o...o...o. | ..x.o.x.o.x.x.xx", -6, 0.15, 0.12, grow=(0.6, 1.0))
-    hits("perc", D.ban, 2, "....o.......o... | ....x...o..x..xx", -6, -0.35, 0.18)
-    put("dizi", W.dizi(song.line(INTRO_FLUTE, 1, force=0.72), breath=0.18, shake=(5.2, 24, 0.25)), 0.0, -2, -0.15, 0.36)
-    gliss(song, scale("e3", 16), at(3, 2.2), 0.036, (0.4, 0.95), -3, 0.32)
-    put("fx", Y.riser(at(1, 3.6), 350, 7500), at(2, 0.4), -6, 0, 0.15)
+    put("fx", Y.boom(2.4, 41.2), 0.0, -4, 0, 0.18)
+    zheng_line(song, song.line("e5:.75^ b4:.75 d5:.5 e5:.5^ -:1.5 | -:4 | b5:1.5^~ a5:.25 g5:.25 e5:1^ -:1", 0, force=0.8), 0, 0, 0.34, echo=5)
+    pads(song, 0, "Em Em Em Em C C D D".split(), -2, (350, 1300), "XoxoXoxxoXoxXoxo", 0.35, 0.5)
+    arp(song, 2, "C C D D".split(), -4, 500, 3800, 0.5, grow=(0.3, 1.0))
+    machine("hat", shut, 1, "..o...o...o...o. | ..o.-.o.-.o.-.oo | -.o.-.oo-.o.xoxx", -4, 0.15, 0.10, grow=(0.6, 1.0))
+    machine("kick", kick, 2, "X...X...X...X... | X...X...X.X.....", -3, 0, 0.03, grow=(0.7, 1.0))
+    song.hits("perc", tang, 3, "......o. ..x.xxXX", -4, 0.3, 0.24)
+    put("fx", Y.riser(at(1, 3.8), 350, 7500), at(2), -6, 0, 0.12)
+    put("cymbal", D.swell(at(0, 3)), at(3, 1), -6, 0, 0.2)
 
-    # 4-11 Theme A: tight 128 BPM cyber-guofeng groove + signature pipa hook.
-    song.mark(4, "theme_a")
+    # 4-11 The riff.
+    song.mark(4, "theme")
     put("cymbal", D.cymbal(0.8, 1.5), at(4), -5, 0, 0.25)
-    pipa_line(song, song.line(THEME_A, 4, force=0.88), db=0, pan=0.22, octave_low=True)
-    add_bass(song, 4, ARP_A, "X..x.xH. X..x.x5.", db=0, cutoff=1050, snap=2400, dirt=2.4)
-    add_arp(song, 8, ARP_A[4:], db=-4, cutoff=4200, density=16, octave=1, grow=(0.8, 1.0))
-    for bar_i, cname in enumerate(ARP_A):
-        root = kit.midi(ROOT_BASS[cname]) + 12
-        pool = scale(root + 12, 5)
-        steps = (0, 2, 4, 2) if bar_i < 4 else (0, 2, 3, 4, 2, 3, 1, 2)
-        for j, p in enumerate(steps):
-            beat = j * (4.0 / len(steps))
-            put("zheng", S.zheng(pool[p], 1.5, 0.72 if j == 0 else 0.5), at(4 + bar_i, beat) + song.human(0.005),
-                -3, -0.45 + 0.12 * (j % 4), 0.22)
-    put("pad", Y.pad(CHORDS["Em"], at(4), [900, 1500], attack=0.3, release=0.4), at(4), -5, 0, 0.24)
-    put("pad", Y.pad(CHORDS["Em"], at(2), 1400, attack=0.2, release=0.3), at(8), -4, 0, 0.24)
-    put("pad", Y.pad(CHORDS["Am"], at(2), [1400, 2200], attack=0.2, release=0.3), at(10), -4, 0, 0.24)
+    put("cymbal", D.cymbal(0.6, 1.2), at(8), -8, 0, 0.25)
+    riff = song.line(HOOK, 4, force=0.88, spread=0.007)
+    zheng_line(song, riff, 0, 0.12, 0.2)
+    pads(song, 4, TUNE, -3, (600, 1700), "XoxXoxXoXoxXoxxo", 0.2)
+    arp(song, 8, TUNE[8:], -4, 900, 5200, 1)
+    # In the holes of the riff the pipa answers.
+    reply = song.line("""-:4 | -:3 e5:.25 g5:.25 e5:.25 d5:.25 | -:4 | -:3 a4:.25 b4:.25 d5:.25 e5:.25
+                         -:4 | -:4 | -:4 | -:2 b5:.25 a5:.25 g5:.25 a5:.25 g5:.25 e5:.25 d5:.25 b4:.25""", 4, force=0.8)
+    for when, length, note, force, *_ in reply:
+        put("pipa", S.pipa(note, 0.45, force, hold=0.13), when, -2, -0.45, 0.2)
+    bass(song, 4, TUNE, "..X...X...X...X. ..X...X...X..xH.", 0, 700, 1900, 2.2)
+    four = "X...X...X...X...|"
+    machine("kick", kick, 4, four * 3 + "X...X...X..X....|" + four * 3 + "X...X...X.X.....", 0, 0, 0.03)
+    machine("snare", Y.clap, 4, "....X.......X...|" * 8, -3, 0, 0.22, room="plate")
+    machine("snare", snare, 8, "....X.......X...|" * 3 + "....X.......X.xx", -1, 0, 0.14, room="plate")
+    machine("hat", shut, 4, "-.o-..o--.o-..oo|-.o-..o--.o-.ox-|" * 2 + "xoooxoooxoooxoox|xoooxoooxooxoxox|" * 2, -3, 0.2, 0.08, swing=0.10)
+    machine("hat", open_, 4, "..x...x...x...x.|" * 8, -6, -0.2, 0.12)
+    song.hits("perc", D.rim, 4, "...o..o....o.o..|" * 8, -4, -0.4, 0.2)
+    song.hits("perc", tang, 7, "........ ..o.x.xx", -3, 0.32, 0.22)
+    song.hits("perc", tang, 8, "X..x..x. ..x..x..|" * 3 + "X..x..x. xxxxXXXX", -4, 0.32, 0.22)
 
-    k_bar = "X...X...X...X..."
-    s_bar = "....X.......X..."
-    h_bar = "x.o.x.o.x.o.x.ox"
-    hits("kick", kick_hit, 4, (k_bar + "|") * 3 + "X...X...X..xX.x.|" + (k_bar + "|") * 3 + "X...X...X.x.X.x.", 0, 0, 0.05)
-    hits("snare", snare_hit, 4, (s_bar + "|") * 3 + "....X.......X.xx|" + (s_bar + "|") * 3 + "....X.....x.Xxxx", 0, 0, 0.16, room="plate")
-    hits("snare", clap_hit, 4, (s_bar + "|") * 8, -4, 0, 0.22, room="plate")
-    hits("hat", hat_c, 4, (h_bar + "|") * 8, -3, 0.18, 0.10)
-    hits("hat", hat_o, 4, "..o.......o.....|" * 8, -7, -0.22, 0.14)
-    hits("perc", D.ban, 4, "......o.......o.|" * 4 + "..o...x...o...x.|" * 4, -5, -0.38, 0.16)
-    hits("perc", tang_hit, 8, "X..x..x...x..x..|" * 3 + "X..x..x.XxxxXXXX", -4, 0.32, 0.22)
+    # 12-15 The floor falls away.
+    song.mark(12, "build")
+    rise = "Am Am C C D D Bm Bm".split()
+    call = song.line("a5:2.5^~ g5:.5 a5:1 | b5:2.5^~ a5:.5 b5:1 | d6:2.5^~ b5:.5 d6:1 | d6:.5 e6:.5 f#6:1.1^~ -:1.9", 12, force=0.85)
+    put("dizi", W.dizi(call, breath=0.12, buzz=0.34, shake=(5.5, 28, 0.20)), 0.0, 0, -0.1, 0.36)
+    for i, chord in enumerate(rise[::2]):
+        x = Y.pad(CHORDS[chord], at(1) if i < 3 else at(0, 2), [700 * 1.5 ** i, 1300 * 1.6 ** i], 0.03, 0.1)
+        put("pad", kit.gate(x, song.beat / 4, ["XoxoXoxo", "XoxXoxXo", "XxXxXxXx", "XXXXXXXX"][i], 0.15), at(12 + i), -1, 0, 0.26)
+    arp(song, 12, rise[:7], -2, 1200, 8500, 0.5, grow=(0.7, 1.0))
+    bass(song, 12, rise[:4], "..X...X...X...X.", -1, 900, 2200, 2.4)
+    machine("kick", kick, 12, "X...X...X...X... | X...X...X...X... | X.......X....... | X.......", -1, 0, 0.03)
+    machine("snare", snare, 12, "....x.......x... | ....x...x...x.x. | x.x.x.x.x.x.x.x. | xxxxxxxx", -2, 0, 0.16, grow=(0.6, 1.0), room="plate")
+    machine("snare", snare, 15, "xxxx xxxx", -4, 0, 0.16, grow=(0.8, 1.0), room="plate", grid=8)
+    machine("hat", shut, 12, "xoooxoooxoooxooo|" * 2 + "xoxoxoxoxoxoxoxo", -4, 0.2, 0.08)
+    put("fx", Y.riser(at(1, 2), 300, 10500), at(14), -2, 0, 0.14)
+    for i, note in enumerate(scale("e3", 18)):
+        put("zheng", S.zheng(note, 1.8, 0.45 + 0.03 * i), at(15, 2.6) + i * 0.034, -4 + 0.3 * i, -0.5 + i / 18, 0.3)
 
-    # 12-15 Theme B: harmonic lift, soaring flute melody & build into drop.
-    song.mark(12, "theme_b")
-    put("dizi", W.dizi(song.line(THEME_B, 12, force=0.86), breath=0.12, buzz=0.34, shake=(5.5, 28, 0.20)), 0.0, 0, -0.10, 0.34)
-    for bar_i, cname in enumerate(ARP_B):
-        put("pad", Y.pad(CHORDS[cname], at(1), [1600 + 400 * bar_i, 2400 + 600 * bar_i], attack=0.12, release=0.25),
-            at(12 + bar_i), -1, 0, 0.28)
-    add_arp(song, 12, ARP_B, db=-1, cutoff=6200, density=16, octave=2, grow=(0.8, 1.0))
-    add_bass(song, 12, ARP_B[:3], "X..x.xH. X..x.x5.", db=0, cutoff=1300, snap=2600, dirt=2.6)
-    add_bass(song, 15, ["Bm"], "X..x.xH. X.X.....", db=0, cutoff=1600, snap=2800, dirt=2.8)
-    for bar_i, cname in enumerate(ARP_B[:3]):
-        root = kit.midi(ROOT_BASS[cname]) + 24
-        pool = scale(root, 4)
-        for j in range(4):
-            put("pipa", S.pipa(pool[j % 4], 0.35, 0.72, hold=0.14), at(12 + bar_i, j + 0.5), -4, 0.30, 0.14)
-    hits("kick", kick_hit, 12, "X...X...X...X... | X...X...X...X... | X.x.X.x.X.x.X.x. | X.X.X.X. X.......", 0, 0, 0.05)
-    hits("snare", snare_hit, 12, "....X.......X... | ....X.......X... | ....X...X...X... | x.x.x.x. xxxxxxxx", -1, 0, 0.18, grow=(0.75, 1.0), room="plate")
-    hits("hat", hat_c, 12, "x.x.x.x.x.x.x.x.|" * 3 + "xxxxxxxx xxxx....", -3, 0.2, 0.10)
-    hits("perc", tang_hit, 14, "x.x.x.x. x.x.x.x. | xxxxxxxx XXXX....", -3, -0.25, 0.22, grow=(0.7, 1.0))
-    put("fx", Y.riser(at(1, 3.2), 300, 10000), at(14, 0.5), -2, 0, 0.16)
-    gliss(song, scale("e3", 18), at(15, 2.25), 0.024, (0.45, 1.0), -2, 0.30)
-
-    # 16-23 Peak: full cyber-guofeng drop — pumping supersaws, 16th arps, pipa + dizi anthem!
-    song.mark(16, "peak")
-    put("fx", Y.boom(2.8, 41.2), at(16), 0, 0, 0.15)
-    put("fx", Y.boom(2.4, 41.2), at(20), -3, 0, 0.15)
-    put("cymbal", D.cymbal(1.0, 2.0), at(16), -2, 0, 0.24)
-    put("cymbal", D.cymbal(0.85, 1.6), at(20), -4, 0, 0.24)
-    peak_notes = song.line(PEAK, 16, force=0.92)
-    pipa_line(song, [(a, b, c - 12, f) + tuple(r) for a, b, c, f, *r in peak_notes], db=1, pan=0.30, octave_low=True, roll_rate=17.0)
-    put("dizi", W.dizi(peak_notes, breath=0.10, buzz=0.38, shake=(5.7, 30, 0.18)), 0.0, 1, -0.18, 0.30)
-    for bar_i, cname in enumerate(ARP_PEAK):
-        put("pad", Y.pad(CHORDS[cname], at(1), [3200, 4400, 3400], attack=0.06, release=0.22, cents=20.0),
-            at(16 + bar_i), 1, 0, 0.26)
-    add_arp(song, 16, ARP_PEAK, db=0, cutoff=7400, density=16, octave=2)
-    add_bass(song, 16, ARP_PEAK, "X..x.xH. X.x5.xH.", db=1, cutoff=1500, snap=3200, dirt=3.0)
-    for bar_i, cname in enumerate(ARP_PEAK):
-        root = kit.midi(ROOT_BASS[cname]) + 24
-        pool = scale(root, 5)
-        for s in range(8):
-            put("zheng", S.zheng(pool[[0, 2, 4, 2, 1, 3, 4, 3][s]], 1.1, 0.72 if s % 4 == 0 else 0.52),
-                at(16 + bar_i, s * 0.5) + song.human(0.004), -3, -0.48 + 0.14 * (s % 4), 0.20)
-    hits("kick", kick_hit, 16, (k_bar + "|") * 3 + "X...X...X..xX.x.|" + (k_bar + "|") * 3 + "X...X...X.x.X.X.", 1, 0, 0.05)
-    hits("snare", snare_hit, 16, (s_bar + "|") * 3 + "....X.....x.X.xx|" + (s_bar + "|") * 3 + "....X...X.x.XXXX", 1, 0, 0.18, room="plate")
-    hits("snare", clap_hit, 16, (s_bar + "|") * 8, -2, 0, 0.24, room="plate")
-    hits("hat", hat_c, 16, "xoxoxoxoxoxoxoxo|" * 8, -2, 0.22, 0.10)
-    hits("hat", hat_o, 16, "..x...x...x...x.|" * 8, -5, -0.25, 0.14)
-    hits("perc", tang_hit, 16, "X..x..x.X..x.xx.|" * 7 + "X..x..x.XxxxXXXX", -2, 0.35, 0.22)
-    hits("perc", D.ban, 16, "....x..o....x.ox|" * 8, -5, -0.35, 0.16)
+    # 16-23 The drop: the same riff, sung by the saws. New: chords in threes, a rolling bass, a flute line of its own.
+    song.mark(16, "drop")
+    for bar, db in ((16, 0), (20, -4)):
+        put("fx", Y.boom(2.6, 41.2), at(bar), db, 0, 0.12)
+        put("cymbal", D.cymbal(1.0, 2.0), at(bar), -2 + db / 2, 0, 0.24)
+    riff = song.line(HOOK, 16, force=0.95, spread=0.0)
+    put("lead", Y.lead(riff, cutoff=5600), 0.0, 0, 0, 0.22)
+    zheng_line(song, song.line(HOOK, 16, force=0.95, spread=0.005), 0, -0.15, 0.18, low=False)
+    for when, length, note, force, *_ in song.line(HOOK, 16, force=0.9):
+        put("pipa", S.pipa(note, length + 0.2, force, hold=length * 0.9, roll=17 if length > 0.8 else 0), when, 0, 0.4, 0.16)
+    pads(song, 16, TUNE, 0, (2200, 5200), "X..X..X...X..X..", 0.12)
+    arp(song, 16, TUNE, -2, 2500, 8500, 2)
+    bass(song, 16, TUNE, ".xXx.xXx.xXx.xHx .xXx.xXx.xXx.HXH", 0, 1000, 3000, 2.8)
+    flight = song.line("g6:3^~ e6:1 | d6:3^~ b5:1 | e6:1.5^~ d6:.5 e6:1 g6:1 | e6:4^~", 20, force=0.85)
+    put("dizi", W.dizi(flight, breath=0.10, buzz=0.36, shake=(5.8, 32, 0.18)), 0.0, 0, -0.25, 0.34)
+    machine("kick", kick, 16, four * 3 + "X...X...X..X..X.|" + four * 3 + "X...X...X.......", 1, 0, 0.03)
+    machine("snare", snare, 16, "....X.......X...|....X.......X..o|" * 3 + "....X.......X.xx|....X...x.x.XXXX", 0, 0, 0.16, room="plate")
+    machine("snare", Y.clap, 16, "....X.......X...|" * 8, -2, 0, 0.24, room="plate")
+    machine("hat", shut, 16, "xoxoxoxoxoxoxoxo|xoxoxoxoxoxoxoxx|" * 4, -3, 0.24, 0.08, swing=0.08)
+    machine("hat", shut, 19, "xxxxXXXX", -5, -0.3, 0.1, grid=8)
+    machine("hat", open_, 16, "..X...X...X...X.|" * 8, -4, -0.2, 0.12)
+    song.hits("perc", tang, 16, "X..x..x...x..x..|" * 3 + "X..x..x. xxXxXXXX|" + "X..x..x...x..x..|" * 3 + "X..x..x. xxxxXXXX", -2, 0.35, 0.22)
+    song.hits("perc", D.rim, 16, "...o..o....o.o..|" * 8, -5, -0.4, 0.18)
     for bar in (17, 19, 21, 23):
-        put("perc", D.small_gong(0.75, 560.0), at(bar, 2.0), -6, -0.3, 0.26)
-    gliss(song, scale("e3", 17), at(19, 3.2), 0.025, (0.5, 1.0), -2, 0.28)
+        put("perc", D.small_gong(0.75, 560.0), at(bar, 3), -7, -0.3, 0.26)
 
-    # 24-27 Break: dramatic cyber strip-down — floating pad, glassy zheng & breathy dizi.
-    song.mark(24, "break")
+    # 24-27 The light goes out again: the riff alone, then one last answer by all.
+    song.mark(24, "outro")
     put("cymbal", D.cymbal(0.7, 1.8), at(24), -6, 0, 0.28)
-    for bar_i, cname in enumerate(ARP_BREAK):
-        put("pad", Y.pad(CHORDS[cname], at(1), [1200, 1700] if bar_i < 3 else [1700, 3200], attack=0.25, release=0.4),
-            at(24 + bar_i), -3, 0, 0.34)
-    put("dizi", W.dizi(song.line(BREAK_FLUTE, 24, force=0.76), breath=0.22, buzz=0.24, shake=(5.1, 26, 0.24)), 0.0, -1, 0.10, 0.40)
-    for bar_i, cname in enumerate(ARP_BREAK):
-        root = kit.midi(ROOT_BASS[cname]) + 12
-        pool = scale(root, 6)
-        for j, p in enumerate((0, 2, 4, 5)):
-            put("zheng", S.zheng(pool[p], 2.8, 0.72 if j == 0 else 0.55, shake=18 if j == 3 else 0),
-                at(24 + bar_i, j * 1.0) + song.human(0.006), -2, -0.4 + 0.25 * j, 0.34)
-    hits("kick", kick_hit, 24, "X............... | X............... | X.......X....... | X...X...X.X.....", -4, 0, 0.08, grow=(0.6, 0.95))
-    hits("perc", D.rim, 24, "....o.......o... | ....o.......o... | ....x...o...x... | ....x...x.x.x...", -5, 0.38, 0.22)
-    put("fx", Y.riser(at(1, 2.5), 400, 9500), at(26, 1.4), -3, 0, 0.18)
-    gliss(song, scale("e3", 16), at(27, 2.4), 0.028, (0.4, 0.95), -2, 0.30)
-
-    # 28-31 Return: sleek neon reprise of the hook + crisp syncopated ending.
-    song.mark(28, "return")
-    put("cymbal", D.cymbal(0.9, 1.8), at(28), -3, 0, 0.24)
-    put("fx", Y.boom(2.4, 41.2), at(28), -2, 0, 0.14)
-    pipa_line(song, song.line(RETURN_HOOK, 28, force=0.92), db=1, pan=0.20, octave_low=True)
-    for bar_i, cname in enumerate(ARP_RETURN):
-        length = at(1) if bar_i < 3 else at(0, 2.5)
-        put("pad", Y.pad(CHORDS[cname], length, [2600, 3400], attack=0.06, release=0.35), at(28 + bar_i), -1, 0, 0.26)
-    add_arp(song, 28, ARP_RETURN[:3], db=0, cutoff=7000, density=16, octave=2)
-    add_bass(song, 28, ARP_RETURN[:3], "X..x.xH. X..x.x5.", db=1, cutoff=1450, snap=3000, dirt=2.8)
-    add_bass(song, 31, ["Em"], "X...X...X.......", db=1, cutoff=1500, snap=3000, dirt=2.8)
-    hits("kick", kick_hit, 28, (k_bar + "|") * 3 + "X...X...X.......", 1, 0, 0.05)
-    hits("snare", snare_hit, 28, (s_bar + "|") * 3 + "....X...X.......", 1, 0, 0.18, room="plate")
-    hits("snare", clap_hit, 28, (s_bar + "|") * 3 + "....X...X.......", -2, 0, 0.24, room="plate")
-    hits("hat", hat_c, 28, "xoxoxoxoxoxoxoxo|" * 3 + "x.x.x.x.x.......", -2, 0.2, 0.10)
-    hits("perc", tang_hit, 28, "X..x..x.X..x..x.|" * 3 + "X...X...X.......", -3, 0.3, 0.22)
-    put("cymbal", D.cymbal(1.0, 2.2), at(31, 2.0), -2, 0, 0.28)
-    put("fx", Y.boom(2.6, 41.2), at(31, 2.0), -1, 0, 0.20)
+    zheng_line(song, song.line("e5:.75^ b4:.75 d5:.5 e5:.5^ -:.5 g5:.5 a5:.5 | b5:1.5^~ a5:.25 g5:.25 e5:1^ -:1", 24, force=0.85), 0, 0, 0.36, echo=4)
+    pads(song, 24, "Em Em C C".split(), -4, (500, 1100), None, 0.2, 0.3, 0.34)
+    machine("hat", shut, 25, "..o...o...o.o.xx", -5, 0.2, 0.1)
+    song.hits("perc", tang, 25, "........ x.xxXXXX", -3, 0.3, 0.24)
+    put("fx", Y.riser(at(0, 3.5), 400, 9500), at(25), -4, 0, 0.14)
+    end = song.line("a5:.75^ g5:.75 e5:.5 d5:.75^ e5:.75 g5:.5 | e5:2.2^~", 26, force=0.95, spread=0.0)
+    put("lead", Y.lead(end, cutoff=5600), 0.0, 0, 0, 0.26)
+    zheng_line(song, end, 0, -0.15, 0.24)
+    pads(song, 26, "Am Am".split(), 0, (2200, 5200), "X..X..X.X..X..X.", 0.12)
+    bass(song, 26, "Am Am".split(), ".xXx.xXx.xXx.xHx", 0, 1000, 3000, 2.8)
+    machine("kick", kick, 26, "X...X...X...X... X", 1, 0, 0.04)
+    machine("snare", snare, 26, "....X...x.x.XXXX X", 0, 0, 0.2, room="plate")
+    machine("hat", shut, 26, "xoxoxoxoxoxoxoxo", -3, 0.24, 0.08)
+    put("pad", Y.pad(CHORDS["Em"], 1.6, [5200, 500], 0.01, 0.5), at(27), 0, 0, 0.3)
+    put("bass", Y.bass("e2", 1.4, 1.0, 900, 3000, 2.8), at(27), 0, 0, 0.04)
+    put("fx", Y.boom(2.6, 41.2), at(27), -1, 0, 0.2)
+    put("cymbal", D.cymbal(1.0, 2.2), at(27), -2, 0, 0.28)
     for note in ("e2", "b2", "e3", "b3", "e4"):
-        put("zheng", S.zheng(note, 3.2, 0.85), at(31, 2.0), -2, -0.25, 0.34)
-    put("dizi", W.dizi([(at(31, 2.0), 1.4, "e6", 0.82, 120)], breath=0.14), 0.0, -2, -0.12, 0.36)
+        put("zheng", S.zheng(note, 3.4, 0.85), at(27), -3, -0.25, 0.34)
 
     def after(s):
-        # Classic electronic sidechain pump keyed off the kick drum.
-        key = kit.follow(s["kick"], 0.002, 0.13)
-        pump = np.clip(key / (np.percentile(key, 99) + 1e-9), 0, 1)
-        s["pad"] = s["pad"] * (1.0 - 0.62 * pump)[:, None]
-        s["bass"] = s["bass"] * (1.0 - 0.42 * pump)[:, None]
-        s["arp"] = s["arp"] * (1.0 - 0.30 * pump)[:, None]
-        return s
+        kit.duck(s, "kick", ("bass",), 0.80, 0.09)
+        kit.duck(s, "kick", ("pad",), 0.60, 0.16)
+        kit.duck(s, "kick", ("arp", "lead"), 0.28, 0.12)
 
     tight = lambda x: kit.squeeze(x, -15, 2.6, 0.015, 0.12)
-    song.mix(
-        {"kick": -21.0, "snare": -21.0, "hat": -26.0, "perc": -23.5, "cymbal": -24.5, "fx": -24.5,
-         "bass": -20.0, "pad": -22.5, "arp": -20.0, "pipa": -19.5, "zheng": -22.5, "dizi": -20.5},
-        {"kick": lambda x: kit.eq(tight(x), "bell", 58, 0.9, 1.5),
-         "snare": lambda x: kit.eq(tight(x), "bell", 210, 0.9, 1.5),
-         "bass": lambda x: kit.eq(kit.eq(x, "high", 36, order=2), "bell", 280, 0.8, -2.5),
-         "pad": lambda x: kit.eq(kit.eq(x, "high", 150), "bell", 400, 0.8, -2.5),
-         "arp": lambda x: kit.eq(kit.eq(x, "high", 280), "bell", 2800, 0.8, 3.0),
-         "pipa": lambda x: kit.squeeze(x, -19, 2.2, 0.008, 0.10),
-         "zheng": lambda x: kit.eq(x, "high", 120),
-         "dizi": lambda x: kit.squeeze(x, -20, 2.0, 0.012, 0.12)},
-        after,
-        arc=((0, -2.0), (3.8, -0.5), (4, -1.5), (11.8, -0.5), (12, -1.0), (15.8, 0.5),
-             (16, 1.5), (23.8, 1.5), (24, -3.0), (27.6, -1.0), (28, 0.5), (31.5, 0.5)),
-    )
-    song.export(
-        folder, stems=stems, wide=1.24,
-        tone=(("lowshelf", 65, 0.7, -2.5), ("bell", 320, 0.8, -1.8), ("highshelf", 5500, 0.7, 2.5)),
-        layers={
-            "calm": ["zheng", "dizi", "pad"],
-            "battle": ["kick", "snare", "hat", "bass", "pipa"],
-            "storm": ["arp", "perc", "cymbal", "fx"],
-            "boss": ["dizi", "pipa", "arp"],
-        },
-    )
+    song.mix({"kick": -19.0, "snare": -21.0, "hat": -28.0, "perc": -24.5, "cymbal": -27.0, "fx": -27.0, "bass": -20.0, "pad": -21.5,
+              "arp": -23.5, "lead": -19.5, "pipa": -21.5, "zheng": -19.0, "dizi": -21.0},
+             {"kick": tight, "snare": tight,
+              "bass": lambda x: kit.eq(kit.eq(x, "high", 58, order=2), "bell", 280, 0.8, -2.5),
+              "pad": lambda x: kit.eq(kit.eq(x, "high", 170, order=2), "bell", 400, 0.8, -2.5),
+              "arp": lambda x: kit.eq(x, "high", 320), "lead": lambda x: kit.eq(x, "high", 260),
+              "perc": lambda x: kit.eq(x, "high", 85), "zheng": lambda x: kit.squeeze(kit.eq(x, "high", 140), -20, 2.0, 0.008, 0.12),
+              "pipa": lambda x: kit.squeeze(x, -20, 2.0, 0.008, 0.10), "dizi": lambda x: kit.squeeze(x, -20, 2.0, 0.012, 0.12)},
+             after, arc=((0, 0), (3.9, 0), (4, -2.5), (11.9, -2), (12, -2.5), (15.5, 0.5), (16, 0.5), (23.9, 0.5), (24, 0)))
+    song.export(folder, stems=stems, wide=1.2, tone=(("bell", 320, 0.8, -1.5), ("highshelf", 6000, 0.7, 1.5)))
+    theme, drop = (4, 8), (16, 8)
+    song.loops(folder, {"calm": (theme, ["pad", "zheng"], 0), "battle": (theme, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0),
+                        "storm": (drop, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0), "boss": (drop, list(song.stems), 0)})
 
 
 if __name__ == "__main__":
