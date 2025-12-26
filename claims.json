@@ -15,6 +15,15 @@
     "utc": "2026-12-26T02:55:31.442208+00:00",
     "worker": "waves-glyphs"
   },
+  "R3-REWARD": {
+    "branch": "feat/rare-encounters",
+    "paths": [
+      "game/loot",
+      "game/round"
+    ],
+    "utc": "2026-12-26T02:55:35.412292+00:00",
+    "worker": "hud-round"
+  },
   "R3-SPECIALS": {
     "branch": "feat/rare-encounters",
     "paths": [
