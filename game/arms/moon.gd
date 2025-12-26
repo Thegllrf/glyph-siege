@@ -104,4 +104,4 @@ func _pose(_delta: float) -> void:
 	_air.set_shader_parameter(&"heading", angle)
 	_air.set_shader_parameter(&"blades", float(stats.blades))
 	_air.set_shader_parameter(&"wide", 0.42 / stats.radius)
-	_air.set_shader_parameter(&"element", _tint)
+	_air.set_shader_parameter(&"element", 0 if _tint == 4 else _tint) # Red near the ground only means danger.

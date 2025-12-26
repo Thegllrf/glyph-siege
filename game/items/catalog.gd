@@ -130,6 +130,11 @@ static func lines(id: String, owned := 0) -> Array[Dictionary]:
 	return result
 
 
+## The effect of something that is owned: of one piece, or of the level of a second weapon.
+static func effect(id: String, owned: int) -> Array[Dictionary]:
+	return Roster.state(id, owned) if is_arm(id) else lines(id)
+
+
 ## "+12%", "−1", "+24 文". Also right for sums over several items.
 static func amount(key: String, value: float) -> String:
 	var unit: String = KEYS[key][1]
