@@ -12,6 +12,7 @@ const LAMP := 7
 const Evening := preload("res://scene/evening.gd")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
+const EDGE := 16 # Render layer of the player's mech. Only the edge light looks at it alone.
 
 var environment := Environment.new()
 var hero: Node3D
@@ -49,9 +50,9 @@ func _ready() -> void:
 	world.name = "WorldEnvironment"
 	world.environment = environment
 	add_child(world)
-	for side in 2:
+	for side in 3:
 		var light := DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-42,-36,0)
+		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
 		light.light_specular = .46 if side == 0 else .9
 		light.shadow_enabled = side == 0
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -59,8 +60,15 @@ func _ready() -> void:
 		add_child(light)
 		if side == 0:
 			evening.key_light = light
-		else:
+		elif side == 1:
 			evening.rim_light = light
+		else:
+			# From behind and above, for the outline of the dark body on the dark board.
+			light.rotation = Vector3(-.62,PI-.35,0)
+			light.light_cull_mask = EDGE
+			light.light_specular = 3.0
+			evening.edge_light = light
+	child_entered_tree.connect(_expect)
 	evening.name = "Evening"
 	evening.environment = environment
 	evening.reflect_in(glass)
@@ -76,6 +84,17 @@ func _ready() -> void:
 ## Round 1 is a golden afternoon, 4 to 7 a clear night, 10 a red moon. Blends for some seconds.
 func mood(round_number: int, seconds: float) -> void:
 	evening.set_hour(clampi(round_number,1,10),seconds)
+
+
+func _expect(guest: Node) -> void:
+	if guest.name == "Pilot":
+		guest.child_entered_tree.connect(_outline)
+
+
+## The mech of the player, also after a change of character.
+func _outline(body: Node) -> void:
+	for part: GeometryInstance3D in body.find_children("*","GeometryInstance3D",true,false):
+		part.layers |= EDGE
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
@@ -120,18 +139,21 @@ func _board() -> void:
 func showroom() -> void:
 	_court.hide()
 	environment.tonemap_exposure = .68
-	environment.ssao_enabled = true
-	environment.ssao_radius = .48
-	environment.ssao_intensity = 2.1
+	var method := RenderingServer.get_current_rendering_method()
+	if method == "forward_plus":
+		environment.ssao_enabled = true
+		environment.ssao_radius = .48
+		environment.ssao_intensity = 2.1
 	environment.ambient_light_energy = .37
 	var cam := Camera3D.new()
 	cam.fov = 36
-	var lens := CameraAttributesPractical.new()
-	lens.dof_blur_far_enabled = true
-	lens.dof_blur_far_distance = 12.
-	lens.dof_blur_far_transition = 6.8
-	lens.dof_blur_amount = .20
-	cam.attributes = lens
+	if method != "gl_compatibility":
+		var lens := CameraAttributesPractical.new()
+		lens.dof_blur_far_enabled = true
+		lens.dof_blur_far_distance = 12.
+		lens.dof_blur_far_transition = 6.8
+		lens.dof_blur_amount = .20
+		cam.attributes = lens
 	cam.position = Vector3(-.42,2.7,9.6)
 	menu_set.add_child(cam)
 	cam.look_at(Vector3(-.42,1.62,0))

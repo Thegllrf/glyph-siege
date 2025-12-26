@@ -15,83 +15,86 @@ const HOURS := {
 		ambient = Color("b4bcb8"), ambient_power = .37, haze = .10,
 		lamp = 1.5, stars = .8, wind = .7, embers = .0, storm = .0, lanterns = 1.0,
 	},
-	# Late afternoon, everything gold.
+	# The sun goes down: amber behind the ridges, teal everywhere else.
 	1: {
-		sky_top = Color("3d5a66"), sky_mid = Color("a98258"), sky_low = Color("e3b06c"),
-		mist = Color("c39c6c"), shade = Color("5a4c3e"), ink_near = Color("141d1c"), ink_far = Color("625f4c"),
-		sun = Vector3(-.36, .118, .052), sun_tint = Color(1.9, 1.25, .56),
+		sky_top = Color("0d2a35"), sky_mid = Color("3b5d59"), sky_low = Color("d98a44"),
+		mist = Color("5b7a74"), shade = Color("13262b"), ink_near = Color("08131a"), ink_far = Color("2d4a4c"),
+		sun = Vector3(-.36, .105, .056), sun_tint = Color(1.9, 1.05, .40),
 		moon = Vector3(.46, -.06, .045), moon_tint = Color(.0, .0, .0),
-		key = Color("ffe6bf"), key_power = 1.55, rim = Color("ffca84"), rim_power = 2.5,
-		ambient = Color("c4c4b2"), ambient_power = .44, haze = .08,
-		lamp = .6, stars = .0, wind = .8, embers = .0, storm = .0, lanterns = .0,
+		key = Color("ffdca8"), key_power = 2.1, rim = Color("ffc07c"), rim_power = 3.2,
+		ambient = Color("8fb4b2"), ambient_power = .30, haze = .08,
+		lamp = 1.0, stars = .0, wind = .8, embers = .0, storm = .0, lanterns = .2,
 	},
 	# The sun touches the ridges.
 	2: {
-		sky_top = Color("2a4358"), sky_mid = Color("9c5a40"), sky_low = Color("ea9450"),
-		mist = Color("b57a52"), shade = Color("463838"), ink_near = Color("111a1d"), ink_far = Color("5c4a42"),
-		sun = Vector3(-.36, .058, .062), sun_tint = Color(1.9, .82, .26),
+		sky_top = Color("0b2230"), sky_mid = Color("36494f"), sky_low = Color("d8703a"),
+		mist = Color("506a69"), shade = Color("122127"), ink_near = Color("081117"), ink_far = Color("2c3f44"),
+		sun = Vector3(-.36, .050, .062), sun_tint = Color(1.9, .78, .24),
 		moon = Vector3(.44, -.02, .045), moon_tint = Color(.05, .05, .05),
-		key = Color("ffdcb4"), key_power = 1.5, rim = Color("ffb074"), rim_power = 2.6,
-		ambient = Color("b9b6b2"), ambient_power = .43, haze = .08,
-		lamp = .95, stars = .0, wind = .8, embers = .0, storm = .0, lanterns = .2,
+		key = Color("ffd6a4"), key_power = 2.0, rim = Color("ffa868"), rim_power = 3.2,
+		ambient = Color("8cadb0"), ambient_power = .30, haze = .08,
+		lamp = 1.2, stars = .1, wind = .8, embers = .0, storm = .0, lanterns = .5,
 	},
-	# Blue hour with a last red line.
+	# Blue hour with a last amber line.
 	3: {
-		sky_top = Color("10233a"), sky_mid = Color("41384f"), sky_low = Color("b8674c"),
-		mist = Color("7c666c"), shade = Color("232a38"), ink_near = Color("0c141a"), ink_far = Color("3b3b48"),
-		sun = Vector3(-.36, -.04, .060), sun_tint = Color(1.0, .34, .16),
-		moon = Vector3(.42, .050, .048), moon_tint = Color(.72, .66, .54),
-		key = Color("ece0d8"), key_power = 1.4, rim = Color("dcbab8"), rim_power = 2.5,
-		ambient = Color("a9b0bc"), ambient_power = .42, haze = .10,
-		lamp = 1.35, stars = .25, wind = .7, embers = .0, storm = .0, lanterns = .8,
+		sky_top = Color("071824"), sky_mid = Color("1f3a47"), sky_low = Color("9a5636"),
+		mist = Color("466066"), shade = Color("0f1d25"), ink_near = Color("060f15"), ink_far = Color("22363e"),
+		sun = Vector3(-.36, -.04, .060), sun_tint = Color(1.1, .42, .15),
+		moon = Vector3(.42, .050, .048), moon_tint = Color(.78, .74, .60),
+		key = Color("f8ddb8"), key_power = 1.95, rim = Color("d8d2b4"), rim_power = 3.2,
+		ambient = Color("88a9b0"), ambient_power = .29, haze = .10,
+		lamp = 1.45, stars = .5, wind = .7, embers = .0, storm = .0, lanterns = .9,
 	},
 	# Clear night, the moon climbs.
 	4: {
-		sky_top = Color("05111b"), sky_mid = Color("0f2f3b"), sky_low = Color("3f6c71"),
-		mist = Color("668b8d"), shade = Color("101f27"), ink_near = Color("060e11"), ink_far = Color("223a42"),
+		sky_top = Color("040f18"), sky_mid = Color("0d2c36"), sky_low = Color("356064"),
+		mist = Color("436467"), shade = Color("0c1a20"), ink_near = Color("050c10"), ink_far = Color("1a3037"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.39, .088, .054), moon_tint = Color(1.0, 1.04, .90),
-		key = Color("e2ecea"), key_power = 1.4, rim = Color("a4eee0"), rim_power = 2.6,
-		ambient = Color("a6bcc0"), ambient_power = .42, haze = .08,
-		lamp = 1.6, stars = 1.0, wind = .6, embers = .0, storm = .0, lanterns = 1.0,
+		key = Color("f0e4cc"), key_power = 1.9, rim = Color("a4eee0"), rim_power = 3.3,
+		ambient = Color("84aab0"), ambient_power = .28, haze = .08,
+		lamp = 1.7, stars = 1.0, wind = .6, embers = .0, storm = .0, lanterns = 1.0,
 	},
 	7: {
-		sky_top = Color("040c17"), sky_mid = Color("0f2336"), sky_low = Color("34536a"),
-		mist = Color("5c7888"), shade = Color("0e1a25"), ink_near = Color("060c11"), ink_far = Color("1e323f"),
+		sky_top = Color("030a13"), sky_mid = Color("0b2230"), sky_low = Color("284b5a"),
+		mist = Color("3b5664"), shade = Color("0a151d"), ink_near = Color("050a0e"), ink_far = Color("172a34"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.34, .140, .060), moon_tint = Color(1.05, 1.06, .96),
-		key = Color("e2e9f0"), key_power = 1.4, rim = Color("a8e0ea"), rim_power = 2.6,
-		ambient = Color("a6b8c4"), ambient_power = .42, haze = .08,
-		lamp = 1.6, stars = 1.0, wind = 1.0, embers = .0, storm = .0, lanterns = .7,
+		key = Color("efe5d4"), key_power = 1.9, rim = Color("a2e2ea"), rim_power = 3.3,
+		ambient = Color("84a6b2"), ambient_power = .28, haze = .08,
+		lamp = 1.7, stars = 1.0, wind = 1.0, embers = .0, storm = .0, lanterns = .7,
 	},
-	# Smoke comes up, the moon turns.
+	# Smoke comes up, the moon turns amber.
 	8: {
-		sky_top = Color("090d14"), sky_mid = Color("28262f"), sky_low = Color("6b4a40"),
-		mist = Color("63544f"), shade = Color("16171d"), ink_near = Color("080b0e"), ink_far = Color("2f2a2e"),
+		sky_top = Color("040a10"), sky_mid = Color("13242b"), sky_low = Color("5e3d2a"),
+		mist = Color("35484b"), shade = Color("0a1216"), ink_near = Color("05090c"), ink_far = Color("1b272b"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
-		moon = Vector3(.34, .134, .070), moon_tint = Color(1.05, .56, .26),
-		key = Color("ece6e0"), key_power = 1.4, rim = Color("bcd4ce"), rim_power = 2.5,
-		ambient = Color("adb2b5"), ambient_power = .42, haze = .08,
-		lamp = 1.7, stars = .3, wind = 1.5, embers = .35, storm = .2, lanterns = .2,
+		moon = Vector3(.34, .134, .070), moon_tint = Color(1.15, .60, .24),
+		key = Color("f6dfc0"), key_power = 1.9, rim = Color("b4dcd2"), rim_power = 3.3,
+		ambient = Color("87a5a9"), ambient_power = .28, haze = .08,
+		lamp = 1.8, stars = .3, wind = 1.5, embers = .35, storm = .2, lanterns = .2,
 	},
 	# The last round and the boss.
 	10: {
-		sky_top = Color("080507"), sky_mid = Color("2a0c12"), sky_low = Color("7a2618"),
-		mist = Color("43211b"), shade = Color("110a0c"), ink_near = Color("070506"), ink_far = Color("26110f"),
+		sky_top = Color("060507"), sky_mid = Color("1e0d13"), sky_low = Color("6a2016"),
+		mist = Color("33201f"), shade = Color("0c0b0e"), ink_near = Color("060506"), ink_far = Color("1e1214"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.345, .122, .098), moon_tint = Color(1.05, .20, .080),
 		# The light on the board stays neutral and cold, so that the red enemies keep their edge.
-		key = Color("eeebe8"), key_power = 1.4, rim = Color("b4dcd4"), rim_power = 2.5,
-		ambient = Color("aab3b5"), ambient_power = .42, haze = .07,
+		key = Color("f0e8de"), key_power = 1.9, rim = Color("aee0d8"), rim_power = 3.3,
+		ambient = Color("8ba3a8"), ambient_power = .28, haze = .07,
 		lamp = 1.9, stars = .0, wind = 2.2, embers = 1.0, storm = 1.0, lanterns = .0,
 	},
 }
 const WAVE_LIFE := 2.4
 const FAR := 9.0
+const EDGE := Color("6fe8d2")
+const EDGE_POWER := 9.0
 
 var environment: Environment
 var key_light: DirectionalLight3D
 var rim_light: DirectionalLight3D
+var edge_light: DirectionalLight3D # Only for the mech of the player.
 var strength := 1.0 # Of both lights.
 var now := {}
 var clock := 0.0
@@ -149,6 +152,8 @@ func dress(skin: ShaderMaterial) -> ShaderMaterial:
 		names.append(uniform.name)
 	if "grain" in names:
 		skin.set_shader_parameter(&"grain", preload("res://scene/grain.png"))
+	if "billow" in names:
+		skin.set_shader_parameter(&"billow", preload("res://scene/billow.png"))
 	_skins.append([skin, names])
 	_paint(skin, names, true)
 	return skin
@@ -187,6 +192,8 @@ func _apply(turning: bool) -> void:
 			key_light.light_color = now.key
 			rim_light.light_color = now.rim
 			rim_light.light_energy = now.rim_power * strength
+			edge_light.light_color = (now.rim as Color).lerp(EDGE, .6)
+			edge_light.light_energy = EDGE_POWER * strength
 			# The rim comes from the side of the sun or the moon, whichever is up.
 			var night := smoothstep(-.02, .06, (now.moon as Vector3).y)
 			rim_light.rotation = Vector3(-.50, PI - lerpf(-.62, .62, night), 0)
