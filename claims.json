@@ -1,4 +1,13 @@
 {
+  "S13-HORSE": {
+    "branch": "feat/horse-2",
+    "paths": [
+      "blender/xuan/horse.py",
+      "blender/xuan/out/horse.glb"
+    ],
+    "utc": "2026-12-26T07:27:22.981657+00:00",
+    "worker": "claude-horse"
+  },
   "S14-ELEMENTS": {
     "branch": "try/elements",
     "paths": [
