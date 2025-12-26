@@ -48,7 +48,8 @@ func upgrade() -> void:
 	_shots = 0
 
 
-func shoot(origin: Vector3, direction: Vector3) -> void:
+## muzzle: the tip of the blade or barrel, only for the picture. blade: the one that swings, -1 left, 1 right.
+func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 0) -> void:
 	var aim := Vector3(direction.x, 0.0, direction.z).normalized()
 	if aim == Vector3.ZERO:
 		return
@@ -103,7 +104,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		if hits_left == 0:
 			end = origin + aim * (point - origin).dot(aim) if laser else point
 			break
-	volley.fire(origin + MUZZLE, end + HIT_HEIGHT)
+	volley.fire(origin + MUZZLE, end + HIT_HEIGHT, muzzle, blade)
 
 
 func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> void:
