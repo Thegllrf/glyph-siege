@@ -1,13 +1,4 @@
 {
-  "S31-FEEL-2": {
-    "branch": "feat/feel",
-    "paths": [
-      "game/setup",
-      "tools/digits.py"
-    ],
-    "utc": "2026-12-26T14:39:09.093161+00:00",
-    "worker": "claude-feel"
-  },
   "S31-FEEL-3": {
     "branch": "feat/feel",
     "paths": [
