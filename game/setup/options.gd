@@ -84,6 +84,7 @@ static func _bus(bus: String) -> int:
 	if AudioServer.get_bus_index(bus) < 0:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
 	return AudioServer.get_bus_index(bus)
 
 
