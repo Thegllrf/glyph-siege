@@ -19,16 +19,8 @@
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
 - 已经上线：<https://thegllrf.github.io/hanzi-mecha/>。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取。提交用 GitHub 的 noreply 地址，不要写出邮箱。
-- 问题一：第二版要先下 80 MB 才能玩，其中四台机甲的模型占 42 MB。目标是先下 25 MB 以内就能开局。
-- 问题二：每种特效第一次出现时浏览器要现场编译，会停 0.5 到 1 秒。目标是第 1 到 10 回合没有超过 100 毫秒的停顿。
-
-| 分支 | 内容 |
-|---|---|
-| `feat/web-page` | 导出预设、加载页 `game/web/page.html`、打包脚本 `tools/web.py`，正在压体积 |
-| `feat/web-split` | 先下一小份就能玩，其余的边玩边下 |
-| `feat/web-speed` | 着色器预热、每种敌人的实例变量（浏览器上限 1024 个）、弱电脑的低画质档 |
-
-`feat/web-page` 已经包含 `feat/web-speed` 到 760947f。旧的 `feat/web` 作废。
+- 下载量：第二版要先下 80 MB 才能玩，现在先下约 20 MB 就能开局，全部约 31 MB。
+- 卡顿：第一次出现的特效以前会停 0.5 到 1 秒，现在着色器在加载时先编译好。开局那一下还会停 1 到 2 秒。
 
 **怎么打包：** `python3 tools/web.py <Godot> [文件夹]`，默认生成 `build/web`。整个文件夹放到任何静态网站的任何子目录都能玩，不需要特别的响应头。本机试玩：`python3 -m http.server 8060 --bind 127.0.0.1 --directory build/web`。
 
@@ -37,6 +29,9 @@
 - 改了 `game/audio` 里的声音，先重跑 `music/web_ogg.py`（用 Blender），否则打包会停。
 - 改了着色器、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `node tools/web_probe.mjs build/web --record=game/warm/index.programs.json tour=1 from=1 to=5`，然后同样跑 `from=6 to=10`。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
+- 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
+- Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。
+- 上传前至少在 Chrome 里打完一整局：网页版里一个脚本错误就会让整个游戏停住。
 
 ## 已经在主线上（0.10.0 和之后）
 
