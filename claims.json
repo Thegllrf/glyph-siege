@@ -17,15 +17,6 @@
     "utc": "2026-12-26T05:30:31.292059+00:00",
     "worker": "claude-cannon"
   },
-  "S8-HORSE": {
-    "branch": "feat/xuan-horse",
-    "paths": [
-      "blender/xuan/horse.py",
-      "blender/xuan/out/horse.glb"
-    ],
-    "utc": "2026-12-26T05:29:48.519074+00:00",
-    "worker": "claude-horse"
-  },
   "S8-MECH": {
     "branch": "feat/xuan-mech",
     "paths": [
