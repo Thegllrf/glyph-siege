@@ -16,14 +16,6 @@
     "utc": "2026-12-26T04:47:08.484092+00:00",
     "worker": "claude-siege"
   },
-  "S7-FOES": {
-    "branch": "feat/long-foes",
-    "paths": [
-      "game/foes"
-    ],
-    "utc": "2026-12-26T04:34:24.902123+00:00",
-    "worker": "claude-foes"
-  },
   "S7-GUNNER": {
     "branch": "feat/long-gunner",
     "paths": [
