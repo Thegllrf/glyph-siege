@@ -6,8 +6,9 @@ extends SceneTree
 
 const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_M]
 const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F]
-const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_R, KEY_H]
-const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_ENTER, KEY_Q, KEY_E]
+const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_O, KEY_O, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_R, KEY_H]
+const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_ENTER, KEY_Q, KEY_E, KEY_O, KEY_O]
+const SETUP := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_M, KEY_1, KEY_2, KEY_R, KEY_H, KEY_P, KEY_TAB, KEY_ESCAPE, KEY_O]
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var app: Node
@@ -17,6 +18,7 @@ var whole := false
 var problems := {}
 var ends := {}
 var modes := {}
+var setups := 0
 
 
 func _initialize() -> void:
@@ -37,6 +39,7 @@ func _play() -> void:
 	var last := ""
 	var stuck := 0
 	var over := false
+	var setup_in := "" # The mode in which the settings page is open.
 	for tick in minutes * 3600:
 		await physics_frame
 		app = current_scene
@@ -47,6 +50,11 @@ func _play() -> void:
 		modes[mode] = modes.get(mode, 0) + 1
 		if app.mode != app.Mode.TITLE and app.mode != app.Mode.LEAVING:
 			_check(mode)
+		if setup_in != "" and setup_in != mode:
+			_problem("%s became %s below the settings page" % [setup_in, mode])
+		setup_in = mode if app.menu.setup.is_visible_in_tree() else ""
+		if setup_in != "":
+			setups += 1
 		if app.mode == app.Mode.RESULT and not over:
 			var end: String = "won" if app.run.won else ("core" if app.run.core_lost else "mech")
 			ends[end] = ends.get(end, 0) + 1
@@ -66,7 +74,7 @@ func _play() -> void:
 			_problem("40 s without progress in " + mode)
 	for move: String in MOVES:
 		Input.action_release(move)
-	print("ticks ", modes, " ends ", ends)
+	print("ticks ", modes, " settings ", setups, " ends ", ends)
 	for text: String in problems:
 		printerr("FAIL x%d %s" % [problems[text], text])
 	print("PASS" if problems.is_empty() else "FAILED")
@@ -75,6 +83,10 @@ func _play() -> void:
 
 func _act() -> void:
 	var siege: Node = app.siege
+	if app.menu.setup.is_visible_in_tree():
+		if dice.randf() < 0.1:
+			_press(SETUP[dice.randi_range(0, SETUP.size() - 1)])
+		return
 	match app.mode:
 		app.Mode.TITLE:
 			if dice.randf() < 0.1:
