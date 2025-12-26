@@ -67,6 +67,16 @@
     "utc": "2026-12-26T06:07:28.886444+00:00",
     "worker": "claude-stamp"
   },
+  "S11-STAMP-DOCS": {
+    "branch": "feat/stamp",
+    "paths": [
+      "README.md",
+      "docs/ART.md",
+      "docs/OUTLINE.md"
+    ],
+    "utc": "2026-12-26T06:17:05.879766+00:00",
+    "worker": "claude-stamp"
+  },
   "S11-TIERS": {
     "branch": "feat/tiers",
     "paths": [
