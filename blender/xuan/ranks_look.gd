@@ -1,7 +1,7 @@
 extends SceneTree
 # The army on the real board: twelve in two rows, then ninety, from both cameras, at round 1 and at round 8.
 # "heavy": 弩 冲 砲, turned to four sides, then with a crowd of 60 around them.
-# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick|heavy|giant|general]
+# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick|heavy|giant|general|pawn]
 const Factory := preload("res://glyph/factory.gd")
 const ROWS := ["尸", "刀", "口", "甲", "死", "炎", "金", "木", "水", "火", "土", "森"]
 var folder: String
@@ -101,6 +101,10 @@ func _run() -> void:
 	app.waves.process_mode = Node.PROCESS_MODE_DISABLED
 	for mob in get_nodes_in_group("mobs"):
 		mob.queue_free()
+	if "pawn" in OS.get_cmdline_user_args():
+		await _show_pawns()
+		quit()
+		return
 	for lord in ["giant", "general"]:
 		if lord in OS.get_cmdline_user_args():
 			await _show_lord({"giant": "res://giant/giant.gd", "general": "res://boss/general.gd"}[lord], {"giant": 4, "general": 9}[lord])
@@ -169,3 +173,43 @@ func _show_lord(path: String, hour: int) -> void:
 	lord.take_hit(9999)
 	await _pass(100)
 	await _shot("lord_fall")
+
+
+class Prey extends Node3D:
+	var hp := 9999
+	func take_hit(_amount: int) -> void:
+		pass
+
+
+## Four 卒 with a crowd: standing, in the moment of a shot, running.
+func _show_pawns() -> void:
+	var hero: Vector3 = app.pilot.global_position
+	for i in 32:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, -PI * .62 + PI * 1.24 * (i % 16) / 15.0)
+		var at := hero + way * (6.6 + 2.0 * (i / 16) + .5 * (i % 2))
+		_unit("尸" if i % 2 else ROWS[[6, 7, 8, 9, 10][i / 2 % 5]], at)
+		var prey := Prey.new()
+		app.arena.add_child(prey)
+		prey.position = at
+		prey.add_to_group(&"mobs")
+	for i in 4:
+		app.siege._launch()
+	await _pass(70)
+	for view in ["", "_low"]:
+		for wing in app.siege.wings:
+			wing.guard = false
+		await _pass(80)
+		await _shot("stand" + view)
+		for i in 90:
+			await _pass(1)
+			if app.siege.wings[0]._kick > .9:
+				break
+		await _shot("shoot" + view)
+		for i in 26:
+			for wing in app.siege.wings:
+				wing._velocity.x += .5
+			app.pilot.position.x += .12
+			await _pass(1)
+		await _shot("run" + view)
+		app.pilot.position = hero
+		app.pilot.switch_view()
