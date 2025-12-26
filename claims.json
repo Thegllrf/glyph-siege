@@ -10,6 +10,16 @@
     "utc": "2026-12-26T14:05:29.829226+00:00",
     "worker": "claude-chariot"
   },
+  "S20-SOUNDS": {
+    "branch": "try/sounds",
+    "paths": [
+      "game/audio",
+      "game/core/sfx.gd",
+      "music"
+    ],
+    "utc": "2026-12-26T14:38:11.942078+00:00",
+    "worker": "claude-music"
+  },
   "S26-ARENAS": {
     "branch": "feat/arenas",
     "paths": [
