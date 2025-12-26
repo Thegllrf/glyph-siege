@@ -50,6 +50,8 @@ const TOUGH := {"象":4} # More health than the others.
 var _tough := 0
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
+const Growth := preload("res://growth/growth.gd")
+var growth: Growth
 var tiles: Control
 const Elements := preload("res://phases/elements.gd")
 const BLOOD := Color("ff5338") # Enemies without an element.
@@ -182,6 +184,9 @@ func start(seconds: int) -> void:
 		rack.setup(pilot,factory,selected)
 		rack.adopt(chassis)
 		rack.changed.connect(_swapped)
+		growth = Growth.new()
+		rack.add_child(growth)
+		growth.setup(rack,siege.bag)
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
 		tiles.offset_top = 82 # No weapon panel below them.
