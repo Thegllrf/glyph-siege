@@ -2,10 +2,11 @@ extends SceneTree
 ## Pictures of the second weapons in a running siege. The folder must exist; the window must not be covered.
 ## godot --path game --fixed-fps 60 -s res://arms/preview_arms.gd -- folder=<folder> mech=車 arms=雷3月2 view=both round=6
 ## strip=N saves N pictures in a row, every third frame, instead of one. at=<frames> is the time before the first.
-## tokens=0,0,0,20,0 sets the 命格.
+## when=雷 waits until that weapon fires. tokens=0,0,0,20,0 sets the 命格. name= replaces the start of the file names.
 
 var app: Node
-var opt := {"folder": "", "mech": "車", "arms": "", "view": "both", "round": "4", "strip": "1", "at": "420", "tokens": "", "seed": "411", "step": "3"}
+var opt := {"folder": "", "mech": "車", "arms": "", "view": "both", "round": "4", "strip": "1", "at": "420", "tokens": "", "seed": "411", "step": "3", "when": "", "name": ""}
+const IDS := {"雷": "bolt", "月": "moon", "箭": "arrow"}
 
 
 func _initialize() -> void:
@@ -50,13 +51,19 @@ func _go() -> void:
 	var arms := RegEx.create_from_string("(\\D)(\\d)")
 	for hit in arms.search_all(opt.arms):
 		for i in int(hit.get_string(2)):
-			app.siege.bag.add({"雷": "bolt", "月": "moon", "箭": "arrow"}[hit.get_string(1)])
+			app.siege.bag.add(IDS[hit.get_string(1)])
 	await _play(int(opt.at))
 	for view: String in ["high", "low"] if opt.view == "both" else [opt.view]:
 		if app.pilot.wide != (view == "high"):
 			app.pilot.switch_view()
 			await _play(60)
+		if opt.when:
+			var arm: Node = app.arms.find(IDS[opt.when])
+			while arm.kick > 0.0:
+				await _play(1)
+			while arm.kick < 0.9:
+				await _play(1)
 		for i in int(opt.strip):
-			await _save("%s-%s-%s-%02d" % [opt.mech, opt.arms if opt.arms else "none", view, i])
+			await _save("%s-%s-%02d" % [opt.name if opt.name else "%s-%s" % [opt.mech, opt.arms if opt.arms else "none"], view, i])
 			await _play(int(opt.step))
 	quit()

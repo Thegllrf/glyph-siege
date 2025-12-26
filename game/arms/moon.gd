@@ -24,7 +24,7 @@ func _label(at: int) -> String:
 func _prepare() -> void:
 	_blades = arms.flock("blade", 4)
 	_air.shader = preload("res://arms/trail.gdshader")
-	_air.render_priority = 1
+	_air.render_priority = -3 # Below every warning.
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * 2.6 # In radii.
 	_trail.mesh = plane

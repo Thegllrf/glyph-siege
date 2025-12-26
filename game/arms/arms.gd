@@ -80,6 +80,10 @@ func hidden() -> bool:
 	return is_instance_valid(_rack) and _rack.has_method(&"busy") and _rack.busy()
 
 
+func glyph() -> String:
+	return _rack.glyph if is_instance_valid(_rack) else ""
+
+
 ## A mesh of blender/xuan/arms.py with the paint that all modules share.
 func piece(label: String) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
