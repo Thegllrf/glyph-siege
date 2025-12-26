@@ -49,15 +49,16 @@ func _review() -> void:
 	print("Loaded title")
 	app.sfx.muted = true
 	await _shot("01-title")
-	for i in [1,2,0]:
-		_click(Vector2(196+196*i,355))
-		var glyph: String = ["車","馬","炮"][i]
+	for glyph: String in ["馬","炮","象","車"]:
+		while Time.get_ticks_msec()-app.menu.shown_at <= 300: # The title ignores clicks at first.
+			await process_frame
+		_click(app.menu.get_node(glyph).get_global_rect().get_center())
 		if app.selected!=glyph:
 			push_error("Cannot select "+glyph)
 			quit(1)
 			return
 		await _shot("01-"+glyph)
-	_click(Vector2(328,548))
+	_click(app.menu.get_node("long").get_global_rect().get_center())
 	if app.duration!=app.SIEGE:
 		push_error("Cannot activate long mode")
 		quit(1)
