@@ -19,5 +19,20 @@
     ],
     "utc": "2026-12-26T06:32:08.731319+00:00",
     "worker": "claude-siege"
+  },
+  "S13-RANKS": {
+    "branch": "feat/ranks-2",
+    "paths": [
+      "blender/xuan/out/ranks",
+      "blender/xuan/ranks.py",
+      "blender/xuan/ranks_look.gd",
+      "game/foes",
+      "game/glyph/factory.gd",
+      "game/glyph/ranks.gd",
+      "game/glyph/ranks.gdshader",
+      "game/glyph/tests"
+    ],
+    "utc": "2026-12-26T06:32:26.640069+00:00",
+    "worker": "claude-ranks"
   }
 }
