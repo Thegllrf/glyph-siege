@@ -19,7 +19,7 @@ var setup := preload("res://setup/panel.gd").new()
 var tiers := preload("res://setup/tiers.gd").new()
 const GLYPHS := ["車","馬","炮","象"]
 const SPECS := ["双剑剑气","四发连射","远程聚能","踏地震波"]
-const HINTS := ["擅长打纵队：一道剑气斩穿一列敌人，升级后能穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
+const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
 ## Two rows of two cards.
 const CARD := Vector2(284,54)
 const DRILL := 11
