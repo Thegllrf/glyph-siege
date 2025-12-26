@@ -61,5 +61,22 @@
     ],
     "utc": "2026-12-26T16:02:34.172011+00:00",
     "worker": "claude-ranks"
+  },
+  "S35-TITLE": {
+    "branch": "feat/title",
+    "paths": [
+      "README.md",
+      "docs/STORE.md",
+      "game/core/main.gd",
+      "game/core/menu.gd",
+      "game/core/names.gd",
+      "game/core/tests/test_names.gd",
+      "game/core/title.png",
+      "game/credits/page.gd",
+      "game/export_presets.cfg",
+      "store"
+    ],
+    "utc": "2026-12-26T16:07:06.073156+00:00",
+    "worker": "claude-store"
   }
 }
