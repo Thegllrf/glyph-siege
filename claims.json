@@ -1,10 +1,1 @@
-{
-  "S14-HANDOFF": {
-    "branch": "docs/handoff-7",
-    "paths": [
-      "docs/HANDOFF.md"
-    ],
-    "utc": "2026-12-26T07:10:09.753163+00:00",
-    "worker": "agy-lead"
-  }
-}
+{}
