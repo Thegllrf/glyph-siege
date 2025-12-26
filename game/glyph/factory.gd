@@ -163,6 +163,10 @@ class ChessRig extends Node3D:
 	func empower() -> void:
 		drive.empower()
 
+	## The next shot is a strong one: 象 rears up for it.
+	func brace(strong: bool) -> void:
+		drive.braced = strong
+
 	## Where the shot leaves the weapon: the tip of the blade or lance, the mouth of the gun.
 	## Side 0 is left, 1 right, -1 the one that fired last. Right after recoil() the blade is in
 	## the middle of its cut.
@@ -190,6 +194,7 @@ class Drive extends Node:
 	var direction := Vector3.ZERO
 	var seek := Vector3.ZERO
 	var active := 0
+	var braced := false
 
 	func install(armor: MeshInstance3D, text: String) -> void:
 		hull = armor
@@ -216,11 +221,12 @@ class Drive extends Node:
 			for s in part.mesh.get_surface_count():
 				var skin := part.mesh.surface_get_material(s) as StandardMaterial3D
 				if skin and skin.emission_enabled:
-					if not copies.has(skin):
+					var key := [skin, part.name.begins_with("Stroke")] # The arena marks the strokes for the shots.
+					if not copies.has(key):
 						var current := skin.duplicate() as StandardMaterial3D
-						copies[skin] = current
+						copies[key] = current
 						emitters.append(current)
-					part.set_surface_override_material(s, copies[skin])
+					part.set_surface_override_material(s, copies[key])
 
 	func recoil(aim: Vector3) -> void:
 		direction = Vector3(aim.x, 0.0, aim.z).normalized()
@@ -296,7 +302,8 @@ class Rig extends Drive:
 	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
-	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
+	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
+	const MANE := Vector2(0.30, 0.95) # To the left the lance of 馬 goes over the neck: how high, and how far the mane lies down for it.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
 	# 象 walks on four legs, in the order in which the feet leave the ground. Its body runs back to the right.
@@ -306,10 +313,14 @@ class Rig extends Drive:
 	const ALERT := 5.0 # An enemy closer than this, in metres, makes it ready to stamp.
 	const STEP := Vector2(0.75, 0.62) # How far and how high a foot goes.
 	const STAMP: Array[Vector3] = [Vector3(-0.45, 1.25, 0.45), Vector3(0.75, 1.25, 0.30)] # Where a lifted forefoot is, beside the character.
+	const REAR := 0.30 # How far it rears up on its hind legs for a strong stamp, in radians.
+	const PAWS: Array[Vector3] = [Vector3(-0.35, 1.15, 0.2), Vector3(0.35, 1.15, 0.2)] # How much farther its forefeet are then.
 	var bones := [] # For each leg: its three parts, the hip, the two bones and the axis of the knee.
 	var raised: Array[float] = [0.0, 0.0] # The forefeet of 象.
 	var trumpet := 0.0 # How high its trunk is.
 	var rock := Vector2.ZERO
+	var rear := 0.0
+	var rump := Vector3.ZERO # Between the hips of its hind legs.
 	var cart: Node3D
 	var hinge: Vector3
 	var turret := false
@@ -378,6 +389,7 @@ class Rig extends Drive:
 				var thigh: Vector3 = parts[1].position
 				var shin: Vector3 = parts[2].position
 				bones.append([parts, parts[0].position, thigh, shin, thigh.cross(shin).normalized()])
+			rump = (bones[0][1] + bones[2][1]) * 0.5
 
 	# The blend shape moves every link to the place of the next one.
 	static func _link(track: ArrayMesh) -> float:
@@ -454,14 +466,13 @@ class Rig extends Drive:
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
 		if bones:
+			_pound(delta, open, force)
 			rock = _rock(force)
-			hull.rotation += Vector3(-rock.y, 0.0, rock.x)
+			hull.rotation += Vector3(-rock.y, 0.0, rock.x - 0.5 * REAR * rear)
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		if cart:
 			_roll(delta)
-			if model == "象":
-				_pound(delta, open, force)
-			elif not turret:
+			if not turret and not bones:
 				_fight(frame, open, force)
 			_level(frame, force)
 			if turret:
@@ -533,6 +544,8 @@ class Rig extends Drive:
 		travel += gear * speed * TOP_SPEED * delta / hull.scale.x
 		steer = lerpf(steer, STEER * gear * flow.x, 1.0 - exp(-6.0 * delta))
 		stride += delta * (PACE if model == "象" else 11.0) * speed
+		if bones:
+			return
 		for wheel in wheels:
 			var axle: Vector3 = AXLE.get(model, Vector3.RIGHT)
 			if String(wheel.name).ends_with("L"):
@@ -552,7 +565,7 @@ class Rig extends Drive:
 				_swing("Shin" + side, -0.60 * speed * maxf(0.0, -cos(phase)))
 			for number: String in ["7", "8"]:
 				_swing("Shin_" + number, 0.90 * speed * maxf(0.0, -cos(stride + GALLOP["Stroke_" + number])))
-		elif model != "象":
+		else:
 			for i in 2:
 				var suffix := "R" if i else "L"
 				var sway := sin(age * 1.7 + i * 1.9)
@@ -560,6 +573,8 @@ class Rig extends Drive:
 				_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * (2 * i - 1) * sway))
 		for i in 2:
 			fins[i].rotation.z = (2 * i - 1) * (0.02 * sin(age * 1.7 + i * 1.9) + 0.05 * turning) - 0.10 * flow.x
+			if model == "馬":
+				fins[i].rotation.z -= MANE.y * smoothstep(0.1, 0.6, -sin(heading)) * smoothstep(-0.9, -0.3, cos(heading))
 		_turn("Head", Vector3(-0.10 * flow.y, 0.18 * flow.x, 0.0))
 
 	func _swing(limb: String, angle: float) -> void:
@@ -570,17 +585,20 @@ class Rig extends Drive:
 	func _level(frame: Basis, force: float) -> void:
 		var pivot := hinge * hull.scale
 		var push := direction * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
+		var sway := Basis.IDENTITY # Of 象, and how far its body has moved, in the units of the model.
+		var dip := Vector3.ZERO
 		if model == "馬":
 			push.y = 0.07 * minf(1.0, flow.length()) * absf(sin(stride))
 		elif model == "象": # Heavy: it sinks after each step and under each blow, and never leaves the ground.
 			var speed := minf(1.0, flow.length())
-			push = Vector3.DOWN * (0.13 * force + 0.05 * speed * (0.5 + 0.5 * sin(2.0 * stride)))
+			dip = Vector3.DOWN * (0.28 * force + 0.11 * speed * (0.5 + 0.5 * sin(2.0 * stride)))
+			sway = Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
+			dip += (rump - Basis(FLANK, -REAR * rear) * rump) # It rises over its hind legs.
+			push = Basis(Vector3.UP, steer) * dip * hull.scale.x
 		var leaning := Basis(hull.quaternion)
 		hull.position = rest + frame.inverse() * (pivot + push) - leaning * pivot
 		var stand := Basis(Vector3.UP, steer)
 		if bones:
-			var sway := Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
-			var dip := Vector3.UP * push.y / hull.scale.x
 			stand *= sway
 			_stand(Transform3D(sway, dip).affine_inverse())
 		if turret and direction:
@@ -611,6 +629,8 @@ class Rig extends Drive:
 		if way and (seek or quiet < 1.8):
 			goal = atan2(way.x, way.z)
 			high = lerpf(LIFT[model].x, LIFT[model].y, smoothstep(0.0, 0.8, cos(goal)))
+			if model == "馬":
+				high = maxf(high, MANE.x * smoothstep(0.2, 0.8, -sin(goal)))
 		var step := 1.0 if quiet == 0.0 else 1.0 - exp(-14.0 * delta)
 		heading = lerp_angle(heading, goal, step)
 		lift = lerpf(lift, high, step)
@@ -660,19 +680,21 @@ class Rig extends Drive:
 	func _pound(delta: float, open: float, force: float) -> void:
 		var idle := quiet > 1.8 * beat
 		var ready := seek != Vector3.ZERO and seek.length() < ALERT
+		var both := braced and (not idle or flow.length() < 0.4)
 		for i in 2:
 			var goal := 0.0
-			if i != active and (ready or not idle) and quiet > 0.2 * beat:
+			if (i != active or both) and (ready or not idle) and quiet > 0.2 * beat:
 				goal = 1.0
 			raised[i] = move_toward(raised[i], goal, delta * (18.0 if goal < raised[i] and not idle else (4.0 if idle else 2.4 / beat)))
 		var up := smoothstep(0.0, 1.0, maxf(raised[0], raised[1]))
+		rear = smoothstep(0.0, 1.0, minf(raised[0], raised[1])) * lerpf(0.7, 1.0, smoothstep(0.12, 0.35, beat)) # Lower in fast fire.
 		trumpet = lerpf(trumpet, up, 1.0 - exp(-delta * (14.0 if up > trumpet else 22.0)))
 		var speed := minf(1.0, flow.length())
 		var slow := sin(age * 1.3)
 		var lash := 0.05 * slow + 0.10 * speed * sin(stride)
-		_turn("Trunk_1", Vector3(-0.10 * trumpet, 0.0, lash - 0.35 * trumpet + 0.10 * force))
-		_turn("Trunk_2", Vector3(0.0, 0.0, 1.3 * lash - 0.62 * trumpet + 0.16 * force))
-		_turn("Trunk_3", Vector3(0.0, 0.0, 0.06 * sin(age * 1.3 - 0.9) + 1.3 * lash - (0.75 + 0.2 * open) * trumpet))
+		_turn("Trunk_1", Vector3(-0.10 * trumpet, 0.0, lash - 0.12 * trumpet - 0.95 * rear + 0.10 * force)) # Curled up close, so that it hides little. High for a strong stamp.
+		_turn("Trunk_2", Vector3(0.0, 0.0, 1.3 * lash - 0.90 * trumpet + 0.16 * force))
+		_turn("Trunk_3", Vector3(0.0, 0.0, 0.06 * sin(age * 1.3 - 0.9) + 1.3 * lash - (1.30 + 0.2 * open) * trumpet + 0.5 * rear))
 		_turn("Head", Vector3(-0.05 * flow.y - 0.07 * trumpet + 0.12 * force, 0.12 * flow.x, 0.03 * speed * sin(stride)))
 		_turn("Tail", Vector3(0.06 * slow, 0.0, 0.10 * sin(age * 1.9) + 0.16 * speed * sin(stride)))
 		for i in 2:
@@ -682,7 +704,7 @@ class Rig extends Drive:
 	# How the body of 象 rolls and pitches: over the feet that stand, up before the blow, down with it.
 	func _rock(force: float) -> Vector2:
 		var roll := 0.045 * minf(1.0, flow.length()) * sin(stride) + 0.05 * force * (1 - 2 * active) + 0.03 * (raised[1] - raised[0])
-		return Vector2(roll, (0.05 if charged else 0.03) * trumpet - 0.05 * force)
+		return Vector2(roll, (0.05 if charged else 0.03) * trumpet - 0.05 * force + REAR * rear)
 
 	# Four legs with their feet on the ground, whatever the body above does.
 	func _stand(body: Transform3D) -> void:
@@ -697,7 +719,7 @@ class Rig extends Drive:
 			var phase: float = stride - i * PI * 0.5
 			var step := -way * STEP.x * cos(phase) + Vector3.UP * STEP.y * speed * maxf(0.0, sin(phase))
 			if i % 2:
-				step = step.lerp(STAMP[i / 2], smoothstep(0.0, 1.0, raised[i / 2]))
+				step = step.lerp(STAMP[i / 2] + PAWS[i / 2] * rear, smoothstep(0.0, 1.0, raised[i / 2]))
 			var leg: Vector3 = body * (hip + thigh + shin + step) - hip
 			var a := thigh.length()
 			var b := shin.length()

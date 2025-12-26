@@ -12,6 +12,7 @@ const FADE := 0.13 # As in flare.gdshader.
 const WIDTH := Vector2(0.55, 1.1) # Half width of the wave: what the shot hits, plain and empowered.
 const SHOULDER := 0.95 # The blade is this far beside the middle of the mech.
 const DART_SPEED := 95.0 # Metres a second, as in flare.gdshader.
+const CLEAR := 1.6 # Metres in front of the middle of the mech.
 const BEATS := [0.0, 0.04, 0.115, 0.155] # Two and two, like hooves.
 const FUSE := 0.12 # The shell of 炮 lands now, as in flare.gdshader. The weapon reports the explosion first.
 
@@ -98,7 +99,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 	match _type:
 		Type.LASER: _slash(stage, origin, endpoint, axis, muzzle, side)
 		Type.CANNON: _shell(stage, start, endpoint, axis, flash, muzzle != Vector3.INF)
-		_: _gallop(stage, start, endpoint, axis, flash)
+		_: _gallop(stage, start, endpoint, axis, flash, origin)
 	for point in _splash:
 		var away := point - _center if _center != Vector3.INF else axis
 		stage.flare(Stage.BLOW, point, 0.80, 0.20, away, 0.0, FUSE)
@@ -150,19 +151,23 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 		stage.pulse(_hits[0], _tint(_type), 2.0, 3.0, 0.16, flight * 0.5)
 
 
-func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, flash: Vector3) -> void:
+## Towards the camera the way down from the lance would lead across the character. The darts are first seen
+## in front of the mech then, when they would be there.
+func _gallop(stage: Stage, lance: Vector3, end: Vector3, axis: Vector3, flash: Vector3, origin: Vector3) -> void:
+	var start := lance.lerp(origin + axis * minf(CLEAR, origin.distance_to(end) * 0.5), smoothstep(0.7, 0.95, axis.z))
+	var late := lance.distance_to(start) / DART_SPEED
 	var side := axis.cross(Vector3.UP).normalized()
 	var room := stage.room(&"volley")
 	var near := start.distance_to(_hits[0]) if _hits else 4.0
 	for i in 4 if room > 0.7 else 2: # In rapid fire the volleys themselves are the rhythm.
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
-		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, near, BEATS[i], lane)
+		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, near, late + BEATS[i], lane)
 		stage.flare(Stage.MUZZLE_DART, flash + side * lane * 0.4, (1.0 if _boost else 0.8) * room, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
-		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26, near)
+		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26, near, late)
 		stage.flare(Stage.MUZZLE_DART, flash, 1.8 * room, 0.14 * room, axis)
 	for point in _hits:
-		var delay := start.distance_to(point) / DART_SPEED
+		var delay := late + start.distance_to(point) / DART_SPEED
 		stage.flare(Stage.STAR, point, (1.25 if _boost else 1.1) * maxf(room, 0.55), 0.22 * maxf(room, 0.6), axis, 0.0, delay)
 		stage.spray(Stage.GOLD, point, 13.0 if _boost else 11.0, 0.32, roundi((12 if _boost else 9) * room), axis * 1.6, delay)
 		if not _boost and room > 0.7:
