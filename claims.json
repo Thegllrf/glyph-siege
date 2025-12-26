@@ -1,4 +1,15 @@
 {
+  "S20-SOUNDS": {
+    "branch": "try/sounds",
+    "paths": [
+      "game/audio/effects",
+      "game/audio/test_audio.gd",
+      "game/core/sfx.gd",
+      "music/effects.py"
+    ],
+    "utc": "2026-12-26T13:35:47.367125+00:00",
+    "worker": "claude-music"
+  },
   "S25-FINALE": {
     "branch": "feat/finale",
     "paths": [
