@@ -55,15 +55,6 @@
     "utc": "2026-12-26T07:45:48.468620+00:00",
     "worker": "claude-elements"
   },
-  "S16-CANNON-DOCS": {
-    "branch": "feat/cannon-2",
-    "paths": [
-      "blender/xuan/STYLE.md",
-      "docs/ART.md"
-    ],
-    "utc": "2026-12-26T07:58:03.229560+00:00",
-    "worker": "claude-cannon"
-  },
   "S17-SCORE": {
     "branch": "try/score",
     "paths": [
