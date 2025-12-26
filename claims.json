@@ -1,15 +1,4 @@
 {
-  "S14-COMPAT-3": {
-    "branch": "feat/compat-light",
-    "paths": [
-      "game/scene/heaven.gdshader",
-      "game/scene/motes.gdshader",
-      "game/scene/relic.gdshader",
-      "game/scene/ridge.gdshader"
-    ],
-    "utc": "2026-12-26T08:27:35.445070+00:00",
-    "worker": "claude-compat"
-  },
   "S15-ELEPHANT": {
     "branch": "feat/elephant-2",
     "paths": [
