@@ -88,7 +88,7 @@ func start(seconds: int) -> void:
 	waves = load(WAVES).instantiate()
 	run = load(ROUND).instantiate()
 	if seconds == 180:
-		pilot.position = Vector3(0,0,5) # The core stands in the centre.
+		pilot.position = Vector3(-3.6,0,3.6) # The core stands in the centre.
 	# World nodes pause as one. Input, menus and the result screen remain live.
 	arena.add_child(pilot)
 	arena.add_child(weapon)
