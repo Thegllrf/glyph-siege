@@ -94,6 +94,16 @@
     "utc": "2026-12-26T07:27:25.136501+00:00",
     "worker": "claude-ranks"
   },
+  "S16-CANNON-RIG": {
+    "branch": "feat/cannon-2",
+    "paths": [
+      "game/core/arena.gd",
+      "game/glyph/factory.gd",
+      "game/glyph/tests"
+    ],
+    "utc": "2026-12-26T07:56:01.423807+00:00",
+    "worker": "claude-cannon"
+  },
   "S16-LORDS": {
     "branch": "feat/ranks-3",
     "paths": [
