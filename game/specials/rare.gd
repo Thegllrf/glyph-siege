@@ -73,7 +73,7 @@ func _enter_form(text: String) -> void:
 		"熙":
 			_lamps(0)
 			_protection = 2.85
-			for i in 3:
+			for i in 0 if _model is Rig else 3: # Its machine has a fan of blades instead.
 				var rim := _ring(Vector3.UP * 1.30, 1.42 + i * 0.17, FLAME, false)
 				rim.rotation.x = PI * 0.5 - 0.42
 				rim.position.z = -0.42 - i * 0.12
@@ -140,6 +140,9 @@ func take_hit(amount: int) -> void:
 		_model.create_tween().tween_property(_model, "scale", Vector3.ONE, 0.1)
 	elif shell:
 		var hot := glyph == "熙"
+		if _model is Rig: # The armour flies off on its own.
+			_model.reparent(get_parent())
+			_model.burst()
 		_enter_form("区" if hot else "鸡")
 		_burst(FLAME if hot else WATER)
 		cue.emit("boom")
@@ -169,6 +172,8 @@ func _physics_process(delta: float) -> void:
 	player.y = 0
 	if _model is Rig:
 		_model.gaze = player
+		_model.clock = _clock
+		_model.wear = 1.0 - float(_hp) / max_hp
 	match glyph:
 		"奶奶":
 			var away := global_position - player

@@ -8,7 +8,8 @@ is written into its vertices, with the shadow of its surroundings. Every form is
 piece that moves; game/specials/rare_rig.gd moves them by name. Drawn in the units of kit.py (a character is about
 4.6 high) and scaled to metres on export. y is the height above the board, +Z looks at the camera.
 A piece with the extra `lean` hangs on the plate with the character, which tilts towards the camera;
-`on` names the piece that carries it, `copies` says how often the game sets it.
+`on` names the piece that carries it, `copies` says how often the game sets it. `turn` is how far a piece
+can turn away from the camera, in degrees: faces that no camera can see then are left out (360: keep all).
 Vertex data, read by game/specials/rare.gdshader: colour = paint with its shadow, UV = (metallic, glow),
 UV2 = (number of the lamp from 1, 0 for what always shines, 11 and more for a crack that shines when
 lamp n - 10 is out; roughness).
@@ -57,7 +58,16 @@ def ring(radius, width, high, sides=28, face='obsidian', trim='gold', start=0., 
                    ['frame', trim, face, face, face, trim, 'frame', 'frame'], sides, start, arc, 0)
 
 
-kit.stack, kit.ring = stack, ring
+def drum(radius, length, rim='gold', sides=12):
+    h, s = length/2, Soup()
+    s.join(stack([(radius*.86, -h*.62), (radius*.86, h*.62)], sides, 'frame', bevel=0),
+           *[stack([(radius, e*h*.62), (radius, e*h*.94), (radius*.80, e*h)], sides, 'obsidian', bevel=0) for e in (1, -1)],
+           *[stack([(radius*.46, e*h*.95), (radius*.34, e*h*1.14)], 8, rim, bevel=0) for e in (1, -1)])
+    turn = spin(90, 'y')[:3, :3]
+    return s.bend(lambda p: turn @ p)
+
+
+kit.stack, kit.ring, kit.drum = stack, ring, drum       # three parts that are lighter than those of the kit
 
 
 class Form(Machine):
@@ -90,7 +100,7 @@ class Form(Machine):
         rng = np.random.default_rng(7)
         z, a = rng.random(32), rng.random(32)*tau
         dome = np.stack([np.sqrt(z)*np.cos(a), np.sqrt(z)*np.sin(a), np.sqrt(1 - z)], 1)
-        far, total = 1.5, 0
+        far, total, drawn = 1.5, 0, 0
 
         def open_(p, n):
             x = unit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0)))
@@ -98,7 +108,26 @@ class Form(Machine):
             hits = [tree.ray_cast(Vector(p + n*.02), Vector(w), far)[3] for w in way]
             return np.mean([1. if h is None else min(1., h/far)**.7 for h in hits])
 
+        def views(turn):
+            """Where the lens can be, seen from a piece that turns by so many degrees to each side."""
+            side = np.radians(np.linspace(-turn, turn, 5 if turn < 90 else 9))
+            return np.array([(sin(a)*cos(b), sin(b), cos(a)*cos(b)) for a in side for b in np.radians((-22, 5, 32, 62))])
+
+        def unseen(face, n, own, look):
+            """No lens can see it: it looks away from all of them or lies behind other parts of the same piece."""
+            ways = look[look @ n > -.04]
+            middle = np.mean(face, 0)
+            for p in (middle, *(np.array(face)*.86 + middle*.14)):
+                for w in ways:
+                    if own.ray_cast(Vector(p + n*.012 + w*.012), Vector(w))[0] is None:
+                        return False
+            return True
+
         for name, pieces in self.nodes.items():
+            turn = self.notes[name].pop('turn', 50)
+            look, own = views(turn), None
+            if turn < 360:
+                own = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.verts], [[o + j for j in f] for q, o in zip(pieces, np.cumsum([0] + [len(q.verts) for q in pieces])) for f in q.soup.faces])
             at, before = np.array(self.joints[name][0]), total
             spots, faces, normals, paint, uv, uv2, known = [], [], [], [], [], [], {}
             for piece in pieces:
@@ -108,6 +137,9 @@ class Form(Machine):
                     tint = srgb(tint)
                     corners = list(zip(f, piece.normals[i]))[::-1 if piece.flip else 1]
                     middle = np.mean([piece.verts[j] for j in f], 0)
+                    drawn += len(f) - 2
+                    if own and unseen([piece.verts[j] for j in f], unit(np.mean(piece.normals[i], 0)), own, look):
+                        continue
                     faces.append(range(len(spots), len(spots) + len(f)))
                     total += len(f) - 2
                     for j, n in corners:
@@ -139,7 +171,7 @@ class Form(Machine):
             for key, value in self.notes[name].items():
                 o[key] = value
             bpy.context.scene.collection.objects.link(o)
-        print('%s %s: %d triangles, %d pieces' % (self.glyph, self.name, total, len(self.nodes)))
+        print('%s %s: %d triangles, %d pieces, %d hidden triangles left out' % (self.glyph, self.name, total, len(self.nodes), drawn - total))
 
 
 def material():
@@ -155,6 +187,15 @@ def material():
 
 # ------------------------------------------------------------ parts that the kit does not have
 
+def kit_along(at, d):
+    """Frame at a point whose +Z axis is d."""
+    d = unit(d)
+    x = unit(np.cross((0, 0, 1) if abs(d[2]) < .9 else (0, 1, 0), d))
+    m = np.eye(4)
+    m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, np.cross(d, x), d, at
+    return m
+
+
 def written(lines, height, x=0., y=0., wide=.2, own=None, **opts):
     """The strokes of a character from points read off a picture of it, with the middle at x, y.
     A line: (points, start, end) with the lengths of the brush points in pixels or None, then its own light."""
@@ -165,7 +206,7 @@ def written(lines, height, x=0., y=0., wide=.2, own=None, **opts):
     for i, (points, start, end, *light) in enumerate(lines):
         if own is None or i in own:
             q = (np.array(points, float) - (low + high)/2)*k + (x, y)
-            out.append(brush(q, wide, tuple(t and t*k for t in (start, end)), light=light[0] if light else 'ink', z=.004*i, res=.8, **opts))
+            out.append(brush(q, wide, tuple(t and t*k for t in (start, end)), light=light[0] if light else 'ink', z=.004*i, res=.4, **{**opts, **({'slot': .10} if light else {})}))
     return out
 
 
@@ -190,7 +231,7 @@ def slab(outline, z0, z1, face='obsidian', side='obsidian', trim='edge', bevel=.
 
 
 def bolt(r=.07, fin='edge'):
-    return stack([(r, 0), (r, .045), (r*.62, .07)], 6, fin, bevel=0)
+    return stack([(r, 0), (r*.72, .065)], 6, fin, bevel=0)
 
 
 def bolts(m, node, spots, z, r=.07, fin='edge', matrix=None):
@@ -209,7 +250,7 @@ def rod(m, node, points, r, fin='obsidian', edge='edge', sides=8):
     m.put(node, loft(Soup(), rings, fin, .008, edge=edge, crease=50))
 
 
-def hose(m, node, a, b, sag, r=.09, n=9):
+def hose(m, node, a, b, sag, r=.09, n=7):
     """A ribbed cable that hangs between two points."""
     a, b = np.array(a, float), np.array(b, float)
     path = [a*(1 - t) + b*t + np.array(sag)*4*t*(1 - t) for t in np.linspace(0, 1, n)]
@@ -235,7 +276,7 @@ def wheel(m, node, at, r, wide):
     """A tyre with lugs on a spoked hub, turning about X."""
     f = move(*at) @ spin(90, 'y')
     h = wide/2
-    m.put(node, revolve((0, 0, 0), [(r*.62, -h), (r*.94, -h), (r, -h*.6), (r, h*.6), (r*.94, h), (r*.62, h)], 'rubber', 18, bevel=.02, edge='frame'), f)
+    m.put(node, revolve((0, 0, 0), [(r*.62, -h), (r*.94, -h), (r, -h*.6), (r, h*.6), (r*.94, h), (r*.62, h)], 'rubber', 14, bevel=.02, edge='frame'), f)
     for i in range(10):
         m.put(node, plate([(-.08, -h*.9), (.08, -h*.9), (.08, h*.9), (-.08, h*.9)], 0, .07, 'frame', bevel=0), f @ spin(i*36) @ move(r - .01) @ spin(90, 'y') @ spin(90))
     for e in (-1, 1):
@@ -268,8 +309,8 @@ def heavy_leg(m, node, x, high, z, cap, k=1.):
 MILK = [([(68, -72), (32, -238), (110, -300)], None, 26), ([(108, -141), (95, -215), (62, -288), (22, -338)], None, 60), ([(14, -141), (118, -141)], None, None),
         ([(124, -99), (250, -99), (221, -191), (267, -191), (262, -306), (240, -335), (198, -335)], None, 34), ([(166, -99), (163, -190), (141, -268), (100, -338)], None, 70)]
 OLD_GOLD = dict(
-    pale=('FFCB52', .35, .34, .34), shade=('D08E22', .55, .40, .12), gold=('E2A63E', .95, .28), jade=('A46E1C', .92, .40),
-    obsidian=('15110E', .55, .30), edge=('6E5430', .90, .34), frame=('2C2620', .80, .48), rubber=('121110', .0, .80),
+    pale=('FFCB52', .35, .34, .34), shade=('D08E22', .55, .40, .12), gold=('F0B348', .95, .28, .20), jade=('B47A20', .92, .38, .05),
+    obsidian=('15110E', .55, .30), edge=('8A6A3A', .90, .32, .10), frame=('2C2620', .80, .48), rubber=('121110', .0, .80),
     red=('A81C12', .35, .34), paper=('F4E8C8', .0, .80, .30), seal=('D8261A', .0, .70, .45), text=('5A2A10', .0, .80), steel=('B9B4A8', 1., .22),
     green=('2F7A3A', .45, .36), ink=('FFC24E', 0., .4, 1.), arc=('FFF0C4', 0., .4, 1.), ember=('FF6A1E', 0., .4, 1.), sun=('FFA22C', 0., .4, .72))
 
@@ -340,6 +381,7 @@ def granny():
             gold = i % 2
             n = dist(a, b)
             m.put(s, hull(((-.10, 1.30 - .06*i, .34, -.40, .10), (n*.55, 1.42 - .08*i, .44, -.50, .14), (n + .12, 1.18 - .10*i, .30, -.34, .08)), 'jade' if gold else 'obsidian', 'obsidian', trim='gold', bevel=.045), f)
+            m.put(s, wire([(-1.02, -.02, .40), (-.62, -.04, .55), (.62, -.04, .55), (1.02, -.02, .40)], .045, 'sun'), f)     # light along its upper edge
             bolts(m, s, [(q, -n - .02) for q in (-.42, 0, .42)], .44, .07, 'edge' if gold else 'gold', f)
             if i == 0:
                 for q in (-1, 1):
@@ -350,7 +392,7 @@ def granny():
             f = move(e*(6.55 + .12*q), 5.02 - .02*q, .42 - .52*q)
             m.put(s, stack([(.13, 0), (.15, .30), (.10, .42)], 8, 'jade' if q % 2 else 'obsidian', edge='gold', bevel=.015), f @ spin(90, 'x'))
     # ---- the head: a low helmet with two lamps, the sensor dome and its pins behind
-    h = m.node('Head', (0, 7.55, -.10), True)
+    h = m.node('Head', (0, 7.55, -.10), True, turn=80)
     m.put(h, stack([(.62, 0), (.52, .25), (.56, .45)], 12, 'frame', edge='edge'), move(0, 7.35, -.15) @ spin(-90, 'x'))
     m.put(h, hull(((0, .62, .52, -.90, .10), (.34, 1.02, .84, -1.15, .16), (.95, 1.10, .82, -1.10, .10), (1.42, .72, .70, -.70, .08)), 'obsidian', 'obsidian', trim='gold', bevel=.045), move(0, 9.22, -.10))
     m.put(h, plate([(-.98, 8.34), (.98, 8.34), (1.02, 8.78), (-1.02, 8.78)], .55, .74, 'frame', edge='edge', bevel=.04))
@@ -359,6 +401,8 @@ def granny():
         # A brow that comes down towards the middle, and a cheek guard.
         m.put(h, slab([(e*x, y) for x, y in ((.02, 8.66), (.98, 8.88), (1.16, 9.22), (.08, 9.10))][::e], .62, 1.30, 'jade', 'obsidian', 'gold', .035, .92))
         m.put(h, slab([(e*x, y) for x, y in ((.62, 7.72), (1.08, 7.94), (1.16, 8.52), (.96, 8.60), (.72, 8.12))][::e], .30, .86, 'jade', 'obsidian', 'gold', .035, .92))
+        m.put(h, wire([(e*.10, 9.14, 1.24), (e*1.14, 9.27, 1.16)], .05, 'sun'))
+        m.put(h, wire([(e*1.05, 9.05, .42), (e*1.16, 8.35, .50), (e*.98, 7.85, .62)], .045, 'sun'))
         m.put(h, drum(.36, .34, 'gold', 12), move(e*1.18, 8.55, -.25))
         m.put(h, stack([(.12, 0), (.10, .05)], 8, 'ember', bevel=0), move(e*1.37, 8.55, -.25) @ spin(e*90, 'y'))
         piston(m, h, (e*.62, 7.45, .10), (e*.80, 8.05, .20), .06)
@@ -391,7 +435,7 @@ def granny():
         m.put(a, ring(r, .16, .12, 12, fin, 'gold'), move(x, y, z) @ spin(-90, 'x'))
     rod(m, a, [(x, 1.6, z), (x, .22, z)], .10, 'steel', 'edge', 10)
     for i in range(5):                  # its spring
-        m.put(a, ring(.20, .07, .06, 12, 'red', 'red'), move(x, 1.36 - .22*i, z) @ spin(-90, 'x') @ spin(8, 'x'))
+        m.put(a, ring(.20, .08, .06, 8, 'red', 'red'), move(x, 1.36 - .22*i, z) @ spin(-90, 'x') @ spin(8, 'x'))
     m.put(a, stack([(.22, 0), (.36, .12), (.36, .24), (.20, .34)], 10, 'obsidian', edge='gold', bevel=.02), move(x, 0, z) @ spin(-90, 'x'))
     crook = move(x - .62, 5.42, z)      # the crook is an open ring with a charge in it
     m.put(a, ring(.66, .34, .26, 26, 'obsidian', 'gold', -.55, 4.15), crook @ move(0, 0, .10))
@@ -427,7 +471,7 @@ def granny():
     forearm(m, a, elbow, wrist, 1.25, light='ink')
     grip = hand(m, a, wrist, unit((-.05, -.45, 1)), 1.45)
     # ---- the towed magazine: shells in the top, exhausts at the side, two big wheels
-    t = m.node('Trolley', (-6.55, .66, -.45))
+    t = m.node('Trolley', (-6.55, .66, -.45), turn=100)
     f = move(-6.55, .62, -.30)
     rod(m, t, [(-6.95, 3.02, .72), (-5.95, 3.02, .72)], .10, 'steel', 'edge', 8)
     for e in (-1, 1):
@@ -452,25 +496,353 @@ def granny():
         m.put(t, ring(.20, .10, .30, 10, 'obsidian', 'gold'), move(-7.86, 2.2, z) @ spin(-90, 'x'))
         rod(m, t, [(-8.00, 3.22, z), (-8.03, 3.28, z)], .12, 'ember', 'ember', 8)
     for name, x in (('WheelL', -7.62), ('WheelR', -5.48)):
-        w = m.node(name, (x, .66, -.95), on='Trolley')
+        w = m.node(name, (x, .66, -.95), on='Trolley', turn=360)
         wheel(m, w, (x, .66, -.95), .66, .40)
     # ---- two heavy legs in red caps
     for name, e in (('FootL', -1), ('FootR', 1)):
-        g = m.node(name, (e*1.95, 2.55, -.70))
+        g = m.node(name, (e*1.95, 2.55, -.70), turn=100)
         heavy_leg(m, g, e*1.95, 2.45, -.70, 'red')
     return m
 
 
-def kit_along(at, d):
-    """Frame at a point whose +Z axis is d."""
-    d = unit(d)
-    x = unit(np.cross((0, 0, 1) if abs(d[2]) < .9 else (0, 1, 0), d))
-    m = np.eye(4)
-    m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, np.cross(d, x), d, at
+# ------------------------------------------------------------ 熙 and 区
+
+GLORY = [([(336, -86), (336, -262)], None, None), ([(328, -96), (454, -96)], None, None), ([(328, -253), (455, -253)], None, None),
+         ([(401, -96), (401, -146)], None, None), ([(431, -144), (371, -144), (371, -201), (431, -201), (431, -136)], None, None), ([(401, -201), (401, -253)], None, None),
+         ([(468, -96), (559, -96), (559, -168), (478, -168)], None, None), ([(478, -86), (478, -226), (494, -252), (557, -252), (573, -238), (575, -200)], None, 26),
+         ([(364, -279), (322, -346)], None, 40, 'lamp1'), ([(406, -283), (424, -350)], None, 40, 'lamp2'),
+         ([(471, -281), (492, -350)], None, 40, 'lamp3'), ([(532, -277), (578, -346)], None, 40, 'lamp4')]
+CRIMSON = dict(
+    pale=('FF5C9E', .30, .32, .34), shade=('B81E62', .50, .38, .12), gold=('E0A846', .95, .28, .14), jade=('9A0F46', .55, .26, .03),
+    obsidian=('150C12', .55, .28), edge=('74465A', .90, .32, .05), frame=('2A2026', .80, .46), rubber=('120E11', .0, .80), red=('C8184E', .4, .28),
+    steel=('BDB2B8', 1., .22), ink=('FFB4D2', 0., .4, 1.), arc=('FFF0E0', 0., .4, 1.), ember=('FF5A8C', 0., .4, .9), sun=('FFA24A', 0., .4, .8), fire=('FF4A0C', 0., .4, .85),
+    lamp1=('FFA23A', 0., .4, 1., 1), lamp2=('FFA23A', 0., .4, 1., 2), lamp3=('FFA23A', 0., .4, 1., 3), lamp4=('FFA23A', 0., .4, 1., 4))
+
+
+def visor(m, node, at, k, proud, band='jade'):
+    """The helmet of 熙 and, without its crest, of 区: a slit of light and two blades like a moustache."""
+    f = move(*at) @ spin(-13 if proud else 8, 'x')
+    grown = np.diag((k, k, k, 1.))
+    put = lambda soup, g=np.eye(4): m.put(node, soup, f @ grown @ g)
+    put(hull(((0, .40, .44, -.70, .06), (.35, .80, .72, -.98, .14), (1.0, .84, .70, -.92, .12), (1.55, .46, .58, -.50, .10)), 'obsidian', 'obsidian', trim='gold', bevel=.04), move(0, 1.55, 0))
+    put(plate([(-.74, .70), (.74, .70), (.80, .98), (-.80, .98)], .40, .80, 'frame', edge='edge', bevel=.03))
+    put(wire([(-.62, .85, .815), (0, .80, .88), (.62, .85, .815)], .10, 'ink'))
+    put(stack([(.13, 0), (.09, .10)], 8, 'arc', bevel=0), move(0, .82, .86))
+    for e in (-1, 1):
+        put(slab([(e*x, y) for x, y in ((.02, .92), (.80, 1.06), (.90, 1.34), (.05, 1.24))][::e], .40, 1.02, band, 'obsidian', 'gold', .03, .9))
+        put(slab([(e*x, y) for x, y in ((.10, .10), (.52, .22), (.86, .74), (.12, .70))][::e], .30, .86, band, 'obsidian', 'gold', .03, .9))
+        up = .62 if proud else -.70
+        path = lambda t, e=e: (e*(.14 + 1.05*t), .42 - .30*sin(t*pi)*(1 if proud else .1) + up*t*t, .92 - .40*t)
+        put(leaf(path, prof((0, .07), (.35, .16), (1, .01)), prof((0, .06), (1, .02)), (0, 1, .2), ('gold', 'gold', 'frame', 'frame'), stations=8, seam=0, bevel=.01))
+        put(drum(.30, .26, 'gold', 12), move(e*.86, .75, -.20))
+    put(vents(2, .40, .13, 'steel'), move(0, .24, .74))
+
+
+def herald():
+    """熙: a parade machine. It opens a fan of blades like a peacock, lights four jets, turns a spotlight on itself,
+    and then very little happens. The chest is two doors with a seam between the halves of the character: it bursts there."""
+    m = Form('熙', 'Herald', 3.70, .42, CRIMSON)
+    for e, name, own in ((-1, 'HalfL', (0, 1, 2, 3, 4, 5, 8, 9)), (1, 'HalfR', (6, 7, 10, 11))):
+        c = m.node(name, (e*1.45, 3.7, -.5), True)
+        half = lambda o: [(e*x, y) for x, y in o][::e]
+        m.put(c, slab(half([(.04, .95), (1.9, .95), (2.42, 1.55), (3.02, 4.5), (3.05, 5.4), (2.5, 6.25), (1.2, 6.75), (.04, 6.8)]), 0, -.62, 'frame', 'obsidian', 'edge', .05, back=[(-2.7, .45), (-2.1, .75), (-1.3, .95)]))
+        m.put(c, border(half([(.05, .95), (1.92, .95), (2.45, 1.52), (3.02, 4.5), (3.02, 5.42), (2.45, 6.32), (.05, 6.32)]), .20, -.70, .10, 'jade', 'frame', 'gold', .035))
+        for y in (3.1, 4.4, 5.4):
+            m.put(c, plate([(e*1.45 - 1.3, y - .09), (e*1.45 + 1.3, y - .09), (e*1.45 + 1.3, y + .09), (e*1.45 - 1.3, y + .09)], -.60, -.34, 'frame', bevel=0))
+        bolts(m, c, half([(.15, 1.05), (.15, 6.22), (1.86, 1.06), (2.36, 1.60), (2.92, 5.36), (2.40, 6.20), (2.92, 4.5), (2.64, 3.0)]), .10, .06, 'gold')
+        m.put(c, wire([(e*.02, 6.6, .06), (e*.02, 1.0, .06)], .035, 'ink'))
+        # Lapels, a collar that is far too high, and the tails of the coat.
+        for i in range(3):
+            f = move(e*(.62 + .85*i), 6.85 - .16*i*i, .12 - .16*i) @ spin(e*(6 + 14*i), 'y') @ spin(-e*(6 + 9*i)) @ spin(-18, 'x')
+            m.put(c, hull(((-.12, .40, .12, -.12, .05), (.30, .46, .17, -.12, .07), (.62, .30, .10, -.10, .03)), 'obsidian' if i == 1 else 'jade', 'obsidian', trim='gold', bevel=.03), f)
+            bolts(m, c, [(-.26, 0), (.26, 0)], .14, .05, 'gold', f)
+            a, b = np.array((e*(1.0 + .85*i), 1.55, -1.3 - .25*i)), np.array((e*(1.55 + 1.05*i), .42, -2.1 - .15*i))
+            m.put(c, hull(((0, .52, .12, -.10, .06), (.8, .60, .14, -.10, .08), (1.35, .30, .07, -.06, .02)), 'jade', 'obsidian', trim='gold', bevel=.03), bone(a, b, (e*.4, .3, 1)))
+        m.put(c, slab(half([(.75, 6.55), (1.65, 6.35), (2.35, 7.75), (2.15, 8.35), (1.20, 7.45)]), -.95, -.72, 'jade', 'obsidian', 'gold', .035))
+        m.put(c, wire([(e*1.25, 6.9, -.70), (e*2.1, 8.0, -.70)], .05, 'ink'))
+        for row in written(GLORY, 4.75, -.16, 3.66, .205, own, slot=.055, deep=.26):
+            m.put(c, row, move(0, 0, .03))
+        for (x, y) in ((-2.02, 1.02), (-.74, .98)) if e < 0 else ((.42, .98), (1.74, 1.02)):        # a jet under each dot
+            m.put(c, nozzle(.30, .42), move(x, y, -.30))
+    f = m.node('Flame', (0, .60, -.30), True, copies=4)
+    m.put(f, jet(.25, 1.15, 'fire'), move(0, .60, -.30))
+    m.put(f, jet(.13, .75, 'arc'), move(0, .60, -.27))
+    # ---- arms: a fist on the hip, and a marshal's staff
+    for name, e, elbow, wrist, way in (('ArmL', -1, (-4.95, 4.75, -.95), (-3.60, 3.35, .15), (.75, -.5, .3)), ('ArmR', 1, (4.55, 4.55, -.40), (4.80, 3.95, .95), (.05, -.10, 1))):
+        a = m.node(name, (e*3.05, 6.0, -.70), True)
+        shoulder = (e*3.15, 6.0, -.70)
+        upper_arm(m, a, shoulder, elbow, 1.20)
+        forearm(m, a, elbow, wrist, 1.15)
+        grip = hand(m, a, wrist, unit(way), 1.30)
+        kit.pauldron(m, a, (e*2.55, 6.55, -.65), (e*4.75, 5.95, -.55), 1.65)
+        for i in range(6):                  # an epaulette with a fringe of tubes
+            m.put(a, stack([(.11, 0), (.13, .30), (.09, .44)], 8, 'gold' if i % 2 else 'obsidian', edge='gold', bevel=.012), move(e*(4.05 + .13*i), 5.42 - .03*i, .42 - .34*i) @ spin(90, 'x'))
+    x, y, z = grip
+    rod(m, a, [(x, 2.3, z), (x, 6.3, z)], .11, 'obsidian', 'gold', 10)
+    for h in (2.35, 3.3, 5.0, 6.2):
+        m.put(a, ring(.17, .12, .14, 12, 'jade', 'gold'), move(x, h, z) @ spin(-90, 'x'))
+    m.put(a, stack([(.05, 0), (.27, .34), (.22, .62), (.02, 1.10)], 6, 'arc', bevel=0), move(x, 6.35, z) @ spin(-90, 'x'))
+    for i in range(3):
+        g = move(x, 6.35, z) @ spin(120*i + 30, 'y')
+        m.put(a, leaf(lambda t: (.16 + .36*sin(t*pi*.8), 1.15*t, 0), prof((0, .06), (.4, .13), (1, .01)), flat(.04), (0, 0, 1), ('gold', 'gold', 'gold', 'gold'), stations=6, seam=0, bevel=.008), g)
+    # ---- the head with a crest of blades
+    h = m.node('Head', (0, 6.75, -.30), True)
+    m.put(h, stack([(.46, 0), (.40, .30), (.46, .55)], 10, 'frame', edge='edge'), move(0, 6.6, -.3) @ spin(-90, 'x'))
+    visor(m, h, (0, 7.15, -.20), 1.0, True)
+    for i, (x, long) in enumerate(((0, 2.0), (-.30, 1.55), (.30, 1.55), (-.56, 1.10), (.56, 1.10))):
+        path = lambda t, x=x, long=long: (x*(1 + 1.1*t), 8.55 - abs(x)*.35 + long*t, .34 - 1.30*t*t)
+        m.put(h, leaf(path, prof((0, .10), (.45, .24), (1, .02)), prof((0, .09), (1, .03)), (1, 0, 0), ('jade', 'red', 'frame', 'frame'), stations=8, seam=.03, light='ember', bevel=.012))
+    m.put(h, stack([(.30, 0), (.34, .12), (.22, .26)], 8, 'gold', edge='gold', bevel=.02), move(0, 8.55, .42))
+    m.put(h, stack([(.17, .22), (.08, .34)], 8, 'ink', bevel=0), move(0, 8.55, .42))
+    # ---- the ring behind the head and one blade of the fan; the game sets nine
+    r = m.node('Halo', (0, 5.9, -1.75), True, turn=180)
+    f = move(0, 5.9, -1.75)
+    m.put(r, ring(2.55, .42, .26, 32, 'jade', 'gold'), f)
+    m.put(r, revolve((0, 0, 0), [(2.24, -.02), (2.28, .10), (2.33, -.02)], 'ink', 32, bevel=0), f)
+    for i in range(16):
+        a = tau*(i + .5)/16
+        m.put(r, bolt(.07, 'gold'), f @ move(2.55*cos(a), 2.55*sin(a), .13))
+    b = m.node('Blade', (0, 5.9, -1.95), True, copies=9, turn=180)
+    f = move(0, 5.9, -1.95)
+    m.put(b, leaf(lambda t: (0, 2.0 + 3.2*t, 0), prof((0, .16), (.55, .34), (.78, .46), (1, .02)), prof((0, .08), (.7, .10), (1, .02)), (1, 0, 0), ('jade', 'obsidian', 'frame', 'frame'),
+                  stations=10, ridge=0, seam=.045, light='ink', fuller=(.05, .62), bevel=.016), f)
+    m.put(b, ring(.25, .10, .08, 14, 'obsidian', 'gold'), f @ move(0, 4.50, .10))
+    m.put(b, stack([(.20, .06), (.12, .16)], 12, 'lamp1', bevel=0), f @ move(0, 4.50, .02))
+    # ---- the spotlight on its crane, turned at its owner
+    s = m.node('Spot', (-1.6, 6.5, -1.5), True, turn=180)
+    rod(m, s, [(-1.6, 6.4, -1.5), (-2.6, 8.6, -1.6), (-2.3, 9.9, -.4)], .10, 'obsidian', 'edge', 8)
+    piston(m, s, (-1.9, 6.7, -1.35), (-2.55, 8.9, -1.25), .06)
+    m.put(s, drum(.20, .42, 'gold', 10), move(-2.6, 8.6, -1.6))
+    aim = kit_along((-2.2, 9.85, .10), unit(np.subtract((0, 6.4, .9), (-2.2, 9.85, .10))))
+    m.put(s, stack([(.22, -.55), (.40, -.30), (.46, .16), (.40, .22)], 14, 'obsidian', edge='gold', bevel=.02), aim)
+    m.put(s, stack([(.37, .20), (.34, .25)], 14, 'arc', bevel=0), aim)
+    for name, e in (('FootL', -1), ('FootR', 1)):
+        g = m.node(name, (e*1.35, 1.75, -.95), turn=100)
+        heavy_leg(m, g, e*1.35, 1.72, -.95, 'jade', .82)
+        for k in range(5):                  # spurs
+            m.put(g, plate([(-.03, .10), (.03, .10), (0, .24)], -.02, .02, 'gold', bevel=0), move(e*1.35, .42, -2.15) @ spin(90, 'y') @ spin(72*k))
     return m
 
 
-FORMS = [granny]
+HOLLOW = [([(878, -96), (634, -96)], None, None), ([(646, -84), (646, -325), (886, -325)], None, None),
+          ([(690, -138), (775, -208), (856, -292)], None, 34), ([(834, -120), (786, -205), (736, -254), (674, -290)], None, 40)]
+STRIPPED = dict(
+    pale=('B4EE2C', .25, .34, .34), shade=('5E9A12', .45, .40, .12), gold=('9CC83A', .9, .30, .14), jade=('4C7A12', .6, .34, .03),
+    obsidian=('10140C', .55, .32), edge=('5E6E44', .90, .34, .05), frame=('2B3024', .85, .42), rubber=('0E100C', .0, .80), red=('C8184E', .4, .28),
+    steel=('B6BAA8', 1., .22), ink=('ECFF9A', 0., .4, 1.), arc=('FFF0E0', 0., .4, 1.), ember=('A8FF3A', 0., .4, .9), sun=('FFA24A', 0., .4, .8))
+
+
+def bird_leg(m, side, e, hip, knee, ankle, k=1., toe=1.1, claws='jade', armour='jade'):
+    """Two bones that fold the other way, on three claws. The lower one is a piece of its own."""
+    hip, knee, ankle = (np.array((e*x, y, z)) for x, y, z in (hip, knee, ankle))
+    g = m.node('Foot' + side, hip, turn=100)
+    m.put(g, drum(.27*k, .60*k), move(*hip))
+    n = dist(hip, knee)
+    m.put(g, hull(((.05, .16*k, .16*k, -.18*k, .02), (n*.4, .27*k, .26*k, -.26*k, .06), (n - .06, .14*k, .15*k, -.16*k, .02)), armour, 'obsidian', bevel=.02), bone(hip, knee))
+    piston(m, g, hip + (0, -.1, -.24*k), knee + (0, .1, -.20*k), .045*k)
+    s = m.node('Shin' + side, knee, on='Foot' + side, turn=100)
+    n = dist(knee, ankle)
+    f = bone(knee, ankle)
+    m.put(s, drum(.20*k, .52*k), move(*knee))
+    m.put(s, hull(((.02, .12*k, .12*k, -.12*k, .0), (n, .09*k, .10*k, -.10*k, .0)), 'frame', 'frame', trim=None), f)
+    m.put(s, hull(((-.10*k, .10*k, .20*k, .02, .03), (n*.35, .22*k, .25*k, .04, .06), (n*.88, .10*k, .14*k, .02, .02)), armour, 'obsidian', bevel=.02), f)
+    piston(m, s, knee + (0, -.05, -.18*k), ankle + (0, .12, -.16*k), .035*k)
+    m.put(s, drum(.15*k, .40*k), move(*ankle))
+    for a in (-32, 0, 32):
+        way = spin(a, 'y')[:3, :3] @ (0, 0, 1.)
+        path = lambda t, way=way: ankle + way*toe*k*t + (0, -ankle[1]*max(t, 0)**.8 + .117*k*sin(t*pi) + .05*k*(1 - t), 0)
+        m.put(s, leaf(path, prof((0, .09*k), (.5, .13*k), (1, .015)), prof((0, .10*k), (.6, .10*k), (1, .02)), spin(a, 'y')[:3, :3] @ (1., 0, 0), (claws, claws, 'frame', 'frame'), stations=7, ridge=0, seam=0, bevel=.012))
+    back = lambda t: ankle + np.array((0, -ankle[1]*t + .02, -.55*k*t))
+    m.put(s, leaf(back, prof((0, .08*k), (1, .015)), prof((0, .09*k), (1, .02)), (1., 0, 0), (claws, claws, 'frame', 'frame'), stations=4, ridge=0, seam=0, bevel=.01))
+
+
+def imp():
+    """区: what was inside the armour: a frame without plates, all cables and thin struts, that only wants to get away."""
+    m = Form('区', 'Imp', 4.6, .30, STRIPPED)
+    c = m.node('Frame', (0, 4.6, 0), True)
+    rod(m, c, [(-.3, 2.4, -.75), (-.3, 4.4, -.95), (-.3, 7.1, -.75)], .20, 'frame', 'edge', 8)
+    for y in (3.1, 3.7, 4.3, 4.9, 5.5, 6.1, 6.7):       # vertebrae
+        m.put(c, ring(.24, .16, .20, 10, 'obsidian', 'gold'), move(-.3, y, -.92) @ spin(-90, 'x'))
+    for y, w in ((3.3, 1.9), (4.6, 2.15), (5.9, 2.1)):  # ribs that carry the character
+        for e in (-1, 1):
+            rod(m, c, [(-.3, y, -.95), (-.3 + e*w*.7, y + .10, -.85), (-.3 + e*w, y + .05, -.15)], .075, 'steel', 'edge', 6)
+    m.put(c, stack([(.62, -.35), (.70, -.15), (.70, .10), (.56, .22)], 14, 'obsidian', edge='gold', bevel=.03), move(.05, 4.65, -.62))
+    m.put(c, ring(.46, .16, .08, 14, 'jade', 'gold'), move(.05, 4.65, -.36))
+    m.put(c, stack([(.34, 0), (.20, .08)], 12, 'ember', bevel=0), move(.05, 4.65, -.36))
+    hose(m, c, (.5, 5.1, -.7), (1.9, 6.6, -.5), (.35, -.1, 0), .075)
+    hose(m, c, (-.6, 4.2, -.7), (-1.9, 3.0, -.5), (-.1, -.45, 0), .075)
+    hose(m, c, (.4, 4.0, -.8), (.8, 2.5, -.6), (.6, 0, .1), .075)
+    m.put(c, hull(((0, 2.2, .14, -.14, .03), (.34, 2.0, .14, -.14, .03)), 'frame', 'frame', trim='edge', bevel=.03), move(-.05, 7.15, -.55))
+    m.put(c, hull(((0, .95, .30, -.30, .05), (.55, .60, .26, -.26, .05)), 'obsidian', 'obsidian', bevel=.03), move(0, 2.65, -.45))
+    for row in written(HOLLOW, 4.55, 0, 4.72, .27, slot=.08, deep=.26):
+        m.put(c, row)
+    h = m.node('Head', (-.1, 7.15, -.45), True, turn=80)
+    rod(m, h, [(-.1, 7.0, -.5), (-.1, 7.45, -.35)], .13, 'steel', 'edge', 8)
+    visor(m, h, (-.1, 7.35, -.25), .92, False)
+    rod(m, h, [(.0, 8.7, -.3), (.15, 9.25, -.45), (.55, 9.45, -.4)], [.04, .035, .02], 'gold', 'gold', 6)      # the stump of the crest
+    for side, e in (('L', -1), ('R', 1)):               # arms thrown up
+        a = m.node('Arm' + side, (e*2.2, 7.0, -.5), True, turn=100)
+        shoulder, elbow, wrist = (np.array(v) for v in ((e*2.2, 7.0, -.5), (e*3.15, 7.05, -.30), (e*3.45, 8.35, .15)))
+        m.put(a, drum(.26, .56), move(*shoulder))
+        rod(m, a, [shoulder, elbow], .095, 'frame', 'edge', 8)
+        piston(m, a, shoulder + (0, .22, 0), elbow + (0, .16, 0), .045)
+        m.put(a, drum(.20, .46), move(*elbow))
+        m.put(a, hull(((.05, .13, .13, -.14, .02), (.45, .22, .20, -.20, .04), (1.40, .14, .14, -.14, .02)), 'jade', 'obsidian', bevel=.02), bone(elbow, wrist))
+        hand(m, a, wrist, unit((e*.1, 1, .15)), .95)
+        bird_leg(m, side, e, (.72, 2.35, -.45), (.95, 1.45, .35), (.95, .52, -.55), 1.0, 1.15, 'gold', 'jade')
+    return m
+
+
+# ------------------------------------------------------------ 雨 and 鸡
+
+RAIN = [([(912, -96), (1188, -96)], None, None), ([(941, -352), (941, -143)], 26, None),
+        ([(929, -153), (1158, -153), (1158, -326), (1142, -340), (1100, -338)], None, 26), ([(1050, -96), (1050, -350)], None, 26)]
+DROPS = ((972, -192, 1026, -233), (1078, -192, 1132, -233), (972, -255, 1026, -296), (1078, -255, 1132, -296))
+AZURE = dict(
+    pale=('5CB4FF', .30, .30, .34), shade=('1C62C8', .50, .36, .12), gold=('9CC8E8', .95, .26, .12), jade=('123F86', .60, .28, .04),
+    obsidian=('0A101C', .55, .26), edge=('46648C', .90, .30, .05), frame=('1E2836', .82, .44), rubber=('0C0F14', .0, .80), red=('E0A81E', .5, .30),
+    steel=('A8BCD0', 1., .20), ink=('BDF0FF', 0., .4, 1.), arc=('E8FCFF', 0., .4, 1.), ember=('46C8FF', 0., .4, .9), sun=('FFC23A', 0., .4, .8),
+    lamp1=('52E4FF', 0., .3, 1., 1), lamp2=('52E4FF', 0., .3, 1., 2), lamp3=('52E4FF', 0., .3, 1., 3), lamp4=('52E4FF', 0., .3, 1., 4),
+    crack1=('FFD84A', 0., .4, 1., 14), crack2=('FFD84A', 0., .4, 1., 13), crack3=('FFD84A', 0., .4, 1., 12))
+JAG = (0., .20, -.16, .22, -.18, .16, -.20, .14, 0.)
+
+
+def cloud():
+    """雨: a siege shell under an armoured canopy. The four drops are its lamps; when they are out, the light of what
+    sits inside shows through the cracks. It has the feet of a bird."""
+    m = Form('雨', 'Cloud', 3.9, .43, AZURE)
+    y0, rx, ry = 3.80, 3.25, 2.95
+    seam = [(x, y0 - ry + 2*ry*i/(len(JAG) - 1)) for i, x in enumerate(JAG)]
+    k = (4.70 - .43)/256.                   # pixels of the character to units
+    for e, name, own in ((-1, 'HalfL', (0, 1, 3)), (1, 'HalfR', (2,))):
+        c = m.node(name, (e*1.5, y0, -.5), True)
+        rim = [(e*rx*sin(a), y0 - ry*cos(a)) for a in np.linspace(0, pi, 11)][1:-1]
+        # Starts at the widest point: from there every corner of the crack can be seen, which a cap needs.
+        o = rim[4:] + seam[::-1] + rim[:4]
+        o = o if e > 0 else o[::-1][-1:] + o[::-1][:-1]
+        m.put(c, slab(o, 0, -.60, 'frame', 'obsidian', 'edge', .03, back=[(-3.0, .42), (-2.3, .74), (-1.2, .96)]))
+        hoop = [(e*(rx + .12)*sin(a), y0 - (ry + .12)*cos(a)) for a in np.linspace(.06, pi - .06, 13)]
+        inner = [(x*.92, y0 + (y - y0)*.92) for x, y in hoop]
+        for i in range(12):                 # the rim in twelve plates with gaps
+            q = [hoop[i], hoop[i + 1], inner[i + 1], inner[i]]
+            mid = np.mean(q, 0)
+            q = [tuple(mid + (np.array(p) - mid)*.95) for p in q]
+            m.put(c, slab(q if e > 0 else q[::-1], -.70, .14, 'jade' if i % 3 else 'steel', 'obsidian', 'gold', .03))
+            if i % 3 == 1:
+                m.put(c, bolt(.08, 'gold'), move(*mid, .14))
+        for y in (2.0, 3.0, 4.6, 5.5):
+            m.put(c, plate([(e*1.55 - 1.2, y - .08), (e*1.55 + 1.2, y - .08), (e*1.55 + 1.2, y + .08), (e*1.55 - 1.2, y + .08)], -.58, -.34, 'frame', bevel=0))
+        if e > 0:
+            for name_, (i, j) in (('crack1', (5, 8)), ('crack2', (0, 3)), ('crack3', (3, 5))):
+                m.put(c, wire([(x*1.05, y, .05) for x, y in seam[i:j + 1]], .10, name_))
+                for x, y in seam[i + 1:j + 1]:
+                    m.put(c, wire([(x*1.05, y, .03), (x + .55, y + .22, .03)], .05, name_))
+        for i in range(3):                  # layered side armour
+            a, b = np.array((e*(2.75 + .22*i), 5.9 - .55*i, -.50 - .42*i)), np.array((e*(3.95 + .10*i), 3.7 - .75*i, -.35 - .50*i))
+            f, n = bone(a, b, (e*.75, .1, 1)), dist(a, b)
+            for q in range(3):
+                sec = ((n*(.30*q) - .05, .60, .13 + .07*q, -.12, .08), (n*(.30*q + .20), .68, .17 + .07*q, -.12, .10), (n*(.30*q + .40), .52, .10 + .07*q, -.10, .04))
+                m.put(c, hull(sec, ('jade', 'obsidian', 'jade')[q], 'obsidian', trim='gold', bevel=.03), f)
+        for row in written(RAIN, 4.70, 0, 3.72, .215, own, slot=.055, deep=.26):
+            m.put(c, row, move(0, 0, .03))
+        for n, (xa, ya, xb, yb) in enumerate(DROPS):
+            if (n % 2 == 1) == (e > 0):
+                a, b = (np.array(((x - 1050)*k, (y + 224)*k + 3.72)) for x, y in ((xa, ya), (xb, yb)))
+                d = unit(b - a)
+                w = np.array((-d[1], d[0]))
+                shape = lambda g: [tuple(p) for p in (a - d*g, a + (b - a)*.45 - w*(.17 + g), a + (b - a)*.80 - w*(.25 + g), b + d*(.10 + g) - w*.12, b + d*(.10 + g) + w*.12, a + (b - a)*.80 + w*(.25 + g), a + (b - a)*.45 + w*(.17 + g))]
+                m.put(c, slab(shape(.11), -.40, .20, 'steel', 'obsidian', 'gold', .03))
+                m.put(c, slab(shape(-.01), .10, .30, 'lamp%d' % (n + 1), 'lamp%d' % (n + 1), 'lamp%d' % (n + 1), .05))
+    # ---- the canopy: twelve plates round a launcher with four barrels
+    h = m.node('Hat', (0, 6.55, -.90), True)
+    f = move(0, 6.95, -.95) @ spin(-90, 'x')
+    m.put(h, stack([(2.2, -.32), (3.05, -.04), (3.05, .02), (2.2, .10)], 24, 'frame', edge='edge', bevel=0), f)
+    for i in range(12):
+        lat = [(3.30, -.10), (3.16, .16), (2.10, .66), (1.05, 1.02)]
+        tile = lambda r, z, g=.045: [((r - s)*cos(a), (r - s)*sin(a), z - t) for a, s, t in ((tau*(i + g)/12, 0, 0), (tau*(i + 1 - g)/12, 0, 0), (tau*(i + 1 - g)/12, .10, .16), (tau*(i + g)/12, .10, .16))]
+        m.put(h, loft(Soup(), [tile(r, z) for r, z in lat], ['jade' if i % 2 else 'obsidian', 'frame', 'frame', 'frame'], .03, edge=['gold', 'gold', 'frame', 'frame'], crease=20), f)
+        a = tau*(i + .5)/12
+        m.put(h, bolt(.08, 'gold'), f @ move(2.75*cos(a), 2.75*sin(a), .34))
+        if i % 2:
+            m.put(h, stack([(.10, -.42), (.15, -.22), (.10, -.08)], 8, 'ember', bevel=0), f @ move(3.05*cos(a), 3.05*sin(a), 0))
+    m.put(h, stack([(1.12, .92), (1.20, 1.08), (1.0, 1.24)], 16, 'obsidian', edge='gold', bevel=.03), f)
+    for i in range(4):
+        g = f @ move(.48*cos(tau*(i + .5)/4), .48*sin(tau*(i + .5)/4), 1.15)
+        m.put(h, stack([(.32, 0), (.32, .70), (.37, .74), (.37, .92)], 12, 'steel', edge='gold', bevel=.02), g)
+        m.put(h, stack([(.27, .90), (.24, .94)], 12, 'ink', bevel=0), g)
+    m.put(h, hull(((0, 1.15, .62, -.60, .10), (.55, 1.05, .56, -.60, .10)), 'obsidian', 'obsidian', trim='edge', bevel=.04), move(0, 6.95, -.55))
+    for e in (-1, 1):
+        optic(m, h, (e*.48, 6.62, .22), .20, .30, lens='sun')
+    d = m.node('Drop', (0, 8.9, -.95), True, turn=180)
+    m.put(d, stack([(.10, -.34), (.30, -.10), (.26, .14), (.02, .70)], 10, 'ink', bevel=0), move(0, 8.9, -.95) @ spin(-90, 'x'))
+    for side, e in (('L', -1), ('R', 1)):
+        bird_leg(m, side, e, (1.30, 1.60, -1.45), (1.62, 1.10, -.50), (1.62, .46, -.95), 1.55, 1.12, 'red', 'jade')
+    return m
+
+
+CLUCK = [([(1218, -109), (1308, -109), (1291, -200), (1262, -270), (1218, -340)], None, 60), ([(1226, -154), (1275, -225), (1326, -312)], None, None),
+         ([(1395, -66), (1384, -108)], None, None), ([(1346, -109), (1453, -109), (1449, -180), (1436, -195), (1396, -195)], None, 24),
+         ([(1382, -135), (1416, -170)], None, None), ([(1355, -100), (1355, -230), (1471, -230), (1466, -318), (1450, -337), (1396, -337)], None, 26), ([(1330, -281), (1436, -281)], None, None)]
+LEMON = dict(
+    pale=('FFF05A', .20, .34, .36), shade=('C8AC14', .45, .38, .14), gold=('F0C828', .85, .28, .14), jade=('D8B80C', .45, .30, .04),
+    obsidian=('14130A', .55, .30), edge=('7C6E30', .90, .32, .05), frame=('2C2A1C', .82, .44), rubber=('100F0A', .0, .80), red=('E8641A', .5, .30),
+    steel=('BAB8A8', 1., .20), shell=('123F86', .60, .28, .04), rim=('9CC8E8', .95, .26, .12), ink=('FFFBC0', 0., .4, 1.), arc=('FFFFFF', 0., .4, 1.), ember=('FFB02A', 0., .4, .9),
+    eye=('7AE8FF', 0., .3, .9), comb=('FF2414', .1, .3, .85, 1), sun=('FFC23A', 0., .4, .8))
+
+
+def chick():
+    """鸡: a small fighter shaped like a bird: stub wings, a comb of three red blades that lights up, and pieces of the
+    shell still on its hips."""
+    m = Form('鸡', 'Chick', 3.55, .325, LEMON)
+    c = m.node('Body', (0, 3.55, 0), True)
+    o = [(-1.6, 1.0), (1.6, 1.0), (2.65, 2.0), (2.85, 3.9), (2.25, 5.35), (1.1, 6.0), (-1.1, 6.0), (-2.25, 5.35), (-2.85, 3.9), (-2.65, 2.0)]
+    m.put(c, slab(o, 0, -.62, 'frame', 'obsidian', 'edge', .05, back=[(-3.4, .30), (-2.6, .66), (-1.3, .95)]))
+    m.put(c, border(o, .20, -.70, .10, 'jade', 'frame', 'gold', .035))
+    bolts(m, c, [(x*.965, 3.5 + (y - 3.5)*.965) for x, y in o], .10, .06, 'edge')
+    for y in (1.9, 2.8, 3.7, 4.6):
+        m.put(c, plate([(-2.3, y - .08), (2.3, y - .08), (2.3, y + .08), (-2.3, y + .08)], -.60, -.36, 'frame', bevel=0))
+    for i in range(9):                      # a ruff of blades round the neck
+        a = pi*(.10 + .80*i/8)
+        root = np.array((2.35*cos(a), 4.35 + 1.55*sin(a), -.55))
+        tip = root + np.array((1.15*cos(a), .75*sin(a) + .10, .25))
+        m.put(c, leaf(lambda t, root=root, tip=tip: root + (tip - root)*t, prof((0, .20), (.45, .32), (1, .02)), flat(.08), (-sin(a), cos(a), 0), ('jade', 'gold', 'frame', 'frame') if i % 2 else ('obsidian', 'obsidian', 'frame', 'frame'), stations=5, ridge=0, seam=0, bevel=.02))
+    for x in (-.7, 0, .7):                  # tail fins
+        path = lambda t, x=x: (x*(1 + 1.3*t), 4.6 + (2.5 - abs(x)*.7)*t, -2.4 - 1.5*t + .8*t*t)
+        m.put(c, leaf(path, prof((0, .20), (.5, .38), (1, .03)), flat(.09), (1, 0, 0), ('jade', 'gold', 'frame', 'frame'), stations=7, ridge=0, seam=.04, light='ember', bevel=.02))
+    for e in (-1, 1):                       # what is left of the shell
+        q = [(e*x, y) for x, y in ((2.55, 1.25), (3.15, 2.5), (2.75, 2.3), (2.70, 2.75), (2.30, 1.95), (1.95, 2.05), (1.75, 1.45), (1.25, 1.45), (1.2, .75))]
+        m.put(c, slab(q if e > 0 else q[:1] + q[:0:-1], -.75, .22, 'shell', 'shell', 'rim', .03))
+        m.put(c, nozzle(.34, .5), move(e*1.0, 3.4, -3.2) @ spin(70, 'x'))
+    for row in written(CLUCK, 4.55, 0, 3.52, .22, slot=.06, deep=.28):
+        m.put(c, row, move(0, 0, .03))
+    # ---- the head: beak, two optics, comb
+    h = m.node('Head', (0, 6.0, -.45), True, turn=80)
+    f = move(0, 6.0, -.45)
+    m.put(h, stack([(.60, -.10), (.52, .15), (.58, .40)], 12, 'frame', edge='edge'), f @ spin(-90, 'x'))
+    m.put(h, hull(((0, .50, .55, -.80, .08), (.40, .98, .85, -1.10, .14), (1.10, 1.08, .88, -1.02, .12), (1.60, .70, .66, -.66, .08)), 'jade', 'obsidian', trim='gold', bevel=.045), f @ move(0, 1.90, 0))
+    for e in (-1, 1):
+        optic(m, h, (0, 0, .12), .31, .36, lens='eye', core='arc', frame=f @ move(e*.66, 1.02, .72) @ spin(e*20, 'y'))
+        m.put(h, slab([(e*x, y) for x, y in ((.06, 1.30), (1.02, 1.42), (1.10, 1.70), (.10, 1.62))][::e], .5, 1.14, 'obsidian', 'obsidian', 'gold', .03, .9), f)
+        m.put(h, drum(.30, .26, 'gold', 12), f @ move(e*1.10, .85, -.25))
+    beak = f @ move(0, .84, .72)
+    m.put(h, hull(((0, .40, .24, -.10, .10), (.45, .30, .20, -.08, .10), (1.05, .05, .0, -.12, .02)), 'red', 'red', trim='gold', bevel=.03), beak @ spin(-90, 'x'))
+    m.put(h, hull(((0, .30, .0, -.16, .0), (.35, .22, .0, -.13, .0), (.72, .05, -.04, -.10, .0)), 'red', 'obsidian', trim=None, bevel=.02), beak @ move(0, -.14, 0) @ spin(-82, 'x'))
+    for x in (-.36, 0, .36):
+        path = lambda t, x=x: (x*(1 + .9*t), 7.66 + (1.15 - abs(x)*.8)*t, -.05 - .45*t*t)
+        m.put(h, leaf(path, prof((0, .13), (.45, .22), (1, .02)), prof((0, .16), (1, .05)), (1, 0, 0), ('comb',)*4, edge='comb', stations=6, ridge=0, seam=0, bevel=.02))
+    m.put(h, hull(((0, .16, .10, -.06, .03), (.38, .22, .13, -.08, .05), (.66, .06, .05, -.04, .0)), 'comb', 'comb', trim=None, bevel=.02), f @ move(0, .62, .86))
+    for side, e in (('L', -1), ('R', 1)):
+        w = m.node('Wing' + side, (e*2.55, 4.7, -.85), True, turn=100)
+        m.put(w, drum(.34, .60), move(e*2.6, 4.7, -.85))
+        for i in range(4):
+            root, tip = np.array((e*2.7, 4.75 - .16*i, -.85 + .12*i)), np.array((e*(4.55 - .22*i), 4.65 - .72*i, -.70 + .10*i))
+            m.put(w, leaf(lambda t, root=root, tip=tip: root + (tip - root)*t + np.array((0, .30*sin(t*pi), 0)), prof((0, .18), (.45, .34), (1, .03)), flat(.08), (0, 1, .1), ('jade', 'gold', 'frame', 'frame') if i % 2 else ('obsidian', 'jade', 'frame', 'frame'),
+                          stations=7, ridge=0, seam=.035 if i in (0, 2) else 0, light='ember', bevel=.018))
+        bird_leg(m, side, e, (1.05, 1.75, -.85), (1.40, 1.25, .10), (1.40, .48, -.65), 1.25, 1.0, 'red', 'jade')
+    return m
+
+
+FORMS = [granny, herald, imp, cloud, chick]
 
 
 def forge(forms, path):
