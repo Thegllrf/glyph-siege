@@ -1,0 +1,155 @@
+extends RefCounted
+## The five elements of one run. Tokens that are held are attributes, tokens that are sold are
+## money, and their proportion decides the 命格. Rules only: the caller applies `stats`.
+## Order everywhere 金 木 水 火 土, as in phases/elements.gd.
+
+signal changed()
+
+enum { NONE, SINGLE, FLOW, CLASH, WHOLE }
+const GLYPHS := ["金", "木", "水", "火", "土"]
+## 相生: the element that each one feeds. 相克: the one that it beats. Every pair is one or the other.
+const FEEDS := [2, 3, 1, 4, 0]
+const BEATS := [1, 4, 3, 0, 2]
+## The pair that begins with this element, such as 木生火.
+const FLOWS := ["寒锋", "薪火", "春汛", "熔岩", "开山"]
+
+## What one token gives, with the stat keys of the items.
+const GIVES := [["damage", 0.02], ["max_hp", 0.2], ["speed", 0.01], ["rate", 0.02], ["core_max", 3.0]]
+const WHOLE_NUMBERS := ["max_hp", "core_max"]
+const FORMED := 10
+const STRONG := 30
+## Factor on the attributes that a 命格 touches, from 10 tokens and from 30 on.
+const FACTORS := {SINGLE: [1.3, 1.45], FLOW: [1.2, 1.3], CLASH: [0.8, 0.8], WHOLE: [1.1, 1.15]}
+## More damage to enemies of the element that the leading one beats.
+const COUNTER := 1.3
+
+const PRICE := 18
+const LEAST := 8
+
+var held: Array[int] = [0, 0, 0, 0, 0]
+var _sold: Array[int] = [0, 0, 0, 0, 0] # In this break.
+
+
+func gain(index: int, amount := 1) -> void:
+	if _known(index) and amount > 0:
+		held[index] += amount
+		changed.emit()
+
+
+## A new break: the prices recover.
+func restock() -> void:
+	_sold.fill(0)
+
+
+## For the next token of this element. Each one sold in a break makes the next one cheaper.
+func price(index: int) -> int:
+	return maxi(LEAST, PRICE - _sold[index])
+
+
+## Sells one token, or all of this element. Returns what they brought.
+func sell(index: int, all := false) -> int:
+	var earned := 0
+	if not _known(index):
+		return 0
+	while held[index] > 0:
+		earned += price(index)
+		held[index] -= 1
+		_sold[index] += 1
+		if not all:
+			break
+	if earned > 0:
+		changed.emit()
+	return earned
+
+
+## Turns up to `amount` tokens into the element that they feed, 木 into 火. Returns how many.
+func turn(index: int, amount: int) -> int:
+	if not _known(index):
+		return 0
+	var moved := clampi(amount, 0, held[index])
+	if moved > 0:
+		held[index] -= moved
+		held[FEEDS[index]] += moved
+		changed.emit()
+	return moved
+
+
+func fate() -> Dictionary:
+	return read(held)
+
+
+func stats() -> Dictionary:
+	return stats_of(held)
+
+
+## The 命格 of any five counts, so that the shop can also show what a sale would change.
+## `lead` and `second` are -1 when there is none; `strong` from 30 tokens on.
+static func read(counts: Array) -> Dictionary:
+	var total: int = counts.reduce(func(sum: int, each: int) -> int: return sum + each, 0)
+	var result := {"kind": NONE, "strong": total >= STRONG, "lead": -1, "second": -1}
+	if total < FORMED:
+		return result
+	var sorted := counts.duplicate()
+	sorted.sort()
+	var most: int = sorted[4]
+	var next: int = sorted[3]
+	if most * 10 <= total * 3 and sorted[0] * 10 >= total:
+		result.kind = WHOLE
+	elif most >= next * 2 and most * 10 >= total * 4:
+		result.kind = SINGLE
+		result.lead = counts.find(most)
+	else:
+		_pair(counts, most, next, result)
+	return result
+
+
+## With equal counts 相生 goes first. Then the fed element leads, and in 相冲 the one that beats.
+static func _pair(counts: Array, most: int, next: int, result: Dictionary) -> void:
+	for table: Array in [FEEDS, BEATS]:
+		for from in 5:
+			var to: int = table[from]
+			var low := mini(counts[from], counts[to])
+			if low != next or maxi(counts[from], counts[to]) != most:
+				continue
+			var first: bool = counts[from] > counts[to] or (most == next and table == BEATS)
+			result.kind = FLOW if table == FEEDS else CLASH
+			result.lead = from if first else to
+			result.second = to if first else from
+			return
+
+
+static func stats_of(counts: Array) -> Dictionary:
+	var fate := read(counts)
+	var result := {}
+	for i in 5:
+		var factor := 1.0
+		if fate.kind == WHOLE or i == fate.lead or (fate.kind == FLOW and i == fate.second):
+			factor = FACTORS[fate.kind][int(fate.strong)]
+		var key: String = GIVES[i][0]
+		var value := snappedf(counts[i] * GIVES[i][1] * factor, 0.001)
+		result[key] = floorf(value) if key in WHOLE_NUMBERS else value
+	return result
+
+
+## Factor on the damage to an enemy of this element, "" for one without.
+static func against(fate: Dictionary, element: String) -> float:
+	return COUNTER if fate.lead >= 0 and GLYPHS[BEATS[fate.lead]] == element else 1.0
+
+
+static func title(fate: Dictionary) -> String:
+	match fate.kind:
+		SINGLE:
+			return "单行 · %s" % GLYPHS[fate.lead]
+		FLOW:
+			var from: int = fate.lead if FEEDS[fate.lead] == fate.second else fate.second
+			return "%s生%s · %s" % [GLYPHS[from], GLYPHS[FEEDS[from]], FLOWS[from]]
+		CLASH:
+			var from: int = fate.lead if BEATS[fate.lead] == fate.second else fate.second
+			return "相冲 · %s克%s" % [GLYPHS[from], GLYPHS[BEATS[from]]]
+		WHOLE:
+			return "混元"
+	return "未成形"
+
+
+func _known(index: int) -> bool:
+	return index >= 0 and index < 5
