@@ -278,6 +278,28 @@ def wing_shot():
     return place(dull(eq(x, "high", 160)), YARD, 0.10, 0.13)
 
 
+# The second weapons fire by themselves for minutes: soft, low and short, well below the first one.
+
+def arm_thunder():
+    """Lightning strikes a group, far away: a dull blow and a short dark rumble."""
+    f = some(0.92, 1.08)
+    x = mix((weight(82 * f, 0.055, 0.8, 0.03, 2.2), 0, 0.8), (blast(0.05, 900, 200, 0.03, 90), 0, 0.7), (dust(0.36, 700, 140, 520), 0.03, 0.8))
+    return place(eq(eq(x, "high", 70), "low", 900, order=2), YARD, 0.16, 0.50)
+
+
+def arm_moon():
+    """A circling blade cuts: a breath of air."""
+    f = some(0.90, 1.12)
+    return place(eq(air(0.11, [420 * f, 1100 * f, 520 * f], 1.2, 0.4, 1.4), "low", 1800), YARD, 0.06, 0.12)
+
+
+def arm_arrow():
+    """A volley leaves an arrow box: strings and wood."""
+    f = some(0.93, 1.07)
+    x = mix((weight(150 * f, 0.022, 0.6, 0.012), 0, 0.6), (plate(310 * f, 0.06, 0.5, 0.9, 1800, 8), 0, 0.7), (plate(255 * f, 0.07, 0.5, 0.9, 1600, 8), 0.018, 0.5))
+    return place(eq(eq(x, "high", 110), "low", 1500), YARD, 0.10, 0.20)
+
+
 # --- the enemies ---------------------------------------------------------------------------------
 
 def iron():
@@ -595,7 +617,8 @@ SOUNDS = {
     # The largest things on the board.
     edict_strike: (1, -16.5), giant_strike: (3, -17.0), giant_fall: (2, -16.5), giant_step: (3, -23.0), mortar: (2, -19.0),
     # The own weapons, heard three to five times a second.
-    slash: (5, -29.0), thrust: (5, -30.5), pierce: (3, -27.5), cannon: (5, -27.0), burst: (4, -27.5), stamp: (5, -26.5), stamp_hard: (3, -23.5), wing_shot: (4, -42.0),
+    slash: (5, -29.0), thrust: (5, -32.0), pierce: (3, -27.5), cannon: (5, -27.0), burst: (4, -27.5), stamp: (5, -26.5), stamp_hard: (3, -23.5), wing_shot: (4, -42.0),
+    arm_thunder: (3, -32.5), arm_moon: (4, -43.0), arm_arrow: (3, -35.0),
     # The crowd.
     iron: (6, -39.0), shatter: (6, -34.0), ram_clang: (3, -33.0), bow_shot: (3, -29.0), gun_shot: (3, -28.0), gun_impact: (3, -26.0),
     # Changes, rounds and money.

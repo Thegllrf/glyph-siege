@@ -12,7 +12,7 @@ const COMBO_MAX_STREAK := 12
 ## They have CROWD_VOICES of their own, so that they never cut off anything else.
 const CROWD := {
 	"shatter": 0.08, "ram_clang": 0.12, "wing_shot": 0.06, "iron": 0.07, "burst": 0.1, "token": 0.07,
-	"bow_draw": 0.3, "bow_shot": 0.15, "gun_shot": 0.25, "gun_impact": 0.25,
+	"arm_thunder": 0.3, "arm_moon": 0.25, "arm_arrow": 0.3, "bow_draw": 0.3, "bow_shot": 0.15, "gun_shot": 0.25, "gun_impact": 0.25,
 }
 const CROWD_VOICES := 12
 const WEAR := 2.0
