@@ -7,9 +7,6 @@ const Ranks := preload("res://glyph/ranks.gd")
 const SOURCES := {
 	"弓": preload("res://glyph/models/bow.glb"),
 	"引": preload("res://glyph/models/draw.glb"),
-	"口": preload("res://glyph/models/maw.glb"),
-	"尸": preload("res://glyph/models/husk.glb"),
-	"死": preload("res://glyph/models/reaper.glb"),
 }
 const CHESS := {
 	"車": preload("res://glyph/models/chariot.glb"),
@@ -62,12 +59,8 @@ static func make(text: String) -> Node3D:
 	var ranked := Ranks.has(text)
 	if not chess and not ranked and not _meshes.has(text):
 		var source: Node3D
-		if text == "刀":
-			source = _blade()
-		elif text in ["光", "甲"] or RARE_COLORS.has(text):
+		if text == "光" or RARE_COLORS.has(text):
 			source = _mechanical(text)
-		elif ELEMENT_COLORS.has(text):
-			source = _elemental(text)
 		else:
 			source = SOURCES[text].instantiate() as Node3D
 		_meshes[text] = _batch(source)
@@ -660,28 +653,6 @@ static func _make_shadow() -> MeshInstance3D:
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return shadow
 
-static func _blade() -> Node3D:
-	var root := Node3D.new()
-	var dark := _material("273144")
-	var trim := _material("F05729")
-	var edge := _material("FFBB48", true)
-	# 横折钩 and 撇. The diagonal's foot extends left of the horizontal bar.
-	var points := [
-		Vector2(-0.97, 1.02), Vector2(0.99, 1.02),
-		Vector2(0.79, -1.06), Vector2(0.29, -0.85),
-		Vector2(-0.10, 0.93), Vector2(-0.36, -0.16), Vector2(-1.16, -1.06)
-	]
-	for i in [0, 1, 2, 4, 5]:
-		var difference: Vector2 = points[i+1] - points[i]
-		var mid: Vector2 = (points[i+1] + points[i]) * 0.5
-		_segment(root, mid, difference, dark, 0.45, 0.45, 0.0)
-		_segment(root, mid, difference, trim, 0.32, 0.11, 0.24)
-		_segment(root, mid, difference, edge, 0.078, 0.04, 0.315)
-	for i in [1, 2, 4, 5]:
-		_segment(root, points[i], Vector2(0.285, 0), dark, 0.41, 0.20, 0.32)
-		_segment(root, points[i], Vector2(0.05, 0), edge, 0.14, 0.045, 0.43)
-	return root
-
 static func _material(color: String, glow := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.from_string(color, Color.WHITE)
@@ -762,158 +733,6 @@ class Frame extends Node3D:
 			disc(tip, width * 0.48, 0.0, 0.46, steel)
 			disc(tip, width * 0.31, 0.247, 0.056, enamel)
 
-	# Solid strip along a polyline, one half width per point, bevelled front edges.
-	func ribbon(points: Array[Vector2], halves: Array[float], front: float, depth: float, m: Material) -> void:
-		const BEVEL := 0.045
-		var last := points.size() - 1
-		var rings: Array[PackedVector3Array] = []
-		for i in last + 1:
-			var before := (points[maxi(i, 1)] - points[maxi(i, 1) - 1]).normalized()
-			var after := (points[mini(i, last - 1) + 1] - points[mini(i, last - 1)]).normalized()
-			var side := -(before + after).normalized().orthogonal()
-			side /= -side.dot(before.orthogonal())
-			var p := points[i]
-			var top := p + (after if i == 0 else (-before if i == last else Vector2.ZERO)) * minf(BEVEL, halves[i])
-			var wide := side * halves[i]
-			var narrow := side * maxf(0.0, halves[i] - BEVEL)
-			var ring := PackedVector3Array()
-			for corner in [[p + wide, front - depth], [p + wide, front - BEVEL], [top + narrow, front],
-					[top - narrow, front], [p - wide, front - BEVEL], [p - wide, front - depth]]:
-				ring.append(Vector3(corner[0].x, corner[0].y, corner[1]))
-			rings.append(ring)
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in last:
-			var a := rings[i]
-			var b := rings[i + 1]
-			for k in 6:
-				_quad(tool, a[k], b[k], b[(k + 1) % 6], a[(k + 1) % 6])
-		for cap in 2:
-			var r := rings[cap * last]
-			if cap:
-				r.reverse()
-			_quad(tool, r[0], r[1], r[4], r[5])
-			_quad(tool, r[1], r[2], r[3], r[4])
-		# _batch drops loose triangles once it appends an indexed mesh such as a disc.
-		tool.index()
-		tool.set_material(m)
-		var obj := MeshInstance3D.new()
-		obj.mesh = tool.commit()
-		add_child(obj)
-
-	func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-		var normal := (c - a).cross(b - d).normalized()
-		if normal.is_zero_approx():
-			return
-		tool.set_normal(normal)
-		for v in [a, b, c, a, c, d]:
-			tool.add_vertex(v)
-
-	# One armoured pen stroke: dark hull, coloured plate, bright strip.
-	func brush(points: Array, width: float, sharp := false) -> void:
-		var count := points.size()
-		var head: Vector2 = (points[1] - points[0]).normalized()
-		var tail: Vector2 = (points[count - 1] - points[count - 2]).normalized()
-		for layer in [[0.0, 0.20, 0.42, graphite], [width * 0.17, 0.28, 0.10, enamel], [width * 0.36, 0.32, 0.06, emitter]]:
-			var inset: float = layer[0]
-			var half := width * 0.5 - inset
-			var end: Vector2 = points[count - 1] - tail * inset * (3.2 if sharp else 1.0)
-			var path: Array[Vector2] = [points[0] + head * inset, points[0] + head * (inset + half * 0.45)]
-			var halves: Array[float] = [half * 0.55, half]
-			for i in range(1, count - 1):
-				path.append(points[i])
-				halves.append(half)
-			path.append_array([end - tail * half * (3.0 if sharp else 0.45), end])
-			halves.append_array([half, 0.0 if sharp else half * 0.55])
-			ribbon(path, halves, layer[1], layer[2], layer[3])
-		# Thin clamps cross the plate but not the strip. Short strokes have none:
-		# from the high camera a gap there reads as two dots.
-		for i in range(1, count):
-			var run: Vector2 = points[i] - points[i - 1]
-			if run.length() < 0.95:
-				continue
-			for t in ([0.2] if sharp and i == count - 1 else [0.25, 0.75]):
-				panel(points[i - 1] + run * t, run.angle(), 0.055, width * 1.04, 0.10, 0.39, graphite)
-
-	# Dark struts behind the plates tie the parts of an elite into one machine.
-	func brace(a: Vector2, b: Vector2) -> void:
-		panel((a + b) * 0.5, (b - a).angle(), a.distance_to(b), 0.17, -0.06, 0.22, graphite)
-
-	# Black visor with two slanted slits, the mark of every element enemy.
-	func visor(p: Vector2, r: float) -> void:
-		disc(p, r, 0.03, 0.56, graphite)
-		disc(p, r * 0.97, 0.33, 0.06, enamel)
-		disc(p, r * 0.80, 0.37, 0.06, graphite)
-		for side in [-1.0, 1.0]:
-			ribbon([p + Vector2(side * 0.66, 0.24) * r, p + Vector2(side * 0.36, 0.06) * r, p + Vector2(side * 0.10, -0.22) * r],
-				[0.03 * r, 0.16 * r, 0.04 * r], 0.43, 0.06, center)
-
-static func _elemental(text: String) -> Node3D:
-	var rig := Frame.new()
-	var palette: Array = ELEMENT_COLORS[text]
-	rig.graphite = _material("10141D")
-	rig.enamel = _material(palette[0])
-	rig.emitter = _material(palette[1], true)
-	rig.emitter.emission *= 0.45
-	rig.center = _material("FF2418", true)
-	match text:
-		"金":
-			for side in [-1, 1]:
-				rig.brush([Vector2(0, 1.52), Vector2(side * 0.60, 0.98), Vector2(side * 1.42, 0.55)], 0.32, true)
-				rig.brush([Vector2(side * 0.72, -0.36), Vector2(side * 0.46, -0.90)], 0.26)
-			rig.brush([Vector2(-0.64, 0.52), Vector2(0.64, 0.52)], 0.29)
-			rig.brush([Vector2(-1.00, -0.08), Vector2(1.00, -0.08)], 0.29)
-			rig.brush([Vector2(0, 0.52), Vector2(0, -1.20)], 0.31)
-			rig.brush([Vector2(-1.32, -1.26), Vector2(1.32, -1.26)], 0.34)
-			rig.visor(Vector2(0, -0.08), 0.31)
-		"木":
-			_tree(rig, Vector2.ZERO, Vector2.ONE, 0.42)
-			rig.visor(Vector2(0, 0.52), 0.38)
-		"森":
-			_tree(rig, Vector2(0, 0.86), Vector2(1.18, 0.56), 0.29)
-			for side in [-1, 1]:
-				_tree(rig, Vector2(side * 0.84, -0.86), Vector2(0.62, 0.62), 0.28)
-				rig.brace(Vector2(side * 1.30, 0.42), Vector2(side * 0.84, -0.12))
-			rig.brace(Vector2(0, 0.30), Vector2(0, -0.54))
-			rig.brace(Vector2(-0.70, -0.54), Vector2(0.70, -0.54))
-			rig.visor(Vector2(0, 1.15), 0.29)
-		"水":
-			rig.brush([Vector2(0, 1.42), Vector2(0, -1.38)], 0.42)
-			rig.brush([Vector2(0.05, -1.24), Vector2(-0.62, -0.98)], 0.32, true)
-			rig.brush([Vector2(-1.24, 0.55), Vector2(-0.42, 0.55)], 0.36)
-			rig.brush([Vector2(-0.52, 0.55), Vector2(-0.72, -0.12), Vector2(-1.36, -0.88)], 0.36, true)
-			rig.brush([Vector2(1.12, 1.02), Vector2(0.18, 0.28)], 0.34)
-			rig.brush([Vector2(0.16, 0.36), Vector2(0.62, -0.34), Vector2(1.42, -1.02)], 0.38, true)
-			rig.visor(Vector2(0, 0.42), 0.38)
-		"火":
-			_flame(rig, Vector2.ZERO, Vector2.ONE, 0.42)
-			rig.visor(Vector2(0, 0.02), 0.38)
-		"炎":
-			_flame(rig, Vector2(0, 0.86), Vector2(0.86, 0.60), 0.31)
-			_flame(rig, Vector2(0, -0.86), Vector2(1.10, 0.62), 0.33)
-			rig.brace(Vector2(0, 0.86), Vector2(0, -0.10))
-			for side in [-1, 1]:
-				rig.brace(Vector2(side * 0.80, 0.30), Vector2(side * 1.02, -0.60))
-			rig.visor(Vector2(0, -0.85), 0.36)
-		"土":
-			rig.brush([Vector2(-0.96, 0.36), Vector2(0.96, 0.36)], 0.42)
-			rig.brush([Vector2(0, 1.32), Vector2(0, -1.10)], 0.44)
-			rig.brush([Vector2(-1.36, -1.16), Vector2(1.36, -1.16)], 0.48)
-			rig.visor(Vector2(0, 0.36), 0.38)
-	return rig
-
-static func _tree(rig: Frame, o: Vector2, s: Vector2, width: float) -> void:
-	for side in [-1, 1]:
-		rig.brush([o + Vector2(side * 0.06, 0.48) * s, o + Vector2(side * 0.50, -0.26) * s, o + Vector2(side * 1.36, -1.06) * s], width * 0.92, true)
-	rig.brush([o + Vector2(-1.22, 0.52) * s, o + Vector2(1.22, 0.52) * s], width)
-	rig.brush([o + Vector2(0, 1.42) * s, o + Vector2(0, -1.42) * s], width)
-
-static func _flame(rig: Frame, o: Vector2, s: Vector2, width: float) -> void:
-	rig.brush([o + Vector2(-0.74, 0.86) * s, o + Vector2(-1.16, 0.06) * s], width * 0.95)
-	rig.brush([o + Vector2(1.16, 0.94) * s, o + Vector2(0.62, 0.20) * s], width * 0.95)
-	rig.brush([o + Vector2(0, 0.02) * s, o + Vector2(0.50, -0.70) * s, o + Vector2(1.40, -1.40) * s], width, true)
-	rig.brush([o + Vector2(0, 1.44) * s, o + Vector2(0, -0.02) * s, o + Vector2(-0.50, -0.70) * s, o + Vector2(-1.40, -1.40) * s], width, true)
-
 static func _mechanical(text: String) -> Node3D:
 	var rig := Frame.new()
 	rig.graphite = _material("111B30")
@@ -951,24 +770,6 @@ static func _mechanical(text: String) -> Node3D:
 			rig.bearing(Vector2(0, 0.15), 0.37, true)
 			rig.bearing(Vector2(-0.63, -0.80), 0.22)
 			rig.bearing(Vector2(0.40, -1.26), 0.22)
-		"甲":
-			rig.enamel = _material("AC4AE3")
-			rig.rim = _material("EE2362")
-			rig.emitter = _material("FF1681", true)
-			for y in [1.34, 0.40, -0.54]:
-				rig.stroke(Vector2(-1.16, y), Vector2(1.16, y), 0.38)
-			rig.stroke(Vector2(0, 1.34), Vector2(0, -1.45), 0.415)
-			for side in [-1, 1]:
-				var x: float = side * 1.16
-				rig.stroke(Vector2(x, 1.34), Vector2(x, -0.54), 0.46)
-				rig.panel(Vector2(x + side * 0.25, 0.42), 0.0, 0.30, 1.58, 0.02, 0.49, rig.graphite)
-				for i in [-1, 0, 1]:
-					var p := Vector2(x + side * 0.25, 0.42 + i * 0.49)
-					rig.panel(p, 0.15 * side, 0.29, 0.42, 0.26, 0.085, rig.enamel)
-					rig.panel(p, 0.15 * side, 0.15, 0.06, 0.309, 0.02, rig.emitter)
-				for y in [1.34, -0.54]:
-					rig.bearing(Vector2(x, y), 0.285)
-			rig.bearing(Vector2(0, 0.40), 0.37, true)
 	return rig
 
 static func _twin(rig: Frame) -> void:
@@ -1066,13 +867,3 @@ static func _chick(rig: Frame) -> void:
 	feather.disc(Vector2.ZERO, 0.16, 0.0, 0.41, rig.rim)
 	_wing = _batch(feather)
 	feather.free()
-
-static func _segment(host: Node3D, mid: Vector2, direction: Vector2, material: Material, width: float, depth: float, z: float) -> void:
-	var beam := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(direction.length() + 0.10, width, depth)
-	box.material = material
-	beam.mesh = box
-	beam.rotation.z = direction.angle()
-	beam.position = Vector3(mid.x, mid.y, z)
-	host.add_child(beam)
