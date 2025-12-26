@@ -4,10 +4,11 @@ extends SceneTree
 ## mech=象: the machine of the player, which is also shown close up, at the same distance, for comparison.
 ## hits: seconds at which it loses all it may lose. film: 30 pictures a second from a camera that goes along,
 ## while the player chases it (start Godot with --fixed-fps 60). lod: how early it gets simpler with the distance.
+## hit: what each hit takes. back: distance of the close picture. face=3.4: one more picture, from near, at this height.
 const Rare := preload("res://specials/rare.gd")
 var app: Node
 var folder := ""
-var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬", "lod": ""}
+var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬", "lod": "", "face": "", "back": "8.0", "hit": "999"}
 
 func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true) # Keys typed elsewhere stay there.
@@ -21,13 +22,18 @@ func _shoot(label: String) -> void:
 # Everything in `away` would stand in front of it.
 func _close(lens: Camera3D, at: Vector3, label: String, away: Array) -> void:
 	var usual := root.get_camera_3d()
-	lens.global_position = at + Vector3(0.9, 2.6, 8.0)
-	lens.look_at(at + Vector3.UP * 1.6)
+	lens.global_position = at + Vector3(0.9, 2.6, float(opt.back))
+	lens.look_at(at + Vector3.UP * (1.6 + 0.12 * (float(opt.back) - 8.0)))
 	lens.current = true
 	for other: Node in away:
 		other.hide()
 	await process_frame
 	await _shoot(label)
+	if opt.face:
+		lens.global_position = at + Vector3(0.5, float(opt.face) + 0.3, 3.4)
+		lens.look_at(at + Vector3.UP * float(opt.face))
+		await process_frame
+		await _shoot(label.replace("-close", "-face"))
 	for other: Node in away:
 		other.show()
 	usual.current = true
@@ -76,7 +82,7 @@ func _run() -> void:
 			at = foe.global_position
 			if hits and frame >= hits[0] * 60:
 				hits.pop_front()
-				foe.take_hit(999)
+				foe.take_hit(int(opt.hit))
 		await physics_frame
 		if opt.film:
 			app.waves.set_physics_process(false) # Nobody else comes.
