@@ -3,8 +3,13 @@ extends Node3D
 signal enemy_down
 signal player_hit(amount: int)
 signal spawned(body: Node3D, glyph: String)
+signal rare_arrived(body: Node3D, glyph: String, number: int)
+signal rare_left(glyph: String, killed: bool, location: Vector3)
+signal drill_ended(cleared: bool)
 
 const Drone := preload("res://wave/drone.gd")
+const Encounters := preload("res://wave/encounters.gd")
+const Rare := preload("res://specials/rare.gd")
 const EDGE := 14.0
 const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
@@ -19,8 +24,12 @@ var _beat := 0
 var _angle := 0.0
 var _swarm: Array[Drone] = []
 var _separation_timer := 0.0
+var schedule := Encounters.new()
+var rare: Node3D
 
 func start(player: Node3D, duration: int) -> void:
+	clear_rare()
+	schedule.begin(duration)
 	for child in get_children():
 		if child is Drone:
 			child.retire()
@@ -33,6 +42,8 @@ func start(player: Node3D, duration: int) -> void:
 	_next_beat = 1.15
 	_separation_timer = 0.0
 	_angle = randf_range(0.0, TAU)
+	if schedule.drill:
+		return
 	for i in mini(max_alive, 8):
 		_spawn(_angle + TAU * i / 8.0, 6.5 + (i % 3) * 1.65, false)
 
@@ -41,6 +52,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_elapsed += delta
 	if _elapsed >= _duration:
+		return
+	if not schedule.ended:
+		var next := schedule.poll(_elapsed, _swarm.size() < max_alive)
+		if not next.is_empty():
+			_spawn_rare(next)
+		elif schedule.drill and schedule.ended:
+			drill_ended.emit(schedule.defeated == Encounters.ROSTER.size())
+	if schedule.drill:
 		return
 	if _elapsed >= _next_beat:
 		_emit_wave()
@@ -62,7 +81,7 @@ func _emit_wave() -> void:
 		count += 3
 	_angle += GOLDEN_ANGLE
 	for i in count:
-		if _swarm.size() >= max_alive:
+		if _swarm.size() + int(is_instance_valid(rare)) >= max_alive:
 			break
 		var flank := PI if i >= 2 else 0.0
 		var knife := stage > 0 and i == 0 and _beat % (5 - stage) == 0
@@ -97,6 +116,47 @@ func _on_destroyed(drone: Drone) -> void:
 
 func _on_contact() -> void:
 	player_hit.emit(1)
+
+func _spawn_rare(glyph: String) -> void:
+	# Spawn toward the interior and away from the top HUD, even at corners.
+	var here := _pilot.global_position
+	var side := -1.0 if here.x > 0 else 1.0
+	var depth := 1.0 if here.z < -4.5 else -1.0
+	var delta := Vector3(side * 5.2, 0, depth * 2.9)
+	if schedule.drill:
+		delta *= 0.83
+	rare = Rare.new()
+	add_child(rare)
+	rare.global_position = here + delta
+	rare.destroyed.connect(_depart.bind(rare,true))
+	rare.escaped.connect(_depart.bind(rare,false))
+	rare.contact.connect(_on_contact)
+	rare_arrived.emit(rare,glyph,schedule.index)
+	rare.deploy(glyph,_pilot)
+
+
+func _depart(unit: Node3D, killed: bool) -> void:
+	if unit != rare or schedule.active.is_empty():
+		return
+	var original := schedule.active
+	rare = null
+	schedule.depart(_elapsed,killed)
+	if killed:
+		enemy_down.emit()
+	rare_left.emit(original,killed,unit.global_position)
+	# A final kill counts even when the debrief delay would extend past 30 s.
+	if schedule.drill and schedule.index == Encounters.ROSTER.size() and schedule.next_at >= _duration:
+		schedule.ended = true
+		drill_ended.emit(schedule.defeated == Encounters.ROSTER.size())
+
+
+func clear_rare() -> void:
+	if is_instance_valid(rare):
+		var unit := rare
+		rare = null
+		unit.retire()
+		unit.queue_free()
+	schedule.ended = true
 
 func _separate() -> void:
 	for drone in _swarm:

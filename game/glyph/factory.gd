@@ -7,9 +7,25 @@ const SOURCES := {
 	"引": preload("res://glyph/models/draw.glb"),
 	"口": preload("res://glyph/models/maw.glb"),
 }
-const HEIGHT := {"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "火": 2.00, "甲": 1.75}
+const HEIGHT := {
+	"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "火": 2.00, "甲": 1.75,
+	"奶奶": 1.80, "熙": 2.40, "区": 1.60, "雨": 2.40, "鸡": 1.60,
+}
 const PLAYERS := ["弓", "引", "光", "火"]
+const LAMPS := {
+	"熙": [Vector2(-1.44, -1.32), Vector2(-0.47, -1.32), Vector2(0.47, -1.32), Vector2(1.44, -1.32)],
+	"雨": [Vector2(-0.72, 0.29), Vector2(0.72, 0.29), Vector2(-0.72, -0.64), Vector2(0.72, -0.64)],
+}
+const RARE_COLORS := {
+	# Body, edge, emissive strip
+	"奶奶": ["FFE39B", "C46E12", "FFB52E"],
+	"熙": ["FFDA74", "E84291", "FF6BAF"],
+	"区": ["E5FF68", "579624", "B6FD16"],
+	"雨": ["9DEAFF", "2457DF", "14B5FF"],
+	"鸡": ["FFEE89", "FA9919", "FFE84B"],
+}
 static var _meshes: Dictionary = {}
+static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
 
 static func make(text: String) -> Node3D:
@@ -20,18 +36,20 @@ static func make(text: String) -> Node3D:
 		var source: Node3D
 		if text == "刀":
 			source = _blade()
-		elif text in ["光", "火", "甲"]:
+		elif text in ["光", "火", "甲"] or RARE_COLORS.has(text):
 			source = _mechanical(text)
 		else:
 			source = SOURCES[text].instantiate() as Node3D
 		_meshes[text] = _batch(source)
 		source.free()
 	var player := text in PLAYERS
-	var anchor := Node3D.new()
+	var anchor: Node3D = LampRig.new() if LAMPS.has(text) else Node3D.new()
 	anchor.name = "Glyph_" + text
 	var mount := Hover.new()
 	mount.name = "Chassis"
 	mount.altitude = 1.25 if player else (1.06 if text == "甲" else 0.80)
+	if RARE_COLORS.has(text):
+		mount.altitude = HEIGHT[text] * 0.5 + 0.18
 	mount.phase = 0.0 if player else randf_range(0.0, TAU)
 	mount.position.y = mount.altitude
 	mount.rotation.x = deg_to_rad(-27.0)
@@ -48,9 +66,70 @@ static func make(text: String) -> Node3D:
 		var shadow := _make_shadow()
 		if text == "甲":
 			shadow.scale = Vector3(1.52, 1.0, 1.52)
+		elif text == "奶奶":
+			shadow.scale = Vector3(2.8, 1.0, 1.2)
+		elif LAMPS.has(text):
+			shadow.scale = Vector3(1.9, 1.0, 1.9)
 		anchor.add_child(shadow)
 	mount.add_child(body)
+	if anchor is LampRig:
+		anchor.install(body, text)
+	elif text == "鸡":
+		for side in [-1, 1]:
+			var wing := Wing.new()
+			wing.name = "WingL" if side < 0 else "WingR"
+			wing.mesh = _wing
+			wing.side = side
+			wing.position = Vector3(-1.24 if side < 0 else 1.43, 0.24, -0.04)
+			wing.scale.x = side
+			wing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(wing)
+			wing._process(0.0)
 	return anchor
+
+# Folded on reveal, two quick beats, then park the blades clear of 又 and 鸟.
+class Wing extends MeshInstance3D:
+	var side: float
+	var age := 0.0
+
+	func _process(delta: float) -> void:
+		age = minf(0.5, age + delta)
+		var wave := cos(age * 4.0 * TAU)
+		rotation.z = side * (-0.58 - 0.77 * wave * (1.0 - age * 2.0))
+		if age >= 0.5:
+			set_process(false)
+
+# The shared armor keeps all four dark sockets. Only these indicators change
+# when a single enemy takes damage or winds up its attack.
+class LampRig extends Node3D:
+	var lamps: Array[MeshInstance3D] = []
+
+	func install(body: MeshInstance3D, text: String) -> void:
+		var lens := CylinderMesh.new()
+		lens.height = 0.055
+		lens.top_radius = 0.153
+		lens.bottom_radius = 0.17
+		lens.radial_segments = 8
+		lens.rings = 1
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color("FF9925") if text == "熙" else Color("36DFFF")
+		glass.emission_enabled = true
+		glass.emission = glass.albedo_color
+		glass.emission_energy_multiplier = 5.0
+		lens.material = glass
+		for point in LAMPS[text]:
+			var light := MeshInstance3D.new()
+			light.name = "Lamp%d" % lamps.size()
+			light.mesh = lens
+			light.position = Vector3(point.x, point.y, 0.388)
+			light.rotation.x = PI * 0.5
+			light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(light)
+			lamps.append(light)
+
+	func set_lamps(count: int) -> void:
+		for i in lamps.size():
+			lamps[i].visible = i < count
 
 class Hover extends Node3D:
 	var altitude: float
@@ -147,6 +226,10 @@ class Frame extends Node3D:
 	var emitter: Material
 	var center: Material
 
+	func path(points: Array, width: float) -> void:
+		for i in range(1, points.size()):
+			stroke(points[i-1], points[i], width)
+
 	func panel(p: Vector2, angle: float, length: float, width: float, z: float, depth: float, m: Material) -> void:
 		var plate := BoxMesh.new()
 		plate.size = Vector3(length, width, depth)
@@ -209,7 +292,22 @@ static func _mechanical(text: String) -> Node3D:
 	rig.graphite = _material("111B30")
 	rig.steel = _material("9CB3D2")
 	rig.center = _material("FFFBE3", true)
+	if RARE_COLORS.has(text):
+		var palette: Array = RARE_COLORS[text]
+		rig.enamel = _material(palette[0])
+		rig.rim = _material(palette[1])
+		rig.emitter = _material(palette[2], true)
 	match text:
+		"奶奶":
+			_twin(rig)
+		"熙":
+			_radiance(rig)
+		"区":
+			_open_frame(rig)
+		"雨":
+			_rain(rig)
+		"鸡":
+			_chick(rig)
 		"光":
 			rig.enamel = _material("94ECFF")
 			rig.rim = _material("7550EB")
@@ -259,6 +357,102 @@ static func _mechanical(text: String) -> Node3D:
 					rig.bearing(Vector2(x, y), 0.285)
 			rig.bearing(Vector2(0, 0.40), 0.37, true)
 	return rig
+
+static func _twin(rig: Frame) -> void:
+	# Both 奶 faces share the same axle and purse. Leave an open seam to
+	# distinguish the 女 arms of the second face from the first 乃.
+	rig.panel(Vector2(0, 0.02), 0.0, 1.18, 0.13, -0.14, 0.13, rig.steel)
+	for shift in [-1.58, 1.58]:
+		var o := Vector2(shift, 0)
+		rig.path([o + Vector2(-0.67, 1.44), o + Vector2(-1.18, -0.37),
+			o + Vector2(-0.16, -1.10)], 0.264)
+		rig.path([o + Vector2(-0.34, 0.74), o + Vector2(-0.63, -0.67),
+			o + Vector2(-1.28, -1.31)], 0.24)
+		rig.stroke(o + Vector2(-1.36, 0.48), o + Vector2(-0.01, 0.56), 0.24)
+		rig.path([o + Vector2(0.04, 1.13), o + Vector2(1.15, 1.13),
+			o + Vector2(0.86, 0.12), o + Vector2(1.33, 0.12),
+			o + Vector2(1.14, -1.29), o + Vector2(0.74, -1.17)], 0.27)
+		rig.path([o + Vector2(0.44, 1.13), o + Vector2(0.28, -0.51),
+			o + Vector2(-0.02, -1.35)], 0.26)
+		rig.bearing(o + Vector2(0.44, 1.13), 0.19, true)
+		rig.bearing(o + Vector2(-1.18, -0.37), 0.155)
+	# Offset hanging coin purse with twin clasp, round coin and square hole.
+	rig.panel(Vector2(3.04, -0.36), -0.74, 0.95, 0.095, -0.01, 0.14, rig.steel)
+	var purse := Vector2(3.43, -1.01)
+	rig.disc(purse, 0.57, 0.00, 0.39, rig.rim)
+	rig.disc(purse, 0.46, 0.21, 0.10, rig.enamel)
+	rig.disc(purse, 0.32, 0.28, 0.06, rig.rim)
+	rig.disc(purse, 0.23, 0.33, 0.05, rig.emitter)
+	rig.panel(purse, 0.0, 0.15, 0.15, 0.37, 0.03, rig.graphite)
+	rig.panel(purse + Vector2(0, 0.41), 0, 0.87, 0.14, 0.24, 0.13, rig.steel)
+	for side in [-1, 1]:
+		rig.disc(purse + Vector2(0.12 * side, 0.56), 0.115, 0.25, 0.16, rig.enamel)
+
+static func _socket(rig: Frame, p: Vector2) -> void:
+	rig.disc(p, 0.254, 0.09, 0.41, rig.steel)
+	rig.disc(p, 0.219, 0.30, 0.047, rig.enamel)
+	rig.disc(p, 0.174, 0.335, 0.046, rig.graphite)
+
+static func _radiance(rig: Frame) -> void:
+	# Upper 臣 and 巳 use narrow plating to keep their counters open.
+	rig.stroke(Vector2(-1.98, 1.44), Vector2(-1.98, -0.49), 0.219)
+	rig.path([Vector2(-0.14, 1.56), Vector2(-1.55, 1.56),
+		Vector2(-1.55, -0.57), Vector2(-0.12, -0.57)], 0.228)
+	rig.stroke(Vector2(-0.86, 1.56), Vector2(-0.86, 0.89), 0.216)
+	rig.path([Vector2(-1.55, 0.89), Vector2(-0.24, 0.89),
+		Vector2(-0.24, 0.14), Vector2(-1.55, 0.14)], 0.22)
+	rig.stroke(Vector2(-0.86, 0.12), Vector2(-0.86, -0.57), 0.216)
+	rig.path([Vector2(0.27, 1.50), Vector2(1.46, 1.50),
+		Vector2(1.46, 0.57), Vector2(0.27, 0.57)], 0.266)
+	rig.path([Vector2(0.27, 1.50), Vector2(0.27, -0.48),
+		Vector2(1.62, -0.48), Vector2(1.67, 0.02)], 0.274)
+	rig.bearing(Vector2(0.27, -0.48), 0.19, true)
+	for point in LAMPS["熙"]:
+		var tilt := -0.39 if point.x < -1 else 0.39
+		rig.panel(point, tilt, 0.295, 0.61, 0.027, 0.25, rig.rim)
+		rig.panel(point + Vector2(0.31 * sin(tilt), -0.26), tilt, 0.126, 0.28, 0.06, 0.13, rig.enamel)
+		_socket(rig, point)
+
+static func _open_frame(rig: Frame) -> void:
+	rig.path([Vector2(1.32, 1.25), Vector2(-1.28, 1.25),
+		Vector2(-1.28, -1.25), Vector2(1.35, -1.25)], 0.36)
+	rig.stroke(Vector2(-0.67, 0.73), Vector2(1.00, -0.75), 0.29)
+	rig.stroke(Vector2(0.88, 0.78), Vector2(-0.75, -0.79), 0.31)
+	rig.bearing(Vector2(0.11, 0), 0.285, true)
+	for y in [-1.25, 1.25]:
+		rig.bearing(Vector2(-1.28, y), 0.225)
+
+static func _rain(rig: Frame) -> void:
+	rig.stroke(Vector2(-1.62, 1.58), Vector2(1.62, 1.58), 0.32)
+	rig.path([Vector2(-1.47, -1.52), Vector2(-1.47, 0.88),
+		Vector2(1.47, 0.88), Vector2(1.47, -1.52), Vector2(1.11, -1.41)], 0.299)
+	rig.stroke(Vector2(0, 1.58), Vector2(0, -1.48), 0.274)
+	rig.bearing(Vector2(0, 0.88), 0.223, true)
+	for point in LAMPS["雨"]:
+		rig.panel(point, -0.53, 0.68, 0.21, 0.11, 0.21, rig.rim)
+		_socket(rig, point)
+
+static func _chick(rig: Frame) -> void:
+	# One 鸡 chassis. Short downfolded wing plates sit outside 又 and 鸟.
+	rig.path([Vector2(-1.36, 0.83), Vector2(-0.26, 0.83),
+		Vector2(-0.64, -0.46), Vector2(-1.39, -1.21)], 0.255)
+	rig.stroke(Vector2(-1.27, 0.40), Vector2(-0.15, -1.03), 0.27)
+	rig.path([Vector2(0.13, 0.96), Vector2(1.28, 0.96),
+		Vector2(1.26, 0.06), Vector2(1.02, 0.13)], 0.228)
+	rig.path([Vector2(0.13, 0.96), Vector2(0.13, -0.31), Vector2(1.46, -0.31),
+		Vector2(1.35, -1.44), Vector2(0.94, -1.36)], 0.242)
+	rig.stroke(Vector2(-0.10, -0.88), Vector2(0.91, -0.88), 0.24)
+	rig.bearing(Vector2(0.66, 0.41), 0.218, true)
+	rig.stroke(Vector2(0.42, 0.95), Vector2(0.72, 1.38), 0.25)
+	var red := _material("A70909", true)
+	for i in 3:
+		rig.disc(Vector2(0.45 + 0.255 * i, 1.31 + (0.15 if i == 1 else 0.0)), 0.205, 0.18, 0.21, red)
+	var feather := Frame.new()
+	feather.panel(Vector2(0.4, 0.035), 0.08, 0.79, 0.18, -0.11, 0.18, rig.enamel)
+	feather.panel(Vector2(0.33, -0.13), -0.14, 0.63, 0.15, -0.10, 0.18, rig.rim)
+	feather.disc(Vector2.ZERO, 0.16, 0.0, 0.41, rig.rim)
+	_wing = _batch(feather)
+	feather.free()
 
 static func _segment(host: Node3D, mid: Vector2, direction: Vector2, material: Material, width: float, depth: float, z: float) -> void:
 	var beam := MeshInstance3D.new()

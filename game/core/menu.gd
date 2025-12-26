@@ -37,6 +37,7 @@ func _ready() -> void:
 	_button("exit",Rect2(1436,51,99,50))
 	for i in 3:
 		_button(GLYPHS[i],Rect2(113+i*194,288,182,68))
+	_button("drill",Rect2(113,667,570,90))
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -98,15 +99,15 @@ func _draw() -> void:
 			label(GLYPHS[i],x+20,334,35,tint,true)
 			label(SPECS[i],x+74,330,24,tint)
 		label(HINTS[selected],114,405,23,DIM)
-		for i in 2:
+		for i in 3:
 			var y := 508+108*i
-			var c := panel(i,i==0)
-			label(["快速出击","生存挑战"][i],147,y,32,c,true)
-			label(["60 秒","180 秒"][i],352,y-1,24,c)
+			var c := panel(10 if i==2 else i,i==0)
+			label(["快速出击","生存挑战","彩蛋演练"][i],147,y,32,GOLD if i==2 else c,true)
+			label(["60 秒","180 秒","30 秒"][i],352,y-1,24,c)
 			var k := Rect2(542,y-39,102,48)
 			draw_rect(k,c,false,1.5)
-			label(["ENTER","2"][i],561 if i==0 else 586,y-7,20,c,true)
-		label("Q / E  选机       WASD / 方向键  移动       ESC  暂停",115,731,22,DIM)
+			label(["ENTER","2","3"][i],561 if i==0 else 586,y-7,20,c,true)
+		label("Q / E  选机       WASD / 方向键  移动       ESC  暂停",115,802,22,DIM)
 		draw_line(Vector2(112,827),Vector2(683,827),Color("31465C"),1.3)
 		label("原型版本   "+str(ProjectSettings.get_setting("application/config/version")),114,861,17,DIM)
 		label("单人模式     /     本地运行",480,861,17,DIM)
