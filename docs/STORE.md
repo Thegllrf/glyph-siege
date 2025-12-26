@@ -37,7 +37,7 @@
 
 | 候选 | 理由 | 查重 |
 |---|---|---|
-| **Cinnabar Siege**（推荐） | Cinnabar 是朱砂，敌人就是朱砂红的军队。Siege 是围攻，正好是守核 | 没有同名。Steam 上有 Cinnabar Nights，未发售，是第一人称角色扮演 |
+| **Cinnabar Siege**（推荐） | Cinnabar 是朱砂，敌人就叫「朱砂军」。Siege 是围攻，正好是守核 | 没有同名。Steam 上有 Cinnabar Nights，未发售，是第一人称角色扮演 |
 | Radical Siege | Radical 也指汉字的部首 | 没有同名。多数人只会读成「激进」，带政治味 |
 | Brushsteel | 毛笔加钢铁，自造词，短 | 没有同名。念起来像拉丝钢板 |
 | Strokeforged | 由笔画锻造而成 | 没有同名。stroke 在英文里也是「中风」 |
@@ -79,7 +79,7 @@
 [/list]
 
 [h2]敌人也是字[/h2]
-朱砂红的大军分成两路，一路追你，一路直奔核心。看清是什么字，就知道该怎么躲。
+朱砂军分成两路，一路追你，一路直奔核心。看清是什么字，就知道该怎么躲。
 [list]
 [*]「刀」亮出红线，然后冲刺。
 [*]「弩」在远处瞄准，「砲」轰击地面。
@@ -124,7 +124,7 @@ Chariot 車, Horse 馬, Cannon 炮 and Elephant 象: four machines, each in the 
 [/list]
 
 [h2]So are your enemies[/h2]
-An army in cinnabar red splits in two: one part hunts you, the other marches on the core. Learn the shape of a character and you know how to dodge it.
+The Cinnabar army splits in two: one part hunts you, the other marches on the core. Learn the shape of a character and you know how to dodge it.
 [list]
 [*]刀 Blade shows a red line, then charges.
 [*]弩 Crossbow aims from a distance. 砲 Mortar shells the ground.
@@ -252,7 +252,7 @@ G=/Applications/Godot-4.5.2.app/Contents/MacOS/Godot
 | `snow` | 馬，困难 | 雪夜关城三张 |
 | `foundry` | 炮，炼狱 | 熔炉三张 |
 
-**试拍结果（12 月 26 日）：** 标题、巨型「死」、第 8 回合敌群、长满装备的馬、敌将「將」都拍成了。机器人的車通常在第 6 到 7 回合输掉，所以后面的场景改由馬来打。「奶奶」和「雨」也拍到了，「熙」那一局没有靠近镜头，还缺。雪夜和熔炉只空跑过，没有出图。
+**试拍结果（12 月 26 日）：** 标题、巨型「死」、第 8 回合敌群、长满装备的馬、敌将「將」都拍成了。机器人的車通常在第 6 到 7 回合输掉，所以后面的场景改由馬来打。「奶奶」拍得好，「雨」被自己的馬挡住了一半，「熙」那一局没有靠近镜头，还缺。雪夜和熔炉只空跑过，没有出图。
 
 - **正式的一套等新敌人和稀有敌人合并以后再拍。** 用 `--burst=3` 每个场景拍三张来挑，不满意就换 `--seed`。机器人可能中途输掉，可以先加 `--headless` 空跑几个种子。空跑和真拍的结果不完全一样，只能当参考。
 - 至少交 5 张，其中至少 4 张标成「适合所有年龄」，否则有些地方不显示。标题和字铺最多各用一张，其余都用战斗。
