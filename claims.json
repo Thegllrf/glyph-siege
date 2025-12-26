@@ -8,6 +8,14 @@
     "utc": "2026-12-26T02:46:20.661501+00:00",
     "worker": "claude-checks"
   },
+  "C3-BENCH": {
+    "branch": "sprint/C3",
+    "paths": [
+      "game/bench"
+    ],
+    "utc": "2026-12-26T02:49:51.516129+00:00",
+    "worker": "agy-c3"
+  },
   "DESIGN-EGGS": {
     "branch": "docs/outline-eggs",
     "paths": [
