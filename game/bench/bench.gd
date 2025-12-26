@@ -1,6 +1,8 @@
 extends Node3D
 
 const GlyphFactory := preload("res://glyph/factory.gd")
+const FxDirector := preload("res://fx/fx_director.gd")
+const RareEncounter := preload("res://specials/rare.gd")
 
 const CYAN := Color(0.03, 0.75, 1.0)
 const GOLD := Color(1.0, 0.48, 0.06)
@@ -31,20 +33,36 @@ const CHASSIS_ALIASES := {
 }
 const FACTORY_ENEMY_GLYPHS: Array[String] = ["口", "刀", "甲"]
 const ALL_FACTORY_GLYPHS: Array[String] = ["弓", "引", "光", "火", "口", "刀", "甲"]
+const RARE_ROSTER: Array[String] = ["奶奶", "熙", "雨"]
+const RARE_FACTORY_GLYPHS: Array[String] = ["奶奶", "熙", "区", "雨", "鸡"]
+const RARE_RESPAWN_DELAY := 0.6
 
 class ScenarioConfig:
 	var mode: String = MODE_COMBAT
 	var enemies: int = 60
 	var mesh_mode: String = MESH_RAW # "raw", "merged", "factory"
 	var chassis: String = DEFAULT_CHASSIS
+	var fx_enabled: bool = false
+	var rare_enabled: bool = false
 	var duration_sec: float = 30.0
 	var warmup_sec: float = 2.0
 	var seed_val: int = 3414
 
+	func is_rare_active() -> bool:
+		return rare_enabled and mode == MODE_COMBAT and mesh_mode == MESH_FACTORY
+
 	func label() -> String:
+		var base := "%s | %d enemies | %s" % [mode, enemies, mesh_mode]
 		if mesh_mode == MESH_FACTORY:
-			return "%s | %d enemies | factory (%s vs 口/刀/甲)" % [mode, enemies, chassis]
-		return "%s | %d enemies | %s" % [mode, enemies, mesh_mode]
+			base = "%s | %d enemies | factory (%s vs 口/刀/甲)" % [mode, enemies, chassis]
+		var tags: PackedStringArray = []
+		if fx_enabled:
+			tags.append("fx=on")
+		if is_rare_active():
+			tags.append("rare=on")
+		if not tags.is_empty():
+			base += " | " + ", ".join(tags)
+		return base
 
 class EnemyUnit:
 	var root: Node3D
@@ -89,6 +107,9 @@ var _player_root: Node3D
 var _player_visual: Node3D
 var _player_light: OmniLight3D
 var _player_halo: MeshInstance3D
+var _fx_director: Node3D
+var _player_rail: Node3D
+var _active_rare: Node3D
 
 var _raw_player_template: Node3D
 var _raw_enemy_template: Node3D
@@ -99,6 +120,7 @@ var _raw_enemy_surfaces := 0
 var _merged_enemy_mesh_nodes := 0
 var _merged_enemy_surfaces := 0
 var _factory_glyph_stats: Dictionary = {}
+var _rare_glyph_stats: Dictionary = {}
 
 var _active_player_glyph := "draw.glb"
 var _active_player_surfaces := 0
@@ -137,6 +159,10 @@ var _shot_counter := 0
 var _shots_fired := 0
 var _hits_landed := 0
 var _kills_respawned := 0
+var _fx_spawns := 0
+var _rare_encounters_spawned := 0
+var _rare_roster_index := 0
+var _rare_respawn_timer := 0.0
 var _player_invuln := 0.0
 var _captured_frame := false
 var _hud_accum := 0.0
@@ -188,6 +214,8 @@ func _parse_args() -> void:
 	var seed_arg := 3414
 	var mesh_arg := MESH_RAW
 	var chassis_arg := DEFAULT_CHASSIS
+	var fx_arg := false
+	var rare_arg := false
 	var suite_arg := ""
 	var write_report_flag := false
 	var explicit_report_none := false
@@ -205,7 +233,7 @@ func _parse_args() -> void:
 			has_val = true
 		elif idx + 1 < user_args.size() and not user_args[idx + 1].begins_with("--"):
 			# Allow --key value syntax for value-taking options.
-			if key in ["--mode", "--enemies", "--mesh", "--chassis", "--duration", "--warmup", "--seed", "--suite", "--report", "--json", "--viewport", "--vsync", "--capture-frame"]:
+			if key in ["--mode", "--enemies", "--mesh", "--chassis", "--fx", "--rare", "--duration", "--warmup", "--seed", "--suite", "--report", "--json", "--viewport", "--vsync", "--capture-frame"]:
 				idx += 1
 				val = user_args[idx]
 				has_val = true
@@ -228,6 +256,12 @@ func _parse_args() -> void:
 			"--chassis":
 				chassis_arg = _normalize_chassis(val)
 				_auto_mode = true
+			"--fx":
+				fx_arg = true if not has_val else _parse_bool(val, false)
+				_auto_mode = true
+			"--rare":
+				rare_arg = true if not has_val else _parse_bool(val, false)
+				_auto_mode = true
 			"--duration":
 				duration_arg = maxf(0.2, float(val))
 				_auto_mode = true
@@ -236,11 +270,11 @@ func _parse_args() -> void:
 			"--seed":
 				seed_arg = int(val)
 			"--merged":
-				var use_merged := true if not has_val else (val.to_lower() in ["1", "true", "yes", "on"])
+				var use_merged := true if not has_val else _parse_bool(val, false)
 				mesh_arg = MESH_MERGED if use_merged else MESH_RAW
 				_auto_mode = true
 			"--factory":
-				var use_factory := true if not has_val else (val.to_lower() in ["1", "true", "yes", "on"])
+				var use_factory := true if not has_val else _parse_bool(val, false)
 				mesh_arg = MESH_FACTORY if use_factory else MESH_RAW
 				_auto_mode = true
 			"--suite":
@@ -276,23 +310,30 @@ func _parse_args() -> void:
 
 	if suite_arg != "":
 		var suite_defs: Array[Array] = [
-			[MODE_STATIC, 40, MESH_RAW],
-			[MODE_STATIC, 60, MESH_RAW],
-			[MODE_COMBAT, 40, MESH_RAW],
-			[MODE_COMBAT, 60, MESH_RAW],
-			[MODE_COMBAT, 60, MESH_MERGED],
-			[MODE_COMBAT, 60, MESH_FACTORY],
+			[MODE_STATIC, 40, MESH_RAW, false, false],
+			[MODE_STATIC, 60, MESH_RAW, false, false],
+			[MODE_COMBAT, 40, MESH_RAW, false, false],
+			[MODE_COMBAT, 60, MESH_RAW, false, false],
+			[MODE_COMBAT, 60, MESH_MERGED, false, false],
+			[MODE_COMBAT, 60, MESH_FACTORY, false, false],
 		]
-		if suite_arg in ["all", "full"]:
+		if suite_arg in ["030", "0.3.0"]:
 			suite_defs = [
-				[MODE_STATIC, 40, MESH_RAW],
-				[MODE_STATIC, 60, MESH_RAW],
-				[MODE_COMBAT, 40, MESH_RAW],
-				[MODE_COMBAT, 60, MESH_RAW],
-				[MODE_COMBAT, 40, MESH_MERGED],
-				[MODE_COMBAT, 60, MESH_MERGED],
-				[MODE_COMBAT, 40, MESH_FACTORY],
-				[MODE_COMBAT, 60, MESH_FACTORY],
+				[MODE_COMBAT, 60, MESH_FACTORY, false, false],
+				[MODE_COMBAT, 60, MESH_FACTORY, true, false],
+				[MODE_COMBAT, 60, MESH_FACTORY, true, true],
+			]
+		elif suite_arg in ["all", "full"]:
+			suite_defs = [
+				[MODE_STATIC, 40, MESH_RAW, false, false],
+				[MODE_STATIC, 60, MESH_RAW, false, false],
+				[MODE_COMBAT, 40, MESH_RAW, false, false],
+				[MODE_COMBAT, 60, MESH_RAW, false, false],
+				[MODE_COMBAT, 40, MESH_MERGED, false, false],
+				[MODE_COMBAT, 60, MESH_MERGED, false, false],
+				[MODE_COMBAT, 40, MESH_FACTORY, false, false],
+				[MODE_COMBAT, 60, MESH_FACTORY, false, false],
+				[MODE_COMBAT, 60, MESH_FACTORY, true, true],
 			]
 		for item in suite_defs:
 			var cfg := ScenarioConfig.new()
@@ -300,6 +341,8 @@ func _parse_args() -> void:
 			cfg.enemies = item[1]
 			cfg.mesh_mode = item[2]
 			cfg.chassis = chassis_arg
+			cfg.fx_enabled = bool(item[3])
+			cfg.rare_enabled = bool(item[4])
 			cfg.duration_sec = eff_duration
 			cfg.warmup_sec = eff_warmup
 			cfg.seed_val = seed_arg
@@ -312,12 +355,22 @@ func _parse_args() -> void:
 		cfg.enemies = enemies_arg if enemies_arg > 0 else 60
 		cfg.mesh_mode = mesh_arg
 		cfg.chassis = chassis_arg
+		cfg.fx_enabled = fx_arg
+		cfg.rare_enabled = rare_arg
 		cfg.duration_sec = eff_duration
 		cfg.warmup_sec = eff_warmup
 		cfg.seed_val = seed_arg
 		_scenarios.append(cfg)
 		if write_report_flag and _report_path == "" and not explicit_report_none:
 			_report_path = "res://bench/REPORT.md"
+
+func _parse_bool(raw: String, fallback: bool) -> bool:
+	var lower := raw.strip_edges().to_lower()
+	if lower in ["1", "true", "yes", "on"]:
+		return true
+	if lower in ["0", "false", "no", "off"]:
+		return false
+	return fallback
 
 func _normalize_mode(raw: String) -> String:
 	var lower := raw.to_lower()
@@ -364,7 +417,9 @@ Options:
   --merged[=true|false]       Shorthand for --mesh=merged (runtime merged maw.glb)
   --factory[=true|false]      Shorthand for --mesh=factory (0.2.0 factory.gd units: player + 口/刀/甲 mix)
   --chassis=引|光|火|弓       Player chassis in --mesh=factory mode (also: draw|light|fire|bow; default: 引)
-  --suite[=core|all]          Run benchmark matrix (core: static 40/60 + combat 40/60 raw + 60 merged/factory; all: adds 40 merged/factory)
+  --fx=on|off                 Attach C2-FX fx_director + rail_glow and spawn impact FX on hits/pierces/rare breaks (default: off)
+  --rare=on|off               Cycle 0.3.0 rare.gd encounters (奶奶, 熙→区, 雨→鸡) in live_combat + factory mode (default: off)
+  --suite[=core|all|030]      Run benchmark matrix (core: baseline 6; all: adds 40 merged/factory + 60 factory fx+rare; 030: 60 factory fx/rare overhead comparison)
   --duration=<sec>            Sample duration per scenario (default: 30)
   --warmup=<sec>              Warmup duration before sampling (default: 2.0, headless: 0.5)
   --seed=<int>                Deterministic RNG seed (default: 3414)
@@ -533,7 +588,7 @@ func _prepare_templates() -> void:
 	_merged_enemy_mesh_nodes = merged_stats.x
 	_merged_enemy_surfaces = merged_stats.y
 
-	# Warm up and inspect 0.2.0 GlyphFactory batched meshes (all 7 glyphs).
+	# Warm up and inspect 0.2.0 GlyphFactory batched meshes (all 7 glyphs) + 0.3.0 rare glyphs.
 	_factory_glyph_stats.clear()
 	for glyph in ALL_FACTORY_GLYPHS:
 		var probe := GlyphFactory.make(glyph)
@@ -546,6 +601,19 @@ func _prepare_templates() -> void:
 			"armor_surfaces": armor_surfaces,
 			"total_surfaces": total_stats.y,
 			"has_skirt": has_skirt,
+		}
+		probe.free()
+
+	_rare_glyph_stats.clear()
+	for glyph in RARE_FACTORY_GLYPHS:
+		var probe := GlyphFactory.make(glyph)
+		var total_stats := _count_mesh_surfaces(probe)
+		var armor := probe.get_node_or_null("Chassis/Armor") as MeshInstance3D
+		var armor_surfaces := armor.mesh.get_surface_count() if (armor != null and armor.mesh != null) else total_stats.y
+		_rare_glyph_stats[glyph] = {
+			"mesh_nodes": total_stats.x,
+			"armor_surfaces": armor_surfaces,
+			"total_surfaces": total_stats.y,
 		}
 		probe.free()
 
@@ -678,6 +746,19 @@ func _aim_camera(focus_xz: Vector3) -> void:
 	_cam.look_at(target, Vector3.UP)
 
 func _clear_scenario_nodes() -> void:
+	if is_instance_valid(_active_rare):
+		var old_rare := _active_rare
+		_active_rare = null
+		old_rare.call("retire")
+		old_rare.queue_free()
+	else:
+		_active_rare = null
+
+	if is_instance_valid(_fx_director):
+		_fx_director.call("clear")
+	_fx_director = null
+	_player_rail = null
+
 	for u in _enemies:
 		if is_instance_valid(u.root):
 			if u.root.is_in_group("mobs"):
@@ -706,6 +787,10 @@ func _start_scenario(index: int) -> void:
 
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = _active_cfg.seed_val
+	_rare_roster_index = 0
+	_rare_respawn_timer = 0.0
+	_fx_spawns = 0
+	_rare_encounters_spawned = 0
 
 	_spawn_player()
 	if _active_cfg.mode == MODE_STATIC:
@@ -714,6 +799,8 @@ func _start_scenario(index: int) -> void:
 		_aim_camera(Vector3.ZERO)
 	else:
 		_spawn_combat_crowd(_active_cfg.enemies, _active_cfg.mesh_mode)
+		if _active_cfg.is_rare_active():
+			_spawn_next_rare_encounter()
 		_aim_camera(_player_root.position)
 
 	_update_active_mesh_stats()
@@ -735,6 +822,7 @@ func _start_scenario(index: int) -> void:
 	_shots_fired = 0
 	_hits_landed = 0
 	_kills_respawned = 0
+	_fx_spawns = 0
 	_player_invuln = 0.0
 	_captured_frame = false
 	_last_tick_us = Time.get_ticks_usec()
@@ -782,6 +870,86 @@ func _spawn_player() -> void:
 	halo_mesh.ring_segments = 6
 	var halo_mat := _make_mat("483713", 0.3, 0.65, light_col, 2.6)
 	_player_halo = _put_mesh(_player_root, halo_mesh, Vector3(0.0, -0.07, 0.0), halo_mat)
+
+	if _active_cfg.fx_enabled:
+		_fx_director = FxDirector.new() as Node3D
+		_fx_director.name = "FxDirector"
+		_fx_root.add_child(_fx_director)
+		_player_rail = _fx_director.call("attach_rail", _player_root, _active_cfg.chassis)
+		if is_instance_valid(_player_rail):
+			_player_rail.call("set_charge", 3 if _active_cfg.mode == MODE_STATIC else 1)
+
+func _impact_style_for_chassis() -> String:
+	if _active_cfg != null and _active_cfg.mesh_mode == MESH_FACTORY:
+		if _active_cfg.chassis == "光":
+			return "laser"
+		if _active_cfg.chassis == "火":
+			return "blast"
+	return "hit"
+
+func _trigger_fx_impact(pos: Vector3, style: String, direction: Vector3 = Vector3.ZERO) -> void:
+	if _active_cfg == null or not _active_cfg.fx_enabled:
+		return
+	if not is_instance_valid(_fx_director):
+		return
+	var spawned: Node3D = _fx_director.call("spawn_impact", pos, style, direction)
+	if spawned != null:
+		_fx_spawns += 1
+
+func _spawn_next_rare_encounter() -> void:
+	if _active_cfg == null or not _active_cfg.is_rare_active():
+		return
+	if not is_instance_valid(_player_root):
+		return
+	if is_instance_valid(_active_rare) and bool(_active_rare.get("alive")):
+		return
+	var rare_glyph := RARE_ROSTER[_rare_roster_index % RARE_ROSTER.size()]
+	_rare_roster_index += 1
+
+	var rare := RareEncounter.new() as Node3D
+	rare.name = "Rare_%s_%d" % [rare_glyph, _rare_roster_index]
+	var angle := _rng.randf_range(0.0, TAU)
+	var dist := _rng.randf_range(5.4, 8.2)
+	var spawn_x := clampf(_player_root.position.x + cos(angle) * dist, -(ARENA_LIMIT - 1.5), ARENA_LIMIT - 1.5)
+	var spawn_z := clampf(_player_root.position.z + sin(angle) * dist, -(ARENA_LIMIT - 1.5), ARENA_LIMIT - 1.5)
+	if Vector2(spawn_x - _player_root.position.x, spawn_z - _player_root.position.z).length() < 4.5:
+		spawn_x = clampf(-_player_root.position.x * 0.75, -(ARENA_LIMIT - 1.5), ARENA_LIMIT - 1.5)
+		spawn_z = clampf(-_player_root.position.z * 0.75, -(ARENA_LIMIT - 1.5), ARENA_LIMIT - 1.5)
+	rare.position = Vector3(spawn_x, 0.0, spawn_z)
+	_dynamic_root.add_child(rare)
+	rare.connect("changed", _on_rare_changed.bind(rare))
+	rare.connect("destroyed", _on_rare_finished.bind(rare, true))
+	rare.connect("escaped", _on_rare_finished.bind(rare, false))
+	rare.connect("contact", _on_rare_contact.bind(rare))
+	_active_rare = rare
+	rare.call("deploy", rare_glyph, _player_root)
+	_rare_encounters_spawned += 1
+
+func _on_rare_changed(_new_glyph: String, rare_node: Node3D) -> void:
+	if rare_node != _active_rare or not is_instance_valid(rare_node):
+		return
+	if _active_cfg != null and _active_cfg.fx_enabled:
+		_trigger_fx_impact(rare_node.position + Vector3(0.0, 1.15, 0.0), "evolve", Vector3.UP)
+		if is_instance_valid(_player_rail):
+			_player_rail.call("trigger_evolve")
+
+func _on_rare_finished(rare_node: Node3D, killed: bool) -> void:
+	if rare_node != _active_rare:
+		return
+	if killed and is_instance_valid(rare_node):
+		_kills_respawned += 1
+		if _active_cfg != null and _active_cfg.fx_enabled:
+			_trigger_fx_impact(rare_node.position + Vector3(0.0, 1.0, 0.0), "blast", Vector3.UP)
+	_active_rare = null
+	_rare_respawn_timer = RARE_RESPAWN_DELAY
+
+func _on_rare_contact(rare_node: Node3D) -> void:
+	if rare_node != _active_rare:
+		return
+	if _player_invuln <= 0.0:
+		_player_invuln = 0.5
+		if _active_cfg != null and _active_cfg.fx_enabled and is_instance_valid(_player_root):
+			_trigger_fx_impact(_player_root.position + Vector3(0.0, 1.0, 0.0), "block", Vector3.UP)
 
 func _spawn_static_tracers() -> void:
 	var halo := _make_mat("483713", 0.3, 0.65, GOLD, 2.6)
@@ -1015,6 +1183,13 @@ func _step_combat_simulation(sim_dt: float) -> void:
 				_player_invuln = 0.5
 			_respawn_enemy(u)
 
+	# Keep 1 active 0.3.0 rare encounter cycling when --rare=on in live_combat + factory mode.
+	if _active_cfg.is_rare_active():
+		if not is_instance_valid(_active_rare) or not bool(_active_rare.get("alive")):
+			_rare_respawn_timer -= sim_dt
+			if _rare_respawn_timer <= 0.0:
+				_spawn_next_rare_encounter()
+
 	# Weapon firing per CONTRACT.md / 0.2.0 cadence (nearest mob aim, forward 16u, lateral <= 0.55, every 3rd shot pierces up to 3).
 	_fire_timer += sim_dt
 	while _fire_timer >= _active_fire_interval:
@@ -1054,15 +1229,30 @@ func _fire_weapon_volleys() -> void:
 	if nearest == null:
 		return
 
-	var aim_2d := Vector2(nearest.position.x - origin.x, nearest.position.z - origin.z)
+	var target_node: Node3D = nearest
+	if _active_cfg.is_rare_active() and is_instance_valid(_active_rare) and bool(_active_rare.get("alive")) and not bool(_active_rare.get("guarded")) and (_shot_counter % 2 == 1):
+		var r_dx := _active_rare.position.x - origin.x
+		var r_dz := _active_rare.position.z - origin.z
+		if r_dx * r_dx + r_dz * r_dz <= SHOT_RANGE * SHOT_RANGE:
+			target_node = _active_rare
+
+	var aim_2d := Vector2(target_node.position.x - origin.x, target_node.position.z - origin.z)
 	if aim_2d.length_squared() < 0.0001:
 		aim_2d = Vector2(0.0, -1.0)
 	else:
 		aim_2d = aim_2d.normalized()
+	var aim_3d := Vector3(aim_2d.x, 0.0, aim_2d.y)
 
 	_shot_counter += 1
 	_shots_fired += 1
 	var max_hits := 3 if (_shot_counter % 3 == 0) else 1
+
+	if _active_cfg.fx_enabled and is_instance_valid(_player_rail):
+		if max_hits > 1:
+			_player_rail.call("set_charge", 3)
+			_player_rail.call("pulse_overload")
+		else:
+			_player_rail.call("set_charge", _shot_counter % 3)
 
 	var candidates: Array[Dictionary] = []
 	for m in mobs:
@@ -1079,19 +1269,34 @@ func _fire_weapon_volleys() -> void:
 
 	var beam_len := SHOT_RANGE
 	var hit_count := mini(max_hits, candidates.size())
+	var shot_fx_style := "pierce" if max_hits > 1 else _impact_style_for_chassis()
 	for k in range(hit_count):
 		var hit_node := candidates[k]["node"] as Node3D
+		if not is_instance_valid(hit_node):
+			continue
 		var unit_idx := int(hit_node.get_meta("bench_unit_index", -1))
 		if unit_idx >= 0 and unit_idx < _enemies.size():
 			var unit := _enemies[unit_idx]
 			_hits_landed += 1
 			beam_len = float(candidates[k]["proj"])
-			_spawn_impact_fx(Vector3(unit.root.position.x, 1.15, unit.root.position.z))
+			var hit_pos := Vector3(unit.root.position.x, 1.15, unit.root.position.z)
+			_spawn_impact_fx(hit_pos)
+			if _active_cfg.fx_enabled:
+				_trigger_fx_impact(hit_pos, shot_fx_style, aim_3d)
 			unit.hp -= 1
 			unit.flash_timer = 0.14
 			if unit.hp <= 0:
 				_kills_respawned += 1
 				_respawn_enemy(unit)
+		elif hit_node == _active_rare and bool(hit_node.get("alive")):
+			_hits_landed += 1
+			beam_len = float(candidates[k]["proj"])
+			var rare_pos := Vector3(hit_node.position.x, 1.15, hit_node.position.z)
+			_spawn_impact_fx(rare_pos)
+			var is_guarded := bool(hit_node.get("guarded"))
+			if _active_cfg.fx_enabled:
+				_trigger_fx_impact(rare_pos, "block" if is_guarded else shot_fx_style, aim_3d)
+			hit_node.call("take_hit", 1)
 
 	_spawn_tracer_fx(origin, aim_2d, maxf(2.0, beam_len), max_hits > 1)
 
@@ -1150,6 +1355,8 @@ func _process(delta: float) -> void:
 			_shots_fired = 0
 			_hits_landed = 0
 			_kills_respawned = 0
+			_fx_spawns = 0
+			_rare_encounters_spawned = 1 if (_active_cfg.is_rare_active() and is_instance_valid(_active_rare) and bool(_active_rare.get("alive"))) else 0
 	elif _phase == "sampling":
 		_sample_elapsed += wall_dt
 		_frame_times_ms.append(frame_ms)
@@ -1266,6 +1473,10 @@ func _compute_scenario_result() -> Dictionary:
 		"combat_shots": _shots_fired,
 		"combat_hits": _hits_landed,
 		"combat_kills_respawned": _kills_respawned,
+		"fx_enabled": _active_cfg.fx_enabled,
+		"fx_spawns": _fx_spawns,
+		"rare_enabled": _active_cfg.is_rare_active(),
+		"rare_encounters_spawned": _rare_encounters_spawned,
 		"target_status": target_status,
 	}
 
@@ -1313,6 +1524,7 @@ func _collect_environment_info() -> Dictionary:
 		"merged_enemy_mesh_nodes": _merged_enemy_mesh_nodes,
 		"merged_enemy_surfaces": _merged_enemy_surfaces,
 		"factory_glyph_stats": _factory_glyph_stats.duplicate(true),
+		"rare_glyph_stats": _rare_glyph_stats.duplicate(true),
 		"cli_user_args": _cli_summary,
 	}
 
@@ -1323,7 +1535,7 @@ func _format_surf_summary(r: Dictionary) -> String:
 
 func _print_scenario_summary(r: Dictionary) -> void:
 	var surf_desc := "%.1f+skirt" % float(r["enemy_surfaces_per_unit"]) if str(r["mesh_mode"]) == MESH_FACTORY else "%d" % int(round(float(r["enemy_surfaces_per_unit"])))
-	print("[BENCH_RESULT] mode=%s enemies=%d mesh=%s(chassis=%s,mix=%s,nodes=%.0f,surf=%s) dur=%.2fs frames=%d avg_fps=%.1f 1pct_low=%.1f min_fps=%.1f avg_ms=%.2f p99_ms=%.2f max_ms=%.2f hitch25=%d hitch33=%d draws=%.1f prims=%.0f shots=%d hits=%d respawns=%d status=%s" % [
+	print("[BENCH_RESULT] mode=%s enemies=%d mesh=%s(chassis=%s,mix=%s,nodes=%.0f,surf=%s) fx=%s(spawns=%d) rare=%s(spawned=%d) dur=%.2fs frames=%d avg_fps=%.1f 1pct_low=%.1f min_fps=%.1f avg_ms=%.2f p99_ms=%.2f max_ms=%.2f hitch25=%d hitch33=%d draws=%.1f prims=%.0f shots=%d hits=%d respawns=%d status=%s" % [
 		r["mode"],
 		r["enemies"],
 		r["mesh_mode"],
@@ -1331,6 +1543,10 @@ func _print_scenario_summary(r: Dictionary) -> void:
 		r["enemy_mix_label"],
 		float(r["enemy_mesh_nodes"]),
 		surf_desc,
+		"on" if bool(r["fx_enabled"]) else "off",
+		int(r["fx_spawns"]),
+		"on" if bool(r["rare_enabled"]) else "off",
+		int(r["rare_encounters_spawned"]),
 		r["duration_sec"],
 		r["frames"],
 		r["avg_fps"],
@@ -1411,34 +1627,47 @@ func _build_markdown_report(payload: Dictionary) -> String:
 	lines.append("| CLI User Args | `%s` |" % (env["cli_user_args"] if env["cli_user_args"] != "" else "(none)"))
 	lines.append("")
 
-	lines.append("## Benchmark Results (Static Showcase vs Live Combat — `raw` / `merged` / 0.2.0 `factory`)")
+	lines.append("## Benchmark Results (Static Showcase vs Live Combat — `raw` / `merged` / `factory` / 0.3.0 FX & Rare)")
 	lines.append("")
-	lines.append("| Mode | Enemies | Mesh | Units / Mix | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |")
-	lines.append("|---|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|")
+	lines.append("| Mode | Enemies | Mesh | Units / Mix | FX (Spawns) | Rare (Spawned) | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |")
+	lines.append("|---|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|")
 	var is_headless_run := bool(env["is_headless"])
 	var raw_60_combat: Dictionary = {}
 	var merged_60_combat: Dictionary = {}
-	var factory_60_combat: Dictionary = {}
+	var factory_60_base: Dictionary = {}
+	var factory_60_fx: Dictionary = {}
+	var factory_60_fx_rare: Dictionary = {}
 	for item in rows:
 		var r: Dictionary = item
+		var r_fx := bool(r.get("fx_enabled", false))
+		var r_rare := bool(r.get("rare_enabled", false))
 		if r["mode"] == MODE_COMBAT and int(r["enemies"]) == 60:
-			if r["mesh_mode"] == MESH_RAW:
+			if r["mesh_mode"] == MESH_RAW and not r_fx and not r_rare:
 				raw_60_combat = r
-			elif r["mesh_mode"] == MESH_MERGED:
+			elif r["mesh_mode"] == MESH_MERGED and not r_fx and not r_rare:
 				merged_60_combat = r
 			elif r["mesh_mode"] == MESH_FACTORY:
-				factory_60_combat = r
+				if not r_fx and not r_rare:
+					factory_60_base = r
+				elif r_fx and not r_rare:
+					factory_60_fx = r
+				elif r_fx and r_rare:
+					factory_60_fx_rare = r
 		var combat_col := "—"
 		if r["mode"] == MODE_COMBAT:
 			combat_col = "%d / %d / %d" % [r["combat_shots"], r["combat_hits"], r["combat_kills_respawned"]]
 		var draws_col := "n/a" if is_headless_run else ("%.1f" % r["avg_draw_calls"])
 		var prims_col := "n/a" if is_headless_run else ("%.0f" % r["avg_primitives"])
 		var units_col := "%s vs %s" % [r["player_chassis"], r["enemy_mix_label"]]
-		lines.append("| `%s` | %d | `%s` | `%s` | %s | %.2f | %d | %.1f | %.1f | %.1f | %.2f / %.2f / %.2f | %d / %d | %s | %s | %s | `%s` |" % [
+		var fx_col := "`on` (%d)" % int(r.get("fx_spawns", 0)) if r_fx else "`off` (0)"
+		var rare_col := "`on` (%d)" % int(r.get("rare_encounters_spawned", 0)) if r_rare else "`off` (0)"
+		lines.append("| `%s` | %d | `%s` | `%s` | %s | %s | %s | %.2f | %d | %.1f | %.1f | %.1f | %.2f / %.2f / %.2f | %d / %d | %s | %s | %s | `%s` |" % [
 			r["mode"],
 			r["enemies"],
 			r["mesh_mode"],
 			units_col,
+			fx_col,
+			rare_col,
 			_format_surf_summary(r),
 			r["duration_sec"],
 			r["frames"],
@@ -1461,6 +1690,7 @@ func _build_markdown_report(payload: Dictionary) -> String:
 	var merged_surf := int(env["merged_enemy_surfaces"])
 	var merged_reduction_pct := 100.0 * float(raw_surf - merged_surf) / float(raw_surf)
 	var f_stats: Dictionary = env.get("factory_glyph_stats", {})
+	var r_stats: Dictionary = env.get("rare_glyph_stats", {})
 	var maw_f := int(f_stats.get("口", {}).get("armor_surfaces", 7))
 	var blade_f := int(f_stats.get("刀", {}).get("armor_surfaces", 3))
 	var elite_f := int(f_stats.get("甲", {}).get("armor_surfaces", 6))
@@ -1469,7 +1699,7 @@ func _build_markdown_report(payload: Dictionary) -> String:
 	var mix60_avg_armor := float(mix60_armor) / 60.0
 	var factory_reduction_pct := 100.0 * (float(raw_surf) - mix60_avg_armor) / float(raw_surf)
 
-	lines.append("## Mesh Pipeline Diagnostic (`raw` vs `merged` vs 0.2.0 `factory`)")
+	lines.append("## Mesh Pipeline & 0.3.0 Overhead Diagnostic (`raw` / `merged` / `factory` / FX / Rare)")
 	lines.append("")
 	lines.append("- **Raw `maw.glb` (`--mesh=raw`)**: `%d` `MeshInstance3D` nodes, `%d` surfaces/enemy (`%d` surfaces across 60 enemies; dynamic shadows ON)." % [
 		env["raw_enemy_mesh_nodes"],
@@ -1495,15 +1725,65 @@ func _build_markdown_report(payload: Dictionary) -> String:
 		mix60_total,
 		factory_reduction_pct,
 	])
+	lines.append("- **0.3.0 Combat FX (`--fx=on`, `res://fx/fx_director.gd`) & Rare Encounters (`--rare=on`, `res://specials/rare.gd`)**: attaches `rail_glow.tscn` to player chassis, triggers `impact.tscn` on hits / pierces / rare phase breaks (capped at 32 active), and cycles 1 active rare encounter (`奶奶`: `%d`, `熙`: `%d` -> `区`: `%d`, `雨`: `%d` -> `鸡`: `%d` armor surfaces) alongside the crowd." % [
+		int(r_stats.get("奶奶", {}).get("armor_surfaces", 0)),
+		int(r_stats.get("熙", {}).get("armor_surfaces", 0)),
+		int(r_stats.get("区", {}).get("armor_surfaces", 0)),
+		int(r_stats.get("雨", {}).get("armor_surfaces", 0)),
+		int(r_stats.get("鸡", {}).get("armor_surfaces", 0)),
+	])
 	if not is_headless_run and not raw_60_combat.is_empty() and not merged_60_combat.is_empty():
 		var fps_delta := float(merged_60_combat["avg_fps"]) - float(raw_60_combat["avg_fps"])
 		var draw_delta := float(merged_60_combat["avg_draw_calls"]) - float(raw_60_combat["avg_draw_calls"])
 		lines.append("- **60-Enemy `live_combat` Measured Delta (`merged` vs `raw`)**: Avg FPS `%+.1f`, Avg Draw Calls `%+.1f`." % [fps_delta, draw_delta])
-	if not is_headless_run and not raw_60_combat.is_empty() and not factory_60_combat.is_empty():
-		var fps_delta_f := float(factory_60_combat["avg_fps"]) - float(raw_60_combat["avg_fps"])
-		var draw_delta_f := float(factory_60_combat["avg_draw_calls"]) - float(raw_60_combat["avg_draw_calls"])
+	if not is_headless_run and not raw_60_combat.is_empty() and not factory_60_base.is_empty():
+		var fps_delta_f := float(factory_60_base["avg_fps"]) - float(raw_60_combat["avg_fps"])
+		var draw_delta_f := float(factory_60_base["avg_draw_calls"]) - float(raw_60_combat["avg_draw_calls"])
 		lines.append("- **60-Enemy `live_combat` Measured Delta (`factory` vs `raw`)**: Avg FPS `%+.1f`, Avg Draw Calls `%+.1f`." % [fps_delta_f, draw_delta_f])
-	lines.append("- Source assets (`game/glyph/models/*.glb`) and `game/glyph/factory.gd` are read-only; all benchmarking logic lives strictly inside `game/bench/`.")
+	if not factory_60_base.is_empty() and not factory_60_fx.is_empty():
+		if is_headless_run:
+			lines.append("- **0.3.0 FX Overhead (`factory fx=on` vs `fx=off`, headless CPU only)**: FX Spawns `%d`, Avg Frame `%+.2f ms`." % [
+				int(factory_60_fx["fx_spawns"]),
+				float(factory_60_fx["avg_frame_ms"]) - float(factory_60_base["avg_frame_ms"]),
+			])
+		else:
+			lines.append("- **0.3.0 FX Overhead (`factory fx=on` vs `fx=off`)**: FX Spawns `%d`, Avg FPS `%+.1f`, Avg Frame `%+.2f ms`, Avg Draw Calls `%+.1f`." % [
+				int(factory_60_fx["fx_spawns"]),
+				float(factory_60_fx["avg_fps"]) - float(factory_60_base["avg_fps"]),
+				float(factory_60_fx["avg_frame_ms"]) - float(factory_60_base["avg_frame_ms"]),
+				float(factory_60_fx["avg_draw_calls"]) - float(factory_60_base["avg_draw_calls"]),
+			])
+	if not factory_60_fx.is_empty() and not factory_60_fx_rare.is_empty():
+		if is_headless_run:
+			lines.append("- **0.3.0 Rare Encounter Overhead (`fx=on, rare=on` vs `fx=on, rare=off`, headless CPU only)**: Rare Spawned `%d`, FX Spawns `%d`, Avg Frame `%+.2f ms`." % [
+				int(factory_60_fx_rare["rare_encounters_spawned"]),
+				int(factory_60_fx_rare["fx_spawns"]),
+				float(factory_60_fx_rare["avg_frame_ms"]) - float(factory_60_fx["avg_frame_ms"]),
+			])
+		else:
+			lines.append("- **0.3.0 Rare Encounter Overhead (`fx=on, rare=on` vs `fx=on, rare=off`)**: Rare Spawned `%d`, FX Spawns `%d`, Avg FPS `%+.1f`, Avg Frame `%+.2f ms`, Avg Draw Calls `%+.1f`." % [
+				int(factory_60_fx_rare["rare_encounters_spawned"]),
+				int(factory_60_fx_rare["fx_spawns"]),
+				float(factory_60_fx_rare["avg_fps"]) - float(factory_60_fx["avg_fps"]),
+				float(factory_60_fx_rare["avg_frame_ms"]) - float(factory_60_fx["avg_frame_ms"]),
+				float(factory_60_fx_rare["avg_draw_calls"]) - float(factory_60_fx["avg_draw_calls"]),
+			])
+	if not factory_60_base.is_empty() and not factory_60_fx_rare.is_empty():
+		if is_headless_run:
+			lines.append("- **0.3.0 Combined Worst-Case Overhead (`fx=on, rare=on` vs `fx=off, rare=off`, headless CPU only)**: FX Spawns `%d`, Rare Spawned `%d`, Avg Frame `%+.2f ms`." % [
+				int(factory_60_fx_rare["fx_spawns"]),
+				int(factory_60_fx_rare["rare_encounters_spawned"]),
+				float(factory_60_fx_rare["avg_frame_ms"]) - float(factory_60_base["avg_frame_ms"]),
+			])
+		else:
+			lines.append("- **0.3.0 Combined Worst-Case Overhead (`fx=on, rare=on` vs `fx=off, rare=off`)**: FX Spawns `%d`, Rare Spawned `%d`, Avg FPS `%+.1f`, Avg Frame `%+.2f ms`, Avg Draw Calls `%+.1f`." % [
+				int(factory_60_fx_rare["fx_spawns"]),
+				int(factory_60_fx_rare["rare_encounters_spawned"]),
+				float(factory_60_fx_rare["avg_fps"]) - float(factory_60_base["avg_fps"]),
+				float(factory_60_fx_rare["avg_frame_ms"]) - float(factory_60_base["avg_frame_ms"]),
+				float(factory_60_fx_rare["avg_draw_calls"]) - float(factory_60_base["avg_draw_calls"]),
+			])
+	lines.append("- Source assets (`game/glyph/models/*.glb`), `game/glyph/factory.gd`, `game/fx/`, and `game/specials/rare.gd` are read-only; all benchmarking logic lives strictly inside `game/bench/`.")
 	lines.append("")
 	return "\n".join(lines) + "\n"
 
@@ -1517,13 +1797,14 @@ func _update_hud(last_frame_ms: float) -> void:
 	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var vp := get_viewport().get_visible_rect().size
 	var surf_label := "%.1f+1 skirt" % _active_enemy_armor_surfaces_avg if _active_cfg.mesh_mode == MESH_FACTORY else "%d" % int(round(_active_enemy_armor_surfaces_avg))
+	var rare_glyph_now := str(_active_rare.get("glyph")) if (is_instance_valid(_active_rare) and bool(_active_rare.get("alive"))) else "-"
 	_hud_label.text = (
 		"C3 BENCH | %s (%d/%d)\n" +
 		"Phase: %s | Elapsed: %.1f / %.1fs | Viewport: %dx%d\n" +
 		"Live: %.1f FPS (%.2f ms) | Avg: %.1f FPS | Hitches >25ms: %d  >33.3ms: %d\n" +
 		"Draw Calls: %d | Prims: %d | Enemy Surfaces: %s (%s | %s)\n" +
-		"Combat: shots=%d hits=%d respawns=%d\n" +
-		"Keys: [1]Static40 [2]Static60 [3]Combat40 [4]Combat60 [M]Mesh(%s) [C]Chassis(%s) [R]Reset [S]Save [Esc]Quit"
+		"Combat: shots=%d hits=%d respawns=%d | FX: %s(%d) | Rare: %s(%d, now=%s)\n" +
+		"Keys: [1]Static40 [2]Static60 [3]Combat40 [4]Combat60 [M]Mesh(%s) [C]Chassis(%s) [F]FX [E]Rare [R]Reset [S]Save [Esc]Quit"
 	) % [
 		_active_cfg.label(),
 		_scenario_index + 1,
@@ -1546,6 +1827,11 @@ func _update_hud(last_frame_ms: float) -> void:
 		_shots_fired,
 		_hits_landed,
 		_kills_respawned,
+		"on" if _active_cfg.fx_enabled else "off",
+		_fx_spawns,
+		"on" if _active_cfg.is_rare_active() else "off",
+		_rare_encounters_spawned,
+		rare_glyph_now,
 		_active_cfg.mesh_mode,
 		_active_cfg.chassis,
 	]
@@ -1560,20 +1846,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			get_tree().quit(0)
 		KEY_1:
-			_switch_interactive(MODE_STATIC, 40, _active_cfg.mesh_mode, _active_cfg.chassis)
+			_switch_interactive(MODE_STATIC, 40, _active_cfg.mesh_mode, _active_cfg.chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
 		KEY_2:
-			_switch_interactive(MODE_STATIC, 60, _active_cfg.mesh_mode, _active_cfg.chassis)
+			_switch_interactive(MODE_STATIC, 60, _active_cfg.mesh_mode, _active_cfg.chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
 		KEY_3:
-			_switch_interactive(MODE_COMBAT, 40, _active_cfg.mesh_mode, _active_cfg.chassis)
+			_switch_interactive(MODE_COMBAT, 40, _active_cfg.mesh_mode, _active_cfg.chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
 		KEY_4:
-			_switch_interactive(MODE_COMBAT, 60, _active_cfg.mesh_mode, _active_cfg.chassis)
+			_switch_interactive(MODE_COMBAT, 60, _active_cfg.mesh_mode, _active_cfg.chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
 		KEY_M:
 			var next_mesh := MESH_MERGED if _active_cfg.mesh_mode == MESH_RAW else (MESH_FACTORY if _active_cfg.mesh_mode == MESH_MERGED else MESH_RAW)
-			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, next_mesh, _active_cfg.chassis)
+			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, next_mesh, _active_cfg.chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
 		KEY_C:
 			var cur_i := VALID_CHASSIS.find(_active_cfg.chassis)
 			var next_chassis := VALID_CHASSIS[(cur_i + 1) % VALID_CHASSIS.size()]
-			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, MESH_FACTORY, next_chassis)
+			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, MESH_FACTORY, next_chassis, _active_cfg.fx_enabled, _active_cfg.rare_enabled)
+		KEY_F:
+			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, _active_cfg.mesh_mode, _active_cfg.chassis, not _active_cfg.fx_enabled, _active_cfg.rare_enabled)
+		KEY_E:
+			var next_rare := not _active_cfg.is_rare_active()
+			var next_mode := MODE_COMBAT if next_rare else _active_cfg.mode
+			var next_mesh := MESH_FACTORY if next_rare else _active_cfg.mesh_mode
+			_switch_interactive(next_mode, _active_cfg.enemies, next_mesh, _active_cfg.chassis, _active_cfg.fx_enabled, next_rare)
 		KEY_R:
 			_start_scenario(_scenario_index)
 		KEY_S:
@@ -1583,12 +1876,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_report_path = "res://bench/REPORT.md"
 			_finalize_all_runs()
 
-func _switch_interactive(mode: String, enemies: int, mesh_mode: String, chassis: String) -> void:
+func _switch_interactive(mode: String, enemies: int, mesh_mode: String, chassis: String, fx_enabled: bool = false, rare_enabled: bool = false) -> void:
 	var cfg := ScenarioConfig.new()
 	cfg.mode = mode
 	cfg.enemies = enemies
 	cfg.mesh_mode = mesh_mode
 	cfg.chassis = chassis
+	cfg.fx_enabled = fx_enabled
+	cfg.rare_enabled = rare_enabled
 	cfg.duration_sec = 30.0
 	cfg.warmup_sec = 1.0
 	cfg.seed_val = 3414
