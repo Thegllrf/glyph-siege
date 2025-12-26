@@ -1,4 +1,14 @@
 {
+  "S20-SOUNDS": {
+    "branch": "try/sounds",
+    "paths": [
+      "game/audio",
+      "game/core/sfx.gd",
+      "music"
+    ],
+    "utc": "2026-12-26T12:29:33.568932+00:00",
+    "worker": "claude-music"
+  },
   "S25-MORPH": {
     "branch": "feat/morph",
     "paths": [
