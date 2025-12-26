@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // progress 0 to 1: the area fills until the blow lands. 1 to 2: the shock fades.
+#include "res://scene/renderer.gdshaderinc"
 uniform float progress = 0.0;
 uniform vec3 tint : source_color = vec3(1.0, .07, .02);
 
@@ -24,5 +25,7 @@ void fragment() {
 	float warn = max(max(rim, front * .85), max(disc, open)) * step(r, .99);
 	float wave = band(r - .25 - .7 * shock, .10) + .55 * (1.0 - shock);
 	ALPHA = mix(warn, wave * (1.0 - shock) * step(r, .99), step(1.0, progress));
-	ALBEDO = tint * (1.3 + 1.6 * step(1.0, progress) * (1.0 - shock));
+	ALBEDO = light_of(tint) * (1.3 + 1.6 * step(1.0, progress) * (1.0 - shock));
+	ALPHA = cover(ALBEDO, ALPHA);
+	ALBEDO = shown(ALBEDO);
 }

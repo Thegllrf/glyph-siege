@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 // A wall of fire for a lane (it follows `front` along its own X) and for the ring (it leaves the gap open).
+#include "res://scene/renderer.gdshaderinc"
 uniform float strength = 1.0;
 uniform float rise = 2.0;
 uniform float clock = 0.0;
@@ -40,4 +41,5 @@ void fragment() {
 	float tongue = grain(vec2(along * 1.7, h * 1.6 - clock * 5.0)) * .65 + grain(vec2(along * 4.3, h * 3.0 - clock * 8.0)) * .35;
 	float fire = smoothstep(h * 1.05, h * 1.05 + .35, tongue + .28 * (1.0 - h)) * (1.0 - h);
 	ALBEDO = mix(vec3(1.0, .10, .02), vec3(1.0, .62, .22), fire * fire) * fire * strength * 1.0;
+	ALBEDO = added(ALBEDO, 1.0);
 }

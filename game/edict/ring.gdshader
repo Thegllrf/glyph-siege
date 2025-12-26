@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled;
+#include "res://scene/renderer.gdshaderinc"
 
 uniform float age;
 uniform vec3 beats; // written, landed, gone
@@ -63,4 +64,6 @@ void fragment() {
 	}
 	ALBEDO = light;
 	ALPHA = shade;
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }

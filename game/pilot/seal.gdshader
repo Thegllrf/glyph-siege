@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
+#include "res://scene/renderer.gdshaderinc"
 uniform vec3 tint : source_color;
 uniform float elapsed;
 uniform float boost;
@@ -16,6 +17,7 @@ void fragment(){
 	float tick=step(.88,cos(48.*a))*step(.76,r)*step(r,.813)*boost;
 	float wheel=pow(max(0.,cos(2.*a-1.1*elapsed+r*8.)),8.)*exp(-abs(r-.55)*6.);
 	float glow=.38*(1.-smoothstep(.18,.92,r));
-	ALBEDO=tint*(edge*2.0+core+outer+tick+wheel+glow);
+	ALBEDO=light_of(tint)*(edge*2.0+core+outer+tick+wheel+glow);
 	ALPHA=.76;
+	ALBEDO = added(ALBEDO, ALPHA);
 }
