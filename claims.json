@@ -17,5 +17,18 @@
     ],
     "utc": "2026-12-26T11:35:42.871148+00:00",
     "worker": "claude-elephant"
+  },
+  "S21-RANKS": {
+    "branch": "feat/ranks-2",
+    "paths": [
+      "blender/xuan/ranks_look.gd",
+      "docs/ART.md",
+      "game/foes",
+      "game/glyph/ranks.gd",
+      "game/glyph/ranks.gdshader",
+      "game/glyph/ranks.gdshader.uid"
+    ],
+    "utc": "2026-12-26T11:36:00.954020+00:00",
+    "worker": "claude-ranks"
   }
 }
