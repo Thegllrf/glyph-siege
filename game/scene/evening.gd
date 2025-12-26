@@ -10,7 +10,7 @@ const HOURS := {
 		sky_top = Color("07141d"), sky_mid = Color("14343d"), sky_low = Color("4a7470"),
 		mist = Color("6d8f8a"), shade = Color("12242a"), ink_near = Color("081114"), ink_far = Color("2c474a"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
-		moon = Vector3(.30, .125, .056), moon_tint = Color(.98, 1.05, .92),
+		moon = Vector3(.135, .080, .050), moon_tint = Color(.98, 1.05, .92),
 		key = Color("ece8dc"), key_power = 1.25, rim = Color("b9ddd2"), rim_power = 1.25,
 		ambient = Color("b4bcb8"), ambient_power = .37, haze = .10,
 		lamp = 1.5, stars = .8, wind = .7, embers = .0, storm = .0, lanterns = 1.0,
@@ -22,7 +22,7 @@ const HOURS := {
 		sun = Vector3(-.36, .118, .052), sun_tint = Color(1.9, 1.25, .56),
 		moon = Vector3(.46, -.06, .045), moon_tint = Color(.0, .0, .0),
 		key = Color("ffe6bf"), key_power = 1.55, rim = Color("ffca84"), rim_power = 1.8,
-		ambient = Color("c4c4b2"), ambient_power = .44, haze = .12,
+		ambient = Color("c4c4b2"), ambient_power = .44, haze = .08,
 		lamp = .6, stars = .0, wind = .8, embers = .0, storm = .0, lanterns = .0,
 	},
 	# The sun touches the ridges.
@@ -32,7 +32,7 @@ const HOURS := {
 		sun = Vector3(-.36, .058, .062), sun_tint = Color(1.9, .82, .26),
 		moon = Vector3(.44, -.02, .045), moon_tint = Color(.05, .05, .05),
 		key = Color("ffdcb4"), key_power = 1.5, rim = Color("ffb074"), rim_power = 1.85,
-		ambient = Color("b9b6b2"), ambient_power = .43, haze = .11,
+		ambient = Color("b9b6b2"), ambient_power = .43, haze = .08,
 		lamp = .95, stars = .0, wind = .8, embers = .0, storm = .0, lanterns = .2,
 	},
 	# Blue hour with a last red line.
@@ -76,10 +76,10 @@ const HOURS := {
 	},
 	# The last round and the boss.
 	10: {
-		sky_top = Color("080507"), sky_mid = Color("2a0c12"), sky_low = Color("87291b"),
-		mist = Color("55291f"), shade = Color("120b0d"), ink_near = Color("070506"), ink_far = Color("26110f"),
+		sky_top = Color("080507"), sky_mid = Color("2a0c12"), sky_low = Color("7a2618"),
+		mist = Color("43211b"), shade = Color("110a0c"), ink_near = Color("070506"), ink_far = Color("26110f"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
-		moon = Vector3(.345, .122, .098), moon_tint = Color(1.0, .115, .042),
+		moon = Vector3(.345, .122, .098), moon_tint = Color(1.05, .20, .080),
 		# The light on the board stays neutral and cold, so that the red enemies keep their edge.
 		key = Color("eeebe8"), key_power = 1.4, rim = Color("b4dcd4"), rim_power = 1.8,
 		ambient = Color("aab3b5"), ambient_power = .42, haze = .07,
@@ -92,6 +92,7 @@ const FAR := 9.0
 var environment: Environment
 var key_light: DirectionalLight3D
 var rim_light: DirectionalLight3D
+var strength := 1.0 # Of both lights.
 var now := {}
 var clock := 0.0
 var drift := 0.0
@@ -136,6 +137,11 @@ func set_hour(number: int, seconds: float) -> void:
 		_apply(true)
 
 
+## Forgets the materials of a scene that goes away.
+func undress(gone: Array[ShaderMaterial]) -> void:
+	_skins = _skins.filter(func(skin: Array) -> bool: return not skin[0] in gone)
+
+
 ## The material follows the hour from now on. It gets the values that its shader declares.
 func dress(skin: ShaderMaterial) -> ShaderMaterial:
 	var names := PackedStringArray()
@@ -176,11 +182,11 @@ func _apply(turning: bool) -> void:
 		_paint(skin[0], skin[1], turning)
 	var flash := _lightning()
 	if key_light:
-		key_light.light_energy = now.key_power + flash * .22
+		key_light.light_energy = (now.key_power + flash * .22) * strength
 		if turning:
 			key_light.light_color = now.key
 			rim_light.light_color = now.rim
-			rim_light.light_energy = now.rim_power
+			rim_light.light_energy = now.rim_power * strength
 			# The rim comes from the side of the sun or the moon, whichever is up.
 			var night := smoothstep(-.02, .06, (now.moon as Vector3).y)
 			rim_light.rotation = Vector3(-.50, PI - lerpf(-.62, .62, night), 0)

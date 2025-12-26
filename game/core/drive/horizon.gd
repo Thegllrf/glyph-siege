@@ -6,16 +6,40 @@ const INK := Color("26383a")
 const TILE := Color("35484a")
 const GILT := Color("b99a68")
 const BEAM := Color("664439")
-const GLOW := Color("ffcd76")
+const GLOW := Color("ffb45a",0) # No alpha marks a lit window.
 const FOOT := -15.0
 ## Distance, lowest ridge, height of the peaks, peaks per radian, seed.
-const LAYERS := [[64.0,-7.0,13.0,4.6,5],[84.0,-4.0,21.0,3.7,12],[108.0,-1.0,30.0,3.0,23],[134.0,4.0,33.0,2.6,38]]
+const LAYERS := [[66.0,-9.0,16.0,5.2,8],[88.0,-6.0,26.0,3.6,12],[112.0,-2.0,37.0,2.7,23],[138.0,2.0,42.0,2.2,40]]
+## The title and every new game show the same meshes.
+static var _cast := {}
 var surface := SurfaceTool.new()
 var evening: Node
+var _skins: Array[ShaderMaterial] = []
 
 ## The arena holds the evening, which colours all of it and lets it change with the rounds.
 func open(_world: Environment) -> void:
 	evening = get_parent().evening
+	if _cast.is_empty():
+		_cast = {towers=_towers(),mountains=_mountains(),dome=_dome(),motes=_motes()}
+	_show(_cast.towers,"res://scene/relic.gdshader")
+	_show(_cast.mountains,"res://scene/ridge.gdshader")
+	for upper in [false,true]:
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2(300,210)
+		sheet.subdivide_width = 150
+		sheet.subdivide_depth = 105
+		var sea := _show(sheet,"res://scene/sea.gdshader")
+		sea.position = Vector3(0,-9.0 if upper else -14.0,-58)
+		sea.sorting_offset = 0.0 if upper else -400.0
+		sea.material_override.set_shader_parameter("upper",upper)
+	_show(_cast.dome,"res://scene/heaven.gdshader").extra_cull_margin = 16384
+	_show(_cast.motes,"res://scene/motes.gdshader").extra_cull_margin = 30
+
+func _exit_tree() -> void:
+	if evening:
+		evening.undress(_skins)
+
+func _towers() -> Mesh:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
 	var spans := [Vector3(-66,1,-46),Vector3(-45,2,-57),Vector3(-31,-2,-51),
@@ -29,18 +53,7 @@ func open(_world: Environment) -> void:
 			_bridge(spans[i-1],p)
 	Relics.new().carve(surface)
 	surface.generate_normals()
-	_show(surface.commit(),"res://scene/relic.gdshader")
-	_show(_mountains(),"res://scene/ridge.gdshader")
-	for upper in [false,true]:
-		var sheet := PlaneMesh.new()
-		sheet.size = Vector2(330,330)
-		var sea := _show(sheet,"res://scene/sea.gdshader")
-		sea.position = Vector3(0,-6.8 if upper else -11.5,-20)
-		sea.sorting_offset = 0.0 if upper else -400.0
-		sea.material_override.set_shader_parameter("upper",upper)
-	_show(_dome(),"res://scene/heaven.gdshader").extra_cull_margin = 16384
-	_show(_motes(),"res://scene/motes.gdshader").extra_cull_margin = 30
-	surface.clear()
+	return surface.commit()
 
 func _show(mesh: Mesh, path: String) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
@@ -48,6 +61,7 @@ func _show(mesh: Mesh, path: String) -> MeshInstance3D:
 	skin.shader = load(path)
 	piece.mesh = mesh
 	piece.material_override = evening.dress(skin)
+	_skins.append(skin)
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(piece)
 	return piece
@@ -61,17 +75,18 @@ func _mountains() -> Mesh:
 		var noise := FastNoiseLite.new()
 		noise.seed = LAYERS[i][4]
 		noise.fractal_octaves = 5
+		noise.fractal_gain = .44
 		noise.frequency = 1.0
 		var last := Vector3.ZERO
 		var steps := 420
 		for k in steps+1:
 			var angle := lerpf(-1.3,1.3,float(k)/steps)
-			# Sheer walls and leaning tips, as in a painted scroll.
-			var lean: float = angle*LAYERS[i][3]+noise.get_noise_2d(angle*9.0,60.0)*.22
-			var peak := pow(1.0-absf(noise.get_noise_2d(lean,7.0)),4.0)*.72
-			peak += pow(1.0-absf(noise.get_noise_2d(lean*2.9,19.0)),5.0)*.28*(.3+peak)
-			var gap := 1.0-.58*exp(-pow(angle*2.9,2.0))*(1.0-.18*i)
-			var top: float = LAYERS[i][1]+LAYERS[i][2]*peak*gap+noise.get_noise_2d(angle*95.0,31.0)*1.1
+			# Broad walls with a few leaning needles, as in a painted scroll.
+			var lean: float = angle*LAYERS[i][3]+noise.get_noise_2d(angle*7.0,60.0)*.09
+			var peak := pow(clampf(.50+noise.get_noise_2d(lean,7.0)*1.02,0.0,1.0),1.5)
+			peak += pow(1.0-absf(noise.get_noise_2d(lean*1.7,19.0)),7.0)*.34*(.35+peak)
+			var gap := 1.0-.62*exp(-pow(angle*2.7,2.0))*(1.0-.14*i)
+			var top: float = LAYERS[i][1]+LAYERS[i][2]*peak*gap+noise.get_noise_2d(angle*95.0,31.0)*.9
 			var next := Vector3(sin(angle)*far,maxf(top,FOOT+1.0),-cos(angle)*far)
 			if k > 0:
 				var foot_a := Vector3(last.x,FOOT,last.z)
@@ -116,7 +131,7 @@ func _motes() -> Mesh:
 
 func _quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color) -> void:
 	for point: Vector3 in [a,b,c,a,c,d]:
-		surface.set_color(Color(col,1.0 if col == GLOW else 0.0))
+		surface.set_color(Color(col,1.0-col.a))
 		surface.add_vertex(point)
 
 func _bar(a: Vector3,b: Vector3,w:float,h:float,col:Color) -> void:

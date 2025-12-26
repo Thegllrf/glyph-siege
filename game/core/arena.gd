@@ -20,6 +20,7 @@ var menu_set := Node3D.new()
 var evening := Evening.new()
 var _court := Node3D.new()
 var _dial: Node3D
+var _view: Node3D # The horizon behind the title.
 
 
 func _ready() -> void:
@@ -28,6 +29,10 @@ func _ready() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Lights add up after the tone mapping there and burn out sooner.
+		environment.glow_intensity = .5
+		evening.strength = .8
 	environment.glow_bloom = .025
 	environment.fog_enabled = true
 	environment.fog_density = .0046
@@ -127,12 +132,13 @@ func showroom() -> void:
 	lens.dof_blur_far_transition = 6.8
 	lens.dof_blur_amount = .20
 	cam.attributes = lens
-	cam.position = Vector3(0,3.35,6.96)
+	cam.position = Vector3(0,2.75,7.1)
 	menu_set.add_child(cam)
-	cam.look_at(Vector3(0,1.5,0))
-	var curtain := QuadMesh.new()
-	curtain.size = Vector2(33,16.5)
-	_panel(menu_set,curtain,Vector3(4.28,0,-11),preload("res://core/forge/mist.gdshader"))
+	cam.look_at(Vector3(0,1.6,0))
+	if DisplayServer.get_name() != "headless":
+		_view = preload("res://core/drive/horizon.gd").new()
+		add_child(_view)
+		_view.open(environment)
 	_plinth()
 	_gate()
 	_spot(Vector3(4.5,5.5,-1.65),Color("ffc679"),4.5)
@@ -233,7 +239,7 @@ func _gate() -> void:
 	menu_set.add_child(aperture)
 	var enamel := QuadMesh.new()
 	enamel.size = Vector2(5.36,5.36)
-	var backplate := _panel(aperture,enamel,Vector3.DOWN*.40,preload("res://core/forge/enamel.gdshader"))
+	var backplate := _panel(aperture,enamel,Vector3.DOWN*.40,preload("res://scene/moon_gate.gdshader"))
 	backplate.rotation.x = -PI/2
 	var gate := Cast.new()
 	gate.arc(INK,2.43,2.91,.01,.38)
@@ -309,6 +315,8 @@ func deploy() -> void:
 	mood(QUICK,0)
 	menu_set.hide()
 	menu_set.queue_free()
+	if _view:
+		_view.queue_free()
 	set_process(false)
 
 

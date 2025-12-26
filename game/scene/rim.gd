@@ -68,7 +68,7 @@ func _side(side: int) -> void:
 		work.plate(IRON, c + Vector3.DOWN * .22, Vector3(2.37, .46, 1.02), .10, .05)
 		work.plate(INK, c + Vector3.UP * .02, Vector3(2.29, .07, .84), .16, .03)
 		work.plate(BRONZE, c + Vector3(0, .056, -.33), Vector3(2.02, .012, .028))
-		work.plate(JADE, c + Vector3(0, .058, -.02), Vector3(1.50, .010, .030))
+		work.plate(JADE, c + Vector3(0, .058, -.02), Vector3(.62, .010, .024))
 		work.plate(BRONZE, c + Vector3(0, .056, -.02), Vector3(1.74, .008, .13), .05)
 		work.plate(BRONZE, c + Vector3(0, -.24, .50), Vector3(2.30, .10, .10), .03, .02)
 	for i in 13:
@@ -217,16 +217,17 @@ func _banners() -> Mason:
 	var spots := []
 	for x: float in [-12.0, -7.2, 7.2, 12.0]:
 		spots.append(Vector3(x, 0, -16.1))
-	for z: float in [-9.6, -2.4, 4.8]:
-		spots.append(Vector3(-16.1, 0, z))
-		spots.append(Vector3(16.1, 0, z))
+	for z: float in [-8.4, 0.0, 8.4]:
+		spots.append(Vector3(-17.3, 0, z))
+		spots.append(Vector3(17.3, 0, z))
 	var poles := work
 	poles.frame = Transform3D.IDENTITY
 	for i in spots.size():
 		var at: Vector3 = spots[i]
-		poles.plate(IRON, at + Vector3.DOWN * .2, Vector3(.5, .7, .5), .12, .05)
-		poles.plate(INK, at + Vector3.UP * 2.1, Vector3(.09, 4.2, .09), .02)
-		poles.plate(BRONZE, at + Vector3(.45, 3.98, .06), Vector3(1.12, .06, .06), .02)
-		poles.plate(GOLD, at + Vector3.UP * 4.28, Vector3(.13, .22, .13), .04, .06)
-		cloth.strip(at + Vector3(.02, 3.94, .06), .92, 2.9, .07 + .083 * i)
+		var arm := at - at.sign() * Vector3(.85 * float(absf(at.x) > 16.5), 0, .3 * float(absf(at.z) > 16)) + Vector3.DOWN * .5
+		poles.plate(IRON, (at + arm) * .5, Vector3(absf(at.x - arm.x) + .36, .24, absf(at.z - arm.z) + .36), .1, .04)
+		poles.plate(INK, at + Vector3.UP * 1.6, Vector3(.08, 4.3, .08), .02)
+		poles.plate(BRONZE, at + Vector3(.40, 3.52, .06), Vector3(1.0, .06, .06), .02)
+		poles.plate(GOLD, at + Vector3.UP * 3.84, Vector3(.12, .20, .12), .04, .06)
+		cloth.strip(at + Vector3(.02, 3.48, .06), .82, 2.45, .07 + .083 * i)
 	return cloth

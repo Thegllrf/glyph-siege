@@ -59,7 +59,7 @@ void fragment() {
 	vec2 face = (uv-moon.xy)/moon.z;
 	float seas = texture(grain,face*.13+vec2(.31,.62)).r;
 	float limb = sqrt(max(0.,1.-dot(face,face)));
-	vec3 lit = moon_tint*(.62+.38*limb)*mix(.55,1.08,smoothstep(.40,.60,seas));
+	vec3 lit = moon_tint*(.50+.50*limb)*mix(.38,1.08,smoothstep(.40,.60,seas));
 	float veil = cloud*smoothstep(-.6,1.1,-face.y+.35);
 	col = mix(col,lit,disc*(1.-.72*veil)*step(.001,moon_tint.r));
 	float ball = 1.-smoothstep(sun.z-aa,sun.z+aa,to_sun);
