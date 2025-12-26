@@ -1,6 +1,6 @@
 """B 赛博国风: a zheng riff over a machine. Straight drums, bass between the kicks, gated pads, saws. E minor pentatonic, 128 beats a minute.
 
-uv run --with numpy --with scipy python music/demo_b.py OUT_FOLDER [--stems]
+uv run --with numpy --with scipy python music/demo_b.py OUT_FOLDER [--stems] [--game]
 """
 import sys
 sys.dont_write_bytecode = True
@@ -10,7 +10,7 @@ import drums as D
 import strings as S
 import synth as Y
 import winds as W
-from song import Song
+from song import Song, pack
 
 # The riff falls a fourth, comes back and stops: 3 + 3 + 2 sixteenths, then air.
 HOOK = """e5:.75^ b4:.75 d5:.5 e5:.5^ -:.5 g5:.5 a5:.5 | b5:1.5^~ a5:.25 g5:.25 e5:1^ -:1
@@ -82,9 +82,9 @@ def pads(song, bar, chords, db, cutoff, pattern=None, floor=0.2, attack=0.05, se
         i += n
 
 
-def main(folder, stems):
-    song = Song("B", 128.0, 28, 3.0, parts=((4, 8), (16, 8)), seed=23,
-                rooms={"hall": kit.hall(1.7, 0.58, 0.016, 0.36, 0.9, seed=21), "plate": kit.hall(0.8, 0.7, 0.006, 0.45, 0.6, seed=29)})
+def main(folder, stems, game):
+    rooms = {"hall": kit.hall(1.7, 0.58, 0.016, 0.36, 0.9, seed=21), "plate": kit.hall(0.8, 0.7, 0.006, 0.45, 0.6, seed=29)}
+    song = Song("B", 128.0, 28, 3.0, parts=((4, 8), (16, 8), (26, 2)), seed=23, rooms=rooms)
     put, at = song.desk.put, song.at
     # The machine keeps exact time; only strings, flute and skins breathe.
     machine = lambda *a, **k: song.hits(*a, spread=0.0, **k)
@@ -213,9 +213,39 @@ def main(folder, stems):
              after, arc=((0, 0), (3.9, 0), (4, -2.5), (11.9, -2), (12, -2.5), (15.5, 0.5), (16, 0.5), (23.9, 0.5), (24, 0)))
     song.export(folder, stems=stems, wide=1.2, tone=(("bell", 320, 0.8, -1.5), ("highshelf", 6000, 0.7, 1.5)))
     theme, drop = (4, 8), (16, 8)
-    song.loops(folder, {"calm": (theme, ["pad", "zheng"], 0), "battle": (theme, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0),
-                        "storm": (drop, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0), "boss": (drop, list(song.stems), 0)})
+    states = {"calm": (theme, ["pad", "zheng"], 0), "battle": (theme, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0),
+                        "storm": (drop, ["kick", "snare", "hat", "perc", "bass", "pad", "arp", "zheng", "pipa", "cymbal"], 0), "boss": (drop, list(song.stems), 0)}
+    song.loops(folder, states)
+    if game:
+        for_game(folder, song, rooms, states)
+
+
+def for_game(folder, song, rooms, states):
+    """What the demo does not have: a title without drums, a defeat, and strokes that lead from one state into the next."""
+    more = Song("B", 128.0, 9, 3.0, parts=((0, 3), (4.5, 0.75), (7, 1)), seed=24, rooms=rooms)
+    more.follow(song, 0)
+    put, at = more.desk.put, more.at
+    machine = lambda *a, **k: more.hits(*a, spread=0.0, **k)
+    # The defeat: the riff sinks and its echoes go on without it.
+    put("fx", Y.boom(3.0, 41.2), 0.0, 4, 0, 0.2)
+    zheng_line(more, more.line("e5:.75^ d5:.75 b4:.5 a4:2^~ | g4:.75 a4:.75 e4:2.5^~", 0, force=0.85), 0, 0, 0.36, echo=5)
+    for i, (chord, cut) in enumerate((("Em", 2400), ("C", 1100), ("Em", 500))):
+        put("pad", Y.pad(CHORDS[chord], at(1), [cut, cut * 0.45], 0.02 if i == 0 else 0.15, 0.7), at(i), 1, 0, 0.32)
+    machine("kick", lambda f: Y.kick(f, 50.0, 0.3), 0, "X....... X....... | X....... ........ | X.......", -2, 0, 0.1, grow=(1.0, 0.5))
+    # Into a stronger state: a roll and a rush of air, then the stroke.
+    machine("snare", lambda f: Y.snare(f, tail=0.13, f=205.0), 4, "........ ........ x.x.x.x. xxxxXXXX", 0, 0, 0.18, grow=(0.4, 1.0), room="plate", grid=8)
+    put("fx", Y.riser(at(0, 2), 500, 10000), at(4, 2), 3, 0, 0.14)
+    put("kick", Y.kick(1.0, 50.0, 0.3), at(5), 1, 0, 0.05)
+    put("fx", Y.boom(2.0, 41.2), at(5), 3, 0, 0.14)
+    put("cymbal", D.cymbal(1.0, 2.0), at(5), 2, 0, 0.26)
+    # Into a calmer one: one low stroke and an echo.
+    put("fx", Y.boom(2.6, 41.2), at(7), 2, 0, 0.2)
+    put("cymbal", D.cymbal(0.6, 1.8), at(7), -3, 0, 0.34)
+    zheng_line(more, more.line("b5:.5 e5:.5", 7, force=0.7), 0, 0, 0.36, echo=5)
+    loops = {name: song.cut(*state)[0] for name, state in states.items()}
+    loops["title"] = song.cut((16, 8), ["pad", "arp", "zheng", "dizi", "fx"], 0)[0]
+    pack(folder, song, loops, {"win": song.take((26, 2), 3.0), "defeat": more.take((0, 3), 2.8), "rise": more.take((4.5, 0.75), 2.0), "fall": more.take((7, 1), 2.8)}, {"rise": 2})
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], "--stems" in sys.argv)
+    main(sys.argv[1], "--stems" in sys.argv, "--game" in sys.argv)

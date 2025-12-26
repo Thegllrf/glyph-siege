@@ -1,6 +1,6 @@
 """A 战鼓国乐: war drums, pipa, zheng, dizi and suona. D minor pentatonic with a sixth step, 112.5 beats a minute.
 
-uv run --with numpy --with scipy python music/demo_a.py OUT_FOLDER [--stems]
+uv run --with numpy --with scipy python music/demo_a.py OUT_FOLDER [--stems] [--game]
 """
 import sys
 sys.dont_write_bytecode = True
@@ -9,7 +9,7 @@ import kit
 import drums as D
 import strings as S
 import winds as W
-from song import Song
+from song import Song, pack
 
 THEME = """d5:1.5^ a5:.5 g5:1 f5:.5 g5:.5 | a5:2^ d5:1 c5:1 | d5:1.5^ a5:.5 c6:1 a5:.5 g5:.5 | a5:3^ -:1
            c6:1.5^ a5:.5 d6:1^ c6:.5 a5:.5 | f5:1 g5:.5 a5:.5 d5:2^ | f5:1.5 g5:.5 f5:.5 d5:.5 c5:1 | d5:3.5^ -:.5"""
@@ -46,8 +46,9 @@ def pipa_line(song, notes, db, pan, low=True):
             song.desk.put("pipa", S.pipa(pitch - 12, min(length, 0.8) + 0.3, force * 0.8, hold=min(length, 0.8)), at + 0.006, db - 5, pan - 0.08, 0.14)
 
 
-def main(folder, stems):
-    song = Song("A", 112.5, 26, 3.4, parts=((4, 8), (16, 8)), seed=11, rooms={"hall": kit.hall(2.1, 0.42, 0.022, 0.32), "near": kit.hall(0.9, 0.5, 0.008, 0.5, 0.6, seed=9)})
+def main(folder, stems, game):
+    rooms = {"hall": kit.hall(2.1, 0.42, 0.022, 0.32), "near": kit.hall(0.9, 0.5, 0.008, 0.5, 0.6, seed=9)}
+    song = Song("A", 112.5, 26, 3.4, parts=((4, 8), (16, 8), (24, 2)), seed=11, rooms=rooms)
     put, hits, at = song.desk.put, song.hits, song.at
     big = lambda f: D.big(f)
     army = lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(98, 112)), 6, 0.009)
@@ -200,9 +201,36 @@ def main(folder, stems):
              arc=((0, -1), (3.9, 0), (4, -2), (11.9, -1), (12, -5), (15.6, 0), (16, 1), (24, 1.5)))
     song.export(folder, stems=stems, wide=1.25, tone=(("lowshelf", 70, 0.7, -2), ("bell", 260, 0.8, -1.5), ("highshelf", 4500, 0.7, 4)))
     theme, peak = (4, 8), (16, 8)
-    song.loops(folder, {"calm": (theme, ["zheng", "dizi"], 3), "battle": (theme, ["low", "mid", "high", "cymbal", "pipa", "bows", "zheng", "dizi"], 0),
-                        "storm": (peak, ["low", "mid", "high", "cymbal", "gong", "bows", "brass", "zheng", "pipa"], 0), "boss": (peak, list(song.stems), 0)})
+    states = {"calm": (theme, ["zheng", "dizi"], 3), "battle": (theme, ["low", "mid", "high", "cymbal", "pipa", "bows", "zheng", "dizi"], 0),
+              "storm": (peak, ["low", "mid", "high", "cymbal", "gong", "bows", "brass", "zheng", "pipa"], 0), "boss": (peak, list(song.stems), 0)}
+    song.loops(folder, states)
+    if game:
+        for_game(folder, song, rooms, states)
+
+
+def for_game(folder, song, rooms, states):
+    """What the demo does not have: a title without drums, a defeat, and strokes that lead from one state into the next."""
+    more = Song("A", 112.5, 9, 3.4, parts=((0, 3), (4.5, 0.75), (7, 1)), seed=12, rooms=rooms)
+    more.follow(song, 0)
+    put, hits, at = more.desk.put, more.hits, more.at
+    # The defeat: the drum loses its breath, the flute sinks to the lowest step.
+    put("gong", D.great_gong(0.9, 6.0), 0.0, 1, 0, 0.28)
+    hits("low", lambda f: D.big(f), 0, "X....... X....... | X....... ....X... | ........ X.......", -1, 0, 0.34, grow=(1.0, 0.55))
+    put("dizi", W.dizi(more.line("a5:1.5~ g5:.5 f5:1 d5:1 | c5:1~ d5:.5 c5:.5 a4:2 | g4:1 a4:3~", 0, force=0.8), breath=0.2, shake=(4.8, 36, 0.3)), 0.0, 2, 0.1, 0.42)
+    for note, beat in (("d2", 0), ("a2", 0.1), ("d3", 0.2), ("bb2", 4), ("f3", 4.1), ("g2", 6), ("d3", 6.1), ("d2", 8), ("a2", 8.12), ("d3", 8.24), ("d4", 8.36)):
+        put("zheng", S.zheng(note, 4.5, 0.75, shake=16), at(0, beat), 0, -0.25, 0.36)
+    # Into a stronger state: half a bar of drums, then the stroke.
+    hits("mid", lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(98, 112)), 6, 0.009), 4, "........ x.xxXXXX", 0, 0, 0.26, grow=(0.6, 1.0))
+    hits("high", D.ban, 4, "........ ooooxxxx", -4, 0.1, 0.2, grow=(0.6, 1.0))
+    put("low", D.big(1.0), at(5), 1, 0, 0.28)
+    put("cymbal", D.cymbal(1.0, 2.2), at(5), 1, 0, 0.26)
+    # Into a calmer one: the gong, and the strings run down.
+    put("gong", D.great_gong(0.8, 5.0), at(7), 0, 0, 0.3)
+    run(more, "zheng", list(reversed(scale("d3", 14))), at(7, 0.1), 0.05, (0.8, 0.35), -1, 0.34)
+    loops = {name: song.cut(*state)[0] for name, state in states.items()}
+    loops["title"] = song.cut((16, 8), ["zheng", "pipa", "dizi", "brass", "bows", "gong"], -2)[0]
+    pack(folder, song, loops, {"win": song.take((24, 2), 3.4), "defeat": more.take((0, 3), 2.5), "rise": more.take((4.5, 0.75), 2.2), "fall": more.take((7, 1), 2.5)}, {"rise": 2})
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], "--stems" in sys.argv)
+    main(sys.argv[1], "--stems" in sys.argv, "--game" in sys.argv)

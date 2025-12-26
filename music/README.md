@@ -24,4 +24,13 @@ uv run --with numpy --with scipy --with pillow python music/look.py OUT/A.wav OU
 
 `look.py` 给出响度、频段、立体声、每个声部有没有被盖住，画出频谱图；对循环检查接缝处是否比别的小节线更突兀。它听不出好不好听。
 
-渲染结果不提交进仓库。选定之后再接 `game/audio/music.gd`。
+渲染结果不提交进仓库。
+
+## 游戏用的循环（试听分支 `try/score`）
+
+```sh
+for x in a b c; do uv run --with numpy --with scipy python music/demo_$x.py OUT --game; done
+blender --background --factory-startup --python-exit-code 1 --python music/ogg.py -- OUT game/audio/score/pieces
+```
+
+每首九个文件，共约 7 MB：五个等长循环（`calm`、`battle`、`storm`、`boss`、`title`，A 17 秒、B 15 秒、C 25.6 秒，C 的平静和战斗各有前后两半）和四个只放一次的片段（`win`、`defeat`、升到更强状态的 `rise`、落回的 `fall`）。文件末尾多出 0.1 秒，给 Godot 在接缝处混合。速度和小节写在 `game/audio/score/pieces.gd`。
