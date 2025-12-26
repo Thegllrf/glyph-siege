@@ -66,5 +66,18 @@
     ],
     "utc": "2026-12-26T08:21:21.041082+00:00",
     "worker": "claude-music"
+  },
+  "S18-ELEMENTS": {
+    "branch": "try/elements",
+    "paths": [
+      "game/five",
+      "game/fx/common.gdshaderinc",
+      "game/fx/spark.gdshader",
+      "game/fx/stage.gd",
+      "game/fx/tests",
+      "game/shot"
+    ],
+    "utc": "2026-12-26T08:33:49.630950+00:00",
+    "worker": "claude-elements"
   }
 }
