@@ -1,14 +1,4 @@
 {
-  "S23-MARK": {
-    "branch": "fix/counter-mark",
-    "paths": [
-      "game/core/drive/pops.gd",
-      "game/core/drive/siege.gd",
-      "game/core/tests/test_foes.gd"
-    ],
-    "utc": "2026-12-26T12:02:40.238265+00:00",
-    "worker": "claude-siege"
-  },
   "S23-MARK-2": {
     "branch": "fix/counter-mark",
     "paths": [
