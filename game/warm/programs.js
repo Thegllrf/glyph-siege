@@ -68,12 +68,19 @@ window.warmPrograms = async function (canvas, url, onProgress) {
 	gl.linkProgram = (program) => {
 		const parts = [program.parts[gl.VERTEX_SHADER], program.parts[gl.FRAGMENT_SHADER], program.varyings];
 		program.parts = null;
-		program.twin = ready.get(key(...parts))?.pop();
+		program.key = key(...parts);
+		program.twin = ready.get(program.key)?.pop();
 		if (!program.twin) {
 			window.warmPrograms.missed = (window.warmPrograms.missed ?? 0) + 1;
 			build(program, ...parts, program.mode);
 		}
 	};
 	for (const name of calls.slice(calls.indexOf('useProgram'))) gl[name] = (program, ...rest) => real[name](program?.twin ?? program, ...rest);
+	// A shader that is freed and loaded again would be compiled again: keep it.
+	gl.deleteProgram = (program) => {
+		if (!program?.key) return;
+		ready.set(program.key, [...(ready.get(program.key) ?? []), program.twin ?? program]);
+		program.key = null;
+	};
 	return total;
 };

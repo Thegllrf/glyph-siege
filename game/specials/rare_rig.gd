@@ -4,6 +4,7 @@ extends Node3D
 
 const FORGED := preload("res://specials/rare.glb")
 const PAINT := preload("res://specials/rare.gdshader")
+const Crowd := preload("res://foes/crowd.gd")
 const NODES := {"奶奶": "Granny", "熙": "Herald", "区": "Imp", "雨": "Cloud", "鸡": "Chick"}
 static var POLE := Vector3(-0.36, 0.44, -0.82).normalized() # The pole of the umbrella, as in rare.py.
 static var CHEEK := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.45, 0.72, 1.60).normalized()) # The free arm of 雨 at rest: the hand near the cheek.
@@ -81,6 +82,7 @@ func _init(text: String) -> void:
 			var view := MeshInstance3D.new()
 			view.name = id
 			view.mesh = piece[1]
+			Crowd.set_apart(view)
 			_parts[id] = view
 			var when: String = str(piece[3].get("when", ""))
 			if when:
@@ -177,7 +179,7 @@ func _fly(delta: float) -> void:
 
 func _tell(what: StringName, value: float) -> void:
 	for view: MeshInstance3D in _parts.values():
-		view.set_instance_shader_parameter(what, value)
+		Crowd.tell(view, what, value)
 
 
 func _process(delta: float) -> void:
@@ -406,7 +408,7 @@ func _cloud(delta: float) -> void:
 	head.rotation = Vector3(0.05 + 0.14 * shy - 0.26 * wild - 0.15 * thrust, lerpf(clampf(to.x * 0.10, -0.45, 0.45), -0.85, away) + 0.5 * jolt, (-0.17 + 0.07 * sin(t - 0.5)) * (1.0 - _ruin) + 0.26 * away - 0.05 * shy + 0.14 * _ruin + 0.10 * twitch)
 	var blink := maxf(_at(clock, 0.40, 0.07) * (1.0 - _at(clock, 0.52, 0.08)), 1.0 if fmod(_age, 2.7) < 0.10 else 0.0) * (1.0 - wild)
 	_part("Lids").rotation.x = 0.55 * blink + 0.20 * shy
-	_part("Face%d" % _shown).set_instance_shader_parameter(&"lamps", 0.0 if blink > 0.5 or wild > 0.5 and fmod(_age, 1.1) < 0.07 else 1.0)
+	Crowd.tell(_part("Face%d" % _shown), &"lamps", 0.0 if blink > 0.5 or wild > 0.5 and fmod(_age, 1.1) < 0.07 else 1.0)
 	_part("Jaw").rotation.x = 0.10 + 0.32 * thrust + 0.10 * absf(sin(_age * 17.0)) * maxf(0.0, sin(_age * 2.9))
 	# The headdress slips to one side, then over the other eye.
 	_part("Crown").rotation = Vector3(0.10 * wild, 0.0, -0.42 * smoothstep(0.05, 0.42, _ruin) - 0.38 * wild + 0.05 * twitch)
