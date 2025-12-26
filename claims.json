@@ -9,5 +9,14 @@
     ],
     "utc": "2026-12-26T06:03:57.166556+00:00",
     "worker": "claude-qa"
+  },
+  "S10-QA-SHOP": {
+    "branch": "fix/qa-seven",
+    "paths": [
+      "game/bazaar/panel.gd",
+      "game/bazaar/tests"
+    ],
+    "utc": "2026-12-26T06:06:55.990979+00:00",
+    "worker": "claude-qa"
   }
 }
