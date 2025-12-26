@@ -26,26 +26,5 @@
     ],
     "utc": "2026-12-26T16:33:57.862854+00:00",
     "worker": "claude-ready"
-  },
-  "S37-WEB-SPEED": {
-    "branch": "feat/web-speed",
-    "paths": [
-      "game/ally",
-      "game/arms",
-      "game/audio",
-      "game/core/drive/horizon.gd",
-      "game/core/drive/relief.gd",
-      "game/foes",
-      "game/fx",
-      "game/glyph/factory.gd",
-      "game/glyph/ranks.gd",
-      "game/glyph/ranks.gdshader",
-      "game/gunner",
-      "game/warm",
-      "tools/web_probe.gd",
-      "tools/web_probe.mjs"
-    ],
-    "utc": "2026-12-26T16:34:35.219585+00:00",
-    "worker": "claude-finale"
   }
 }
