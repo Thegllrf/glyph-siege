@@ -122,6 +122,7 @@ func _start() -> void:
 			return
 	_phase = Phase.AIM
 	_remain = AIM_TIME
+	cue.emit("bow_draw")
 	_bolt.show()
 	_line.show()
 	_point()
@@ -135,6 +136,7 @@ func _shoot() -> void:
 	_phase = Phase.MOVE
 	_remain = RELOAD
 	_kick = 1.0
+	cue.emit("bow_shot")
 	_line.hide()
 	_flying = true
 	_bolt.top_level = true
