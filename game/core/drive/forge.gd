@@ -171,10 +171,10 @@ func offers() -> Array:
 	return [
 		{"title":"精锻","detail":"本局每次命中伤害 +1","price":POWER_PRICE,"enabled":forged<1,"status":"已满级" if forged else "0 / 1"},
 		{"title":"机簧","detail":"本局射击间隔缩短 10%","price":60+springs*25,"enabled":springs<3,"status":"已满级" if springs==3 else "%d / 3" % springs},
-		{"title":"补甲","detail":"恢复 1 点耐久，每回合一次","price":30,"enabled":repair and repairs<1,"status":"本回合已修" if repairs else ("%d / 5" % _run.hp if repair else "耐久已满")}
+		{"title":"补甲","detail":"恢复 1 点耐久，每局一次","price":30,"enabled":repair and repairs<1,"status":"本局已修" if repairs else ("%d / 5" % _run.hp if repair else "耐久已满")}
 	]
 
-func open_shop(message: String = "每售一枚，同类收购价下调 2 文。下一回合重新定价。") -> void:
+func open_shop(message: String = "每售一枚，同类收购价下调 2 文，本局不会回升。") -> void:
 	belt.hide()
 	_run.balance = wallet
 	panel.present(stock.duplicate(),prices(),wallet,offers(),message)

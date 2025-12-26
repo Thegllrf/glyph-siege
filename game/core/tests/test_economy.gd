@@ -38,6 +38,9 @@ func _test() -> void:
 	key(KEY_TAB)
 	var start: float = run.elapsed
 	check(paused and forge.panel.visible and not forge.belt.visible, "Open workshop")
+	forge.repairs = 1
+	check(not "回合" in str(forge.offers()) and not "回合" in str(forge.panel.get("_message")), "This mode has no rounds to speak of")
+	forge.repairs = 0
 	for i in 16:
 		await physics_frame
 	check(run.elapsed == start,"Freeze clock")
