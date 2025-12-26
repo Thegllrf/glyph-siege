@@ -46,7 +46,6 @@ func _snow() -> void:
 	_show(Fields.mesh("res://scene/snow/pass.glb"),"res://scene/relic.gdshader")
 	_show(_piece("mountains",_mountains),"res://scene/ridge.gdshader").material_override.set_shader_parameter("snow",1.0)
 	_sheet("res://scene/snow/drifts.gdshader",-9.4,false)
-	_sheet("res://scene/sea.gdshader",-15.0,true)
 	_show(_piece("flakes",_flakes),"res://scene/snow/flakes.gdshader").extra_cull_margin = 16384
 
 ## The hall of the foundry over its sea of metal. The mist is smoke that glows from below.
