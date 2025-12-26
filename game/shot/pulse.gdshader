@@ -5,6 +5,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
+uniform vec3 mouth; // Where the muzzle is now.
 varying flat vec4 info; // role, share of the life, power, seed
 varying flat vec3 tint;
 varying vec2 face;
@@ -26,6 +27,7 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float t = (now - form.y) / form.z;
 	int role = int(look.x);
+	at += role <= MUZZLE_SHELL ? mouth : vec3(0.0);
 	info = vec4(look.x, t, look.y, look.z);
 	tint = aim;
 	vec2 turn = vec2(1.0, 0.0);
