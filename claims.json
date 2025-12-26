@@ -50,16 +50,6 @@
     "utc": "2026-12-26T06:32:51.868264+00:00",
     "worker": "claude-stage"
   },
-  "S13-CANNON": {
-    "branch": "feat/cannon-2",
-    "paths": [
-      "blender/xuan/cannon.py",
-      "blender/xuan/cannon_block.py",
-      "blender/xuan/out/cannon.glb"
-    ],
-    "utc": "2026-12-26T06:41:07.474190+00:00",
-    "worker": "claude-cannon"
-  },
   "S13-RANKS": {
     "branch": "feat/ranks-2",
     "paths": [
