@@ -32,5 +32,13 @@
     ],
     "utc": "2026-12-26T12:27:45.625030+00:00",
     "worker": "claude-chariot"
+  },
+  "S25-MORPH-CHAOS": {
+    "branch": "feat/morph",
+    "paths": [
+      "game/checks/chaos.gd"
+    ],
+    "utc": "2026-12-26T12:34:08.882666+00:00",
+    "worker": "claude-chariot"
   }
 }
