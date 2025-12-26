@@ -6,6 +6,7 @@ const FORGED := preload("res://specials/rare.glb")
 const PAINT := preload("res://specials/rare.gdshader")
 const NODES := {"奶奶": "Granny", "熙": "Herald", "区": "Imp", "雨": "Cloud", "鸡": "Chick"}
 static var POLE := Vector3(-0.36, 0.44, -0.82).normalized() # The pole of the umbrella, as in rare.py.
+static var CHEEK := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.45, 0.72, 1.60).normalized()) # The free arm of 雨 at rest: the hand near the cheek.
 static var VEIL := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.80, 1.05, 1.60).normalized()) # The arm of 雨 before her face.
 const FALL := 1.1 # Seconds from the last hit until nothing is left.
 
@@ -347,22 +348,24 @@ func _cloud(delta: float) -> void:
 	var away := maxf(_at(clock, 0.0, 0.14) * (1.0 - _at(clock, 0.26, 0.12)), _at(clock, 3.2, 0.3))
 	var t := _age * 2.3
 	var hip := sin(t)
+	# Her weight rests on one leg: that hip is out, the shoulder above it lower.
 	_body.position = Vector3(hip * 0.07, absf(cos(t)) * 0.03 - 0.05 * shy, 0.0)
-	_body.rotation = Vector3(0.03 * kick + 0.05 * shy, 0.10 * sin(t * 0.5) - 0.16 * away, -hip * 0.055 - 0.05 * away)
-	_part("Skirt").rotation = Vector3(0.03 * sin(t * 2.0), 0.16 * sin(t - 0.4) + 0.25 * away, hip * 0.13 + 0.06 * away)
+	_body.rotation = Vector3(0.03 * kick + 0.05 * shy, 0.12 + 0.10 * sin(t * 0.5) - 0.16 * away, -0.075 - hip * 0.045 - 0.04 * away)
+	_part("Skirt").position = _homes.Skirt + Vector3(-0.13 - 0.05 * hip, 0.0, 0.0)
+	_part("Skirt").rotation = Vector3(0.03 * sin(t * 2.0), 0.16 * sin(t - 0.4) + 0.25 * away, 0.17 + hip * 0.11 + 0.06 * away)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
 		var half := _part("Half" + side)
 		half.position = _homes["Half" + side] + Vector3(e * (0.05 * wear + 0.04 * _hit), 0.0, 0.0)
 		half.rotation.z = -e * (0.02 * wear + 0.03 * _hit)
 		var lift := maxf(0.0, hip * e)
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(hip * 0.05, lift * 0.07, 0.05 * lift)
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(hip * 0.05 + (0.14 if e > 0.0 else -0.02), lift * 0.07, 0.05 * lift + (0.20 if e > 0.0 else 0.0))
 		_part("Foot" + side).rotation.x = -0.14 * lift
 	# The glance, and a wink when the eyes come back.
 	var to := gaze - global_position
 	var head := _part("Head")
 	head.position = _homes.Head + Vector3(-hip * 0.02, 0.05 * _hit, 0.0)
-	head.rotation = Vector3(0.05 + 0.14 * shy, lerpf(clampf(to.x * 0.10, -0.45, 0.45), -0.85, away), 0.09 * sin(t - 0.5) + 0.20 * away - 0.16 * shy)
+	head.rotation = Vector3(0.05 + 0.14 * shy, lerpf(clampf(to.x * 0.10, -0.45, 0.45), -0.85, away), -0.17 + 0.07 * sin(t - 0.5) + 0.26 * away - 0.05 * shy)
 	var blink := maxf(_at(clock, 0.40, 0.07) * (1.0 - _at(clock, 0.52, 0.08)), 1.0 if fmod(_age, 2.7) < 0.10 else 0.0)
 	_part("Lids").rotation.x = 0.55 * blink + 0.20 * shy
 	var eyes := 0.0 if blink > 0.5 else 1.0
@@ -375,9 +378,10 @@ func _cloud(delta: float) -> void:
 	_part("Umbrella").basis = Basis(Vector3.RIGHT, bow) * Basis(Vector3.BACK, 0.07 * sin(t - 0.7)) * Basis(POLE, _beat)
 	_part("Umbrella").position = _homes.Umbrella + Vector3.UP * 0.06 * kick
 	_part("ArmR").position = _homes.ArmR + Vector3.UP * 0.05 * kick
-	# The free arm sways; when she is hit it draws a sleeve across the face, up to the eyes.
+	# The free hand rests near the cheek; when she is hit it draws a sleeve across the face, up to the eyes.
 	var arm := _part("ArmL")
-	arm.basis = Basis(Vector3.BACK, 0.10 * sin(t - 0.4) - 0.45 * kick).slerp(Basis(VEIL), shy)
+	var throw := _at(clock, 0.15, 0.3) * (1.0 - _at(clock, 2.55, 0.5)) # Stretched out while the drops fly.
+	arm.basis = Basis(CHEEK).slerp(Basis.IDENTITY, throw).slerp(Basis(VEIL), shy) * Basis(Vector3.BACK, 0.07 * sin(t - 0.4) - 0.45 * kick)
 	for i in 4:
 		var flick := exp(-2.6 * since) * sin(9.0 * since - 1.1 * i)
 		for side: String in ["L", "R"]:
@@ -385,6 +389,7 @@ func _cloud(delta: float) -> void:
 			var share := 1.0 if side == "L" else 0.35
 			var angle := (0.09 + 0.045 * i) * sin(t - 0.9 - 0.6 * i) + e * share * 0.55 * flick
 			if side == "L":
+				angle += (-0.62 if i == 0 else 0.13) * (1.0 - throw) # Off the character.
 				angle = lerpf(angle, 1.62 if i == 0 else -0.04, shy)
 			var hang := Basis(Vector3.BACK, angle) * Basis(Vector3.RIGHT, (0.05 + 0.03 * i) * sin(t * 1.3 - 0.7 * i))
 			if i == 0: # The first plate hangs straight down, however the arm is held.
