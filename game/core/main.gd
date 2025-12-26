@@ -98,6 +98,8 @@ func start(seconds: int) -> void:
 		var horizon := preload("res://core/drive/horizon.gd").new()
 		arena.add_child(horizon)
 		horizon.open(arena.environment)
+		if not "--fixed-fps" in OS.get_cmdline_args():
+			add_child(preload("res://core/drive/relief.gd").new())
 	factory = load(FACTORY)
 	pilot = load(PILOT).instantiate()
 	weapon = load(WEAPON).instantiate()
