@@ -1,17 +1,18 @@
 extends MeshInstance3D
-## A short trail of light behind the thrusters while the mech runs. Mechs without any leave it at their heels.
-## Standing still the points fall together and nothing is left to see.
+## Two short trails of light at the heels while the mech runs, one on each side of its way. Low above the
+## ground, because at the height of the thrusters the mech itself hides them.
 
 const LENGTH := 14 # The same in the shader.
-const STEP := 0.026 # Seconds between two points: the trail is a third of a second long.
-const HEELS: Array[Vector3] = [Vector3(-0.7, 0.3, 0.1), Vector3(0.7, 0.3, 0.1)]
+const STEP := 0.042 # Seconds between two points: the trail is half a second long.
+const HEIGHT := 0.22
+const APART := 0.62 # From the middle of the mech.
 const FULL := 6.0 # Metres per second.
 
 var _app: Node
 var _skin := ShaderMaterial.new()
 var _points := PackedVector3Array()
 var _chassis: Node3D
-var _jets: Array[MeshInstance3D] = []
+var _way := Vector3.ZERO
 var _wait := 0.0
 var _power := 0.0
 var _last := Vector3.ZERO
@@ -42,6 +43,8 @@ func _process(delta: float) -> void:
 		_board(_app.chassis)
 	var here: Vector3 = _app.pilot.global_position
 	var speed := here.distance_to(_last) / maxf(delta, 0.001)
+	if speed > 1.0:
+		_way = _way.lerp((here - _last).normalized(), 1.0 - exp(-14.0 * delta))
 	_last = here
 	if speed > 40.0: # Put somewhere else, not run there.
 		_board(_chassis)
@@ -58,17 +61,13 @@ func _process(delta: float) -> void:
 	visible = _power > 0.01
 	if visible:
 		_skin.set_shader_parameter(&"points", _points)
-		_skin.set_shader_parameter(&"power", _power * 0.6)
+		_skin.set_shader_parameter(&"power", _power * 0.95)
 
 
 ## Another mech, another place to begin: the old trail is cut.
 func _board(chassis: Node3D) -> void:
 	_chassis = chassis
 	_power = 0.0
-	_jets.clear()
-	for part: Node in chassis.find_children("Jet*", "MeshInstance3D", true, false):
-		if part.mesh and _jets.size() < 2:
-			_jets.append(part)
 	var tint: Color = _app.pilot._lights.albedo_color.srgb_to_linear()
 	_skin.set_shader_parameter(&"tint", Vector3(tint.r, tint.g, tint.b))
 	for ribbon in 2:
@@ -78,6 +77,5 @@ func _board(chassis: Node3D) -> void:
 
 
 func _start(ribbon: int) -> Vector3:
-	if _jets.size() == 2 and is_instance_valid(_jets[ribbon]):
-		return _jets[ribbon].global_transform * _jets[ribbon].mesh.get_aabb().get_center()
-	return _app.pilot.global_position + HEELS[ribbon]
+	var side := Vector3(-_way.z, 0.0, _way.x) * APART * (2 * ribbon - 1)
+	return _app.pilot.global_position + side + Vector3.UP * HEIGHT

@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 
 enum { PLAIN, CRIT, COUNTER, MECH, CORE } # The last two are losses of the player.
 const MERGE := 0.2 # Hits on one enemy within this time are one number.
+const MERGE_LOSS := 0.6 # And blows against the player.
 const CROWD := 14 # Plain numbers at once. More hits than that stay silent.
 const SPECIAL := 18 # Room for the others, the oldest gives way.
 const TALL: Array[float] = [0.45, 0.74, 0.6, 0.8, 0.74]
@@ -71,7 +72,7 @@ func _process(delta: float) -> void:
 func _add(target: Node3D, dealt: int, mark: int) -> void:
 	var id := target.get_instance_id()
 	var open: Array = _open.get(id, [])
-	if open and _now - open[1] < MERGE and _taken[open[0]] == id:
+	if open and _now - open[1] < (MERGE_LOSS if mark >= MECH else MERGE) and _taken[open[0]] == id:
 		open[2] += dealt
 		open[3] = maxi(open[3], mark)
 		_put(open)
@@ -81,7 +82,7 @@ func _add(target: Node3D, dealt: int, mark: int) -> void:
 		return
 	if _open.size() > 2 * (CROWD + SPECIAL):
 		for old: int in _open.keys():
-			if _now - _open[old][1] >= MERGE:
+			if _now - _open[old][1] >= MERGE_LOSS:
 				_open.erase(old)
 	_taken[slot] = id
 	_open[id] = [slot, _now, dealt, mark, _place(target, mark)]
