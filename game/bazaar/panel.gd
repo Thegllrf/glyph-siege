@@ -40,6 +40,7 @@ const TEXT := Rect2(18, 206, 244, 132)
 const REROLL := Rect2(952, 544, 280, 48)
 const LEDGER := Vector2(64, 646)
 const LEDGER_STEP := 117.0
+const NOTE_WIDTH := 840.0
 const BAG := Rect2(674, 646, 558, 218)
 ## Columns, tile and gap of the owned items, the first one that holds them all.
 const GRIDS := [[8, 64, 6], [10, 50, 6], [12, 41, 5], [14, 35, 4], [18, 26, 4]]
@@ -715,6 +716,11 @@ func _stamp(i: int) -> void:
 	_pen()
 
 
+## Of one owned item. The heading of the bag has no room for four of them.
+func _hint(item: Dictionary) -> String:
+	return "  ".join(item.get("lines", []).map(func(line: Dictionary) -> String: return line.text))
+
+
 func _counter() -> void:
 	var shopping: bool = _state.shopping
 	var text: String = _state.message.replace("\n", " ").strip_edges()
@@ -727,8 +733,11 @@ func _counter() -> void:
 		if _hot("Lock%d" % i):
 			text = ("Shift + %d 解开这张卡的锁。" if _state.offers[i].locked else "Shift + %d 锁住这张卡，换一批和下回合都留着。") % (i + 1)
 			tone = PAPER
+	if shopping and _tile_under >= 0 and _tile_under < _state.owned.size():
+		text = _hint(_state.owned[_tile_under])
+		tone = PAPER
 	draw_rect(Rect2(68, 555, 5, 26), tone)
-	_label(text, 88, 577, 23, tone, 840)
+	_label(text, 88, 577, 23, tone, NOTE_WIDTH)
 	var usable := _rollable()
 	var short: int = _state.reroll_price - _state.wallet
 	var r := REROLL
@@ -819,9 +828,6 @@ func _bag() -> void:
 	if _tile_under >= 0 and _tile_under < owned.size():
 		var item: Dictionary = owned[_tile_under]
 		note = "%s ×%d" % [item.title, item.count]
-		if _state.shopping:
-			for line: Dictionary in item.get("lines", []):
-				note += "  " + line.text
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
 	_label(note, 1232, 633, 21, tone, 400, 1.0)
 	# Empty drawers, as many as still fit.
