@@ -78,15 +78,6 @@
     "utc": "2026-12-26T16:02:34.172011+00:00",
     "worker": "claude-ranks"
   },
-  "S35-RIVER": {
-    "branch": "docs/research-1226",
-    "paths": [
-      "game/core/arena.gd",
-      "game/scene/fields.gd"
-    ],
-    "utc": "2026-12-26T16:12:25.746463+00:00",
-    "worker": "lead"
-  },
   "S35-TITLE": {
     "branch": "feat/title",
     "paths": [
