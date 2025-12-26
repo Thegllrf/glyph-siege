@@ -15,14 +15,6 @@
     "utc": "2026-12-26T11:11:19.864680+00:00",
     "worker": "claude-compat"
   },
-  "S18-COMPAT-FX-5": {
-    "branch": "feat/compat-pulse",
-    "paths": [
-      "game/scene/renderer.gdshaderinc"
-    ],
-    "utc": "2026-12-26T11:12:17.120612+00:00",
-    "worker": "claude-compat"
-  },
   "S21-QA": {
     "branch": "fix/qa-eight",
     "paths": [
