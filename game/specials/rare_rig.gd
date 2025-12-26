@@ -305,12 +305,12 @@ func _imp(delta: float) -> void:
 		var phase := _beat + (PI if side == "R" else 0.0)
 		_step("Foot" + side, phase, 0.95, 0.12)
 		_part("Shin" + side).rotation.x = maxf(0.0, cos(phase)) * 0.95 * force + 0.5 * fall
-		_part("Foot" + side).rotation.x -= 1.3 * fall
-		_part("Foot" + side).position.y -= 0.36 * fall
+		_part("Foot" + side).rotation.x -= 1.7 * fall
+		_part("Foot" + side).position += Vector3(0.0, -0.30, 0.25) * fall
 		var e := -1.0 if side == "L" else 1.0
 		_part("Arm" + side).rotation = Vector3(sin(phase * 1.0) * 0.55 * force, 0.0, e * (0.10 + 0.14 * sin(_age * 17.0 + e) * force + 0.35 * fall))
 	_body.position = Vector3(0.0, absf(sin(_beat)) * 0.09 * force + 0.02 * sin(_age * 9.0) - 0.42 * fall, 0.0)
-	_body.rotation = Vector3(clampf(_way.z * 0.05, -0.22, 0.22) + 0.15 * _hit - 1.15 * fall, clampf(_way.x * 0.05, -0.25, 0.25), -_way.x * 0.045 + sin(_beat) * 0.05 * force)
+	_body.rotation = Vector3(clampf(_way.z * 0.05, -0.22, 0.22) + 0.15 * _hit - 0.70 * fall, clampf(_way.x * 0.05, -0.25, 0.25), -_way.x * 0.045 + sin(_beat) * 0.05 * force)
 	var to := gaze - global_position
 	_part("Head").rotation = Vector3(0.10 + 0.2 * _hit, clampf(to.x * 0.16, -0.8, 0.8), sin(_age * 23.0) * 0.05 - _body.rotation.z * 0.7)
 	_part("Head").position = _homes.Head + Vector3.UP * (absf(sin(_beat + 0.7)) * 0.05 * force + 0.12 * _hit)
@@ -363,7 +363,7 @@ func _chick(delta: float) -> void:
 	var peck := pow(maxf(0.0, sin(clock * 13.0)), 3.0) * rest
 	_beat += delta * 9.0
 	_body.position = Vector3(0.0, -0.17 * duck - 0.16 * land + 0.015 * sin(_beat) - 0.36 * fall, 0.0)
-	_body.rotation = Vector3(0.16 * duck - 0.20 * fly + 0.12 * peck + 0.14 * _hit - 1.25 * fall, 0.0, 0.03 * sin(_beat * 0.5))
+	_body.rotation = Vector3(0.16 * duck - 0.20 * fly + 0.12 * peck + 0.14 * _hit - 0.62 * fall, 0.0, 0.03 * sin(_beat * 0.5))
 	var to := gaze - global_position
 	_part("Head").position = _homes.Head + Vector3(0.0, -0.06 * duck - 0.07 * land + 0.05 * fly, 0.12 * peck)
 	_part("Head").rotation = Vector3(-0.15 * fly + 0.75 * peck, clampf(to.x * 0.12, -0.6, 0.6), 0.14 * sin(floorf(_age * 3.0) * 2.4))
@@ -372,8 +372,8 @@ func _chick(delta: float) -> void:
 		var e := -1.0 if side == "L" else 1.0
 		var flap := sin(_age * 46.0) * (0.55 * fly + 0.45 * shake) + 0.95 * fly - 0.45 * duck + 0.55 * land + 0.10 * sin(_beat) * rest + 0.8 * fall
 		_part("Wing" + side).rotation = Vector3(0.0, 0.0, e * (flap - 0.10))
-		_part("Foot" + side).rotation.x = -0.50 * duck - 0.35 * land + 0.75 * fly - 1.4 * fall
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3.UP * (-0.09 * duck - 0.08 * land - 0.28 * fall)
+		_part("Foot" + side).rotation.x = -0.50 * duck - 0.35 * land + 0.75 * fly - (2.1 + 0.25 * sin(_age * 24.0 + e * 1.5)) * fall
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.09 * duck - 0.08 * land - 0.12 * fall, 0.45 * fall)
 		_part("Shin" + side).rotation.x = 0.75 * duck + 0.55 * land + 0.30 * fly + (0.6 + 0.3 * sin(_age * 30.0 + e)) * fall
 
 
