@@ -1,12 +1,4 @@
 {
-  "S7-BOSS": {
-    "branch": "feat/long-boss",
-    "paths": [
-      "game/boss"
-    ],
-    "utc": "2026-12-26T04:34:26.797707+00:00",
-    "worker": "claude-boss"
-  },
   "S7-CI": {
     "branch": "feat/long-game",
     "paths": [
