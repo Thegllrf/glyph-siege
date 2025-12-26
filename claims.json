@@ -1,12 +1,4 @@
 {
-  "S18-COMPAT-FX-3": {
-    "branch": "feat/compat-fx",
-    "paths": [
-      "game/shot/pulse.gdshader"
-    ],
-    "utc": "2026-12-26T11:07:54.456827+00:00",
-    "worker": "claude-compat"
-  },
   "S21-QA": {
     "branch": "fix/qa-eight",
     "paths": [
