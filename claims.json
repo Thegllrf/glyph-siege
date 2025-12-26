@@ -28,20 +28,5 @@
     ],
     "utc": "2026-12-26T06:03:57.166556+00:00",
     "worker": "claude-qa"
-  },
-  "S8-MECH": {
-    "branch": "feat/xuan-mech",
-    "paths": [
-      "blender/xuan/chariot.py",
-      "blender/xuan/kit.py",
-      "game/glyph/factory.gd",
-      "game/glyph/models/cannon.glb",
-      "game/glyph/models/chariot.glb",
-      "game/glyph/models/horse.glb",
-      "game/glyph/tests",
-      "game/swap"
-    ],
-    "utc": "2026-12-26T05:40:13.886175+00:00",
-    "worker": "claude-mech"
   }
 }
