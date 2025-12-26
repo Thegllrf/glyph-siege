@@ -187,6 +187,7 @@ func start(seconds: int) -> void:
 		growth = Growth.new()
 		rack.add_child(growth)
 		growth.setup(rack,siege.bag)
+		growth.growing.connect(sfx.cue.bind("swap"))
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
 		tiles.offset_top = 82 # No weapon panel below them.

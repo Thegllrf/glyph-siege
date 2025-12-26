@@ -12,10 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
 
-kit.HEX.update(steel='E6DDC2', ice='6FB6DC', leaf='1C8A4C', stone='7A5D40', frost='38B4FF', sprout='4CFF86', clay='FF9A4A')
+kit.HEX.update(steel='E6DDC2', ice='6FB6DC', leaf='1C8A4C', stone='5E4C3A', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
 kit.SURFACE.update(steel=(.9, .24), ice=(.2, .12), leaf=(.15, .34), stone=(.0, .80))
 kit.SOLID = tuple(kit.SURFACE)
-kit.LIGHTS = kit.LIGHTS + ('frost', 'sprout', 'clay')
+kit.LIGHTS = kit.LIGHTS + ('frost', 'sprout', 'clay', 'blaze', 'plume')
 from kit import *  # noqa: E402,F403
 
 FLIP = spin(180, 'z')               # What the kit builds downwards points up.
@@ -59,10 +59,10 @@ def plate_(m, n):
     low = [(-.28, 0), (.28, 0), (.54, .30), (.50, .66), (-.50, .66), (-.54, .30)]
     high = [(-.47, .56), (.47, .56), (.40, .86), (0, 1.28), (-.40, .86)]
     m.put(n, plate(high, -.07, .03, 'gold', 'frame', edge='gold', bevel=.02))
-    m.put(n, plate(sized(high, .84), -.02, .08, 'obsidian', edge='edge', bevel=.02))
+    m.put(n, plate(sized(high, .80), -.02, .08, 'jade', edge='edge', bevel=.02))
     m.put(n, plate(low, -.04, .10, 'gold', 'frame', edge='gold', bevel=.02))
-    m.put(n, plate(sized(low, .86), .02, .16, 'obsidian', edge='edge', bevel=.03))
-    m.put(n, plate([(-.13, .18), (0, .06), (.13, .18), (.13, .48), (0, .60), (-.13, .48)], .12, .22, 'jade', edge='gold'))
+    m.put(n, plate(sized(low, .82), .02, .16, 'jade', edge='edge', bevel=.03))
+    m.put(n, plate([(-.15, .18), (0, .05), (.15, .18), (.15, .48), (0, .61), (-.15, .48)], .12, .22, 'obsidian', edge='gold'))
     m.put(n, wire([(0, .18, .23), (0, .48, .23)], .045, 'ink'))
     m.put(n, wire([(-.16, .80, .09), (0, .98, .09), (.16, .80, .09)], .035, 'ink'))
 
@@ -84,9 +84,9 @@ def wall(m, n):
     for e in (-1, 1):
         half = [(.10, .12), (.36, .12), (.58, .42), (.58, .98), (.10, .80)], [(.10, .88), (.58, 1.06), (.58, 1.48), (.10, 1.96)]
         for k, q in enumerate(half):
-            m.put(n, plate([(e*x, y) for x, y in q][::e], .0, .15 - .04*k, 'obsidian', edge='edge', bevel=.03))
+            m.put(n, plate([(e*x, y) for x, y in q][::e], .0, .15 - .04*k, 'jade', edge='edge', bevel=.03))
         m.put(n, wire([(e*.40, .36, .165), (e*.46, .50, .165), (e*.46, .82, .165)], .04, 'ink'))
-    m.put(n, plate([(-.09, .06), (.09, .06), (.09, 1.92), (0, 2.02), (-.09, 1.92)], .0, .19, 'jade', edge='gold', bevel=.02))
+    m.put(n, plate([(-.09, .06), (.09, .06), (.09, 1.92), (0, 2.02), (-.09, 1.92)], .0, .19, 'gold', edge='gold', bevel=.02))
     m.put(n, stack([(.27, .10), (.27, .24), (.19, .29)], 6, 'obsidian', turn=pi/6, edge='gold'), move(0, .95, 0))
     m.put(n, stack([(.13, .28), (.08, .35)], 6, 'arc', turn=pi/6, bevel=0), move(0, .95, 0))
 
@@ -130,7 +130,9 @@ def feeder(m, n):
     """A drum of cartridges."""
     m.put(n, drum(.40, .56), move(0, .40, 0))
     for k in range(10):
-        m.put(n, stack([(.055, -.20), (.055, .20)], 6, 'sun', bevel=0), move(0, .40, 0) @ spin(36*k, 'x') @ move(0, .37, 0) @ spin(90, 'y'))
+        at = move(0, .40, 0) @ spin(36*k, 'x') @ move(0, .38, 0) @ spin(90, 'y')
+        m.put(n, stack([(.065, -.18), (.065, .12)], 6, 'gold', bevel=.01), at)
+        m.put(n, stack([(.050, .12), (.045, .20), (.01, .30)], 6, 'ember', bevel=0), at)
     m.put(n, hull([(0., .30, .16, -.16, .02), (.28, .22, .12, -.12, .02)], trim='gold'), move(0, .12, 0))
 
 
@@ -152,8 +154,8 @@ def pod(m, n):
 def thruster(m, n):
     m.put(n, hull([(0., .15, .13, -.13, .03), (.25, .25, .21, -.21, .04), (.62, .24, .20, -.20, .04), (.80, .19, .16, -.16, .02)], 'jade', trim='gold'), FLIP)
     m.put(n, nozzle(.22, .34), move(0, .74, 0) @ FLIP)
-    m.put(n, jet(.17, 1.05, 'ink'), move(0, 1.0, 0) @ FLIP)
-    m.put(n, jet(.09, .62, 'arc'), move(0, 1.0, 0) @ FLIP)
+    m.put(n, jet(.17, 1.05, 'plume'), move(0, 1.0, 0) @ FLIP)
+    m.put(n, jet(.10, .55, 'ink'), move(0, 1.02, .05) @ FLIP)
     for e in (-1, 1):
         m.put(n, wire([(e*.255, .22, 0), (e*.255, .62, 0)], .035, 'ink'))
 
@@ -253,7 +255,8 @@ def tongue(m, n, path, width, z=0., scale=1.):
     """A flame: hot inside, burning edges around it."""
     k = move(0, 0, z) @ np.diag((scale, scale, 1., 1.))
     m.put(n, leaf(path, width, prof((0, .05), (.3, .06), (1, .01)), (1, 0, 0), ('obsidian',)*4, edge='ember', seam=0, ridge=0., bevel=.035, stations=8), k)
-    m.put(n, leaf(lambda t: path(t*.84 + .02), lambda t: width(t*.84)*.62, prof((0, .15), (.3, .15), (1, .03)), (1, 0, 0), ('ember',)*4, edge='sun', seam=0, ridge=0., bevel=.02, stations=7), k)
+    m.put(n, leaf(lambda t: path(t*.84 + .02), lambda t: width(t*.84)*.62, prof((0, .15), (.3, .15), (1, .03)), (1, 0, 0), ('blaze',)*4, edge='blaze', seam=0, ridge=0., bevel=.02, stations=7), k)
+    m.put(n, leaf(lambda t: path(t*.52 + .03), lambda t: width(t*.52)*.30, prof((0, .18), (.3, .19), (1, .10)), (1, 0, 0), ('ember',)*4, edge='sun', seam=0, ridge=0., bevel=.02, stations=6), k)
 
 
 def fire_1(m, n):
@@ -267,29 +270,39 @@ def fire_1(m, n):
 
 
 def fire_2(m, n):
-    """A pipe with a flame."""
-    m.put(n, stack([(.15, -.1), (.17, .12), (.15, .55), (.20, .62), (.20, .74), (.13, .74), (.12, .60)], 8, 'obsidian', edge='gold', cap_fin='ember'), LIE)
-    for y in (.20, .33, .46):
-        m.put(n, stack([(.175, y), (.175, y + .05)], 8, 'ember', bevel=0), LIE)
-    m.put(n, stack([(.12, .62), (.17, .92), (.10, 1.25), (.01, 1.62)], 7, 'ember', bevel=0, stretch=(1, .7)), LIE)
+    """A crest of flames."""
+    w = prof((0, .12), (.28, .20), (.6, .13), (1, .008))
+    tongue(m, n, curve((0, 0, 0), (-.08, .36, 0), (.10, .74, 0), (.02, 1.25, 0)), w)
+    tongue(m, n, curve((.14, .02, 0), (.38, .24, 0), (.44, .52, 0), (.78, .82, 0)), w, -.05, .9)
+    tongue(m, n, curve((-.14, .02, 0), (-.38, .24, 0), (-.42, .52, 0), (-.70, .78, 0)), w, -.05, .9)
+    m.put(n, hull([(-.08, .20, .15, -.15, .02), (.08, .27, .17, -.17, .02), (.17, .18, .10, -.10, .02)], trim='gold'), FLIP)
+
+
+def rock(m, n, x, z, high, r, lean, turn):
+    """A crag: six sides, broken off at an angle."""
+    ring_ = lambda k, y, dx: [(x + dx + r*k*cos(turn + tau*i/6)*(1 + .12*cos(2.6*i + turn)), y + .16*r/.3*sin(1.9*i + turn)*(y > .1), z + r*k*.8*sin(turn + tau*i/6)) for i in range(6)][::-1]
+    split = high*.44
+    m.put(n, loft(Soup(), [ring_(1., -.15, 0), ring_(1.04, high*.25, lean*.2), ring_(.98, split - .03, lean*.4)], 'stone', .025, edge='stone', crease=8))
+    m.put(n, loft(Soup(), [ring_(.86, split - .06, lean*.4), ring_(.86, split + .06, lean*.5)], 'clay', 0, crease=8))
+    m.put(n, loft(Soup(), [ring_(.98, split + .03, lean*.5), ring_(.80, high*.70, lean*.7), ring_(.40, high, lean)], 'stone', .025, edge='stone', crease=8))
 
 
 def earth_1(m, n):
-    """土: columns of basalt."""
-    r = .23
-    for k, (x, z, h) in enumerate(((0, 0, 1.45), (.41, .0, 1.05), (-.41, .0, 1.18), (.205, .355, .78), (-.205, .355, .62), (.205, -.355, 1.12), (-.205, -.355, 1.28))):
-        m.put(n, stack([(r*.98, -.15), (r*.98, h*.46), (r*.90, h*.48), (r*.90, h*.52), (r*.96, h*.54), (r*.94, h)], 6, ['stone', 'stone', 'clay', 'stone', 'stone', 'stone'],
-                       turn=pi/6 + .05*k, bevel=.02, edge='stone', cap_fin='stone'), move(x, 0, z) @ LIE)
+    """土: crags with fire deep between them."""
+    for x, z, high, r, lean, turn in ((0, 0, 1.85, .36, .05, .3), (.44, .08, 1.25, .30, .20, 1.1), (-.42, .10, 1.40, .30, -.18, .7), (.78, .02, .78, .24, .26, .2), (-.76, .04, .85, .24, -.26, 1.5), (.10, .34, .72, .26, .02, .9)):
+        rock(m, n, x, z, high, r, lean, turn)
+    m.put(n, stack([(.62, -.1), (.55, .30), (.30, .55)], 6, 'clay', stretch=(1, .42), bevel=0), LIE)
 
 
 def earth_2(m, n):
-    """A piece of a wall."""
-    block = lambda a, b, c, d, z: m.put(n, plate([(a, c), (b, c), (b, d), (a, d)], -.16, z, 'stone', edge='stone', bevel=.035))
-    block(-.50, .06, -.05, .30, .20), block(.09, .50, -.05, .30, .16)
-    block(-.50, -.16, .36, .66, .16), block(-.13, .50, .36, .66, .22)
-    for x in (-.36, 0., .36):
-        block(x - .14, x + .14, .69, .92, .14)
-    m.put(n, plate([(-.46, 0), (.46, 0), (.46, .72), (-.46, .72)], -.12, .10, 'clay', edge='clay', bevel=0))
+    """A slab that has cracked."""
+    out = [(-.50, .02), (-.18, -.08), (.30, -.05), (.54, .22), (.50, .66), (.18, .96), (-.26, .92), (-.56, .52)]
+    mid, right, top = (-.02, .40), (.16, .46), (-.08, .56)
+    m.put(n, plate(sized(out, .93), -.12, .08, 'clay', 'stone', edge='stone', bevel=0))
+    for poly, z in (([out[0], out[1], mid, top, out[7]], .20), ([out[1], out[2], out[3], right, mid], .16), ([right, out[3], out[4], out[5]], .22), ([top, mid, right, out[5], out[6], out[7]], .17)):
+        if poly[0] == top:
+            poly = [top, mid, right, out[5], out[6]]
+        m.put(n, plate(sized(poly, .90), -.10, z, 'stone', edge='stone', bevel=.04))
 
 
 def halo(m, n):
