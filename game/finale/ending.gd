@@ -38,7 +38,7 @@ var _motes: MeshInstance3D
 var _burst: MeshInstance3D
 var _crack: MeshInstance3D
 var _flash: OmniLight3D
-var _lamps: Array[SpotLight3D] = []
+var _lamps: Array[OmniLight3D] = []
 var _wreck: Wreck
 
 
@@ -48,6 +48,20 @@ func setup(app: Node3D) -> void:
 	set_process(false)
 	set_process_input(false)
 	app.run.round_over.connect(leave.unbind(1))
+	_rehearse()
+
+
+## Draws every piece once, unseen below the board, while the game starts. Their shaders are built then,
+## or the first ending of all would begin with a pause.
+func _rehearse() -> void:
+	var cellar := Node3D.new()
+	cellar.position.y = -5.0
+	cellar.add_child(Props.upright(preload("res://finale/halo.gdshader"), .1, -8))
+	cellar.add_child(Props.upright(preload("res://finale/column.gdshader"), .1, 1))
+	cellar.add_child(Props.flat(preload("res://finale/crack.gdshader"), .1, -6))
+	cellar.add_child(Props.motes(1, {"field": Vector3.ONE * .1}))
+	add_child(cellar)
+	get_tree().create_timer(.2).timeout.connect(cellar.queue_free)
 
 
 func begin(won: bool) -> void:
@@ -148,8 +162,8 @@ func _open_victory() -> void:
 	_motes = Props.motes(150, {"way": 0, "tint": Color("ffbe5c"), "size": .034, "field": Vector3(8, 6.5, 6)})
 	_motes.position = Vector3(0, 0, 2)
 	_set.add_child(_motes)
-	_lamp(HOME + Vector3(2.8, 3.6, -3.6), HOME + Vector3.UP * 1.4, Color("ffcb82"), 7.0)
-	_lamp(HOME + Vector3(1.5, 1.6, 4.6), HOME + Vector3.UP * 1.4, Color("fff0d8"), .8)
+	_lamp(HOME + Vector3(2.8, 3.6, -3.6), Color("ffcb82"), 7.0)
+	_lamp(HOME + Vector3(1.5, 1.6, 4.6), Color("fff0d8"), .8)
 
 
 ## Shots and words that hang in the air, tokens on the board and the sign of the element below the mech.
@@ -174,7 +188,7 @@ func _open_fall() -> void:
 	_flash.light_color = Color("ffb27a")
 	_throw_sparks(_spot + Vector3.UP * .5, Color("ff9a4a"))
 	_let_ash_fall(_spot)
-	_lamp(_spot + Vector3(-1.6, 7.0, 1.0), _spot, Color("b4d6ee"), 13.0)
+	_lamp(_spot + Vector3(-1.6, 7.0, 1.0), Color("b4d6ee"), 13.0)
 	_clear_view(_spot, 2.6)
 
 
@@ -188,7 +202,7 @@ func _open_break() -> void:
 	_flash.light_color = Color("ff8a5a")
 	_throw_sparks(Vector3.ZERO, Color("ff7a3c"))
 	_let_ash_fall(Vector3.ZERO)
-	_lamp(Vector3(-1.6, 7.0, 1.0), Vector3.ZERO, Color("9cc6e4"), 14.0)
+	_lamp(Vector3(-1.6, 7.0, 1.0), Color("9cc6e4"), 14.0)
 	_clear_view(Vector3.ZERO, 3.3)
 
 
@@ -212,16 +226,15 @@ func _let_ash_fall(at: Vector3) -> void:
 	_set.add_child(_motes)
 
 
-func _lamp(at: Vector3, target: Vector3, tint: Color, energy: float) -> void:
-	var light := SpotLight3D.new()
+## A point light, not a cone: the compatibility renderer builds all materials anew for the first cone.
+func _lamp(at: Vector3, tint: Color, energy: float) -> void:
+	var light := OmniLight3D.new()
 	light.light_color = tint
-	light.spot_range = 9.0
-	light.spot_angle = 34.0
-	light.spot_angle_attenuation = 1.6
+	light.omni_range = 9.0
 	light.set_meta(&"energy", energy)
 	light.light_energy = 0.0
 	_set.add_child(light)
-	light.look_at_from_position(at, target)
+	light.position = at
 	_lamps.append(light)
 
 
