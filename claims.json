@@ -12,6 +12,15 @@
     "utc": "2026-12-26T10:58:25.967795+00:00",
     "worker": "claude-cannon"
   },
+  "S17-MUZZLE-2": {
+    "branch": "fix/muzzle-flash",
+    "paths": [
+      "game/shot/test_muzzle.gd",
+      "game/shot/test_muzzle.gd.uid"
+    ],
+    "utc": "2026-12-26T11:00:52.798745+00:00",
+    "worker": "claude-cannon"
+  },
   "S18-COMPAT-FX": {
     "branch": "feat/compat-fx",
     "paths": [
