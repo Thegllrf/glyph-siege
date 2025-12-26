@@ -41,9 +41,7 @@ func _test() -> void:
 	app.pilot.fire.disconnect(app._fire) # Only the shots of this test.
 	var siege = app.siege
 	var waves = app.waves
-	check(app.forge.belt.counters, "The belt names the countered element")
-
-	# 金 counters 木: two hits become one. 火 counters 金: it stays two.
+	# 金 leads and counters 木, 火 does not.
 	waves.begin_round(3, 40.0)
 	waves._next_beat = INF
 	waves._crests.clear()
@@ -51,23 +49,27 @@ func _test() -> void:
 	for mob in get_nodes_in_group("mobs"):
 		mob.take_hit(99)
 	var here: Vector3 = app.pilot.global_position
-	key(KEY_Z)
-	check(app.weapon.element == "金", "The weapon follows the tuned element")
+	app.forge.wheel.gain(0, 10)
+	check(app.weapon.element == "金", "The weapon follows the leading element")
 	var foe := foe_at("木", here + Vector3(4, 0, 0))
 	check(foe.element == "木" and foe._hp == 2, "An element enemy in round 3")
+	app.weapon.damage = 1.54 # 2.0 with the counter.
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(not foe.alive, "The countering element saves a hit")
 	check(siege.pops._marks[0].visible, "and shows it")
-	key(KEY_V)
+	app.forge.wheel.sell(0, true)
+	app.forge.wheel.gain(3, 10)
+	check(app.weapon.element == "火", "Other tokens, another element")
+	app.weapon.damage = 1.0
 	foe = foe_at("木", here + Vector3(4, 0, 0))
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(foe.alive and foe._hp == 1, "Another element does not")
 	foe.take_hit(9)
 	foe = foe_at("炎", here + Vector3(4, 0, 0))
 	check(foe.element == "火" and foe._hp == 5, "炎 is an elite of fire")
-	app.forge._defeats = app.forge.drop_every - 1
+	app.forge._fallen[3] = 1.0
 	foe.take_hit(9)
-	check(app.forge._drops.get_child_count() > 0, "A drop")
+	check(app.forge._drops.get_child_count() > 0, "It drops its token")
 
 	# Standing still is shelled, walking on is not.
 	var hurt := [0]
@@ -109,7 +111,7 @@ func _test() -> void:
 	siege.edict.charges = 1
 	app.pilot.global_position = giant.global_position + Vector3(4, 0, 0)
 	before = giant.hp
-	key(KEY_G)
+	key(KEY_SPACE)
 	await wait(50)
 	check(giant.hp == before - siege.edict.GIANT_DAMAGE, "The edict wounds it")
 	var kills: int = app.run.kills

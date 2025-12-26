@@ -178,6 +178,25 @@ func _playing() -> void:
 		_panel(Rect2(1190,28,157,67),INK,EDGE)
 		_text("金币",1208,68,20,MUTED)
 		_text(str(run.coins),1296,72,30,GOLD,true)
+	if siege:
+		if run.lives > 0:
+			_text("备用机甲 × %d" % run.lives, 326, 848, 20, WHITE)
+	else:
+		_weapon(weapon, accent)
+	if not run.skill_hint.is_empty():
+		_panel(Rect2(541,730,518,42),INK,EDGE,7.)
+		_text(run.skill_hint,800,759,21,WHITE,true)
+	# Keep temporary messages above the action instead of covering the pilot.
+	var message: String = run.notice
+	if message.is_empty() and run.evolution_time > 0.0:
+		message = weapon.notice
+	if not message.is_empty():
+		var width := clampf(get_theme_default_font().get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+68,274,700)
+		_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
+		_text(message,800,144,23,GOLD,true)
+
+
+func _weapon(weapon: Dictionary, accent: Color) -> void:
 	_panel(Rect2(38, 790, 377, 79), INK, EDGE)
 	draw_rect(Rect2(48, 809, 4, 41), accent)
 	var tier := int(run.upgraded)
@@ -193,17 +212,6 @@ func _playing() -> void:
 		_text(progress, 307, 824, 18, MUTED, true)
 	elif run.lives > 0:
 		_text("备用机甲 × %d" % run.lives, 324, 824, 19, MUTED, true)
-	if not run.skill_hint.is_empty():
-		_panel(Rect2(541,730,518,42),INK,EDGE,7.)
-		_text(run.skill_hint,800,759,21,WHITE,true)
-	# Keep temporary messages above the action instead of covering the pilot.
-	var message: String = run.notice
-	if message.is_empty() and run.evolution_time > 0.0:
-		message = weapon.notice
-	if not message.is_empty():
-		var width := clampf(get_theme_default_font().get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+68,274,700)
-		_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
-		_text(message,800,144,23,GOLD,true)
 
 
 func _results() -> void:

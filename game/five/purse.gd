@@ -7,7 +7,7 @@ signal charged()
 const Wheel := preload("res://five/wheel.gd")
 const COIN := 5
 const COIN_WORTH := 14
-const TOKEN_KILLS := 1.5 # Times `drop_every`, for enemies with an element.
+const TOKEN_KILLS := [0.6, 2.4] # Times `drop_every`, for enemies with an element: first round and tenth.
 ## Kills for one great strike, and how many more in every round.
 const BREATH := 100
 const BREATH_STEP := 25
@@ -46,7 +46,7 @@ func on_kill(foe: Node3D) -> void:
 	var share := 1.0 / drop_every
 	if foe.get("element"):
 		index = ELEMENTS.find(foe.element)
-		share *= (1.0 + _item("token")) / TOKEN_KILLS
+		share *= (1.0 + _item("token")) / lerpf(TOKEN_KILLS[0], TOKEN_KILLS[1], minf(1.0, _run.held / 9.0))
 	_fallen[index] += share
 	if _fallen[index] >= 1.0:
 		_fallen[index] -= 1.0
