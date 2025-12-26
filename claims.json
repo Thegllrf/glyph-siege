@@ -47,5 +47,13 @@
     ],
     "utc": "2026-12-26T10:59:13.310256+00:00",
     "worker": "claude-compat"
+  },
+  "S21-QA": {
+    "branch": "fix/qa-eight",
+    "paths": [
+      "game/checks/chaos.gd"
+    ],
+    "utc": "2026-12-26T11:01:08.271098+00:00",
+    "worker": "claude-qa"
   }
 }
