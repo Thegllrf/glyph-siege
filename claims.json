@@ -8,25 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S37-WEB-PAGE": {
-    "branch": "feat/web-page",
-    "paths": [
-      "docs/HANDOFF.md",
-      "docs/WEB.md",
-      "game/core/main.gd",
-      "game/core/menu.gd",
-      "game/export_presets.cfg",
-      "game/glyph/models/cannon.glb.import",
-      "game/glyph/models/chariot.glb.import",
-      "game/glyph/models/elephant.glb.import",
-      "game/glyph/models/horse.glb.import",
-      "game/growth/gear.glb.import",
-      "game/web",
-      "tools/web.py"
-    ],
-    "utc": "2026-12-26T16:33:57.862854+00:00",
-    "worker": "claude-ready"
-  },
   "S37-WEB-PAGE-2": {
     "branch": "feat/web-page",
     "paths": [
