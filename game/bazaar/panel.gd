@@ -60,7 +60,7 @@ const CLOSE := Rect2(1258, 690, 278, 174)
 ## Players still hammer keys when a round ends, so the first moments take no input.
 const GUARD := 0.2
 
-var _song := SystemFont.new()
+var _song: Font = preload("res://fonts/serif.tres")
 var _state := BLANK.duplicate(true)
 var _before: Array = [{}, {}, {}, {}] # What each slot showed before its card turned over.
 var _guard := 0.0
@@ -83,8 +83,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_song.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "serif"])
-	_song.font_weight = 700
 	for i in 4:
 		var corner := SHELF + Vector2(i * STEP, 0)
 		_button("Buy%d" % i, Rect2(corner + BUY.position, BUY.size), _buy.bind(i))

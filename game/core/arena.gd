@@ -165,12 +165,10 @@ func _board() -> void:
 	var stone := _panel(_court,slab,Vector3.DOWN*.02,Fields.ground(field))
 	evening.dress(stone.material_override)
 	Fields.rim(field,_court,evening)
-	var ink := SystemFont.new()
-	ink.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","PingFang SC"])
 	for x in [-1,1]:
 		var title := Label3D.new()
 		title.text = "楚　河" if x < 0 else "漢　界"
-		title.font = ink
+		title.font = preload("res://fonts/serif.tres")
 		title.font_size = 192
 		title.pixel_size = .009
 		title.outline_size = 0

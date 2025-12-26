@@ -1,9 +1,13 @@
 extends SceneTree
-## Checks theme.tres on any machine, with or without the fonts it names.
+## The game brings its own Chinese fonts. Every character in its files must be in both of them.
+## If one is missing: python3 tools/fonts.py
 ## godot --headless --path game -s res://fonts/test_fonts.gd
 
 const LATIN := "HANZI MECHA 0123456789 +%:/"
-const CHINESE := "汉字机甲直角边将，。「」"
+const CHINESE := "汉字机甲直角边将，。「」車馬炮象龍滅"
+const TEXTS := ["gd", "tscn", "tres", "json", "godot"]
+const LIMIT := 8000000 # Bytes, both together.
+const Elements := preload("res://phases/elements.gd")
 var failures := 0
 
 
@@ -17,7 +21,7 @@ func _check(ok: bool, what: String) -> void:
 		push_error(what)
 
 
-## The glyphs that a font really draws. Characters without any font are left out.
+## The glyphs that a font draws, without help from the fonts of the system.
 func _shape(font: Font, text: String) -> Array[Dictionary]:
 	var server := TextServerManager.get_primary_interface()
 	var line := server.create_shaped_text()
@@ -25,39 +29,54 @@ func _shape(font: Font, text: String) -> Array[Dictionary]:
 	var drawn: Array[Dictionary] = []
 	for glyph in server.shaped_text_get_glyphs(line):
 		if glyph.font_rid.is_valid() and glyph.index != 0:
-			drawn.append({"rid": glyph.font_rid, "name": server.font_get_name(glyph.font_rid),
-				"index": glyph.index, "embolden": server.font_get_embolden(glyph.font_rid)})
+			drawn.append({"name": server.font_get_name(glyph.font_rid), "index": glyph.index,
+				"embolden": server.font_get_embolden(glyph.font_rid)})
 	server.free_rid(line)
 	return drawn
+
+
+func _names(font: Font, text: String) -> Array:
+	return _shape(font, text).map(func(glyph: Dictionary) -> String: return glyph.name)
 
 
 func _look(font: Font, text: String) -> Array:
 	return _shape(font, text).map(func(glyph: Dictionary) -> Array: return [glyph.name, glyph.index])
 
 
+## Character -> the first file that uses it.
+func _characters(folder: String, found: Dictionary) -> void:
+	for child in DirAccess.get_directories_at(folder):
+		if not child.begins_with("."):
+			_characters(folder.path_join(child), found)
+	for file in DirAccess.get_files_at(folder):
+		if file.get_extension() in TEXTS:
+			for letter in FileAccess.get_file_as_string(folder.path_join(file)):
+				if letter.unicode_at(0) > 0x7f and not found.has(letter):
+					found[letter] = folder.path_join(file)
+
+
 func _run() -> void:
-	# A separate copy, because the test changes the names below.
-	var theme: Theme = ResourceLoader.load("res://fonts/theme.tres", "", ResourceLoader.CACHE_MODE_IGNORE)
+	var theme: Theme = load("res://fonts/theme.tres")
 	var plain := theme.default_font
 	var bold := theme.get_font("bold", "Menu")
-	var chinese: SystemFont = plain.fallbacks[0]
-	var names := chinese.font_names
-	var installed := ""
-	for font_name in names.slice(0, -1):
-		if installed == "" and OS.get_system_font_path(font_name, chinese.font_weight) != "":
-			installed = font_name
-	if installed != "":
-		for glyph in _shape(plain, CHINESE):
-			_check(glyph.rid == chinese.get_rids()[0], "Chinese text should come from " + installed)
-	# If no name matches, SystemFont takes the theme's own font as its base. That loop leaks at exit.
-	_check(names[-1] == "sans-serif", "The last name must exist on every system")
-	var engine := ThemeDB.fallback_font
-	for list: PackedStringArray in [names, PackedStringArray(["No such font", "sans-serif"])]:
-		chinese.font_names = list
-		for font: Font in [plain, bold]:
-			_check(_look(font, LATIN) == _look(engine, LATIN), "Latin letters changed")
-			_check(_shape(font, CHINESE).size() >= _shape(engine, CHINESE).size(), "Chinese text lost")
-		for glyph in _shape(bold, LATIN + CHINESE):
-			_check(is_equal_approx(glyph.embolden, 0.55), "Bold text is not bold: " + glyph.name)
-	print("Font checks complete. Chinese font: ", installed if installed != "" else "system fallback", ". Failures: ", failures)
+	var serif := Elements.song()
+	var found := {}
+	_characters("res://", found)
+	_check(found.size() > 600, "Found too few characters in the files: %d" % found.size())
+	for letter: String in found:
+		for font: Font in [plain, bold, serif]:
+			_check(font.has_char(letter.unicode_at(0)), "%s (%s) is missing in %s, run tools/fonts.py" % [letter, found[letter], "serif.otf" if font == serif else "sans.ttf"])
+	for font: Font in [plain, bold]:
+		_check(_look(font, LATIN) == _look(ThemeDB.fallback_font, LATIN), "Latin letters changed")
+		_check(_names(font, CHINESE).all(func(name: String) -> bool: return name == "Glyph Siege Sans"), "Chinese text comes from another font: %s" % [_names(font, CHINESE)])
+	_check(_shape(plain, CHINESE).size() == CHINESE.length() and _shape(serif, CHINESE).size() == CHINESE.length(), "Chinese text lost")
+	_check(_names(serif, LATIN + CHINESE).all(func(name: String) -> bool: return name == "Glyph Siege Serif"), "The serif is another font")
+	for glyph in _shape(bold, LATIN + CHINESE):
+		_check(is_equal_approx(glyph.embolden, 0.55), "Bold text is not bold: " + glyph.name)
+	var size := 0
+	for file: String in ["sans.ttf", "serif.otf"]:
+		size += FileAccess.get_file_as_bytes("res://fonts/" + file).size()
+	_check(size < LIMIT, "The fonts are too big: %d bytes" % size)
+	_check(FileAccess.get_file_as_string("res://fonts/OFL.txt").contains("SIL OPEN FONT LICENSE"), "The licence of the fonts is missing")
+	print("Font checks complete. %d characters, %.1f MB. Failures: %d" % [found.size(), size / 1e6, failures])
 	quit(1 if failures else 0)
