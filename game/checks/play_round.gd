@@ -130,7 +130,6 @@ func hook() -> bool:
 		end_frame = frames)
 	siege = current_scene.get("siege")
 	if siege:
-		next = find_with(func(n: Node) -> bool: return n.has_method("call_next"))
 		run.connect("round_over", func(_n: int) -> void: breaks += 1)
 	return true
 
@@ -291,9 +290,12 @@ func _process(_delta: float) -> bool:
 		steer()
 		if siege:
 			seed_guest()
-		if early and siege and next.ready_to_call():
-			calls += 1
-			press(KEY_ENTER)
+		if early and siege:
+			if not next: # It joins the game a moment later.
+				next = find_with(func(n: Node) -> bool: return n.has_method("call_next"))
+			elif next.ready_to_call():
+				calls += 1
+				press(KEY_ENTER)
 		if siege and siege.step:
 			shop()
 		else:
