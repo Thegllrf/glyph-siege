@@ -44,6 +44,9 @@ const ELEMENT_COLORS := {
 	"炎": ["F0441A", "FFC23A"],
 	"森": ["128A45", "B4FF4A"],
 }
+# Machines with limbs: height of the written character in the model, and the gap below the feet.
+const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25}
+const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
@@ -86,9 +89,10 @@ static func make(text: String) -> Node3D:
 		var model := (CHESS[text] as PackedScene).instantiate()
 		var chassis := model.get_node("Chassis")
 		body = chassis.get_node("Armor")
+		for part in chassis.find_children("*", "Node3D"):
+			part.owner = null
 		for moving in chassis.get_children():
 			if moving != body:
-				moving.owner = null
 				moving.reparent(body, false)
 		chassis.remove_child(body)
 		model.free()
@@ -96,10 +100,18 @@ static func make(text: String) -> Node3D:
 		body = MeshInstance3D.new()
 		body.name = "Armor"
 		body.mesh = _meshes[text]
-	var bounds := body.mesh.get_aabb()
-	var factor: float = HEIGHT[text] / bounds.size.y
-	body.scale = Vector3.ONE * factor
-	body.position = -bounds.get_center() * factor
+	if body.has_node("Stroke_1"):
+		# HEIGHT is the height of the character. Head, legs and weapons reach beyond it.
+		var factor: float = HEIGHT[text] / WRITTEN[text]
+		body.scale = Vector3.ONE * factor
+		mount.altitude = GAP[text] - _sole(body) * factor
+		mount.position.y = mount.altitude
+		mount.sway = 0.0 if text == "炮" else 1.0
+	else:
+		var bounds := body.mesh.get_aabb()
+		var factor: float = HEIGHT[text] / bounds.size.y
+		body.scale = Vector3.ONE * factor
+		body.position = -bounds.get_center() * factor
 	if not player:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var shadow := _make_shadow()
@@ -131,9 +143,13 @@ static func make(text: String) -> Node3D:
 
 class ChessRig extends Node3D:
 	var drive: Drive
+	## The side that fired last: 0 left, 1 right.
+	var swinging: int:
+		get:
+			return drive.active
 
 	func install(armor: MeshInstance3D, text: String) -> void:
-		drive = Drive.new()
+		drive = Rig.new() if armor.has_node("Stroke_1") else Drive.new()
 		drive.name = "Drive"
 		drive.install(armor, text)
 		armor.add_child(drive)
@@ -143,6 +159,12 @@ class ChessRig extends Node3D:
 
 	func empower() -> void:
 		drive.empower()
+
+	## Where the shot leaves the weapon: the tip of the blade or lance, the mouth of the gun.
+	## Side 0 is left, 1 right, -1 the one that fired last. Right after recoil() the blade is in
+	## the middle of its cut.
+	func muzzle(side := -1) -> Vector3:
+		return drive.muzzle(side)
 
 
 # Keep the display rig self-contained when the hangar reparents Armor.
@@ -178,9 +200,13 @@ class Drive extends Node:
 			sockets.append(rail.position)
 			fins.append(fin)
 			hinges.append(fin.position)
-		# Per-instance energy envelope, shared hard surfaces and geometry.
+		_power_up()
+		_process(0.0)
+
+	# Per-instance energy envelope, shared hard surfaces and geometry.
+	func _power_up() -> void:
 		var copies := {}
-		var pieces := hull.get_children()
+		var pieces := hull.find_children("*", "MeshInstance3D", true, false)
 		pieces.append(hull)
 		for part in pieces:
 			for s in part.mesh.get_surface_count():
@@ -191,7 +217,6 @@ class Drive extends Node:
 						copies[skin] = current
 						emitters.append(current)
 					part.set_surface_override_material(s, copies[skin])
-		_process(0.0)
 
 	func recoil(aim: Vector3) -> void:
 		direction = Vector3(aim.x, 0.0, aim.z).normalized()
@@ -201,6 +226,9 @@ class Drive extends Node:
 
 	func empower() -> void:
 		charged = true
+
+	func muzzle(side: int) -> Vector3:
+		return rails[active if side < 0 else side].global_position
 
 	func _process(delta: float) -> void:
 		age += delta
@@ -232,6 +260,251 @@ class Drive extends Node:
 		var power := 2.92 + 0.26 * sin(age * 3.1) + 2.15 * slide + 4.8 * pulse + 4.5 * kick
 		for glow in emitters:
 			glow.emission_energy_multiplier = power
+
+# Machines with limbs. Everything is found by its name: legs and arms trail behind the
+# movement, weapons follow the aim, the armour opens with the blend shape of its parts.
+class Rig extends Drive:
+	const TOP_SPEED := 7.2
+	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
+	const REACH := 1.05 # Half of a cut, in radians.
+	const TURRET := 0.7 # How far the gun on the shoulder turns.
+	const THRUST := {"馬": 0.35, "炮": 0.75}
+	static var _tips := {}
+	var limbs := {}
+	var plates: Array[MeshInstance3D] = []
+	var jets: Array[MeshInstance3D] = []
+	var spikes: Array[Vector3] = [] ## The way of each flame.
+	var tips: Array # For each weapon: its tip, its tip when open, the direction of its width.
+	var folding := false ## The swap moves the strokes.
+	var flow := Vector2.ZERO
+	var turning := 0.0
+	var stride := 0.0
+	var beat := 0.4 # Seconds between two shots.
+	var quiet := 9.0 # Seconds since the last shot.
+	var since: Array[float] = [9.0, 9.0]
+	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
+	var _last := Vector3.INF
+	var _opened := {}
+
+	func install(armor: MeshInstance3D, text: String) -> void:
+		hull = armor
+		model = text
+		rest = hull.position
+		iris = hull.get_node("Iris")
+		center = iris.position
+		active = WEAPON.get(text, 0)
+		for part: MeshInstance3D in hull.find_children("*", "MeshInstance3D", true, false):
+			if part.name.begins_with("Jet"):
+				jets.append(part)
+				spikes.append(part.mesh.get_aabb().get_center().normalized())
+			else:
+				limbs[String(part.name)] = part
+			if part.get_blend_shape_count():
+				plates.append(part)
+		for suffix in ["L", "R"]:
+			rails.append(limbs["Rail" + suffix])
+			fins.append(limbs["Fin" + suffix])
+		for i in 2:
+			sockets.append(rails[i].position)
+			hinges.append(fins[i].position)
+		if not _tips.has(text):
+			_tips[text] = [_tip(rails[0]), _tip(rails[1])]
+		tips = _tips[text]
+		_power_up()
+		_process(0.0)
+
+	# The point farthest from the hand, and the direction of the widest part around that axis.
+	static func _tip(weapon: MeshInstance3D) -> Array[Vector3]:
+		var points: PackedVector3Array = weapon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var at := 0
+		for i in points.size():
+			if points[i].length_squared() > points[at].length_squared():
+				at = i
+		var axis := points[at].normalized()
+		var wide := Vector3.ZERO
+		for point in points:
+			var off := point.slide(axis)
+			if off.length_squared() > wide.length_squared():
+				wide = off
+		var open := points[at]
+		var shapes: Array = weapon.mesh.surface_get_blend_shape_arrays(0)
+		if shapes:
+			open = shapes[0][Mesh.ARRAY_VERTEX][at]
+			if (weapon.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
+				open += points[at]
+		return [points[at], open, wide.normalized()]
+
+	func muzzle(side: int) -> Vector3:
+		var i: int = WEAPON.get(model, active if side < 0 else side)
+		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
+
+	func recoil(aim: Vector3) -> void:
+		direction = Vector3(aim.x, 0.0, aim.z).normalized()
+		kick = 1.0
+		if direction:
+			active = WEAPON.get(model, 1 - active)
+			beat = lerpf(beat, clampf(quiet, 0.05, 0.5), 0.6)
+			aims[active] = direction if quiet > 1.0 or model == "車" else aims[active].slerp(direction, 0.8)
+			quiet = 0.0
+			since[active] = 0.0
+		_process(0.0)
+
+	func _process(delta: float) -> void:
+		age += delta
+		quiet += delta
+		for i in 2:
+			since[i] += delta
+		kick = move_toward(kick, 0.0, delta * (3.35 if model == "炮" else 5.0))
+		if charged:
+			deployment = minf(1.0, deployment + delta * 1.65)
+		_feel(delta)
+		var open := smoothstep(0.0, 1.0, deployment)
+		var pulse := sin(deployment * PI)
+		var force := kick * kick
+		var mount := hull.get_parent() as Node3D
+		var frame := mount.basis if mount else Basis.IDENTITY
+		var aim := frame.inverse() * direction
+		# A swordsman steps into the cut, a gun is pushed back.
+		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
+		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
+		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
+		_walk(frame.get_euler().x, delta)
+		_fight(frame, open, force)
+		for plate in plates:
+			var amount := maxf(open, 0.75 * turning) if plate in fins else open
+			if _opened.get(plate, 0.0) != amount:
+				_opened[plate] = amount
+				plate.set_blend_shape_value(0, amount)
+		var burn := 0.07 * sin(age * 31.0) + 0.55 * flow.length() + 0.5 * kick + 0.25 * open - 0.25
+		for i in 0 if folding else jets.size():
+			var way := spikes[i]
+			jets[i].basis = Basis(Vector3.RIGHT + way * way.x * burn, Vector3.UP + way * way.y * burn,
+				Vector3.BACK + way * way.z * burn)
+		var power := 1.7 + 0.15 * sin(age * 3.1) + 0.8 * open + 3.0 * pulse + 2.4 * kick
+		for glow in emitters:
+			glow.emission_energy_multiplier = power
+
+	# The movement of the unit on the ground, from -1 to 1, and how sharply it changes.
+	func _feel(delta: float) -> void:
+		var unit := hull.get_parent_node_3d()
+		if delta <= 0.0 or not unit or not unit.is_inside_tree():
+			return
+		var at := unit.global_position
+		var step := at - _last
+		_last = at
+		var now := Vector2(step.x, step.z) / (delta * TOP_SPEED)
+		if not now.length() < 2.0: # Also the first frame.
+			return
+		var before := flow
+		flow = flow.lerp(now, 1.0 - exp(-8.0 * delta))
+		var swing := minf(1.0, (flow - before).length() / delta * 0.28)
+		turning = maxf(swing, turning * exp(-3.2 * delta))
+
+	func _walk(tilt: float, delta: float) -> void:
+		var speed := minf(1.0, flow.length())
+		var upright := -0.5 * tilt # The view tilts the machine, the legs stay below it.
+		stride += delta * 11.0 * speed
+		for i in 2:
+			var side := float(2 * i - 1)
+			var suffix := "R" if i else "L"
+			var sway := sin(age * 1.7 + i * 1.9)
+			if model == "炮":
+				var step := side * sin(stride) * speed
+				_turn("Leg" + suffix, Vector3(upright + 0.32 * step * flow.y, 0.0, -0.32 * step * flow.x))
+				_turn("Shin" + suffix, Vector3(0.30 * maxf(0.0, step), 0.0, 0.0))
+			else:
+				_turn("Leg" + suffix, Vector3(upright + 0.30 * flow.y + 0.10 * speed + 0.03 * sway, 0.0, -0.26 * flow.x))
+				_turn("Shin" + suffix, Vector3(0.28 * speed + 0.04 * sway, 0.0, -0.10 * flow.x))
+				fins[i].rotation.z = side * (0.02 * sway + 0.05 * turning) - 0.10 * flow.x
+			_turn("Arm" + suffix, Vector3(0.16 * flow.y + 0.03 * sway, 0.0, -0.14 * flow.x))
+			_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * side * sway))
+		if model == "馬" and not folding:
+			# The four dots gallop, one after the other.
+			for i in 4:
+				var step := sin(stride + i * 1.7) * speed
+				_turn("Stroke_%d" % (7 + i), Vector3(0.22 * step * flow.y, 0.0, -0.22 * step * flow.x))
+				_turn("Shin_%d" % (7 + i), Vector3(upright + 0.35 * speed * (0.5 + 0.5 * cos(stride + i * 1.7)), 0.0, 0.0))
+		_turn("Head", Vector3(-0.10 * flow.y, 0.18 * flow.x, 0.10 * flow.x))
+
+	func _turn(limb: String, angles: Vector3) -> void:
+		if limbs.has(limb):
+			limbs[limb].rotation = angles
+
+	func _fight(frame: Basis, open: float, force: float) -> void:
+		if model == "炮":
+			var barrel: Vector3 = tips[1][0].normalized()
+			var way := (frame * Basis(hull.quaternion)).inverse() * aims[1]
+			way = barrel.slerp(way, minf(1.0, TURRET / maxf(0.01, barrel.angle_to(way))))
+			way.y = maxf(way.y, 0.25)
+			var hold := 1.0 - smoothstep(1.0, 1.8, quiet)
+			rails[1].quaternion = Quaternion.IDENTITY.slerp(Quaternion(barrel, way.normalized()), hold)
+			rails[1].position = sockets[1] - rails[1].quaternion * barrel * THRUST[model] * force
+			return
+		var twist := 0.0
+		for i in 2:
+			if WEAPON.get(model, i) != i:
+				continue
+			var side := float(2 * i - 1)
+			var stroke := _stroke(i) if model == "車" else Vector2(1.0 - smoothstep(0.6, 1.2, quiet), 0.0)
+			twist -= side * stroke.x * (0.14 * stroke.y + 0.05)
+			_reach(i, side, stroke, frame, open)
+			if model == "馬":
+				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
+		hull.rotation.y = twist
+
+	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
+	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The next
+	# shot of the arm is due after two beats, until then it is drawn back. Fast fire turns
+	# into an even weave of both blades.
+	func _stroke(i: int) -> Vector2:
+		var time := since[i]
+		var turn := 2.0 * beat
+		var length := minf(0.14, 0.3 * turn)
+		var back := smoothstep(1.2 * length, 0.62 * turn, time)
+		var ready := smoothstep(0.62 * turn, 0.97 * turn, time)
+		var at := -1.0
+		if time < 0.62 * turn:
+			at = 1.0 - 2.0 * pow(maxf(0.0, 0.75 * (1.0 - time / length)), 2.5)
+		var weave := smoothstep(0.15, 0.10, beat)
+		at = lerpf(at, 0.65 * sin(TAU * minf(time / turn, 1.0)), weave)
+		var out := lerpf(maxf(1.0 - back, ready), 1.0, weave)
+		return Vector2(out * (1.0 - smoothstep(turn + 0.15, turn + 0.6, time)), at)
+
+	# Turns shoulder, elbow and wrist until the weapon points into the stroke.
+	func _reach(i: int, side: float, stroke: Vector2, frame: Basis, open: float) -> void:
+		var suffix := "R" if i else "L"
+		var arm: Node3D = limbs["Arm" + suffix]
+		var fore: Node3D = limbs["Fore" + suffix]
+		var local := (frame * Basis(hull.quaternion)).inverse()
+		var aim := local * aims[i]
+		# From the outside to the inside and downwards.
+		var cut := (0.85 * side * aim.cross(local.y) - 0.55 * local.y).normalized()
+		var angle := stroke.y * (REACH + 0.32 * open)
+		var way := aim * cos(angle) + cut * sin(angle)
+		# An arm does not reach through its own body. A cut passes in front of it, a lance
+		# stays beside it, or it would hide the character.
+		var inside := -way.x * side
+		var limit := lerpf(0.25, 0.75, smoothstep(-0.3, 0.5, way.z)) if model == "車" else 0.0
+		if inside > limit:
+			way = Vector3(-limit * side, way.y, way.z + inside - limit)
+		way = way.normalized()
+		var axis: Vector3 = tips[i][0].normalized()
+		var flat: Vector3 = tips[i][2]
+		var edge := (cut * cos(angle) - aim * sin(angle)).slide(way).normalized()
+		if cut.dot(flat) < 0.0:
+			edge = -edge
+		var bend := Vector3(side * 0.35, -0.25, 0.1)
+		var upper := arm.quaternion
+		var lower := upper * fore.quaternion
+		var blade := Quaternion(Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed())
+		blade = lower.slerp(blade, stroke.x)
+		lower = lower.slerp(Quaternion(rails[i].position.normalized(), (way + 0.3 * bend).normalized()), stroke.x)
+		upper = upper.slerp(Quaternion(fore.position.normalized(), (way + bend).normalized()), stroke.x)
+		arm.quaternion = upper
+		fore.quaternion = upper.inverse() * lower
+		rails[i].quaternion = lower.inverse() * blade
+		if limbs.has("Pad" + suffix):
+			limbs["Pad" + suffix].quaternion = Quaternion.IDENTITY.slerp(upper, 0.3)
 
 # Folded on reveal, two quick beats, then park the blades clear of 又 and 鸟.
 class Wing extends MeshInstance3D:
@@ -280,10 +553,11 @@ class LampRig extends Node3D:
 class Hover extends Node3D:
 	var altitude: float
 	var phase: float
+	var sway := 1.0
 	func _process(delta: float) -> void:
 		phase += delta * 3.9
-		position.y = altitude + sin(phase) * 0.046
-		rotation.z = cos(phase * 0.5) * 0.025
+		position.y = altitude + sin(phase) * 0.046 * sway
+		rotation.z = cos(phase * 0.5) * 0.025 * sway
 
 static func _batch(source: Node3D) -> ArrayMesh:
 	var groups := {}
@@ -311,6 +585,13 @@ static func _batch(source: Node3D) -> ArrayMesh:
 	for st in groups.values():
 		st.commit(merged)
 	return merged
+
+# The lowest point of the feet in the coordinates of the model.
+static func _sole(body: Node3D) -> float:
+	var lowest := 0.0
+	for shin: MeshInstance3D in body.find_children("Shin*", "MeshInstance3D", true, false):
+		lowest = minf(lowest, shin.get_parent().position.y + shin.position.y + shin.mesh.get_aabb().position.y)
+	return lowest
 
 static func _make_shadow() -> MeshInstance3D:
 	if not _shadow:

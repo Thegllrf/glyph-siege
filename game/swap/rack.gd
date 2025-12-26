@@ -96,13 +96,15 @@ func _process(delta: float) -> void:
 class Mech:
 	const LAG := 0.45
 	const PACKED := 0.42
-	const LIMBS := ["RailL", "RailR", "FinL", "FinR"]
 	var unit: Node3D
 	var mount: Node3D
 	var armor: MeshInstance3D
 	var hub: Vector3
 	var strokes: Array[MeshInstance3D] = []
+	var places: Array[Vector3] = [] ## Where the strokes rest.
 	var limbs: Array[Node3D] = []
+	var hinges: Array[Vector3] = [] ## Where the limbs rest.
+	var loose := false ## The strokes are cut copies that only the change shows.
 
 	func _init(text: String, model: Node3D) -> void:
 		unit = model
@@ -110,8 +112,18 @@ class Mech:
 		armor = mount.get_node("Armor")
 		hub = armor.get_node("Iris").position
 		hub.z = 0.0
-		for limb in LIMBS:
-			limbs.append(armor.get_node(limb))
+		strokes = Strokes.own(armor)
+		loose = strokes.is_empty()
+		for part in armor.get_children():
+			if part is Node3D and part.name != "Iris" and not part in strokes:
+				limbs.append(part)
+				hinges.append(part.position)
+		if loose:
+			_cut(text)
+		for stroke in strokes:
+			places.append(stroke.position)
+
+	func _cut(text: String) -> void:
 		var skins := {}
 		for s in armor.mesh.get_surface_count():
 			skins[armor.mesh.surface_get_material(s)] = armor.get_active_material(s)
@@ -138,18 +150,20 @@ class Mech:
 
 	## 0: every stroke is folded into the reactor, 1: complete. Follows the writing order.
 	func pose(amount: float) -> void:
+		_fold(true)
 		_draw_armor(false)
 		var last := strokes.size() - 1
 		for i in strokes.size():
 			var open := smoothstep(0.0, 1.0, amount * (1.0 + LAG) - LAG * i / last)
 			var pivot := strokes[i].mesh.get_aabb().get_center()
 			var turn := Basis(Vector3.BACK, (1.0 - open) * PI * 0.6).scaled(Vector3.ONE * lerpf(PACKED, 1.0, open))
-			strokes[i].transform = Transform3D(turn, hub.lerp(pivot, open) - turn * pivot)
+			strokes[i].transform = Transform3D(turn, hub.lerp(places[i] + pivot, open) - turn * pivot)
 			strokes[i].show()
 		var spread := smoothstep(0.0, 1.0, amount)
-		for limb in limbs:
-			limb.scale = Vector3.ONE * lerpf(PACKED, 1.0, spread)
-			limb.position = hub.lerp(limb.position, spread)
+		for i in limbs.size():
+			limbs[i].scale = Vector3.ONE * lerpf(PACKED, 1.0, spread)
+			# The drive of a one-piece model moves its limbs every frame.
+			limbs[i].position = hub.lerp(limbs[i].position if loose else hinges[i], spread)
 		# The reactors of the three mechs are not at the same place. Meet in the middle.
 		unit.position = -(armor.position + hub * armor.scale) * (1.0 - spread)
 
@@ -158,10 +172,19 @@ class Mech:
 	func _draw_armor(on: bool) -> void:
 		RenderingServer.instance_set_visible(armor.get_instance(), on)
 
+	# The rig of a machine with its own strokes leaves them alone during the change.
+	func _fold(on: bool) -> void:
+		if not loose:
+			unit.drive.folding = on
+
 	func settle() -> void:
+		_fold(false)
 		_draw_armor(true)
-		for stroke in strokes:
-			stroke.hide()
-		for limb in limbs:
-			limb.scale = Vector3.ONE
+		for i in strokes.size():
+			strokes[i].transform = Transform3D(Basis.IDENTITY, places[i])
+			strokes[i].visible = not loose
+		for i in limbs.size():
+			limbs[i].scale = Vector3.ONE
+			if not loose:
+				limbs[i].position = hinges[i]
 		unit.position = Vector3.ZERO
