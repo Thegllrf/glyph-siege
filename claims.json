@@ -56,14 +56,6 @@
     "utc": "2026-12-26T07:29:07.060504+00:00",
     "worker": "claude-music"
   },
-  "S14-PREVIEW": {
-    "branch": "fix/preview-buttons",
-    "paths": [
-      "game/core/tests/preview.gd"
-    ],
-    "utc": "2026-12-26T07:29:10.580715+00:00",
-    "worker": "claude-siege"
-  },
   "S14-RANKS": {
     "branch": "feat/ranks-3",
     "paths": [
