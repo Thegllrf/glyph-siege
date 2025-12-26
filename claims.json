@@ -67,14 +67,6 @@
     "utc": "2026-12-26T04:48:32.518501+00:00",
     "worker": "claude-fx"
   },
-  "S8-HORSE": {
-    "branch": "feat/xuan-horse",
-    "paths": [
-      "blender/xuan/horse.py"
-    ],
-    "utc": "2026-12-26T04:48:39.499752+00:00",
-    "worker": "claude-horse"
-  },
   "S8-INTEL": {
     "branch": "feat/field-manual",
     "paths": [
