@@ -221,7 +221,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue({"炮": "cannon", "車": "slash"}.get(run.chassis, "pierce" if piercing else "bolt"))
+	sfx.cue({"炮": "cannon", "車": "slash"}.get(run.chassis, "pierce" if piercing else "thrust"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
@@ -241,6 +241,7 @@ func _spawn(body: Node3D, glyph: String) -> void:
 
 ## A destroyed enemy breaks into the strokes of its character.
 func _shatter(at: Vector3, glyph: String, strength: float) -> void:
+	sfx.cue("shatter")
 	var kind := Elements.GLYPHS.find({"炎": "火", "森": "木"}.get(glyph, glyph))
 	shatter.burst(at, glyph, BLOOD if kind < 0 else Elements.COLORS[kind], strength)
 	if strength > 2.0:
