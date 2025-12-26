@@ -15,6 +15,22 @@
     "utc": "2026-12-26T02:55:31.442208+00:00",
     "worker": "waves-glyphs"
   },
+  "R3-INTEGRATE": {
+    "branch": "feat/rare-encounters",
+    "paths": [
+      "README.md",
+      "docs/OUTLINE.md",
+      "field.png",
+      "game/core",
+      "game/export_presets.cfg",
+      "game/project.godot",
+      "game/wave",
+      "preview.png",
+      "tools/check.sh"
+    ],
+    "utc": "2026-12-26T02:55:37.167677+00:00",
+    "worker": "codex-lead"
+  },
   "R3-REWARD": {
     "branch": "feat/rare-encounters",
     "paths": [
