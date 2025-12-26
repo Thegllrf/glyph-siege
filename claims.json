@@ -47,6 +47,15 @@
     "utc": "2026-12-26T04:48:30.532486+00:00",
     "worker": "claude-siege"
   },
+  "S8-CANNON": {
+    "branch": "feat/xuan-cannon",
+    "paths": [
+      "blender/xuan/cannon.py",
+      "blender/xuan/out/cannon.glb"
+    ],
+    "utc": "2026-12-26T05:30:31.292059+00:00",
+    "worker": "claude-cannon"
+  },
   "S8-FX": {
     "branch": "feat/xuan-fx",
     "paths": [
