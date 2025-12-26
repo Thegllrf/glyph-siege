@@ -39,9 +39,11 @@ static func rim(field: int, court: Node3D, evening: Evening) -> void:
 		Rim.new().hang(court, evening)
 
 
-## From blender/arenas. It has no material of its own.
+## From blender/arenas. It has no material of its own. Null while it is still on its way to the browser: the title
+## shows the chosen battlefield without it until then, see packs/packs.gd.
 static func mesh(path: String) -> Mesh:
 	var scene: Node = load(path).instantiate()
-	var found: Mesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	var form: Mesh = found[0].mesh if found else null
 	scene.free()
-	return found
+	return form
