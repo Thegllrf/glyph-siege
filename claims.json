@@ -1,17 +1,4 @@
 {
-  "S21-QA-2": {
-    "branch": "fix/qa-eight",
-    "paths": [
-      "game/bazaar/panel.gd",
-      "game/bazaar/tests/test_bazaar.gd",
-      "game/boss/face.gdshader",
-      "game/core/drive/forge.gd",
-      "game/core/tests/test_economy.gd",
-      "game/pilot/test_pilot.gd"
-    ],
-    "utc": "2026-12-26T11:15:00.465794+00:00",
-    "worker": "claude-qa"
-  },
   "S21-QA-3": {
     "branch": "fix/qa-eight",
     "paths": [
