@@ -18,6 +18,13 @@ const CROWD_VOICES := 12
 const WEAR := 2.0
 const MAX_WEAR := 9.0
 const REST := 8.0
+## The own blows and what they hit. In a crowd many fall together: of those within TOGETHER seconds the first FREE have their
+## full volume, each further one is LESS dB softer, and after MOST there are no more.
+const STRIKES := ["slash", "thrust", "pierce", "cannon", "burst", "stamp", "stamp_hard", "wing_shot", "iron", "shatter", "ram_clang"]
+const TOGETHER := 0.12
+const FREE := 2
+const LESS := 2.5
+const MOST := 5
 ## What must be heard at once: for how many seconds everything else gives way, and by how many dB.
 const WARNINGS := {
 	"core_low": [1.2, 6.0], "ram_charge": [0.8, 6.0], "gun_whistle": [0.55, 6.0], "edict_charge": [0.66, 6.0],
@@ -37,6 +44,7 @@ var _time := 0.0
 var _heard := {} # Cue -> [time it was last played, how many dB softer the next one is, its last take].
 var _parts := {} # Voice -> [cue, volume without the dip].
 var _crowd := 0
+var _strikes: Array[float] = [] # When the last ones began.
 var _newest: AudioStreamPlayer
 var _alarms := {} # Warning -> until when the rest gives way to it.
 var _dip := 0.0
@@ -136,14 +144,24 @@ func cue(id: String, pitch := 1.0) -> void:
 	var past: float = _time - last[0]
 	if past < CROWD.get(id, AGAIN if WARNINGS.has(id) else SAME):
 		return
+	var strike := STRIKES.has(id)
+	if strike:
+		while _strikes and _time - _strikes[0] >= TOGETHER:
+			_strikes.pop_front()
+		if _strikes.size() >= MOST:
+			return
 	var voice := _free_voice(crowd)
 	if crowd and voice.playing:
 		return
 	var softer := maxf(0.0, last[1] - REST * past) if crowd else 0.0
+	var less := 0.0
+	if strike:
+		less = LESS * maxi(0, _strikes.size() + 1 - FREE)
+		_strikes.append(_time)
 	var entry: Array = clips[id]
 	var take := _other(entry[0].size(), last[2])
 	_heard[id] = [_time, minf(MAX_WEAR, softer + WEAR), take]
-	_parts[voice] = [id, entry[1] - softer]
+	_parts[voice] = [id, entry[1] - softer - less]
 	_newest = voice
 	if WARNINGS.has(id):
 		_alarms[id] = _time + WARNINGS[id][0]
