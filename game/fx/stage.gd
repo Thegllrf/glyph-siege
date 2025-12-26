@@ -5,6 +5,7 @@ extends Node3D
 ## Full pools reuse the oldest instance. The clock stands still in a pause.
 
 const GROUP := &"fx_stage"
+const DYE := 8.0 # What an element adds to the life of an effect, as in common.gdshaderinc.
 const WARM := 0.25 # Seconds at the start in which everything is drawn once, empty, to build the pipelines.
 
 enum { WAVE, SWING, SPEAR, DART, SMOKE } # Kinds of streak
@@ -13,6 +14,7 @@ enum { RING, SCORCH, QUAKE } # of decal
 enum { JADE, GOLD, EMBER } # Colours of sparks
 
 var now := 0.0
+var dye := 0 # Colour of the effects that come now: 0 their own, 1 to 5 an element.
 var mouth := Vector3.ZERO # Where the muzzle of `gunner` is now. Its flashes stay there, whatever the machine does.
 var gunner: Node3D: # The mech that fired last, with muzzle().
 	set(value):
@@ -67,20 +69,20 @@ func _pool(mesh: Mesh, shader: Shader, count: int, priority: int) -> Pool:
 
 ## lane: metres beside the line where the streak begins.
 func streak(kind: int, from: Vector3, to: Vector3, half: float, life: float, power := 0.0, delay := 0.0, lane := 0.0) -> void:
-	_streaks.put(Vector3(half, now + delay, life), Vector3(kind, power, lane), to - from, from)
+	_streaks.put(Vector3(half, now + delay, life + DYE * dye), Vector3(kind, power, lane), to - from, from)
 
 
 ## `at` of the two muzzle flashes is measured from `mouth`.
 func flare(role: int, at: Vector3, half: float, life: float, aim: Vector3, power := 0.0, delay := 0.0, side := 0.0) -> void:
-	_flares.put(Vector3(half, now + delay, life), Vector3(role, power, randf() if side == 0.0 else side), aim, at)
+	_flares.put(Vector3(half, now + delay, life + DYE * dye), Vector3(role, power, randf() if side == 0.0 else side), aim, at)
 
 
 func decal(kind: int, at: Vector3, half: float, life: float, power := 0.0, delay := 0.0) -> void:
-	_decals.put(Vector3(half, now + delay, life), Vector3(kind, power, randf()), Vector3.BACK, Vector3(at.x, 0.05, at.z))
+	_decals.put(Vector3(half, now + delay, life + DYE * dye), Vector3(kind, power, randf()), Vector3.BACK, Vector3(at.x, 0.05, at.z))
 
 
 func spray(tint: int, at: Vector3, speed: float, life: float, count: int, aim: Vector3, delay := 0.0) -> void:
-	_sparks.put(Vector3(speed, now + delay, life), Vector3(count, tint, randf()), aim, at)
+	_sparks.put(Vector3(speed, now + delay, life + DYE * dye), Vector3(count, tint, randf()), aim, at)
 
 
 ## `spot` is the centre of the stroke in the character and its angle, `size` its length and width.
@@ -154,7 +156,7 @@ class Pool extends MultiMeshInstance3D:
 	func put(form: Vector3, look: Vector3, aim: Vector3, at: Vector3) -> void:
 		multimesh.set_instance_transform(_next, Transform3D(form, look, aim, at))
 		_next = (_next + 1) % multimesh.instance_count
-		until = maxf(until, form.y + form.z)
+		until = maxf(until, form.y + fmod(form.z, DYE))
 
 
 static func _quad(size: float) -> Mesh:

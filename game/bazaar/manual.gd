@@ -49,7 +49,7 @@ func key(code: Key, blocked: bool) -> bool:
 
 
 static func token_box(index: int) -> Rect2:
-	return Rect2(STOCK + Vector2(117 * index, 0), Vector2(108, 206))
+	return Rect2(STOCK + Vector2(139 * index, 0), Vector2(130, 206))
 
 
 ## Pages are numbered from one. Chart and token buttons share the same selection.
@@ -80,7 +80,7 @@ func draw(view: Control, stock: Array, item: Dictionary) -> void:
 	_briefing(view)
 	_rail(view)
 	view._pen(Transform2D(0.0, CHART.position))
-	Compass.paint(view, selected)
+	Compass.paint(view, selected, stock)
 	view._pen()
 	if item.get("lines", []).is_empty():
 		_controls(view)
@@ -175,8 +175,10 @@ func _inspect(v: Control, item: Dictionary) -> void:
 
 
 func _tokens(v: Control, stock: Array) -> void:
-	v._label("五行令牌", 64, 635, 27, v.PAPER, 146, 0.0, true)
-	v._label("同属性拾取双份", 639, 633, 20, v.FADED, 270, 1.0)
+	var fate := Compass.Wheel.read(stock)
+	var stats := Compass.Wheel.stats_of(stock)
+	v._label(Compass.Wheel.title(fate) if fate.kind else "五行令牌", 64, 635, 27, v.PAPER, 210, 0.0, true)
+	v._label(Compass.Wheel.effect(fate), 750, 633, 19, v.FADED, 460, 1.0)
 	for i in 5:
 		var r := token_box(i)
 		var x := r.get_center().x
@@ -188,6 +190,5 @@ func _tokens(v: Control, stock: Array) -> void:
 		v._keycap(v.KEYS[i], Rect2(x - 16, 665, 32, 29), tone)
 		v._label(v.ELEMENTS[i], x, 743, 40, tint, 92, 0.5, true)
 		v._label(str(stock[i]), x, 790, 32, v.PAPER, 82, 0.5)
-		for j in 3:
-			v.draw_rect(Rect2(x - 35 + j * 25, 805, 20, 4), tint if stock[i] > j else Color("425353"))
-		v._label(Compass.Forge.SKILLS[i].get_slice(" ", 0), x, 839, 20, v.FADED, 96, 0.5)
+		v._label(Compass.Wheel.NAMES[i], x, 820, 19, v.FADED, 116, 0.5)
+		v._label(Compass.Wheel.amount(i, stats), x, 845, 21, tint if stock[i] else v.FADED, 116, 0.5)
