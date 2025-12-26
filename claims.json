@@ -48,14 +48,6 @@
     "utc": "2026-12-26T04:34:22.970594+00:00",
     "worker": "claude-horde"
   },
-  "S7-ITEMS": {
-    "branch": "feat/long-items",
-    "paths": [
-      "game/items"
-    ],
-    "utc": "2026-12-26T04:34:19.245576+00:00",
-    "worker": "claude-items"
-  },
   "S7-LONG": {
     "branch": "feat/long-game",
     "paths": [
