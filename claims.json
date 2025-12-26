@@ -49,14 +49,6 @@
     "utc": "2026-12-26T05:38:19.706497+00:00",
     "worker": "claude-boss"
   },
-  "S9-HANDOFF": {
-    "branch": "docs/handoff",
-    "paths": [
-      "docs/HANDOFF.md"
-    ],
-    "utc": "2026-12-26T05:29:09.334064+00:00",
-    "worker": "claude-siege"
-  },
   "S9-LORDS": {
     "branch": "feat/xuan-lords",
     "paths": [
