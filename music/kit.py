@@ -283,7 +283,7 @@ def master(x, target=-14.0, ceiling=-1.3):
 def save(path, x):
     """24-bit WAV."""
     data = np.clip(x, -1, 1)
-    ints = (data * 8388607).astype("<i4")
+    ints = np.ascontiguousarray(data * 8388607).astype("<i4", order="C")
     raw = ints.astype("<i4").view("u1").reshape(-1, 4)[:, :3].tobytes()
     with wave.open(str(path), "wb") as f:
         f.setnchannels(2)
