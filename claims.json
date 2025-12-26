@@ -47,17 +47,6 @@
     "utc": "2026-12-26T14:12:38.350499+00:00",
     "worker": "claude-finale"
   },
-  "S29-RARE": {
-    "branch": "feat/rare-art",
-    "paths": [
-      "blender/xuan/rare.py",
-      "game/core/rare_panel.gd",
-      "game/loot",
-      "game/specials"
-    ],
-    "utc": "2026-12-26T14:05:25.551137+00:00",
-    "worker": "claude-ranks"
-  },
   "S31-FEEL": {
     "branch": "feat/feel",
     "paths": [
