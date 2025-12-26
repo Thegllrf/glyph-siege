@@ -1,14 +1,22 @@
 extends SceneTree
-## Plays with random keys through all three modes: pages, pause, restart, quit, mech changes and
-## focus loss at every moment. After each tick the page, the pause and the panels must agree.
+## Plays with random keys and clicks through all three modes and difficulties: pages, pause, restart,
+## quit, mech changes, endless rounds and focus loss at every moment. After each tick the page, the
+## pause and the panels must agree, no error may be printed and nothing may pile up.
 ## godot --headless --fixed-fps 60 --path game -s res://checks/chaos.gd -- --seed=1 --minutes=12
 ## --whole plays the siege without skipping ahead, losing or leaving, for long runs.
+## The music only runs with a sound driver, muted here: --display-driver headless --audio-driver CoreAudio
 
-const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_M]
-const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F]
-const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_O, KEY_O, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_R, KEY_H]
-const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_ENTER, KEY_Q, KEY_E, KEY_O, KEY_O]
+const Options := preload("res://setup/options.gd")
+
+const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_4, KEY_M, KEY_N]
+const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F, KEY_N]
+const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_O, KEY_O, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_ESCAPE, KEY_ESCAPE, KEY_P, KEY_P, KEY_R, KEY_H, KEY_N]
+const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_ENTER, KEY_Q, KEY_E, KEY_E, KEY_O, KEY_O, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_N]
 const SETUP := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_M, KEY_1, KEY_2, KEY_R, KEY_H, KEY_P, KEY_TAB, KEY_ESCAPE, KEY_O]
+const RESULT := [KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1, KEY_E, KEY_E, KEY_E, KEY_N]
+## Pressed in the moment in which a round ends, a page opens or a game is over.
+const EDGE := [KEY_N, KEY_N, KEY_SPACE, KEY_G, KEY_1, KEY_4, KEY_ESCAPE, KEY_ENTER, KEY_TAB, KEY_Z]
+const LIMITS := {"nodes": 9999, "mobs": 200, "score": 4, "overlay": 40, "arena": 200}
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var app: Node
@@ -19,6 +27,25 @@ var problems := {}
 var ends := {}
 var modes := {}
 var setups := 0
+var clicks := {}
+var furthest := 0
+var most := {} # The highest counts, by name.
+var titles := {} # Mech -> nodes on the title page when it was first seen there.
+var ear := Ear.new()
+
+
+## Collects what the engine reports as an error, from every thread.
+class Ear extends Logger:
+	var heard := {}
+	var _lock := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_WARNING:
+			return
+		var text := "%s (%s:%d, %s)" % [rationale if rationale else code, file, line, function]
+		_lock.lock()
+		heard[text] = heard.get(text, 0) + 1
+		_lock.unlock()
 
 
 func _initialize() -> void:
@@ -31,6 +58,11 @@ func _initialize() -> void:
 		elif arg == "--whole":
 			whole = true
 	seed(dice.seed)
+	OS.add_logger(ear)
+	AudioServer.set_bus_mute(0, true)
+	Options.load_once()
+	Options.best["車"] = [10, 1] # Opens all difficulties. Nothing is written, see options.gd.
+	Options.higher["車 困难"] = [10, 1]
 	_play.call_deferred()
 
 
@@ -40,17 +72,21 @@ func _play() -> void:
 	var stuck := 0
 	var over := false
 	var setup_in := "" # The mode in which the settings page is open.
+	var before := ""
+	var rested := 0
 	for tick in minutes * 3600:
 		await physics_frame
 		app = current_scene
 		if app == null or not app.is_node_ready():
 			continue
-		if DisplayServer.get_name() != "headless": # Without a window nothing is heard, but the sounds still run.
-			app.sfx.muted = true
 		var mode: String = app.Mode.keys()[app.mode]
 		modes[mode] = modes.get(mode, 0) + 1
+		rested = rested + 1 if mode == before else 0
 		if app.mode != app.Mode.TITLE and app.mode != app.Mode.LEAVING:
 			_check(mode)
+			_count()
+		elif app.mode == app.Mode.TITLE and rested == 30:
+			_weigh()
 		if setup_in != "" and setup_in != mode:
 			_problem("%s became %s below the settings page" % [setup_in, mode])
 		setup_in = mode if app.menu.setup.is_visible_in_tree() else ""
@@ -62,6 +98,10 @@ func _play() -> void:
 			if app.run.won and (app.run.hp <= 0 or app.siege and app.siege.keep.hp <= 0):
 				_problem("won with a lost mech or core")
 		over = app.mode == app.Mode.RESULT
+		if mode != before and before != "" and dice.randf() < 0.7:
+			for i in dice.randi_range(1, 3):
+				_press(EDGE[dice.randi_range(0, EDGE.size() - 1)])
+		before = mode
 		_act()
 		if tick % 40 == 0:
 			for move: String in MOVES:
@@ -75,7 +115,11 @@ func _play() -> void:
 			_problem("40 s without progress in " + mode)
 	for move: String in MOVES:
 		Input.action_release(move)
-	print("ticks ", modes, " settings ", setups, " ends ", ends)
+	print("ticks ", modes, " settings ", setups, " ends ", ends, " furthest round ", furthest)
+	print("most ", most, " clicks ", clicks)
+	OS.remove_logger(ear)
+	for text: String in ear.heard:
+		problems[text] = ear.heard[text]
 	for text: String in problems:
 		printerr("FAIL x%d %s" % [problems[text], text])
 	print("PASS" if problems.is_empty() else "FAILED")
@@ -84,6 +128,8 @@ func _play() -> void:
 
 func _act() -> void:
 	var siege: Node = app.siege
+	if app.mode != app.Mode.RUNNING and not (whole and app.mode == app.Mode.PAUSED) and dice.randf() < 0.04:
+		_click()
 	if app.menu.setup.is_visible_in_tree():
 		if dice.randf() < 0.1:
 			_press(SETUP[dice.randi_range(0, SETUP.size() - 1)])
@@ -105,10 +151,12 @@ func _act() -> void:
 				_press(KEY_ESCAPE if whole else PAUSE[dice.randi_range(0, PAUSE.size() - 1)])
 		app.Mode.RESULT:
 			if dice.randf() < 0.05:
-				_press([KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1][dice.randi_range(0, 5)])
+				_press(RESULT[dice.randi_range(0, RESULT.size() - 1)])
 		_:
 			if siege and dice.randf() < 0.05:
-				app.forge.wallet += 300
+				app.forge.credit(300)
+				if "wheel" in app.forge:
+					app.forge.wheel.gain(dice.randi_range(0, 4), dice.randi_range(1, 9))
 			if dice.randf() < 0.15:
 				_press(PAGE[dice.randi_range(0, PAGE.size() - 1)], dice.randf() < 0.25)
 	if dice.randf() < 0.001:
@@ -121,6 +169,16 @@ func _meddle(siege: Node) -> void:
 		app.waves.player_hit.emit(99)
 	if not siege:
 		return
+	if dice.randf() < 0.002:
+		siege.edict.charges = mini(3, siege.edict.charges + 1)
+	if "wheel" in app.forge:
+		if dice.randf() < 0.01:
+			app.forge.wheel.gain(dice.randi_range(0, 4), dice.randi_range(1, 4))
+		if dice.randf() < 0.001:
+			app.forge.wheel.held.fill(0)
+			app.forge.wheel.changed.emit()
+	if dice.randf() < 0.0015 and siege.step == siege.Step.FIGHT and not app.run.finished:
+		_far(dice.randi_range(2, 24))
 	if dice.randf() < 0.004:
 		var to: float = maxf(app.run.elapsed, app.run.Schedule.ends(app.run.held + 1) - dice.randf_range(0.0, 8.0))
 		app.waves._elapsed += to - app.run.elapsed
@@ -131,6 +189,14 @@ func _meddle(siege: Node) -> void:
 		siege.track.gain(dice.randi_range(10, 200))
 	if dice.randf() < 0.0005:
 		siege.keep.hurt(999)
+
+
+## Ends the round before this one, so that it begins with its break.
+func _far(number: int) -> void:
+	app.run.endless = number > app.run.Schedule.count()
+	app.run.held = number - 2
+	app.run.elapsed = app.run.Schedule.ends(number - 1) - 0.05
+	app.waves._elapsed = app.run.elapsed - app.run.skipped
 
 
 func _check(mode: String) -> void:
@@ -145,6 +211,10 @@ func _check(mode: String) -> void:
 		_same(mode, "workshop", app.forge.panel.visible, app.mode == app.Mode.WORKSHOP and not app.siege)
 		if app.forge.wallet < 0:
 			_problem("money below 0")
+		if fights and (app.forge.belt._wallet != app.forge.wallet or app.run.balance != app.forge.wallet):
+			_problem("the HUD shows %d of money, not %d" % [app.forge.belt._wallet, app.forge.wallet])
+		if fights and app.forge.belt.get("_held" if "wheel" in app.forge else "_stock") != Array(app.forge.stock):
+			_problem("the HUD shows other tokens")
 	var siege: Node = app.siege
 	if not siege:
 		return
@@ -156,7 +226,8 @@ func _check(mode: String) -> void:
 		_problem(mode + ": the fight goes on")
 	if siege.keep.hp > siege.keep.max_hp:
 		_problem("core above the maximum")
-	if absf(app.waves._elapsed - app.run.elapsed) > 0.2:
+	# An early victory leaves out the rest of its round, which only the run counts.
+	if absf(app.waves._elapsed + app.run.skipped - app.run.elapsed) > 0.2:
 		_problem("the clocks of the waves and of the run differ")
 	var shown := 0
 	for mech: RefCounted in app.rack._mechs.values():
@@ -173,6 +244,66 @@ func _check(mode: String) -> void:
 	app.forge.apply()
 	if not is_equal_approx(damage, app.weapon.damage) or not is_equal_approx(interval, app.pilot.fire_interval):
 		_problem("%s: damage or fire rate drifted" % mode)
+
+
+## What a game holds at once. The limits are about twice of what a full round 10 needs.
+func _count() -> void:
+	var now := {
+		"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		"mobs": get_node_count_in_group("mobs"),
+		"score": app.sfx.score.get_child_count(),
+		"overlay": app.overlay.get_child_count(),
+		"arena": app.arena.get_child_count(),
+	}
+	for what: String in now:
+		most[what] = maxi(most.get(what, 0), now[what])
+		if now[what] > LIMITS[what]:
+			_problem("too many " + what)
+	furthest = maxi(furthest, app.run.held + 1)
+	var reports := get_nodes_in_group("report").filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
+	if reports.size() > int(app.mode == app.Mode.RESULT):
+		_problem("a report stays")
+	if not app.pilot.position.is_finite():
+		_problem("the mech has left the world")
+	for mob: Node in get_nodes_in_group("mobs"):
+		if mob is Node3D and not mob.position.is_finite():
+			_problem("an enemy has left the world")
+
+
+## The title page must weigh the same after every game.
+func _weigh() -> void:
+	var glyph: String = app.selected
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	if not titles.has(glyph):
+		titles[glyph] = nodes
+	most["title"] = maxi(most.get("title", 0), nodes)
+	if absi(nodes - titles[glyph]) > 12:
+		_problem("the title page of %s has %d nodes, before %d" % [glyph, nodes, titles[glyph]])
+	if int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) > 60:
+		_problem("%d nodes without a parent" % Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+
+
+## Clicks on one of the buttons that can be seen, except the one that quits.
+func _click() -> void:
+	var seen := app.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
+		return button.is_visible_in_tree() and not button.disabled and not button.name in ["exit", "retry", "menu"])
+	if seen.is_empty():
+		return
+	var button: Button = seen[dice.randi_range(0, seen.size() - 1)]
+	var kind := String(button.name).rstrip("0123456789")
+	button.pressed.connect(func() -> void: clicks[kind] = clicks.get(kind, 0) + 1, CONNECT_ONE_SHOT)
+	var at := button.get_global_transform_with_canvas() * (button.size * 0.5)
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	root.push_input(motion, true)
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
 
 
 func _same(mode: String, what: String, is_shown: bool, wanted: bool) -> void:

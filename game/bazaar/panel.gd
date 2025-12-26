@@ -855,10 +855,11 @@ func _bag() -> void:
 			draw_rect(r.grow(-4), Color(look.edge, 0.55), false, 1)
 		_label(item.glyph, r.get_center().x, r.get_center().y + r.size.y * 0.21, roundi(r.size.y * 0.58), look.tone, r.size.x, 0.5, true)
 		if item.count > 1:
-			var badge := Rect2(r.end - Vector2(21, 17), Vector2(25, 21))
+			var small := minf(1.0, r.size.x / 50.0) # Or it hides the character of a small tile.
+			var badge := Rect2(r.end - Vector2(21, 17) * small, Vector2(25, 21) * small)
 			draw_rect(badge, INK)
 			draw_rect(badge, look.edge, false, 1)
-			_label(str(item.count), badge.get_center().x, badge.end.y - 4, 18, PAPER, 24, 0.5)
+			_label(str(item.count), badge.get_center().x, badge.end.y - 4 * small, roundi(18 * small), PAPER, 24, 0.5)
 		if pop > 0.0:
 			_pen()
 

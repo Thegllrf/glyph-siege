@@ -128,7 +128,9 @@ func _test() -> void:
 	siege._show()
 	key(KEY_1)
 	check(siege.bag.owned().size()==1 and app.forge.wallet==0,"No credit")
+	key(KEY_Z)
 	key(KEY_ENTER)
+	check(app.forge.wallet>0 and app.forge.belt._wallet==app.forge.wallet,"The HUD shows what the shop left")
 	check(siege.step==0 and not paused and siege.bar.visible and app.run.visible and not siege.bazaar.visible,"The second round")
 	app.run.shields = 1
 	app.run.dodge = 0.
