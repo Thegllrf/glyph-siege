@@ -39,13 +39,5 @@
     ],
     "utc": "2026-12-26T02:55:35.412292+00:00",
     "worker": "hud-round"
-  },
-  "R3-SPECIALS": {
-    "branch": "feat/rare-encounters",
-    "paths": [
-      "game/specials"
-    ],
-    "utc": "2026-12-26T02:55:33.429310+00:00",
-    "worker": "pilot-weapon"
   }
 }
