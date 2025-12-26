@@ -19,6 +19,15 @@
     "utc": "2026-12-26T06:09:59.080654+00:00",
     "worker": "claude-qa"
   },
+  "S10-QA-FORGE": {
+    "branch": "fix/qa-seven",
+    "paths": [
+      "game/core/drive/forge.gd",
+      "game/core/tests/test_economy.gd"
+    ],
+    "utc": "2026-12-26T06:15:01.821547+00:00",
+    "worker": "claude-qa"
+  },
   "S10-QA-SHOP": {
     "branch": "fix/qa-seven",
     "paths": [
