@@ -69,6 +69,15 @@
     "utc": "2026-12-26T03:12:21.245301+00:00",
     "worker": "codex-director"
   },
+  "R5-AUDIO": {
+    "branch": "feat/audio-sfx",
+    "paths": [
+      "game/audio",
+      "game/core/sfx.gd"
+    ],
+    "utc": "2026-12-26T03:29:15.872274+00:00",
+    "worker": "agy-audio"
+  },
   "R5-PHASES": {
     "branch": "feat/forge-art",
     "paths": [
