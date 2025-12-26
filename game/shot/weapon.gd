@@ -128,6 +128,11 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 	volley.fire(origin + MUZZLE, end + HIT_HEIGHT, muzzle, blade)
 
 
+## The next shot is a third one of 象, which throws the survivors back.
+func braces() -> bool:
+	return _glyph == "象" and _upgraded and _shots % 3 == 2
+
+
 func _stamp(center: Vector3, throws: bool) -> void:
 	center.y = 0.0
 	var radius := reach()

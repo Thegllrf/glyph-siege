@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+stencil_mode read, compare_not_equal, 1; // Never over the character of the player, see core/arena.gd.
 // Everything round: muzzle flashes, the shell, hits, the fireball and the marks of special hits.
 // One instance is one quad that faces the camera, with +x along the shot on the screen.
 #include "res://scene/renderer.gdshaderinc"
