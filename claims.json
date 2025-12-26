@@ -81,5 +81,13 @@
     ],
     "utc": "2026-12-26T07:27:20.459752+00:00",
     "worker": "claude-cannon"
+  },
+  "S15-SWAP": {
+    "branch": "feat/rig-level",
+    "paths": [
+      "game/swap/rack.gd"
+    ],
+    "utc": "2026-12-26T07:30:59.062823+00:00",
+    "worker": "claude-cannon"
   }
 }
