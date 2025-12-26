@@ -1,6 +1,7 @@
 extends SceneTree
 # The real game: title, low and high camera, standing, moving, firing, empowered.
 # godot --path game --resolution 1600x900 -s ../blender/xuan/shots.gd -- <folder> [車|馬|炮]
+# The window must stay visible: macOS draws nothing for a covered one.
 var folder: String
 var app
 
@@ -34,6 +35,10 @@ func _run() -> void:
 	app.sfx.muted = true
 	for i in 40:
 		await process_frame
+	if OS.get_cmdline_user_args().size() > 1:
+		app._select_chassis(OS.get_cmdline_user_args()[1])
+		for i in 20:
+			await process_frame
 	await _shot("title")
 	app.start(app.SIEGE)
 	await _pass(100)
@@ -46,7 +51,7 @@ func _run() -> void:
 	await _pass(22)
 	await _shot("high_up")
 	_hold("move_up", false)
-	await _pass(700, func(): return app.chassis.drive.kick > 0.55 and app.run.elapsed > 7.0)
+	await _pass(200, func(): return app.chassis.drive.kick > 0.8)
 	await _shot("high_fire")
 	app.pilot.switch_view()
 	await _pass(110)

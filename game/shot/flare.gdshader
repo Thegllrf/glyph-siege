@@ -15,9 +15,12 @@ const float TAIL = 2.3;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
-	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power)
+	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit
 	vec3 beam = MODEL_MATRIX[2].xyz;
 	float age = now - form.y;
+	// The weapon is above the enemies. A shot comes down to them early and then stays level.
+	float drop = look.x < 3.5 ? beam.y : 0.0;
+	beam.y -= drop;
 	float span = max(length(beam), 0.01);
 	float alive = step(0.0, age) * step(age, form.z);
 	vec3 axis = beam / span;
@@ -44,7 +47,9 @@ void vertex() {
 			size.y = half_length;
 			float head = span * min(1.0, age / size.z);
 			float ahead = mix(-TAIL - half_length * 0.6, 0.25, VERTEX.y + 0.5);
-			at += right * look.z * (1.0 - smoothstep(0.0, min(4.0, span), head));
+			float settled = smoothstep(0.0, min(3.0, span), head);
+			at += right * look.z * (1.0 - settled);
+			at.y += drop * settled;
 			at += (axis * (head + ahead) + across * corner.x * half_length * 1.06) * alive;
 			path = vec2(corner.x * 1.06, ahead);
 		} else {
@@ -59,6 +64,7 @@ void vertex() {
 		}
 		float x = mix(reach.x, reach.y, VERTEX.x + 0.5);
 		at += axis * x;
+		at.y += drop * clamp(x / clamp(look.y, 0.1, span), 0.0, 1.0);
 		vec3 side = cross(axis, CAMERA_POSITION_WORLD - at);
 		side = length(side) > 0.0001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
 		// The four darts leave close together, spread and meet at the target.
@@ -108,7 +114,7 @@ vec4 swing(vec2 p) {
 	float drawn = 1.0 - smoothstep(0.0, 0.10, turn - t * 3.4);
 	float inside = step(0.0, turn) * step(turn, 1.0) * drawn;
 	float hair = noise(vec2(r * 26.0 + info.w * 40.0, a * 1.6));
-	float thick = 0.30 * smoothstep(0.0, 0.55, turn) * (1.0 - 0.55 * smoothstep(0.75, 1.0, turn)) + 0.01;
+	float thick = 0.42 / max(1.4, size.y) * smoothstep(0.0, 0.55, turn) * (1.0 - 0.55 * smoothstep(0.75, 1.0, turn)) + 0.01;
 	float d = (1.0 - r) / thick;
 	float band = smoothstep(-0.10, 0.04, d) * (1.0 - smoothstep(0.55, 0.75 + 0.35 * hair, d));
 	band *= smoothstep(turn * 0.9 - 0.45, turn * 0.9 - 0.1, hair);

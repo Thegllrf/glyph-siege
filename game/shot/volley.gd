@@ -72,7 +72,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 	# Begins outside the chassis. Keep a readable short flash at contact range.
 	var start := origin + axis * minf(1.05 if _type == Type.CANNON else 0.86, span * 0.35)
 	if muzzle != Vector3.INF and _type != Type.LASER:
-		start = muzzle
+		start = muzzle + axis * maxf(0.0, 0.7 - (muzzle - origin).dot(axis)) # Never through the mech itself.
 	match _type:
 		Type.LASER: _slash(stage, origin, endpoint, axis, muzzle, side)
 		Type.CANNON: _shell(stage, start, endpoint, axis)
@@ -100,20 +100,24 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 	var side := float(blade) if blade else (1.0 if stage.swings % 2 else -1.0)
 	var lane := SHOULDER * side
 	var start := origin + axis * minf(0.55, origin.distance_to(end) * 0.3)
+	var arc := origin
+	var radius := 1.65 if _boost else 1.4
 	if tip != Vector3.INF:
 		# From the tip, wherever it is, and within a few metres onto the line that is really hit.
 		var reach := tip - origin
 		lane = reach.dot(right)
-		start = origin + axis * reach.dot(axis)
+		start = origin + axis * clampf(reach.dot(axis), 0.3, maxf(0.3, origin.distance_to(end) * 0.5))
 		start.y = tip.y
+		arc.y = lerpf(origin.y, tip.y, 0.6)
+		radius = clampf(Vector2(reach.x, reach.z).length(), radius, 2.6)
 	var flight := lerpf(FLIGHT.x, FLIGHT.y, minf(1.0, start.distance_to(end) / REACH))
 	var half := WIDTH.y if _boost else WIDTH.x
 	var crossed := _boost and stage.swings % 3 == 0
 	var cut := side * (2.0 if _boost else 1.0) # As flare.gdshader reads it: the side and the power.
-	stage.streak(Stage.SWING, origin, origin + axis, 1.65 if _boost else 1.4, 0.22, cut, 0.0)
+	stage.streak(Stage.SWING, arc, arc + axis, radius, 0.22, cut)
 	stage.streak(Stage.WAVE, start, end, half, flight + FADE, cut, 0.0, lane)
 	if crossed:
-		stage.streak(Stage.SWING, origin, origin + axis, 1.65, 0.22, -cut, 0.0)
+		stage.streak(Stage.SWING, arc, arc + axis, radius, 0.22, -cut)
 		stage.streak(Stage.WAVE, start, end, half, flight + FADE, -cut, 0.0, -lane)
 	for point in _hits:
 		var delay := flight * clampf((point - start).dot(axis) / maxf(start.distance_to(end), 0.1), 0.0, 1.0)
@@ -126,12 +130,13 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
 	var room := stage.room(&"volley")
+	var near := start.distance_to(_hits[0]) if _hits else 4.0
 	for i in 4 if room > 0.7 else 2: # In rapid fire the volleys themselves are the rhythm.
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
-		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, 0.0, BEATS[i], lane)
+		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, near, BEATS[i], lane)
 		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, (1.0 if _boost else 0.8) * room, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
-		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26)
+		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26, near)
 		stage.flare(Stage.MUZZLE_DART, start, 1.8 * room, 0.14 * room, axis)
 	for point in _hits:
 		var delay := start.distance_to(point) / DART_SPEED
