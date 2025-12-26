@@ -19,5 +19,14 @@
     ],
     "utc": "2026-12-26T16:02:34.172011+00:00",
     "worker": "claude-ranks"
+  },
+  "S36-STORE-2": {
+    "branch": "docs/store-2",
+    "paths": [
+      "docs/STORE.md",
+      "store"
+    ],
+    "utc": "2026-12-26T16:27:59.343664+00:00",
+    "worker": "claude-store"
   }
 }
