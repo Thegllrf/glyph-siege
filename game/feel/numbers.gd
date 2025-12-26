@@ -22,6 +22,7 @@ var _open := {} # Instance id of the target: [slot, born, amount, mark, place].
 var _taken: Array[int] = [] # Per slot, the id of the target that has it.
 var _busy: Array[float] = [] # When the plain numbers of the crowd end.
 var _next := 0
+var _dice := RandomNumberGenerator.new() # Its own: the same seed plays the same game with and without numbers.
 var _next_special := 0
 
 
@@ -105,9 +106,9 @@ func _place(target: Node3D, mark: int) -> Vector3:
 	match mark:
 		MECH: return at + Vector3(2.2, 2.0, 0.0)
 		CORE: return at + Vector3(0.0, 0.6, 1.9)
-	at += Vector3(randf_range(-0.25, 0.25), HEAD, 0.0)
+	at += Vector3(_dice.randf_range(-0.25, 0.25), HEAD, 0.0)
 	if &"GIRTH" in target: # Hits all over the front of a giant.
-		at += Vector3(randf_range(-1.6, 1.6), randf_range(-0.4, 1.4), 1.0)
+		at += Vector3(_dice.randf_range(-1.6, 1.6), _dice.randf_range(-0.4, 1.4), 1.0)
 	elif mark == COUNTER: # Beside the 克 of core/drive/pops.gd.
 		at.x += 0.85
 	return at
@@ -117,5 +118,5 @@ func _put(number: Array) -> void:
 	var mark: int = number[3]
 	var tint: Color = TINT[mark].srgb_to_linear()
 	multimesh.set_instance_transform(number[0], Transform3D(Vector3(TALL[mark], number[1], LIFE[mark]),
-		Vector3(mini(number[2], 9999), float(mark > PLAIN) + float(mark >= MECH), randf()), Vector3(tint.r, tint.g, tint.b), number[4]))
+		Vector3(mini(number[2], 9999), float(mark > PLAIN) + float(mark >= MECH), _dice.randf()), Vector3(tint.r, tint.g, tint.b), number[4]))
 	_until = maxf(_until, number[1] + LIFE[mark])
