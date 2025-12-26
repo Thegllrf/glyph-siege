@@ -29,15 +29,6 @@
     "utc": "2026-12-26T06:03:57.166556+00:00",
     "worker": "claude-qa"
   },
-  "S10-SOUND": {
-    "branch": "feat/war-sounds",
-    "paths": [
-      "game/audio",
-      "game/core/sfx.gd"
-    ],
-    "utc": "2026-12-26T05:56:58.249715+00:00",
-    "worker": "claude-sound"
-  },
   "S10-SOUND-SIGNALS": {
     "branch": "feat/war-sounds",
     "paths": [
