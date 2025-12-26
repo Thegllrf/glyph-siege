@@ -245,8 +245,8 @@ def for_game(folder, song, rooms, states):
         put("cymbal", D.cymbal(force, 2.4), at(bar), -3, 0, 0.28)
     for note in ("d2", "a2", "d3", "a3", "d4"):
         put("zheng", S.zheng(note, 5.0, 0.9), at(5), -2, -0.2, 0.36)
-    loops = {"calm": song.cut(*states["calm"])[0],
-             "theme": song.cut((4, 8), ["pipa", "zheng", "dizi", "bows", "low", "high"], 0)[0],
+    loops = {"calm": song.cut(*states["calm"][:2], 5.5)[0],
+             "theme": song.cut((4, 8), ["pipa", "zheng", "dizi", "bows", "low", "high"], 1.5)[0],
              "bright": song.cut((16, 8), ["zheng", "pipa", "dizi", "brass", "bows", "gong"], -2)[0]}
     pack(folder, song, loops, {"start": more.take((0.5, 0.75), 2.2), "win": more.take((3, 3), 2.4, lift=0.5)}, {"start": 2, "win": 12})
 

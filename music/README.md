@@ -1,4 +1,6 @@
-# 三首样曲（离线试听，还没有接进游戏）
+# 游戏的配乐
+
+三首曲子，全部由这里的脚本合成。标题和胜利用 A，回合和商店用 B，「死」和「將」在场时用 C。每个脚本既出一首完整的样曲，也出游戏用的循环。
 
 | 样曲 | 速度与调 | 主题（各有各的） | 时间感 | 高潮处新加的东西 |
 |---|---|---|---|---|
@@ -26,11 +28,21 @@ uv run --with numpy --with scipy --with pillow python music/look.py OUT/A.wav OU
 
 渲染结果不提交进仓库。
 
-## 游戏用的循环（试听分支 `try/score`）
+## 游戏用的循环
 
 ```sh
 for x in a b c; do uv run --with numpy --with scipy python music/demo_$x.py OUT --game; done
 blender --background --factory-startup --python-exit-code 1 --python music/ogg.py -- OUT game/audio/score/pieces
 ```
 
-每首九个文件，共约 7 MB：五个等长循环（`calm`、`battle`、`storm`、`boss`、`title`，A 17 秒、B 15 秒、C 25.6 秒，C 的平静和战斗各有前后两半）和四个只放一次的片段（`win`、`defeat`、升到更强状态的 `rise`、落回的 `fall`）。文件末尾多出 0.1 秒，给 Godot 在接缝处混合。速度和小节写在 `game/audio/score/pieces.gd`。
+共 18 个文件，约 4.5 MB。同一首的循环等长（A 17 秒、B 15 秒、C 25.6 秒），同时播放，换状态只是在小节线上换成听另一个。
+
+| 曲子 | 循环（从静到强） | 只放一次的片段 |
+|---|---|---|
+| A | `calm` 筝和笛、`theme` 琵琶主题加少量鼓、`bright` 铜管高潮，不带鼓组 | `start` 开战前的鼓，`win` 胜利（三记收门，再奏主题最后两小节） |
+| B | `calm` 商店，也用在首领回合开头、`battle` 战斗、`storm` 后半回合或敌人很多时 | `rise` 转强，`fall` 转弱，也用在首领登场前的停顿 |
+| C | `walk` 死、`storm` 死半血以下、`hymn` 將 | `rise` 死登场，`general` 將登场（多一小节，只有低音铜管），`down` 首领倒下，`away` 首领没倒就离开，`defeat` 失败 |
+
+- 什么时候放什么：`game/audio/score/stage.gd`，每帧读一次游戏状态。整个程序只有一份，重新载入场景时音乐不断。
+- 首领登场的重音落在它落地的那一刻，所以片段提前 1.6 秒开始。
+- 文件末尾多出 0.1 秒，给 Godot 在接缝处混合。速度、小节和每个片段的提前量写在 `game/audio/score/pieces.gd`。

@@ -315,21 +315,16 @@ func _game() -> void:
 	await process_frame
 	await process_frame
 	_check(app.run.held == 9 and asked.call() == "boss hymn" and stage._entrance == "general", "has the hymn")
-	await _next_break(app)
-	_check(not stage._fell, "it leaves unbeaten")
+	app.siege.giant.hp = 1
+	app.siege.giant.take_hit(99999)
+	await process_frame
+	await process_frame
+	_check(app.run.settled and asked.call() == "rest " and stage._fell, "after it nothing more until the victory")
+	_check(await _until(func() -> bool: return asked.call() == "win calm", 8.0) and app.run.won, "victory")
 
-	app.run.shields = 0
-	app.run.lives = 0
-	app.run.invulnerable = 0.0
-	if app.mode == app.Mode.PREP:
-		app.siege.leave()
-	app.run.hurt(999)
+	app.run.won = false
 	await process_frame
-	await process_frame
-	_check(app.mode == app.Mode.RESULT and (app.run.won or asked.call() == "defeat "), "defeat")
-	app.run.won = true
-	await process_frame
-	_check(asked.call() == "win calm", "victory")
+	_check(app.mode == app.Mode.RESULT and asked.call() == "defeat ", "defeat")
 	paused = false
 	app.free()
 	await process_frame
@@ -385,6 +380,9 @@ func _playing() -> void:
 	stage._entrance = "general"
 	stage._due = 1.6
 	_check(await _until(func() -> bool: return plays.call("boss", "hymn"), 8.0), "將")
+	stage.part = "rest"
+	stage.state = ""
+	_check(await _until(func() -> bool: return stage.deck._closing and stage.deck.heard == ""), "one last chord")
 	stage.part = "win"
 	stage.state = "calm"
 	_check(await _until(func() -> bool: return stage._playing == "win") and stage.deck.heard == "", "the victory")
