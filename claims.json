@@ -1,14 +1,4 @@
 {
-  "S10-LEAD": {
-    "branch": "feat/cinnabar",
-    "paths": [
-      "game/core/drive/siege.gd",
-      "game/core/main.gd",
-      "game/core/tests"
-    ],
-    "utc": "2026-12-26T05:57:46.522636+00:00",
-    "worker": "claude-siege"
-  },
   "S10-QA": {
     "branch": "fix/qa-seven",
     "paths": [
