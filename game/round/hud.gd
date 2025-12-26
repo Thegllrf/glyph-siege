@@ -2,17 +2,16 @@ extends Control
 
 # The HUD is authored on a 1600 x 900 grid, matching the game's stretch viewport.
 const FRAME := Vector2(1600, 900)
-const CYAN := Color("60f2e6")
-const GOLD := Color("ffc059")
-const RED := Color("ff6474")
-const WHITE := Color("f1f8ff")
-const MUTED := Color("a4bfcc")
-const EDGE := Color("325067")
-const INK := Color("061421ef")
-const DIM := Color("020914c9")
-const CARD := Color("0c2134")
-const ACTIVE := Color("123447")
-const VIOLET := Color("b69cff")
+const CYAN := Color("8cdbc9")
+const GOLD := Color("efca84")
+const RED := Color("ff785e")
+const WHITE := Color("fff4da")
+const MUTED := Color("c3c8b9")
+const EDGE := Color("86724e")
+const INK := Color("091312e5")
+const DIM := Color("050c0cd5")
+const CARD := Color("101e1f")
+const ACTIVE := Color("253934")
 const EMBER := Color("ff9061")
 const WEAPONS := {
 	"馬": {
@@ -24,13 +23,13 @@ const WEAPONS := {
 	"車": {
 		"color": CYAN, "boost": CYAN,
 		"title": ["多束激光", "宽幅激光"],
-		"detail": ["每束直线穿透，最多命中 2 台", "光束加宽，最多穿透 4 台"],
+		"detail": ["沿直线穿透，最多命中 2 台", "光束加宽，最多穿透 4 台"],
 		"notice": "激光加宽，最多穿透 4 台",
 	},
 	"炮": {
 		"color": EMBER, "boost": GOLD,
 		"title": ["聚能炮", "重型聚能炮"],
-		"detail": ["满 2.75 米引爆，额外命中至多 4 台", "满 2.75 米引爆，额外命中至多 7 台"],
+		"detail": ["距 2.75 米起，额外命中至多 4 台", "距 2.75 米起，额外命中至多 7 台"],
 		"notice": "爆炸扩大，最多波及另 7 台",
 	},
 }
@@ -137,27 +136,29 @@ func _playing() -> void:
 		var amount: float = run.feedback_time / 0.36
 		draw_rect(Rect2(Vector2.ZERO, FRAME), Color(flash, 0.11 * amount))
 		draw_rect(Rect2(Vector2.ZERO, FRAME), Color(flash, 0.90 * amount), false, 22)
-	_panel(Rect2(38, 30, 365, 85), INK, EDGE)
-	_panel(Rect2(50, 41, 65, 63), CARD, accent, 9)
-	_text(run.current_glyph, 82, 88, 42, accent, true)
-	_text("机体耐久", 134, 66, 22, WHITE)
-	_text("%d / %d" % [run.hp, run.MAX_HP], 326, 66, 22, hp_color)
+	_panel(Rect2(35, 28, 326, 67), INK, EDGE)
+	draw_circle(Vector2(76,61),26.,accent,false,1.6,true)
+	_text(run.current_glyph,76,74,35,accent,true)
+	_text("耐久",122,58,20,WHITE)
+	_text("%d / %d" % [run.hp,run.MAX_HP],277,58,21,hp_color)
 	for i in run.MAX_HP:
-		draw_rect(Rect2(135 + i * 51, 80, 46, 13), hp_color if i < run.hp else EDGE)
+		draw_rect(Rect2(123+i*43,69,39,9), hp_color if i < run.hp else EDGE)
 	if run.shield:
-		_text("护盾", 248, 66, 20, CYAN)
-	_panel(Rect2(673, 24, 254, 91), INK, EDGE)
-	_text("彩蛋演练" if run.duration == 30 else "生存倒计时", 800, 53, 19, MUTED, true)
-	_text(_clock(remaining), 800, 97, 44, RED if remaining <= 10 else WHITE, true)
-	var length: float = 220 * float(remaining) / run.duration
-	draw_rect(Rect2(690, 111, 220, 4), EDGE)
-	draw_rect(Rect2(690, 111, length, 4), GOLD if remaining <= 10 else CYAN)
-	_panel(Rect2(1322, 30, 240, 85), INK, EDGE)
-	_text("击破", 1345, 80, 23, MUTED)
-	_text("%03d" % run.kills, 1484, 87, 43, WHITE, true)
-	_panel(Rect2(1114, 30, 190, 85), INK, EDGE)
-	_text("金币", 1132, 80, 22, MUTED)
-	_text(str(run.coins), 1243, 87, 40, GOLD, true)
+		_text("双盾" if run.reserve_shield else "护盾",193,58,19,CYAN)
+	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
+	var stage := "第 %d 波" % (1+mini(2,int(run.elapsed/60.)))
+	if run.duration!=180:
+		stage = "彩蛋演练" if run.duration == 30 else "快速出击"
+	_text(stage,728,65,21,GOLD,true)
+	_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
+	draw_rect(Rect2(678,89,244.*float(remaining)/run.duration,3.),GOLD)
+	_panel(Rect2(1360,28,205,67),INK,EDGE)
+	_text("击破",1385,69,21,MUTED)
+	_text("%03d" % run.kills,1499,75,38,WHITE,true)
+	if run.duration == 30:
+		_panel(Rect2(1190,28,157,67),INK,EDGE)
+		_text("金币",1208,68,20,MUTED)
+		_text(str(run.coins),1296,72,30,GOLD,true)
 	_panel(Rect2(38, 790, 377, 79), INK, EDGE)
 	draw_rect(Rect2(48, 809, 4, 41), accent)
 	var tier := int(run.upgraded)
@@ -176,16 +177,17 @@ func _playing() -> void:
 		if run.chosen == "shield" and not run.shield:
 			title = "护盾已消耗"
 		_text(title, 324, 824, 19, MUTED, true)
-	if run.evolution_time > 0.0:
-		_panel(Rect2(563, 714, 474, 68), INK, accent)
-		_text(weapon.notice, 800, 759, 30, accent, true)
-	if not run.notice.is_empty():
-		var message: String = run.notice
-		if message.length() > 22:
-			message = message.left(21) + "…"
-		var width := clampf(get_theme_default_font().get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 68, 274, 690)
-		_panel(Rect2(800 - width / 2, 803, width, 57), INK, GOLD)
-		_text(message, 800, 841, 26, GOLD, true)
+	if not run.skill_hint.is_empty():
+		_panel(Rect2(541,730,518,42),INK,EDGE,7.)
+		_text(run.skill_hint,800,759,21,WHITE,true)
+	# Keep temporary messages above the action instead of covering the pilot.
+	var message: String = run.notice
+	if message.is_empty() and run.evolution_time > 0.0:
+		message = weapon.notice
+	if not message.is_empty():
+		var width := clampf(get_theme_default_font().get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+68,274,700)
+		_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
+		_text(message,800,144,23,GOLD,true)
 
 
 func _upgrade_title(index: int) -> String:
@@ -222,10 +224,10 @@ func _results() -> void:
 		result = "演练完成" if run.won else "演练未完成"
 	_text(result, 800, 361, 60, tint, true)
 	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed)), str(run.kills), run.current_glyph, str(run.coins)]
+	var stats := [_clock(floori(run.elapsed)), str(run.kills), run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
 	for i in 4:
 		var x := 560 + i * 160
-		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "最终机体", "本局金币"][i], x, 439, 21, MUTED, true)
+		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "最终机体", "本局金币" if run.duration == 30 else "余款（文）"][i], x, 439, 21, MUTED, true)
 		_text(stats[i], x, 491, 37, GOLD if i == 3 else WHITE, true)
 	_panel(RETRY_BOX, Color("a3fff7") if _replay.is_hovered() else CYAN, CYAN)
 	_panel(MENU_BOX, ACTIVE if _menu.is_hovered() else CARD, CYAN if _menu.is_hovered() else EDGE)

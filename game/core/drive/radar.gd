@@ -49,4 +49,5 @@ func _draw() -> void:
 	if danger<5.:
 		var a := warn.angle()
 		draw_arc(CENTER,100,a-.36,a+.36,18,HOT,4.,true)
-	draw_string(get_theme_default_font(),Vector2(1345,871),"C    切换视角",HORIZONTAL_ALIGNMENT_CENTER,240,20,PAPER)
+	draw_rect(Rect2(1384,846,162,36),Color("0c1718dc"))
+	draw_string(get_theme_default_font(),Vector2(1345,871),"F    切换视角",HORIZONTAL_ALIGNMENT_CENTER,240,20,PAPER)

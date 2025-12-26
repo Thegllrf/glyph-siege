@@ -140,6 +140,7 @@ func _make_indicators() -> void:
 	_seal.set_shader_parameter("tint",CYAN)
 	plane.material = _seal
 	var halo := MeshInstance3D.new()
+	halo.name = "Seal"
 	halo.mesh = plane
 	halo.position.y = .042
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

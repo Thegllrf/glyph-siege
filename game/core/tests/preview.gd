@@ -54,6 +54,15 @@ func _review() -> void:
 		await physics_frame
 	await _shot("02-overhead")
 	app.pilot.switch_view()
+	for i in 45:
+		await physics_frame
+	app.forge.tune(3)
+	for i in 380:
+		await physics_frame
+	await _shot("02-fire")
+	app._open_shop()
+	await _shot("02-shop")
+	app._close_shop()
 	app._action("pause")
 	await _shot("03-paused")
 	app._action("resume")

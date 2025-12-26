@@ -44,11 +44,11 @@ func _test() -> void:
 	check(app.pilot.position.x>0.0 and app.run.kills>0,"Movement and kill")
 	var camera: Camera3D = app.pilot.get_node("Camera")
 	var initial_pitch := camera.rotation.x
-	key(KEY_C)
+	key(KEY_F)
 	for i in 34:
 		await process_frame
 	check(camera.rotation.x < initial_pitch - .28, "High view")
-	key(KEY_C)
+	key(KEY_F)
 	for i in 34:
 		await process_frame
 	check(absf(camera.rotation.x - initial_pitch) < .05, "Restored horizon")

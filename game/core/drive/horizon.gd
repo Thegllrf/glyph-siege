@@ -20,8 +20,8 @@ func open(world: Environment) -> void:
 	world.fog_light_energy = .24
 	world.fog_density = .0046
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var spans := [Vector3(-66,1,-46),Vector3(-45,2,-57),Vector3(-31,1,-51),
-		Vector3(-17,-1,-45),Vector3(4,-3.8,-58),Vector3(23,-.8,-40),
+	var spans := [Vector3(-66,1,-46),Vector3(-45,2,-57),Vector3(-31,-2,-51),
+		Vector3(-17,-1,-45),Vector3(4,-5.2,-58),Vector3(23,-.8,-40),
 		Vector3(37,1,-45),Vector3(56,2,-38),Vector3(76,1,-61)]
 	for i in spans.size():
 		var p: Vector3 = spans[i]
@@ -30,10 +30,8 @@ func open(world: Environment) -> void:
 		if i > 0:
 			_bridge(spans[i-1],p)
 	var mesh := MeshInstance3D.new()
-	var stone := StandardMaterial3D.new()
-	stone.vertex_color_use_as_albedo = true
-	stone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://core/drive/crags.gdshader")
 	surface.set_material(stone)
 	mesh.mesh = surface.commit()
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -42,8 +40,7 @@ func open(world: Environment) -> void:
 
 func _quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color) -> void:
 	for point: Vector3 in [a,b,c,a,c,d]:
-		var mist := 1.0 - smoothstep(-9.,4.0,point.y)
-		surface.set_color(col.lerp(Color("859690"),mist*.81))
+		surface.set_color(col)
 		surface.add_vertex(point)
 
 func _bar(a: Vector3,b: Vector3,w:float,h:float,col:Color) -> void:
