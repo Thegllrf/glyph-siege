@@ -303,8 +303,8 @@ static func _cone() -> ArrayMesh:
 		var corners := []
 		for i in 28:
 			for j: int in [i, i + 1]:
-				corners.append([Vector3(cos(TAU * j / 28.0), sin(TAU * j / 28.0), -1.0), 0.02])
-			corners.append([Vector3.ZERO, 0.20])
+				corners.append([Vector3(cos(TAU * j / 28.0), sin(TAU * j / 28.0), -1.0), 0.0])
+			corners.append([Vector3.ZERO, 0.13])
 		_cone_mesh = _light(corners)
 	return _cone_mesh
 
@@ -315,7 +315,7 @@ static func _disc() -> ArrayMesh:
 		for i in 28:
 			var a := Vector3(cos(TAU * i / 28.0), 0.0, sin(TAU * i / 28.0))
 			var b := Vector3(cos(TAU * (i + 1) / 28.0), 0.0, sin(TAU * (i + 1) / 28.0))
-			corners += [[Vector3.ZERO, 0.42], [a * 0.8, 0.34], [b * 0.8, 0.34], [a * 0.8, 0.34], [a, 0.0], [b, 0.0], [a * 0.8, 0.34], [b, 0.0], [b * 0.8, 0.34]]
+			corners += [[Vector3.ZERO, 0.34], [a * 0.8, 0.26], [b * 0.8, 0.26], [a * 0.8, 0.26], [a, 0.0], [b, 0.0], [a * 0.8, 0.26], [b, 0.0], [b * 0.8, 0.26]]
 		_disc_mesh = _light(corners)
 	return _disc_mesh
 
