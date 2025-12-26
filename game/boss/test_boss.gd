@@ -159,6 +159,8 @@ func _stages() -> void:
 	general.take_hit(0)
 	general.take_hit(-5)
 	_check(general.hp == General.HEALTH, "no healing")
+	# The strokes of the player shine through what covers them, which glass does not. See pilot/through.gdshader.
+	_check(not "ALPHA" in general._figure._face.shader.code, "the face of the piece is solid")
 	var plates := general._figure.plates.size()
 	for i in General.HEALTH - 1:
 		general.take_hit(1)
