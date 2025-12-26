@@ -17,6 +17,7 @@ const MIN_BLAST := 2.75
 const STAMP := 3.2
 const HARD_STAMP := 4.2
 const THROW := 1.5 # Metres that every third empowered stamp throws the survivors back.
+const PUSH := 0.6 # The other stamps.
 const THROW_TIME := 0.16
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
@@ -141,9 +142,9 @@ func _stamp(center: Vector3, throws: bool) -> void:
 		_strike(mob, volley)
 		volley.hit(point + HIT_HEIGHT)
 		impact.emit(point + HIT_HEIGHT, throws)
-		if throws and mob.is_in_group(&"mobs") and not &"GIRTH" in mob:
+		if mob.is_in_group(&"mobs") and not &"GIRTH" in mob:
 			var away := (point - center) * Vector3(1, 0, 1)
-			_thrown.append([mob, (away.normalized() if away else Vector3.RIGHT) * THROW / THROW_TIME, THROW_TIME])
+			_thrown.append([mob, (away.normalized() if away else Vector3.RIGHT) * (THROW if throws else PUSH) / THROW_TIME, THROW_TIME])
 	volley.stamp(center, radius)
 	exploded.emit(radius)
 

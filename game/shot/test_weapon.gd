@@ -45,12 +45,17 @@ func _stamps(weapon: Node3D) -> void:
 	var beyond := _target(3.3, 0)
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(ring.all(func(m: Target) -> bool: return m.hits == 1) and beyond.hits == 0, "a stamp hits everyone in the ring")
+	await create_timer(0.3).timeout
+	_check(absf(ring[0].position.x - 3.7) < 0.05 and is_equal_approx(beyond.position.x, 3.3), "a stamp pushes a little")
+	for mob: Target in ring:
+		mob.position = mob.position.normalized() * 3.1
 	weapon.upgrade()
 	for i in 2:
 		weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(ring[0].hits == 3 and beyond.hits == 2, "larger ring")
 	await create_timer(0.3).timeout
-	_check(is_equal_approx(ring[0].position.x, 3.1), "nobody flies before the third stamp")
+	for mob: Target in ring:
+		mob.position = mob.position.normalized() * 3.1
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	await create_timer(0.3).timeout
 	_check(absf(ring[0].position.length() - 4.6) < 0.05 and absf(ring[7].position.length() - 4.6) < 0.05, "thrown back 1.5 m")
