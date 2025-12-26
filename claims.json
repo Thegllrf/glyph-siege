@@ -1,14 +1,4 @@
 {
-  "S21-QA-5": {
-    "branch": "fix/qa-eight",
-    "paths": [
-      "game/audio/score/test_score.gd",
-      "game/bazaar/panel.gd",
-      "game/bazaar/tests/test_bazaar.gd"
-    ],
-    "utc": "2026-12-26T11:29:52.485714+00:00",
-    "worker": "claude-qa"
-  },
   "S21-QA-6": {
     "branch": "fix/qa-eight",
     "paths": [
