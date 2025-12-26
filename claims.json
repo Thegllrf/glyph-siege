@@ -110,13 +110,5 @@
     ],
     "utc": "2026-12-26T15:22:36.699967+00:00",
     "worker": "claude-feel"
-  },
-  "S31-READY-3": {
-    "branch": "feat/ready-fonts",
-    "paths": [
-      "tools/package.py"
-    ],
-    "utc": "2026-12-26T15:29:33.351466+00:00",
-    "worker": "claude-ready"
   }
 }
