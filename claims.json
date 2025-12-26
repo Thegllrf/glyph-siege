@@ -31,18 +31,5 @@
     ],
     "utc": "2026-12-26T08:48:56.156475+00:00",
     "worker": "claude-ranks"
-  },
-  "S19-RELEASE": {
-    "branch": "release/0.8.0",
-    "paths": [
-      "README.md",
-      "docs/HANDOFF.md",
-      "field.png",
-      "game/export_presets.cfg",
-      "game/project.godot",
-      "preview.png"
-    ],
-    "utc": "2026-12-26T08:55:27.996255+00:00",
-    "worker": "claude-siege"
   }
 }
