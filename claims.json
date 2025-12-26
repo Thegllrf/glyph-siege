@@ -1,14 +1,1 @@
-{
-  "S11-TIERS": {
-    "branch": "feat/tiers",
-    "paths": [
-      "game/checks/play_round.gd",
-      "game/core/drive/siege.gd",
-      "game/round",
-      "game/setup",
-      "game/wave"
-    ],
-    "utc": "2026-12-26T06:07:10.186608+00:00",
-    "worker": "claude-tiers"
-  }
-}
+{}
