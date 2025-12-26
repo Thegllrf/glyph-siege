@@ -41,6 +41,13 @@ const ENEMY_AFFINITIES := {
 	"鸡": "木",
 	"回": "水",
 	"闪": "金",
+	"金": "金",
+	"木": "木",
+	"水": "水",
+	"火": "火",
+	"土": "土",
+	"炎": "火",
+	"森": "木",
 }
 
 const COUNTER_MULTIPLIER := 1.35
@@ -160,3 +167,19 @@ static func next_generating(el: String) -> String:
 
 static func enemy_affinity(glyph: String) -> String:
 	return ENEMY_AFFINITIES.get(glyph, "")
+
+
+## Element of an enemy character, "" when it has none.
+static func element_of(glyph: String) -> String:
+	return enemy_affinity(glyph)
+
+
+## Whole-number damage for small values. Rounds up when countering and down when
+## countered, because compute_damage's rounding hides both on 1 to 3 damage.
+static func hit(base: int, attacker: String, defender: String) -> int:
+	var amount := maxi(1, base)
+	if is_countering(attacker, defender):
+		return ceili(amount * COUNTER_MULTIPLIER - EPSILON)
+	if is_countering(defender, attacker):
+		return maxi(1, floori(amount * RESIST_MULTIPLIER + EPSILON))
+	return amount
