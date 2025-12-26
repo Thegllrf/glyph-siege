@@ -42,14 +42,6 @@
     "utc": "2026-12-26T03:16:42.896678+00:00",
     "worker": "agy-bench-030"
   },
-  "R4-EXTRA-EGGS": {
-    "branch": "feat/extra-eggs",
-    "paths": [
-      "game/specials"
-    ],
-    "utc": "2026-12-26T03:16:40.959358+00:00",
-    "worker": "agy-extra-eggs"
-  },
   "R4-GUNS": {
     "branch": "feat/forge-art",
     "paths": [
