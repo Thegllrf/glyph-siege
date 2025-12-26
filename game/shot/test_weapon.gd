@@ -73,7 +73,7 @@ func _test() -> void:
 	weapon.discharged.connect(func(piercing: bool): discharge.append(piercing))
 	weapon.impact.connect(func(_point: Vector3, piercing: bool): impacts.append(piercing))
 	weapon.configure("光")
-	var laser_targets := [_target(1, 0), _target(2, 0.75), _target(3, 0), _target(4, 0), _target(5, 0)]
+	var laser_targets := [_target(1, 0), _target(2, 0.58), _target(3, 0), _target(4, 0), _target(5, 0)]
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(laser_targets.map(func(m): return m.hits) == [1, 0, 1, 0, 0], "laser pierces two")
 	weapon.upgrade()
@@ -109,6 +109,13 @@ func _test() -> void:
 	direct.remove_from_group(&"mobs")
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	_check(edge.hits == 2 and outside.hits == 0, "miss does not explode")
+	var close := _target(2.7, 0)
+	var beside := _target(2.7, 1)
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	_check(close.hits == 1 and beside.hits == 0, "point-blank hit does not explode")
+	close.position.x = 2.75
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	_check(close.hits == 2 and beside.hits == 1, "blast at minimum distance")
 	await create_timer(0.40).timeout
 	_check(weapon.get_child_count() == 0, "tracers and sparks freed")
 	print("Weapon checks complete. Failures: ", failures)
