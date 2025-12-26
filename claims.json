@@ -124,5 +124,15 @@
     ],
     "utc": "2026-12-26T05:29:09.334064+00:00",
     "worker": "claude-siege"
+  },
+  "S9-LORDS": {
+    "branch": "feat/xuan-lords",
+    "paths": [
+      "game/boss",
+      "game/foes",
+      "game/gunner"
+    ],
+    "utc": "2026-12-26T05:37:25.226425+00:00",
+    "worker": "claude-boss"
   }
 }
