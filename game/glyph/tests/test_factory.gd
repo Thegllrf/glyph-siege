@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Factory := preload("res://glyph/factory.gd")
+const Wuxing := preload("res://wuxing/wuxing.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -12,7 +13,7 @@ func _check(ok: bool, description: String) -> void:
 		failures += 1
 
 func _run() -> void:
-	for text in ["車", "馬", "炮", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡"]:
+	for text in ["車", "馬", "炮", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡", "金", "木", "水", "土", "炎", "森"]:
 		var unit := Factory.make(text)
 		var duplicate_unit := Factory.make(text)
 		root.add_child(unit)
@@ -27,7 +28,7 @@ func _run() -> void:
 		_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 		_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
-		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光", "火"]), "Wrong unit class for " + text)
+		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
 		if text in ["車", "馬", "炮"]:
 			_check_drive(text, unit, armor, copy)
@@ -53,13 +54,37 @@ func _run() -> void:
 				wing.call("_process", 0.375)
 				_check(not wing.is_processing(), "Wing should settle")
 			_check(left.transform.basis.x.x < 0 and right.transform.basis.x.x > 0, "Wings should fan outward")
-		if text in ["光", "火", "甲"]:
+		if Factory.ELEMENT_COLORS.has(text):
+			_check_element(text, size * armor.scale.y, armor)
+		if text in ["光", "甲"]:
 			_check(armor.mesh.get_surface_count() == 6, "Missing emitter or casing for " + text)
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
+
+
+func _check_element(text: String, size: Vector3, armor: MeshInstance3D) -> void:
+	var large := text in ["炎", "森"]
+	_check(size.y > Factory.HEIGHT["死"] if large else size.y < Factory.HEIGHT["死"], "Wrong size class for " + text)
+	_check(size.x < (2.2 if large else 1.6), "Too wide for the spacing between enemies: " + text)
+	_check(armor.mesh.get_surface_count() == 4, "Expected hull, plate, strip and visor for " + text)
+	var triangles := 0
+	for s in armor.mesh.get_surface_count():
+		triangles += armor.mesh.surface_get_array_index_len(s) / 3
+	_check(triangles > 500 and triangles < 2600, "Unexpected triangle count %d for %s" % [triangles, text])
+	# Among the five element colours of the game, the plate is closest to its own.
+	var hue := (armor.mesh.surface_get_material(1) as StandardMaterial3D).albedo_color.h
+	var closest := ""
+	var gap := 1.0
+	for element in Wuxing.ELEMENTS:
+		var distance := absf(hue - Wuxing.element_color(element).h)
+		distance = minf(distance, 1.0 - distance)
+		if distance < gap:
+			gap = distance
+			closest = element
+	_check(closest == Wuxing.element_of(text), "%s looks like %s" % [text, closest])
 
 
 func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
