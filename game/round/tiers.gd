@@ -7,7 +7,7 @@ extends RefCounted
 const LEVELS := [
 	{"name": "普通", "early": 0, "crowd": 1.0, "beat": 1.0, "speed": 1.0, "health": 1.0, "elites": 1.0, "group": 0, "raiders": 0, "drop": 12, "giant": 1.0},
 	{"name": "困难", "early": 1, "crowd": 1.1, "beat": 0.96, "speed": 1.03, "health": 1.1, "elites": 1.0, "group": 0, "raiders": 0, "drop": 13, "giant": 1.15},
-	{"name": "炼狱", "early": 2, "crowd": 1.35, "beat": 0.85, "speed": 1.1, "health": 1.6, "elites": 2.0, "group": 2, "raiders": 2, "drop": 16, "giant": 1.7},
+	{"name": "炼狱", "early": 2, "crowd": 1.2, "beat": 0.92, "speed": 1.05, "health": 1.2, "elites": 1.2, "group": 1, "raiders": 0, "drop": 14, "giant": 1.25},
 ]
 const ROUNDS := 10
 const FIRST_KIN := 3
@@ -15,6 +15,9 @@ const FIRST_ELITES := 4
 const MOST := 110 # Enemies that a plan may aim for. The director has room for 120.
 ## For every round after the tenth.
 const HARDER := {"health": 1.15, "giant": 1.25, "crowd": 1.04, "beat": 0.97, "speed": 1.02}
+## Health and the damage to the core grow by this factor as well after round 20, when a good mech
+## has everything it can buy.
+const LATE := 1.12
 const NEWS := ["尸群没有尽头，守到最后一刻", "刀阵更密了", "五行大军再度压境", "合围与强攻一起到来"]
 
 
@@ -38,9 +41,13 @@ static func plan(rounds: Array, number: int, tier: int) -> Dictionary:
 		result.kin = maxf(result.kin, 0.4)
 	if number >= FIRST_ELITES - level.early:
 		result.elites = maxf(result.elites, 0.08) * level.elites + over * 0.02
-	var tough: float = level.health * pow(HARDER.health, over)
+	var tough: float = level.health * pow(HARDER.health, over) * late(number)
 	result.health = result.health.map(func(points: int) -> int: return roundi(points * tough))
 	return result
+
+
+static func late(number: int) -> float:
+	return pow(LATE, maxi(0, number - 2 * ROUNDS))
 
 
 ## Factor on the health of the giant or the general of this round.
@@ -48,9 +55,12 @@ static func giant(number: int, tier: int) -> float:
 	return LEVELS[tier].giant * pow(HARDER.giant, maxi(0, number - ROUNDS))
 
 
-## The line of the roster of 弩, 冲 and 砲. The last one leaves room for the general.
+## The line of the roster of 弩, 冲 and 砲. The fifth and the tenth leave room for the giant and
+## the general.
 static func craft(number: int, tier: int) -> int:
-	return ROUNDS if number % ROUNDS == 0 else mini(ROUNDS - 1, number + LEVELS[tier].early)
+	if number % ROUNDS == 0:
+		return ROUNDS
+	return number if number == 5 else mini(ROUNDS - 1, number + LEVELS[tier].early)
 
 
 ## What the announcement says about a round after the tenth.
