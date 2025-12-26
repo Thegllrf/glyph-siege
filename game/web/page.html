@@ -242,7 +242,7 @@ async function start(full) {
 	find('phase').textContent = '正在启动，第一次要十几秒'
 	canvas.hidden = false
 	// Two frames, so that the words are on the screen before the engine takes the whole time.
-	await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
+	await new Promise((next) => { requestAnimationFrame(() => requestAnimationFrame(next)); setTimeout(next, 300) })
 	window.battle.shown = () => { find('cover').hidden = true; canvas.focus() }
 	try {
 		await engine.start({args: ['--main-pack', 'index.pck']})
