@@ -12,7 +12,7 @@ const WREATH := Vector2(3.1, 2.6)
 const MIDDLE := Vector3(0, 2.95, -0.85)
 ## The ring round the core.
 const RADIUS := 2.8
-const LOW := 0.85
+const LOW := 1.6 # Over the heads of the crowd.
 ## The link that carries the hind legs.
 const HIPS := 8
 

@@ -14,6 +14,7 @@ var length := 10.0
 var passed := 0.0
 var _before := 0.0
 var _mark := _paint(preload("res://dragon/dive.gdshader"))
+var _over := _paint(preload("res://dragon/over.gdshader"))
 var _fire := _paint(preload("res://boss/flame.gdshader"))
 var _wall: MeshInstance3D
 
@@ -24,6 +25,7 @@ func _init() -> void:
 	ground.size = Vector2(LONGEST, HALF * 2.0)
 	ground.center_offset.x = LONGEST * 0.5
 	_layer(ground, _mark).position.y = 0.055
+	_layer(ground, _over).position.y = 0.055
 	var block := BoxMesh.new()
 	block.size = Vector3(LONGEST, RISE, HALF * 1.3)
 	_wall = _layer(block, _fire)
@@ -39,6 +41,7 @@ func begin(start: Vector3, end: Vector3, seconds: float) -> void:
 	_before = 0.0
 	global_transform = Transform3D(Basis(way, Vector3.UP, way.cross(Vector3.UP)), start)
 	_mark.set_shader_parameter("length", length + AHEAD - 1.1) # The arrow adds 1.1.
+	_over.set_shader_parameter("size", Vector2(length + AHEAD, HALF))
 	_start(seconds)
 
 
@@ -82,6 +85,7 @@ func _draw(since: float) -> void:
 	_mark.set_shader_parameter("progress", 1.0 + since / warning if since < 0.0 else 1.0 + minf(1.0, gone))
 	_mark.set_shader_parameter("passed", passed if since >= 0.0 else -1.0)
 	_mark.set_shader_parameter("clock", age)
+	_over.set_shader_parameter("progress", 1.0 + since / warning if since < 0.0 else 1.0 + minf(1.0, since * 8.0)) # In flight it would lie over the dragon.
 	_wall.visible = since >= 0.0
 	_fire.set_shader_parameter("front", passed - LONGEST * 0.5)
 	_fire.set_shader_parameter("clock", age)
