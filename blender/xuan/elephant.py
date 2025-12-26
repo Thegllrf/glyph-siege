@@ -104,6 +104,11 @@ def torso(m, o):
         g = bone(p, p + BACK + (0, -.45 if d > 2.5 else .55, 0), (0, 1, 0))
         m.put('Cart', hull(((-.24, .03, .06, -.12, .01), (-.02, w, .12, -.14, .07), (.28, w*.8, .13, -.12, .09), (.52, .03, .10, -.06, .01)), 'jade'), g @ move(0, 0, .02 + .06*o))
         m.put('Cart', wire([(0, .10, .19), (0, -.36, .23)], .06, 'ink'), g @ move(0, 0, .02 + .06*o))
+    # Two arcs of light over the back, the outline of the body on the dark board from above.
+    for d, w, h in ((.62, 1.62, 1.58), (3.70, 1.42, 1.30)):
+        p = HEART + d*BACK
+        m.put('Cart', wire([p + 1.05*w*cos(radians(a))*SIDE + (0, 1.05*h*sin(radians(a)), 0) for a in (12, 32, 52, 72)], .07, 'ink'))
+        m.put('Cart', wire([p + 1.05*w*cos(radians(a))*SIDE + (0, 1.05*h*sin(radians(a)), 0) for a in (108, 128, 148, 168)], .07, 'ink'))
     tower(m, o)
     # The tail, a thin rod with a tuft.
     root = HEART + 4.22*BACK + (0, .42, 0)
@@ -141,13 +146,13 @@ def head(m, o):
     plated(m, 'Head', skull, f, (1.02,), core=.92)
     for e in (1, -1):       # the two domes of the skull
         m.put('Head', hull(((-.12, .14, .16, -.40, .03), (.14, .34, .44, -.52, .08), (.62, .32, .52, -.30, .08), (.96, .12, .44, -.10, .03))), f @ move(e*.34, .06, .26))
-        m.put('Head', wire([(e*.34, .10, .16), (e*.35, -.16, .72), (e*.34, -.60, .80)], .05, 'ink'), f)
+        m.put('Head', wire([(e*.34, .22, .34), (e*.34, -.07, .82), (e*.34, -.55, .90)], .06, 'ink'), f)
         # The brow, a line of jade light over the eye, the eye.
         m.put('Head', hull(((0, .05, .10, -.10, .02), (.30, .12, .16, -.12, .05), (.74, .04, .06, -.06, .01)), 'obsidian', bevel=.014), f @ bone((e*.42, -.84, .84), (e*1.00, -.92, .22), (e*.6, .5, 1)))
-        m.put('Head', wire([(e*.34, -.78, .99), (e*.66, -.72, .86), (e*.96, -.80, .42)], .060, 'ink'), f)
+        m.put('Head', wire([(e*.34, -.78, .99), (e*.66, -.72, .86), (e*.96, -.80, .42)], .080, 'ink'), f)
         m.put('Head', stack([(.135, -.04), (.135, .03), (.08, .07)], 8, 'sun', bevel=0), f @ bone((e*.74, -1.10, .62), (e*.74, -2.10, .52), (e*.75, .05, .8)))
     m.put('Head', hull(((.06, .10, .62, .30, .04), (.60, .26, .92, .30, .08), (1.20, .22, .96, .30, .06), (1.62, .08, .78, .30, .02)), 'jade'), f @ move(0, 0, .02 + .06*o))
-    m.put('Head', wire([(0, -.30, .84), (0, -.62, 1.03), (0, -1.18, 1.05), (0, -1.50, .90)], .055, 'ink'), f @ move(0, 0, .02 + .06*o))
+    m.put('Head', wire([(0, -.30, .84), (0, -.62, 1.03), (0, -1.18, 1.05), (0, -1.50, .90)], .070, 'ink'), f @ move(0, 0, .02 + .06*o))
     # The mouth below the root of the trunk, a cheek plate at each side.
     m.put('Head', hull(((1.30, .30, -.10, -.46, .02), (1.75, .30, .10, -.40, .04), (2.16, .16, .26, -.10, .04), (2.34, .04, .26, .10, .01))), f)
     for e in (1, -1):
@@ -161,11 +166,11 @@ def tusks(m, o):
     for root, bend, tip in (((-2.20, 1.84, .70), (-2.92, .62, 2.05), (-4.20, 1.16, 2.70 + .2*o)), ((-2.92, 1.94, .12), (-3.60, .80, 1.15), (-4.98, 1.54, 1.55 + .2*o))):
         a, b, c = map(np.array, (root, bend, tip))
         path = lambda t: (1 - t)**2*a + 2*t*(1 - t)*b + t*t*c
-        m.put('Head', leaf(path, prof((0, .22), (.5, .19), (1, .01)), prof((0, .22), (.5, .18), (1, .01)), (.3, 1, .2), ('gold',)*4, stations=10, ridge=0, seam=0, bevel=.03))
+        m.put('Head', leaf(path, prof((0, .22), (.5, .19), (1, .01)), prof((0, .22), (.5, .18), (1, .01)), (.3, 1, .2), ('gold',)*4, stations=10, ridge=0, bevel=.03, light='sun', fuller=(.12, .97)))
         m.put('Head', stack([(.25, 0), (.32, .06), (.32, .20), (.25, .26)], 10, 'obsidian', edge='gold'), bone(a, b) @ spin(90, 'x'))
 
 
-WAY = [np.array(p, float) for p in ((-2.46, 2.10, .64), (-2.90, 1.46, 1.18), (-3.18, .70, 1.46), (-3.30, -.20, 1.54), (-3.38, -1.08, 1.58), (-3.62, -1.82, 1.66), (-4.14, -2.20, 1.76), (-4.66, -1.98, 1.84), (-4.84, -1.50, 1.88))]
+WAY = [np.array(p, float) for p in ((-2.46, 2.10, .64), (-2.90, 1.46, 1.18), (-3.18, .70, 1.46), (-3.30, -.20, 1.54), (-3.38, -1.08, 1.58), (-3.58, -1.82, 1.66), (-4.02, -2.20, 1.76), (-4.46, -2.00, 1.84), (-4.60, -1.54, 1.88))]
 
 
 def trunk(m, o):
@@ -181,7 +186,7 @@ def trunk(m, o):
         g = bone(a, b) @ spin(90, 'x')
         m.put(node, stack([(r*.86, -.02), (r, .05), (r*.97, n*.70), (r*.84, n*.84)], 10, 'jade' if i % 4 == 1 else 'obsidian', edge='gold' if i % 2 else 'edge', bevel=0), g, texel=.7)
         m.put(node, stack([(r*.78, n*.7), (r*.76, n*1.12)], 10, 'frame', bevel=0), g, texel=.5)
-        m.put(node, wire([(0, -.08*n, r + .004), (0, -.70*n, r*.98 + .004)], .055 - .0015*i, 'sun'), bone(a, b, (.1, .3, 1)))
+        m.put(node, wire([(0, -.08*n, r + .004), (0, -.70*n, r*.98 + .004)], .075 - .0015*i, 'sun'), bone(a, b, (.1, .3, 1)))
     g = bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
     m.put('Trunk_3', stack([(.18, 0), (.25, .05), (.25, .13), (.19, .17)], 10, 'obsidian', edge='gold', bevel=.012), g)
     m.put('Trunk_3', stack([(.15, .15), (.13, .19)], 10, 'sun', bevel=0), g)
@@ -206,7 +211,7 @@ def ears(m, o):
             h = g @ spin((9 - 9*i)*o) @ move(0, 0, -.05*i)
             m.put(name, plate(pts[::-1], -.05, .05, 'jade' if i != 1 else 'obsidian', edge='gold', bevel=.02), h)
             edge = [at_(p[1] - .10, t) for p, t in ((a, a[0] - 4), (c, c[0] + (3 if last else 0)))] + ([] if last else [at_(d[1] - .10, d[0] + 4)])
-            m.put(name, wire([(x, y, .058) for x, y in edge], .045, 'ink'), h)
+            m.put(name, wire([(x, y, .058) for x, y in edge], .065, 'ink'), h)
             t = (a[0] + d[0])/2
             m.put(name, wire([(*at_(q, t), .062) for q in (.46, min(a[1], c[1], d[1]) - .28)], .055, 'sun'), h)
 
