@@ -7,6 +7,7 @@ signal changed(glyph: String)
 signal cue(id: String)
 
 const Factory := preload("res://glyph/factory.gd")
+const Rig := preload("res://specials/rare_rig.gd")
 const MAX_AGE := 14.0
 const WATER := Color(0.07, 0.72, 1.0)
 const FLAME := Color(1.0, 0.34, 0.045)
@@ -57,8 +58,10 @@ func _enter_form(text: String) -> void:
 	_step = 0
 	_origin = global_position
 	_protection = 0.0
-	_model = Factory.make(text)
+	_model = Rig.new(text) if text in Rig.NODES else Factory.make(text)
 	add_child(_model)
+	if _target.has_method(&"register_foe"):
+		_target.register_foe(_model) # Only tilts the body with the camera.
 	_model.scale = Vector3.ONE * 0.22
 	_model.create_tween().tween_property(_model, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	match text:
@@ -109,6 +112,9 @@ func retire() -> void:
 
 
 func _finish(killed: bool) -> void:
+	if _model is Rig: # The body stays a second longer than the enemy.
+		_model.reparent(get_parent())
+		_model.leave(killed)
 	retire()
 	if killed:
 		destroyed.emit()
@@ -128,6 +134,8 @@ func take_hit(amount: int) -> void:
 	if glyph == "雨":
 		_lamps(_hp)
 	if _hp > 0:
+		if _model is Rig:
+			_model.hurt()
 		_model.scale = Vector3.ONE * 1.11
 		_model.create_tween().tween_property(_model, "scale", Vector3.ONE, 0.1)
 	elif shell:
@@ -159,6 +167,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var player := _target.global_position
 	player.y = 0
+	if _model is Rig:
+		_model.gaze = player
 	match glyph:
 		"奶奶":
 			var away := global_position - player
