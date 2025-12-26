@@ -159,7 +159,8 @@ void fragment() {
 	vec3 at = vec3(p.x,0.,p.y);
 	vec3 bounce = normalize(reflect(eye,normalize(vec3((fine.g-.5)*.05,1.,(fine.r-.5)*.07))));
 	float graze = pow(1.-max(0.,-eye.y),4.);
-	glow += mirror(at,bounce)*graze*(.55-.25*fine.g)*(1.-.6*brass)*(1.-.35*roll);
+	if (graze > .004) // Nothing to see from above.
+		glow += mirror(at,bounce)*graze*(.55-.25*fine.g)*(1.-.6*brass)*(1.-.35*roll);
 	EMISSION = glow+GOLD*brass*.07*(1.-.55*tarnish);
 	ALBEDO = shown(ALBEDO);
 	EMISSION = shown(EMISSION);
