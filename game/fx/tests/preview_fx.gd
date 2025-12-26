@@ -119,20 +119,20 @@ func _stage(scene: String, high: bool) -> void:
 		"crowd", "rush", "hail":
 			pass
 		_:
-			weapons[0].shoot(hero.position, aim)
+			_shoot(weapons[0], aim)
 	var tag := "%d-%s-%s" % [SCENES.find(scene), scene, "high" if high else "low"]
 	var picture := 0
 	for frame in range(1, STEPS[-1] + 1):
 		if glyph == "車" and frame == 16 and foes.size() == 6 and scene != "marks": # The other blade, 0.25 s later.
-			weapons[0].shoot(hero.position, aim)
+			_shoot(weapons[0], aim)
 		if scene == "crowd" and frame % 2 == 0: # 10 shots a second from each of the three.
 			var angle := frame * 0.61
-			weapons[(frame / 2) % 3].shoot(hero.position, Vector3(cos(angle), 0, sin(angle)))
+			_shoot(weapons[(frame / 2) % 3], Vector3(cos(angle), 0, sin(angle)))
 			if shatter:
 				var victim: Node3D = foes[randi() % foes.size()]
 				shatter.burst(victim.position, CAST[randi() % CAST.size()], Color("e0381a"), 1.0)
 		if scene in ["rush", "hail"] and frame % 5 == 0:
-			weapons[0].shoot(hero.position, (foes[frame % (4 if scene == "hail" else 23)].position - hero.position).normalized())
+			_shoot(weapons[0], (foes[frame % (4 if scene == "hail" else 23)].position - hero.position).normalized())
 		if frame in STEPS:
 			RenderingServer.force_draw() # A covered window does not draw on its own.
 			var path := folder.path_join("%s-%02d.png" % [tag, picture])
@@ -141,6 +141,14 @@ func _stage(scene: String, high: bool) -> void:
 		await process_frame
 	for weapon in weapons:
 		weapon.free()
+
+
+func _shoot(weapon: Node3D, aim: Vector3) -> void: # As in core/main.gd.
+	if not hero.has_method(&"muzzle"):
+		weapon.shoot(hero.position, aim)
+		return
+	hero.recoil(aim)
+	weapon.shoot(hero.position, aim, hero.muzzle(hero.swinging), (1 if hero.swinging == 1 else -1) if weapon._glyph == "車" else 0)
 
 
 func _color(glyph: String) -> Color:
