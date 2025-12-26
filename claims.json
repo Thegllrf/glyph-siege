@@ -6,5 +6,24 @@
     ],
     "utc": "2026-12-26T06:53:40.994634+00:00",
     "worker": "agy-music"
+  },
+  "S14-CLEANUP": {
+    "branch": "chore/handoff-cleanup",
+    "paths": [
+      "docs/ART.md",
+      "game/core/drive/crags.gdshader",
+      "game/core/drive/crags.gdshader.uid",
+      "game/core/drive/peaks.gdshader",
+      "game/core/drive/peaks.gdshader.uid",
+      "game/core/forge/enamel.gdshader",
+      "game/core/forge/enamel.gdshader.uid",
+      "game/core/forge/mist.gdshader",
+      "game/core/forge/mist.gdshader.uid",
+      "game/giant/gauge.gdshader",
+      "game/giant/gauge.gdshader.uid",
+      "game/glyph/factory.gd"
+    ],
+    "utc": "2026-12-26T07:03:37.190824+00:00",
+    "worker": "agy-cleanup"
   }
 }
