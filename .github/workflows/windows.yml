@@ -1,15 +1,16 @@
 name: Windows
-# Exports the game on Windows and plays whole rounds with the exported .exe.
-# There is no display: this does not check graphics, fonts or frame rate.
+# Exports the game on Windows, plays whole rounds with the exported .exe and
+# saves pictures of the title and of a battle (artifact windows-pictures).
+# The machine has no graphics card: this does not check frame rate or drivers.
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", ".github/workflows/windows.yml"]
+    paths: ["game/**", ".github/checks/**", ".github/workflows/windows.yml"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["game/**", ".github/workflows/windows.yml"]
+    paths: ["game/**", ".github/checks/**", ".github/workflows/windows.yml"]
 
 permissions:
   contents: read
@@ -75,3 +76,18 @@ jobs:
           wait
           test "$(grep -l '^bot=' logs/*.log | wc -l)" -eq 4
           test ! -e logs/failed
+
+      - name: Take pictures
+        run: |
+          mkdir shots
+          status=0
+          timeout 120 "$PWD/build/Windows/汉字机甲.exe" --fixed-fps 60 -s "$(cygpath -m "$PWD/.github/checks/capture.gd")" -- "$(cygpath -m "$PWD/shots")" > shots/log.txt 2>&1 || status=$?
+          cat shots/log.txt
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-pictures
+          path: shots
+          retention-days: 7
