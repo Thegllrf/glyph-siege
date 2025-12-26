@@ -10,5 +10,14 @@
     ],
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
+  },
+  "S12-HANDOFF": {
+    "branch": "docs/handoff-5",
+    "paths": [
+      "docs/HANDOFF.md",
+      "docs/plans"
+    ],
+    "utc": "2026-12-26T06:32:08.731319+00:00",
+    "worker": "claude-siege"
   }
 }
