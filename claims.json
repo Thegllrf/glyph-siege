@@ -1,17 +1,4 @@
 {
-  "GROWTH": {
-    "branch": "feat/growth",
-    "paths": [
-      "blender/xuan/STYLE.md",
-      "blender/xuan/gear.py",
-      "game/core/main.gd",
-      "game/glyph",
-      "game/growth",
-      "game/swap"
-    ],
-    "utc": "2026-12-26T14:01:18.489866+00:00",
-    "worker": "claude-chariot"
-  },
   "S20-MUSIC": {
     "branch": "try/score",
     "paths": [
