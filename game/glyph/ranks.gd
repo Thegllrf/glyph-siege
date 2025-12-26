@@ -2,6 +2,7 @@ extends RefCounted
 ## The cinnabar army: small war machines that carry their character. blender/xuan/ranks.py models them,
 ## one mesh with one surface each, in metres, the character centred on the origin.
 const FORGED := preload("res://glyph/models/ranks.glb")
+const Army := preload("res://foes/army.gd")
 ## Headlamp colour for each five-element machine (kept in sync with GOLD..EARTH in blender/xuan/ranks.py).
 const LAMPS := {
 	"金": Color("FFE448"),
@@ -17,12 +18,17 @@ static var _meshes := {}
 
 
 static func has(text: String) -> bool:
-	return _all().has(text)
+	return Army.has(text) or _all().has(text)
 
 
 ## The size of the character is the meta "character". Horns, legs and claws reach beyond it.
 static func mesh(text: String) -> ArrayMesh:
-	return _all()[text]
+	return Army.mesh(text) if Army.has(text) else _all()[text]
+
+
+## The node that carries it, with altitude, phase and sway like Factory.Hover.
+static func mount(text: String) -> Node3D:
+	return Army.Trooper.new() if Army.has(text) else preload("res://glyph/factory.gd").Hover.new()
 
 
 static func _all() -> Dictionary:

@@ -9,6 +9,8 @@ const DASH_TIME := 0.42
 const DASH_SPEED := 18.0
 const REACH := 0.87
 const ELITE_STRIKE := 3
+const LUNGE := 0.9  # From here to its reach a machine draws back for the blow.
+const FALL_TIME := 0.5
 
 enum Phase { CHASE, WARNING, DASH, RECOIL }
 
@@ -17,6 +19,9 @@ var steering := Vector3.ZERO
 var quarry: Node3D
 var berth := Vector3.ZERO  # Place at the core, relative to its centre.
 var element := ""  # One of the 五行. The weapon asks for it.
+## What foes/trooper.gd shows: how far it is wound up, striking, hurt and broken, and where it heads.
+var figure := Vector4.ZERO
+var heading := 0.0
 var _knife := false
 var _elite := false
 var _ring := 0.0
@@ -73,14 +78,12 @@ func take_hit(amount: int) -> void:
 		return
 	_hp -= amount
 	if _hp > 0:
-		scale = Vector3.ONE * 1.16
-		create_tween().tween_property(self, "scale", Vector3.ONE, 0.11)
+		figure.z = 1.0
 		return
 	retire()
-	var collapse := create_tween().set_parallel()
-	collapse.tween_property(self, "scale", Vector3.ONE * 0.015, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	collapse.tween_property(self, "rotation:z", 0.7, 0.13)
-	collapse.chain().tween_callback(queue_free)
+	var collapse := create_tween()
+	collapse.tween_property(self, "figure:w", 1.0, FALL_TIME)
+	collapse.tween_callback(queue_free)
 	destroyed.emit()
 
 func advance(delta: float, target: Vector3, player := target) -> void:
@@ -114,12 +117,34 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 				_rearm = 2.0 if _ring > 0 else 1.2
 	position.x = clampf(position.x, -14.0, 14.0)
 	position.z = clampf(position.z, -14.0, 14.0)
+	_pose(delta, offset)
 	if _phase == Phase.RECOIL:
 		return
 	if _ring > 0 and is_instance_valid(quarry) and _bounce(quarry.global_position, _ring):
 		strike.emit(ELITE_STRIKE if _elite else 1)
 	elif _bounce(player, REACH):
 		contact.emit()
+
+func _pose(delta: float, offset: Vector3) -> void:
+	var course := offset
+	var drawn := 0.0
+	match _phase:
+		Phase.CHASE:
+			drawn = 1.0 - clampf((offset.length() - maxf(REACH, _ring)) / LUNGE, 0.0, 1.0)
+			if _rearm > 0.0:
+				drawn = 0.0
+		Phase.WARNING:
+			course = _direction
+			drawn = smoothstep(0.0, 0.7, 1.0 - _remain / WARNING_TIME)
+		Phase.DASH:
+			course = _direction
+		Phase.RECOIL:
+			course = -_direction
+	if course.length_squared() > 0.01:
+		heading = atan2(course.x, course.z)
+	figure.x = move_toward(figure.x, drawn, delta * 8.0)
+	figure.y = move_toward(figure.y, float(_phase == Phase.DASH), delta * (9.0 if _phase == Phase.DASH else 4.0))
+	figure.z = move_toward(figure.z, 0.0, delta * 7.0)
 
 func _bounce(point: Vector3, reach: float) -> bool:
 	var offset := point - global_position
@@ -129,6 +154,8 @@ func _bounce(point: Vector3, reach: float) -> bool:
 	_direction = -offset.normalized() if offset.length_squared() > 0.001 else Vector3.RIGHT
 	_phase = Phase.RECOIL
 	_remain = 0.32
+	figure.x = 0.0
+	figure.y = 1.0
 	if _warning:
 		_warning.hide()
 	return true
