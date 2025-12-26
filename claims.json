@@ -1,4 +1,12 @@
 {
+  "S20-BUS": {
+    "branch": "fix/score-lock",
+    "paths": [
+      "game/default_bus_layout.tres"
+    ],
+    "utc": "2026-12-26T15:30:49.989756+00:00",
+    "worker": "claude-music"
+  },
   "S20-SOUNDS": {
     "branch": "try/sounds",
     "paths": [
