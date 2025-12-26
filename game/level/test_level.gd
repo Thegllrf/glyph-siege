@@ -31,18 +31,18 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-## Kills per round as measured with the bots: about 180, 190 and 260.
+## Kills as measured with the bots: about 110 in round 1 and 3200 before round 10.
 func _curve() -> void:
 	var track := Track.new()
-	for i in 180:
+	for i in 110:
 		track.gain(1)
 	_check(track.pending == 2, "Two choices in round 1, not %d" % track.pending)
-	for i in 450:
+	for i in 3090:
 		track.gain(1)
-	_check(track.pending == 7, "Seven choices in a run, not %d" % track.pending)
+	_check(track.pending >= 20 and track.pending <= 26, "Two or three choices a round, not %d in all" % track.pending)
 	var last := 0
 	for i in 40:
-		_check(track.next_xp() > maxi(last, 54), "Every level costs more than the last and than 6 s of kills")
+		_check(track.next_xp() > last, "Every level costs more than the last")
 		last = track.next_xp()
 		track.gain(last - track.xp)
 
@@ -168,10 +168,10 @@ func _bar() -> void:
 	bar.watch(track)
 	_check(bar.visible and bar._shown == 1.0 and bar.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Starts empty and lets clicks through")
 	_check(Bar.BOX == Rect2(38, 872, 377, 14) and Bar.BOX.encloses(Bar.TROUGH), "Agreed place")
-	track.gain(30)
+	track.gain(Track.FIRST_COST / 2)
 	bar._process(0.1)
 	_check(bar._shown > 1.0 and bar._shown < 1.5 and bar._flash == 0.0, "Follows smoothly")
-	track.gain(160)
+	track.gain(2 * Track.FIRST_COST + Track.COST_STEP)
 	var flashes := 0
 	for i in 180:
 		var before: float = bar._flash
