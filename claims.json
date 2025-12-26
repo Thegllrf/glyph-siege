@@ -15,6 +15,14 @@
     "utc": "2026-12-26T03:41:33.789367+00:00",
     "worker": "claude-keep"
   },
+  "S6-PREP": {
+    "branch": "feat/round-prep",
+    "paths": [
+      "game/prep"
+    ],
+    "utc": "2026-12-26T03:41:35.601375+00:00",
+    "worker": "claude-prep"
+  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
