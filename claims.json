@@ -107,6 +107,17 @@
     "utc": "2026-12-26T04:48:32.518501+00:00",
     "worker": "claude-fx"
   },
+  "S8-MECH": {
+    "branch": "feat/xuan-mech",
+    "paths": [
+      "blender/xuan/chariot.py",
+      "blender/xuan/kit.py",
+      "game/glyph",
+      "game/swap"
+    ],
+    "utc": "2026-12-26T04:48:35.793630+00:00",
+    "worker": "claude-mech"
+  },
   "S8-SCENE": {
     "branch": "feat/xuan-scene",
     "paths": [
