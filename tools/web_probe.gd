@@ -152,6 +152,15 @@ func _switch(part: String) -> Array[Callable]:
 			for child in app.arena.get_children():
 				if child is VisualInstance3D or (child is Node3D and child not in [app.pilot, app.waves, app.weapon, app.siege]):
 					hide.call(child)
+		"horizon":
+			for child in app.arena.get_children():
+				if child.get_script() == load("res://core/drive/horizon.gd"):
+					hide.call(child)
+		"board":
+			hide.call(app.arena.get_node("Chessboard"))
+		"lights": # Only the key light stays.
+			for light: Light3D in app.arena.find_children("*", "DirectionalLight3D", false, false).slice(1):
+				hide.call(light)
 		"shadows":
 			for light: Light3D in app.find_children("*", "Light3D", true, false):
 				if light.shadow_enabled:

@@ -203,7 +203,7 @@ const server = http.createServer((ask, answer) => {
 		const page = fs.readFileSync(path.join(folder, 'index.html'), 'utf8')
 			.replace("await engine.preloadFile(buffer, 'index.pck')", "$&\nawait engine.preloadFile('/probe.gd', '/probe.gd')")
 			.replace("args: ['--main-pack', 'index.pck']", `args: ${JSON.stringify(['--main-pack', 'index.pck', '-s', '/probe.gd', '--', ...words])}`)
-			.replace("show('ready')\n", "$&\nconsole.log(`at ${(performance.now() / 1000).toFixed(1)} s: page ready, programs failed: ${window.warmPrograms?.failed ?? 0}`); setTimeout(() => start(false), 200)\n")
+			.replace("show('ready')\n", "$&\nconsole.log(`at ${(performance.now() / 1000).toFixed(1)} s: page ready, programs failed: ${window.warmPrograms?.failed ?? 0}, ms for compiling and drawing: ${window.warmPrograms?.spent}`); setTimeout(() => start(false), 200)\n")
 			.replace('if (FILES.warm)', rest.includes('--unwarmed') ? 'if (false)' : '$&');
 		answer.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
 		return;
