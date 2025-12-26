@@ -21,14 +21,6 @@
     "utc": "2026-12-26T12:31:56.862244+00:00",
     "worker": "claude-finale"
   },
-  "S25-MORPH-CHAOS": {
-    "branch": "feat/morph",
-    "paths": [
-      "game/checks/chaos.gd"
-    ],
-    "utc": "2026-12-26T12:34:08.882666+00:00",
-    "worker": "claude-chariot"
-  },
   "S26-PERF": {
     "branch": "feat/pace",
     "paths": [
