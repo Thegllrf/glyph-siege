@@ -220,6 +220,15 @@ func _defeats() -> void:
 	check(app.siege.keep._wreck == 1.0, "the core breaks to the end while the game is paused")
 	check(get_nodes_in_group(&"mobs").all(func(mob: Node3D) -> bool: return mob.global_position.length() > 3.0), "nobody hides the broken core")
 	check(app.run.held == 6 and app.waves._elapsed <= app.run.elapsed + .1, "the clocks stand still")
+	for number: int in [5, 10, 15]:
+		await _game(number)
+		app.siege._guest_at = app.run.elapsed
+		await _wait(280)
+		check(app.siege.giant.alive, "it is there")
+		app.siege.keep.hurt(99999)
+		await _wait(30)
+		var giant: Node3D = app.siege.giant
+		check(not (giant._mark.visible if number == 5 else giant._blows.any(func(blow: Node3D) -> bool: return blow.live)), "no mark is left on the ground in round %d" % number)
 
 
 func _quick() -> void:

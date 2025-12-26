@@ -25,13 +25,15 @@ const GIRTH := 2.0
 const QUARRY_RADIUS := 1.7
 const BOUND := Vector2(12.4, 12.4)
 ## How far above the pilot it stays, or its head leaves the picture in the high view.
-const ABOVE := 4.0
+const ABOVE := 3.2
 ## Seconds: the flight in, the pause when it changes, and how long it lies stunned.
 const ENTRY := 1.7
 const SHIFT := 1.6
 const STUN := 3.6
 const PACE := 11.0
-const REACH := 8.0
+const REACH := 6.4
+## Between two attacks it comes at least so close: it can be fought.
+const NEAR := 5.0
 ## The coil: how often it tightens, after which time, which links hold it and their share of its health.
 const GRIPS := 4
 const GRIP := 2.7
@@ -277,7 +279,7 @@ func _choose() -> void:
 	_flank = 1.0 if global_position.x >= aim.x else -1.0
 	if absf(aim.x + _flank * REACH) > BOUND.x:
 		_flank = -_flank
-	_slant = _dice.randf_range(-3.5, -1.0)
+	_slant = _dice.randf_range(-2.8, -0.8)
 	_phase = Phase.GLIDE
 	_remain = 2.4
 
@@ -325,7 +327,7 @@ func _attack() -> void:
 func _mark_dive(warning: float) -> void:
 	var here := _flat(global_position)
 	var way := _prey() - here
-	var far := way.length() + 6.0
+	var far := way.length() + 5.0
 	way = way.normalized() if way.length() > 0.5 else Vector3(-signf(here.x + 0.01), 0, 0)
 	_span = warning
 	_dive.begin(here, _on_board(here + way * far), warning)
@@ -475,15 +477,14 @@ func _fly(to: Vector3, delta: float) -> bool:
 	return way.length() < 0.7
 
 
-## Between two attacks it only moves to stay in the picture.
+## Between two attacks it stays close to its prey and in the picture.
 func _linger(delta: float) -> void:
 	var here := _flat(global_position)
-	var spot := here
-	if is_instance_valid(pilot):
-		spot.z = maxf(here.z, pilot.global_position.z - ABOVE)
-		spot.x = clampf(here.x, pilot.global_position.x - REACH, pilot.global_position.x + REACH)
+	var prey := _flat(_aim(here))
+	var spot := prey + (here - prey).limit_length(NEAR)
+	spot.z = maxf(spot.z, prey.z - ABOVE)
 	if spot.distance_to(here) > 0.5:
-		_fly(spot, delta)
+		_fly(_on_board(spot), delta)
 	else:
 		_brake(delta)
 

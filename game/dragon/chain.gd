@@ -111,6 +111,7 @@ func advance(delta: float, front: Transform3D, side: float, wound: float, hug :=
 			around += side * far / RADIUS
 			var bed := center + Vector3(cos(around) * RADIUS, LOW + 0.12 * sin(i * 1.1 - _clock * 2.0), sin(around) * RADIUS)
 			there = there.lerp(bed, hug * minf(1.0, (i + 1) * 0.25)) # The neck comes down to it from the front.
+		there.y = maxf(there.y, 0.55 * size)
 		# While it winds up the links slide over each other a little, but they do not shrink into one.
 		# The neck has slack: it comes down to the core from the front.
 		there = spots[i] + (there - spots[i]).limit_length(far * (1.25 if i >= 4 else 1.25 + hug))

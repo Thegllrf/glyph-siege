@@ -8,7 +8,7 @@ const Chain := preload("res://dragon/chain.gd")
 const FLOAT := 0.2
 const EDGE := 14.0
 ## Its size in the high view, where the head would leave the picture otherwise.
-const ABOVE := 0.88
+const ABOVE := 0.85
 const PILLAR := 12.0
 ## The first part of the fall, in which the links blow up one by one.
 const WRITHE := 1.6
