@@ -469,7 +469,7 @@ func _action(action: String) -> void:
 			sfx.cue("start")
 		"exit":
 			if Web.on:
-				Web.switch_full()
+				Web.fill(not Web.is_full())
 			else:
 				get_tree().quit()
 

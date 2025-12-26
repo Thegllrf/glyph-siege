@@ -20,13 +20,20 @@ import subprocess
 import sys
 import tempfile
 
+from web_slim import slim
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PART = 20_000_000  # Bytes.
 
 
 def godot(project: pathlib.Path, *arguments: str) -> None:
-    done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
-    if done.returncode or ("ERROR" in done.stderr and "--import" not in arguments):
+    importing = "--import" in arguments
+    # After an import the editor sometimes crashes while it quits. The next run then has little left to do.
+    for attempt in range(3 if importing else 1):
+        done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
+        if done.returncode == 0:
+            break
+    if done.returncode or ("ERROR" in done.stderr and not importing):
         sys.exit(done.stdout + done.stderr)
 
 
@@ -36,11 +43,14 @@ def main() -> None:
     folder = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "build/web").resolve()
     if folder.exists() and any(folder.iterdir()) and not (folder / "index.html").exists():
         sys.exit(f"{folder} holds something else")
+    shutil.rmtree(folder, ignore_errors=True)  # If something fails below, no older build is left to be taken for the new one.
     with tempfile.TemporaryDirectory() as work:
         raw = pathlib.Path(work, "raw")
         raw.mkdir()
-        godot(ROOT / "game", "--import")
-        godot(ROOT / "game", "--export-release", "Web", str(raw / "index.html"))
+        godot(ROOT / "game", "--import") # So that the copy only imports what it changes.
+        small = pathlib.Path(work, "game")
+        slim(ROOT / "game", small, godot)
+        godot(small, "--export-release", "Web", str(raw / "index.html"))
         # The shaders that the page has translated before the game starts.
         shutil.copy(ROOT / "game/warm/programs.js", raw)
         packed = {kind: gzip.compress(path.read_bytes(), 9, mtime=0) for kind, path in {
