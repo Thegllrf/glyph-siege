@@ -78,7 +78,7 @@ func _cut(mob: Node3D, center: Vector3) -> void:
 	var way := (at - center).cross(Vector3.DOWN).normalized() # Where the blade is going.
 	_tint = arms.dye()
 	stage.dye = _tint
-	stage.flare(Stage.SLASH, at + Vector3.UP * 0.8, 0.9 * stage.room(&"moon"), 0.18, way)
+	stage.flare(Stage.SLASH, at + Vector3.UP * 0.8, 0.7 * stage.room(&"moon"), 0.14, way)
 	stage.spray(Stage.JADE, at + Vector3.UP * 0.7, 6.0, 0.25, 4, way + Vector3.UP * 0.4)
 	stage.dye = 0
 	arms.hit(mob, stats.share)

@@ -24,7 +24,7 @@ void fragment() {
 	float body = (1. - smoothstep(.35, 1., abs(across))) * smoothstep(behind * 1.1 - .25, behind * 1.1 + .1, hair);
 	float edge = line(across - .55, .22) * (1. - smoothstep(0., .8, behind));
 	float fade = pow(max(0., 1. - behind), 1.6);
-	vec4 c = glow(JADE * .55 * body + (JADE + PALE * .5) * edge * .8, fade);
+	vec4 c = glow(JADE * .34 * body + JADE * edge * .7, fade);
 	ALBEDO = dye(c.rgb, element == 0 ? vec4(0.) : vec4(HUES[max(0, element - 1)], 1.));
 	ALPHA = c.a;
 	ALBEDO = added(ALBEDO, 1.0);
