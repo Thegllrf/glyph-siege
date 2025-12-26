@@ -15,19 +15,19 @@ const ACTIVE := Color("123447")
 const VIOLET := Color("b69cff")
 const EMBER := Color("ff9061")
 const WEAPONS := {
-	"弓": {
+	"馬": {
 		"color": CYAN, "boost": GOLD,
-		"title": ["改装为「引」", "贯穿箭"],
-		"detail": ["自动瞄准最近的敌机", "每 3 箭触发一次，最多命中 3 台"],
-		"notice": "弓   →   引      贯穿箭已装填",
+		"title": ["四发连射", "穿甲连射"],
+		"detail": ["自动瞄准最近的敌机", "每 3 轮触发一次，最多命中 3 台"],
+		"notice": "穿甲连射已就绪",
 	},
-	"光": {
-		"color": VIOLET, "boost": CYAN,
-		"title": ["激光", "宽幅激光"],
+	"車": {
+		"color": CYAN, "boost": CYAN,
+		"title": ["多束激光", "宽幅激光"],
 		"detail": ["每束直线穿透，最多命中 2 台", "光束加宽，最多穿透 4 台"],
 		"notice": "激光加宽，最多穿透 4 台",
 	},
-	"火": {
+	"炮": {
 		"color": EMBER, "boost": GOLD,
 		"title": ["聚能炮", "重型聚能炮"],
 		"detail": ["满 2.75 米引爆，额外命中至多 4 台", "满 2.75 米引爆，额外命中至多 7 台"],
@@ -162,7 +162,7 @@ func _playing() -> void:
 	draw_rect(Rect2(48, 809, 4, 41), accent)
 	var tier := int(run.upgraded)
 	var title_text: String = weapon.title[tier]
-	if run.duration == 30 and run.chassis == "弓":
+	if run.duration == 30 and run.chassis == "馬":
 		title_text = "快速连射"
 	_text(title_text, 71, 825, 24, accent)
 	_text(weapon.detail[tier], 71, 853, 20, WHITE)
@@ -189,7 +189,7 @@ func _playing() -> void:
 
 
 func _upgrade_title(index: int) -> String:
-	if run.chassis == "光":
+	if run.chassis == "車":
 		return ["快速充能", "激光增幅", "应急护盾"][index]
 	return TITLES[index]
 

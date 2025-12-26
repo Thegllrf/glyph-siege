@@ -16,10 +16,10 @@ const OFFER_SECONDS := 90.0
 const UPGRADES := ["speed", "power", "shield"]
 const EPSILON := 0.000001
 
-var chassis := "弓"
+var chassis := "車"
 var current_glyph: String:
 	get:
-		return "引" if chassis == "弓" and upgraded else chassis
+		return chassis
 
 var duration := 0
 var hp := MAX_HP

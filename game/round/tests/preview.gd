@@ -1,4 +1,4 @@
-# Usage: godot --path game -s res://round/tests/preview.gd -- /path/to/empty/output [弓|光|火]
+# Usage: godot --path game -s res://round/tests/preview.gd -- /path/to/empty/output [車|馬|炮]
 extends SceneTree
 
 var run

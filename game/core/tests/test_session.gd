@@ -34,7 +34,7 @@ func _test() -> void:
 		e.keycode = pair[1]
 		check(InputMap.event_is_action(e,pair[0]),"Arrow "+pair[0])
 	key(KEY_M)
-	key(KEY_ENTER)
+	key(KEY_1)
 	check(app.duration==60 and not paused and app.sfx.muted,"Quick run")
 	check(get_node_count_in_group(&"mobs")==8,"Starting wave")
 	Input.action_press(&"move_right")
@@ -42,6 +42,16 @@ func _test() -> void:
 		await physics_frame
 	Input.action_release(&"move_right")
 	check(app.pilot.position.x>0.0 and app.run.kills>0,"Movement and kill")
+	var camera: Camera3D = app.pilot.get_node("Camera")
+	var initial_pitch := camera.rotation.x
+	key(KEY_C)
+	for i in 34:
+		await process_frame
+	check(camera.rotation.x < initial_pitch - .28, "High view")
+	key(KEY_C)
+	for i in 34:
+		await process_frame
+	check(absf(camera.rotation.x - initial_pitch) < .05, "Restored horizon")
 	key(KEY_ESCAPE)
 	var at: float = app.run.elapsed
 	var wave_at: float = app.waves._elapsed
@@ -50,7 +60,7 @@ func _test() -> void:
 	key(KEY_ESCAPE)
 	for i in 195:
 		await physics_frame
-	check(app.run.kills>=8 and app.evolved and app.weapon._upgraded and app.chassis.name=="Glyph_引","Eight real kills evolve rig")
+	check(app.run.kills>=8 and app.evolved and app.weapon._upgraded and app.chassis.name=="Glyph_車","Eight real kills evolve rig")
 	for i in 5:
 		app.run.hurt(5)
 		check(app.run.finished and not app.run.won and paused,"Fatal hit "+str(i))
@@ -66,15 +76,15 @@ func _test() -> void:
 	await _settle()
 	app=current_scene
 	check(app.menu.visible and not paused and get_node_count_in_group(&"mobs")==0,"Return to menu")
-	key(KEY_2)
+	key(KEY_ENTER)
 	for option in [KEY_1,KEY_2,KEY_3]:
-		check(app.duration==180 and app.run.hp==5 and app.weapon.damage==1 and is_equal_approx(app.pilot.fire_interval,.36),"Fresh survival")
+		check(app.duration==180 and app.run.hp==5 and app.weapon.damage==1 and is_equal_approx(app.pilot.fire_interval,.39),"Fresh survival")
 		app.run._physics_process(90.)
 		check(app.run.choosing and app.evolved and paused,"Pause at offer")
 		key(option)
 		check(not paused and not app.run.choosing,"Resume after choice")
 		if option==KEY_1:
-			check(is_equal_approx(app.pilot.fire_interval,.27),"Reload boost")
+			check(is_equal_approx(app.pilot.fire_interval,.2925),"Reload boost")
 		if option==KEY_2:
 			check(app.weapon.damage==2,"Power boost")
 		if option==KEY_3:
@@ -90,7 +100,7 @@ func _test() -> void:
 	key(KEY_H)
 	await _settle()
 	check(current_scene.menu.visible and not paused,"Exit pause to title")
-	for glyph in ["光","火","弓"]:
+	for glyph in ["馬","炮","車"]:
 		key(KEY_E)
 		await _settle()
 		app = current_scene
@@ -100,7 +110,7 @@ func _test() -> void:
 		app.run.add_kill()
 		app.run.kills = 7
 		app.run.add_kill()
-		var label: String = "引" if glyph=="弓" else glyph
+		var label: String = glyph
 		check(app.run.current_glyph==label and app.chassis.name=="Glyph_"+label and app.weapon._upgraded,"Upgrade "+glyph)
 		key(KEY_ESCAPE)
 		key(KEY_R)

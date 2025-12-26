@@ -14,7 +14,7 @@ const FACTORY := "res://glyph/factory.gd"
 
 static var pending_duration := 0
 static var muted := false
-static var selected := "弓"
+static var selected := "車"
 
 var mode := Mode.TITLE
 var duration := 0
@@ -29,6 +29,7 @@ var factory: Script
 var chassis: Node3D
 var evolved := false
 var scanner := RarePanel.new()
+var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 20
 	add_child(overlay)
+	overlay.add_child(radar)
 	overlay.add_child(scanner)
 	overlay.add_child(menu)
 	menu.select.connect(_action)
@@ -71,6 +73,10 @@ func start(seconds: int) -> void:
 	mode = Mode.RUNNING
 	menu.hide()
 	arena.deploy()
+	if DisplayServer.get_name() != "headless":
+		var horizon := preload("res://core/drive/horizon.gd").new()
+		arena.add_child(horizon)
+		horizon.open(arena.environment)
 	factory = load(FACTORY)
 	pilot = load(PILOT).instantiate()
 	weapon = load(WEAPON).instantiate()
@@ -83,9 +89,11 @@ func start(seconds: int) -> void:
 	add_child(run)
 	run.chassis = selected
 	weapon.configure(selected)
-	pilot.fire_interval = {"弓":0.36,"光":0.39,"火":0.56}[selected]
+	pilot.fire_interval = {"車":0.39,"馬":0.36,"炮":0.56}[selected]
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
+	pilot.configure_view(selected, chassis, seconds == 30)
+	radar.pilot = pilot
 	pilot.connect("fire",_fire)
 	weapon.discharged.connect(_discharge)
 	waves.connect("spawned",_spawn)
@@ -102,8 +110,6 @@ func start(seconds: int) -> void:
 	run.connect("offer",_offer)
 	run.connect("picked",_pick)
 	run.begin(seconds)
-	if seconds == 30:
-		pilot.get_node("Camera").fov = 30.0
 	waves.start(pilot,seconds)
 	sfx.cue("start")
 
@@ -143,33 +149,34 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue("cannon" if selected=="火" else ("pierce" if piercing else "bolt"))
+	sfx.cue("cannon" if selected=="炮" else ("pierce" if piercing else "bolt"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
+		chassis.recoil(direction)
 		weapon.shoot(origin,direction)
 
 func _spawn(body: Node3D, glyph: String) -> void:
-	body.add_child(factory.make(glyph))
+	# Wave IDs remain compatible with debug tools using the original roster.
+	var nameplate: String = {"口":"尸", "甲":"死"}.get(glyph, glyph)
+	var model: Node3D = factory.make(nameplate)
+	body.add_child(model)
+	pilot.register_foe(model)
 
 func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
 		return
 	evolved = true
-	if selected == "弓":
-		chassis.queue_free()
-		chassis = factory.make("引")
-		pilot.add_child(chassis)
+	chassis.empower()
 	pilot.set_evolved()
 	weapon.upgrade()
-	chassis.scale = Vector3(.63,1.25,.8)
-	chassis.create_tween().tween_property(chassis,"scale",Vector3.ONE,.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	sfx.cue("evolve")
 
 func _offer() -> void:
 	if mode != Mode.RUNNING:
 		return
 	mode = Mode.CHOICE
+	radar.hide()
 	get_tree().paused = true
 	sfx.cue("start")
 
@@ -182,6 +189,7 @@ func _pick(kind: String) -> void:
 		"shield": pass # Managed by the round, including consumption.
 		_: return
 	mode = Mode.RUNNING
+	radar.show()
 	get_tree().paused = false
 	sfx.cue("evolve")
 
@@ -191,6 +199,7 @@ func _end(won: bool) -> void:
 	waves.clear_rare()
 	if is_instance_valid(receipt):
 		receipt.queue_free()
+	radar.hide()
 	get_tree().paused = true
 	sfx.cue("evolve" if won else "end")
 
@@ -219,10 +228,12 @@ func _action(action: String) -> void:
 			if mode == Mode.RUNNING:
 				mode = Mode.PAUSED
 				get_tree().paused = true
+				radar.hide()
 				menu.set_view(true)
 		"resume":
 			if mode == Mode.PAUSED:
 				menu.hide()
+				radar.show()
 				get_tree().paused = false
 				mode = Mode.RUNNING
 		"retry": _reload(duration)
@@ -246,9 +257,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_M:
 		_action("sound")
 	elif mode == Mode.TITLE:
-		if key in [KEY_ENTER,KEY_KP_ENTER,KEY_1]:
+		if key == KEY_1:
 			start(60)
-		elif key == KEY_2:
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2]:
 			start(180)
 		elif key == KEY_3:
 			start(30)
@@ -259,6 +270,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_reload(0)
 		elif mode in [Mode.PAUSED,Mode.RUNNING]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
+	elif key == KEY_C and mode == Mode.RUNNING:
+		pilot.switch_view()
 	elif key == KEY_R and mode in [Mode.PAUSED,Mode.RESULT]:
 		_reload(duration)
 	elif key == KEY_H and mode == Mode.PAUSED:

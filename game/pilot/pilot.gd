@@ -5,7 +5,15 @@ signal fire(origin: Vector3, direction: Vector3)
 
 const ARENA_LIMIT := 14.0
 const TARGET_RANGE := 16.0
-const CAMERA_BOOM := Vector3(0.0, 15.6, 17.5)
+const NEAR := Vector3(0,5.48,12.2)
+const OVERHEAD := Vector3(0,16.8,16.6)
+var _pivot := Vector3.ZERO
+var _blend := 0.0
+var wide := false
+var _seal := ShaderMaterial.new()
+var _mount: Node3D
+var _clock := 0.0
+var _foes: Array[Node3D] = []
 const CYAN := Color(0.03, 0.76, 1.0)
 const GOLD := Color(1.0, 0.51, 0.065)
 
@@ -20,9 +28,32 @@ var _exhaust: Array[GPUParticles3D] = []
 
 
 func _ready() -> void:
-	_camera.global_position = _focus() + CAMERA_BOOM
-	_camera.look_at(_focus())
 	_make_indicators()
+	_pivot = global_position
+	_camera.far = 175.
+	_place_camera()
+
+
+func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
+	_mount = rig.get_node("Chassis")
+	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141")}[glyph]
+	_lights.albedo_color = tint
+	_lights.emission = tint
+	_seal.set_shader_parameter("tint", tint)
+	wide = drill
+	_blend = 1.0 if drill else 0.0
+	_place_camera()
+
+
+func register_foe(model: Node3D) -> void:
+	var mount: Node3D = model.get_node("Chassis")
+	_foes.append(mount)
+	mount.tree_exiting.connect(_foes.erase.bind(mount), CONNECT_ONE_SHOT)
+	mount.rotation.x = deg_to_rad(lerpf(-9.,-32.,_blend))
+
+
+func switch_view() -> void:
+	wide = not wide
 
 
 func _physics_process(delta: float) -> void:
@@ -36,18 +67,25 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# Pull out gently at the perimeter to keep incoming lines of fire visible.
-	var edge := maxf(absf(global_position.x), absf(global_position.z))
-	var boom := CAMERA_BOOM * (1.0 + 0.17 * smoothstep(5.0, 13.0, edge))
-	_camera.global_position = _camera.global_position.lerp(
-		_focus() + boom, 1.0 - exp(-10.0 * delta)
-	)
+	_clock += delta
+	_seal.set_shader_parameter("elapsed",_clock)
+	_pivot = _pivot.lerp(global_position, 1.0 - exp(-11.0 * delta))
+	var old := _blend
+	_blend = lerpf(_blend, float(wide), 1.0 - exp(-7.4 * delta))
+	if absf(float(wide)-_blend)<.001:
+		_blend = float(wide)
+	if old != _blend:
+		for foe in _foes:
+			foe.rotation.x = deg_to_rad(lerpf(-9.,-32.,_blend))
+	_place_camera()
 
 
-func _focus() -> Vector3:
-	# Keep threats in frame at the edges, leaving room below for the HUD.
-	return Vector3(clampf(global_position.x, -6.5, 6.5), 0.62,
-		clampf(global_position.z, -7.25, 8.0))
+func _place_camera() -> void:
+	_camera.global_position = _pivot + NEAR.lerp(OVERHEAD, _blend)
+	_camera.rotation.x = deg_to_rad(lerpf(-11.,-44.,_blend))
+	_camera.fov = lerpf(48.,40.,_blend)
+	if _mount:
+		_mount.rotation.x = deg_to_rad(lerpf(-9.,-32.,_blend))
 
 
 func _move(motion: Vector2, delta: float) -> void:
@@ -85,6 +123,7 @@ func _target_and_fire(delta: float) -> void:
 
 
 func set_evolved() -> void:
+	_seal.set_shader_parameter("boost",1.)
 	_lights.albedo_color = GOLD
 	_lights.emission = GOLD
 
@@ -95,15 +134,14 @@ func _make_indicators() -> void:
 	_lights.emission_enabled = true
 	_lights.emission = CYAN
 	_lights.emission_energy_multiplier = 1.5
-	var ring := TorusMesh.new()
-	ring.inner_radius = 1.03
-	ring.outer_radius = 1.065
-	ring.rings = 64
-	ring.ring_segments = 6
-	ring.material = _lights
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(3.48,3.48)
+	_seal.shader = preload("res://pilot/seal.gdshader")
+	_seal.set_shader_parameter("tint",CYAN)
+	plane.material = _seal
 	var halo := MeshInstance3D.new()
-	halo.mesh = ring
-	halo.position.y = 0.045
+	halo.mesh = plane
+	halo.position.y = .042
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(halo)
 
