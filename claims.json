@@ -1,1 +1,21 @@
-{}
+{
+  "S20-HORSE-ELEPHANT": {
+    "branch": "feat/horse-elephant-2",
+    "paths": [
+      "blender/xuan/STYLE.md",
+      "blender/xuan/elephant.py",
+      "blender/xuan/horse.py",
+      "blender/xuan/out/elephant.glb",
+      "blender/xuan/out/horse.glb",
+      "game/fx",
+      "game/glyph/factory.gd",
+      "game/glyph/models/elephant.glb",
+      "game/glyph/models/horse.glb",
+      "game/glyph/tests",
+      "game/pilot",
+      "game/shot"
+    ],
+    "utc": "2026-12-26T11:35:42.871148+00:00",
+    "worker": "claude-elephant"
+  }
+}
