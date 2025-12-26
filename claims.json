@@ -1,11 +1,1 @@
-{
-  "S6-SIEGE-PACK": {
-    "branch": "feat/siege-mainline",
-    "paths": [
-      "field.png",
-      "game/export_presets.cfg"
-    ],
-    "utc": "2026-12-26T04:19:28.698232+00:00",
-    "worker": "claude-siege"
-  }
-}
+{}
