@@ -6,16 +6,5 @@
     ],
     "utc": "2026-12-26T06:53:40.994634+00:00",
     "worker": "agy-music"
-  },
-  "S12-STAGE": {
-    "branch": "feat/stage-2",
-    "paths": [
-      "game/core/arena.gd",
-      "game/core/drive/horizon.gd",
-      "game/core/ground.gdshader",
-      "game/scene"
-    ],
-    "utc": "2026-12-26T06:53:39.431605+00:00",
-    "worker": "agy-stage"
   }
 }
