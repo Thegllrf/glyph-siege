@@ -11,17 +11,6 @@
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
   },
-  "S12-STAGE": {
-    "branch": "feat/stage-2",
-    "paths": [
-      "game/core/arena.gd",
-      "game/core/drive/horizon.gd",
-      "game/core/ground.gdshader",
-      "game/scene"
-    ],
-    "utc": "2026-12-26T06:32:51.868264+00:00",
-    "worker": "claude-stage"
-  },
   "S13-RANKS": {
     "branch": "feat/ranks-2",
     "paths": [
