@@ -132,13 +132,5 @@
     ],
     "utc": "2026-12-26T14:58:16.380713+00:00",
     "worker": "claude-feel"
-  },
-  "STEAM-DOC": {
-    "branch": "docs/steam",
-    "paths": [
-      "docs/STEAM.md"
-    ],
-    "utc": "2026-12-26T14:54:01.102590+00:00",
-    "worker": "claude-steam"
   }
 }
