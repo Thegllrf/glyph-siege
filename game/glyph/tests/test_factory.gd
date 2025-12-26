@@ -3,6 +3,7 @@ extends SceneTree
 const Factory := preload("res://glyph/factory.gd")
 const Rack := preload("res://swap/rack.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Pilot := preload("res://pilot/pilot.gd")
 var failures := 0
 var element_lamps := {}
 
@@ -158,6 +159,49 @@ func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## The corners of parts as a camera of the game sees them: across, up, away from the camera.
+func _seen(parts: Array, camera: Transform3D) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for part: MeshInstance3D in parts:
+		var to_view := camera.affine_inverse() * part.global_transform
+		var corners := {}
+		for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			corners[point] = true
+		for point: Vector3 in corners:
+			var at := to_view * point
+			found.append(Vector3(at.x / -at.z, at.y / -at.z, -at.z))
+	return found
+
+
+## The gun of 炮 looks to every side and never stands before its character, in both cameras.
+func _check_clear(unit: Node3D, drive: Factory.Rig) -> void:
+	const CELL := 0.01
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: Array in [[-9.0, -11.0, Pilot.NEAR], [-32.0, -44.0, Pilot.OVERHEAD]]:
+		mount.rotation.x = deg_to_rad(view[0])
+		var camera := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(view[1])), view[2])
+		drive._process(3.0)
+		var tops := {} # Of the strokes in every column of the picture.
+		for point in _seen(unit.find_children("Stroke_*", "MeshInstance3D", true, false), camera):
+			var column := floori(point.x / CELL)
+			if not tops.has(column) or point.y > tops[column].y:
+				tops[column] = point
+		for turn in 8:
+			var aim := Vector3.BACK.rotated(Vector3.UP, turn * TAU / 8.0)
+			unit.recoil(aim)
+			for pause: float in [0.0, 0.3]: # Pushed back by the shot, and at rest again.
+				drive._process(pause)
+				var crossed := 0
+				for point in _seen([drive.rails[1]], camera):
+					var top: Vector3 = tops.get(floori(point.x / CELL), Vector3(0, -INF, 0))
+					crossed += int(point.y < top.y and point.z < top.z)
+				_check(crossed == 0, "The gun crosses the character with %d corners, side %d, camera %d" % [crossed, turn, view[1]])
+	mount.rotation.x = tilt
+	drive._process(3.0)
+	drive._process(3.0)
+
+
 ## The front feet of 象 come down in turn, and the other one is up before the next stamp.
 func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 	var up := drive.rails[1].global_position.y
@@ -212,6 +256,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_lance(unit, drive)
 	if text == "象":
 		_check_feet(unit, drive)
+	elif text == "炮":
+		_check_clear(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0

@@ -277,7 +277,7 @@ class Rig extends Drive:
 	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
-	const THRUST := {"馬": 0.35, "炮": 0.75}
+	const THRUST := {"馬": 0.35, "炮": 0.55}
 	# The front legs of 象: upper arm, forearm and sole of the right one, lifted and on the ground.
 	const LIFTED: Array[Vector3] = [Vector3(0.96, -0.78, -0.46), Vector3(-0.04, -0.76, 1.80), Vector3(0.04, -0.52, 0.86)]
 	const PLANTED: Array[Vector3] = [Vector3(0.45, -1.60, 0.05), Vector3(0.15, -2.80, 0.50), Vector3.DOWN]
@@ -299,7 +299,7 @@ class Rig extends Drive:
 	# The cart.
 	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
 	const STEER := 0.16
-	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.18, 0.80)} # The gun looks away, or over the character to the camera.
+	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
 	var cart: Node3D
