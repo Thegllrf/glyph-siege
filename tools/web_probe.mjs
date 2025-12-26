@@ -1,5 +1,5 @@
 // Plays an export for the browser in Chrome and prints what the game measures.
-// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--keep] [words for web_probe.gd]
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--script=file.gd] [--looks] [words for web_probe.gd]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -25,13 +25,17 @@ function watch(cold) {
 		return open.call(this, kind, attributes);
 	};
 	const real = { source: gl.shaderSource, attach: gl.attachShader, link: gl.linkProgram, feedback: gl.transformFeedbackVaryings };
+	const create = gl.createShader;
+	gl.createShader = function (type) {
+		return Object.assign(create.call(this, type), { kind: type });
+	};
 	gl.shaderSource = function (shader, text) {
 		shader.text = text;
-		if (cold) text = text.replace(/void main\(\)\s*\{/, (head) => head + (this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? `gl_PointSize = ${cold}.5;` : `if (gl_FragCoord.x == -${cold}.5) discard;`));
+		if (cold) text = text.replace(/void main\(\)\s*\{/, (head) => head + (shader.kind === this.VERTEX_SHADER ? `gl_PointSize = ${cold}.5;` : `if (gl_FragCoord.x == -${cold}.5) discard;`));
 		return real.source.call(this, shader, text);
 	};
 	gl.attachShader = function (program, shader) {
-		(program.texts ??= [])[this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? 0 : 1] = shader.text;
+		(program.texts ??= [])[shader.kind === this.VERTEX_SHADER ? 0 : 1] = shader.text;
 		return real.attach.call(this, program, shader);
 	};
 	gl.transformFeedbackVaryings = function (program, varyings, mode) {
@@ -64,7 +68,7 @@ function watch(cold) {
 			return plain.apply(this, args);
 		};
 	};
-	if (window.probeRecords) {
+	if (window.probeRecords || window.probeLooks) {
 		after('useProgram', (program) => { now.program = program; });
 		after('bindVertexArray', (layout) => { now.layout = layout; });
 		after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
@@ -88,7 +92,7 @@ function watch(cold) {
 		after('renderbufferStorageMultisample', (target, samples, format) => { formats.set(bound.buffer, [format, samples]); });
 		const drawn = new Set();
 		const look = function (mode) {
-			if (!now.program?.entry || now.program.feedback) return;
+			if (!now.program?.entry) return;
 			const key = [id(now.program), id(now.layout), id(now.target), now.blend, now.func, now.sum, now.mask, mode].join();
 			if (drawn.has(key)) return;
 			drawn.add(key);
@@ -102,7 +106,21 @@ function watch(cold) {
 			now.program.entry.draws.add(JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
 				depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null }));
 		};
-		for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) after(name, look);
+		if (window.probeLooks) for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+			const plain = gl[name];
+			gl[name] = function (...args) {
+				const key = [id(now.program), id(now.layout), id(now.target), now.blend, now.func, now.sum, now.mask, args[0]].join();
+				if (drawn.has(key)) return plain.apply(this, args);
+				drawn.add(key);
+				this.getError();
+				const since = performance.now();
+				plain.apply(this, args);
+				this.getError();
+				const spent = performance.now() - since;
+				if (spent > 25) console.log(`FIRST DRAW ${spent.toFixed(0)} ms: ${name} ${key} feedback ${now.program?.feedback ?? 'no'} | ${(now.program?.texts?.[1] ?? '').split('\n').filter((l) => /^(uniform|#define|layout)/.test(l)).slice(0, 16).join(' ')}`);
+			};
+		}
+		else for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) after(name, look);
 	}
 	for (const name of ['getShaderParameter', 'getProgramParameter', 'getUniformLocation', 'getUniformBlockIndex', 'compileShader', 'useProgram']) timed(name);
 	let last = 0;
@@ -160,7 +178,7 @@ const server = http.createServer((ask, answer) => {
 		answer.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
 		return;
 	}
-	const file = name === '/probe.gd' ? path.join(here, 'web_probe.gd') : path.join(folder, path.normalize(name));
+	const file = name === '/probe.gd' ? flag('script', path.join(here, 'web_probe.gd')) : path.join(folder, path.normalize(name));
 	if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return void answer.writeHead(404).end();
 	answer.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': fs.statSync(file).size });
 	fs.createReadStream(file).pipe(answer);
@@ -172,6 +190,7 @@ const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chro
 	'--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--force-device-scale-factor=1',
 	...(rest.includes('--uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
 	`--window-size=${wide},${high + 87}`, '--window-position=20,40', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+process.on('exit', () => chrome.kill());
 const address = await new Promise((done, fail) => {
 	let text = '';
 	chrome.stderr.on('data', (part) => {
@@ -219,7 +238,7 @@ await send('Profiler.enable');
 await send('Profiler.setSamplingInterval', { interval: 500 });
 // Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
 // browser and of the system, as on the machine of somebody who opens the page for the first time.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
 if (flag('profile', '')) {

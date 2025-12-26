@@ -34,11 +34,15 @@ var evening := Evening.new()
 var _court := Node3D.new()
 var _dial: Node3D
 var _view: Node3D # The horizon behind the title.
+var _ready_parts: Array[Resource] = []
 
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		preload("res://core/drive/relief.gd").apply(get_viewport())
+		# One thread has to load everything there: now, behind the loading picture, and not when the fight starts.
+		for path: String in ["pilot/pilot.tscn", "shot/weapon.tscn", "wave/director.tscn", "round/run.tscn"]:
+			_ready_parts.append(load("res://" + path))
 	environment.background_mode = Environment.BG_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
