@@ -15,6 +15,14 @@
     "utc": "2026-12-26T03:41:37.416685+00:00",
     "worker": "claude-ally"
   },
+  "S6-EDICT": {
+    "branch": "feat/edict",
+    "paths": [
+      "game/edict"
+    ],
+    "utc": "2026-12-26T03:41:39.185808+00:00",
+    "worker": "claude-edict"
+  },
   "S6-KEEP": {
     "branch": "feat/taiji-core",
     "paths": [
