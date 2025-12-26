@@ -1,9 +1,9 @@
 extends Node
-## Changes the pilot between three mechs. They are built once and only shown and hidden later.
+## Changes the pilot between the mechs. They are built once and only shown and hidden later.
 
 signal changed(glyph: String)
 
-const GLYPHS := ["車", "馬", "炮"]
+const GLYPHS := ["車", "馬", "炮", "象"]
 const COOLDOWN := 1.5
 const FOLD := 0.13
 const UNFOLD := 0.19
@@ -164,7 +164,7 @@ class Mech:
 			limbs[i].scale = Vector3.ONE * lerpf(PACKED, 1.0, spread)
 			# The drive of a one-piece model moves its limbs every frame.
 			limbs[i].position = hub.lerp(limbs[i].position if loose else hinges[i], spread)
-		# The reactors of the three mechs are not at the same place. Meet in the middle.
+		# The reactors of the mechs are not at the same place. Meet in the middle.
 		unit.position = -(armor.position + hub * armor.scale) * (1.0 - spread)
 
 	# Hides the armour without its moving parts. Not with "layers": in Godot 4.5.2 a change

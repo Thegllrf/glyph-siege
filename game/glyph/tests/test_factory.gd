@@ -13,7 +13,7 @@ func _check(ok: bool, description: String) -> void:
 		failures += 1
 
 func _run() -> void:
-	for text in ["車", "馬", "炮", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡", "金", "木", "水", "土", "炎", "森"]:
+	for text in ["車", "馬", "炮", "象", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡", "金", "木", "水", "土", "炎", "森"]:
 		var unit := Factory.make(text)
 		var duplicate_unit := Factory.make(text)
 		root.add_child(unit)
@@ -38,9 +38,9 @@ func _run() -> void:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
-		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光"]), "Wrong unit class for " + text)
+		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "象", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
-		if text in ["車", "馬", "炮"]:
+		if text in ["車", "馬", "炮", "象"]:
 			if jade:
 				_check_rig(text, unit, armor, copy)
 			else:
@@ -157,6 +157,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	unit.call("recoil", Vector3.RIGHT)
 	if text == "車":
 		_check(armor.position.x > start.origin.x, "No step into the cut")
+	elif text == "象":
+		_check(armor.position.y < start.origin.y, "No weight in the stamp")
 	else:
 		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
 	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")

@@ -15,14 +15,15 @@ const CHESS := {
 	"車": preload("res://glyph/models/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
+	"象": preload("res://glyph/models/cannon.glb"), # Until its own model is there.
 }
 const HEIGHT := {
-	"車": 2.36, "馬": 2.28, "炮": 2.25, "尸": 1.36, "死": 1.86,
+	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
 	"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "甲": 1.75,
 	"金": 1.62, "木": 1.50, "水": 1.50, "火": 1.50, "土": 1.40, "炎": 2.05, "森": 2.05,
 	"奶奶": 1.80, "熙": 2.40, "区": 1.60, "雨": 2.40, "鸡": 1.60,
 }
-const PLAYERS := ["車", "馬", "炮", "弓", "引", "光"]
+const PLAYERS := ["車", "馬", "炮", "象", "弓", "引", "光"]
 const LARGE := ["甲", "死", "炎", "森"]
 const LAMPS := {
 	"熙": [Vector2(-1.44, -1.32), Vector2(-0.47, -1.32), Vector2(0.47, -1.32), Vector2(1.44, -1.32)],
@@ -47,8 +48,8 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25}
-const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0}
+const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.25}
+const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
@@ -109,7 +110,7 @@ static func make(text: String) -> Node3D:
 		body.scale = Vector3.ONE * factor
 		mount.altitude = GAP[text] - _sole(body) * factor
 		mount.position.y = mount.altitude
-		mount.sway = 0.0 if text == "炮" else 1.0
+		mount.sway = 0.0 if text in ["炮", "象"] else 1.0
 	elif not ranked: # That mesh is in metres and centred already.
 		var bounds := body.mesh.get_aabb()
 		var factor: float = HEIGHT[text] / bounds.size.y
@@ -346,7 +347,7 @@ class Rig extends Drive:
 		kick = 1.0
 		if direction:
 			active = WEAPON.get(model, 1 - active)
-			beat = lerpf(beat, clampf(quiet, 0.05, 0.5), 0.6)
+			beat = lerpf(beat, clampf(quiet, 0.05, 0.8 if model == "象" else 0.5), 0.6)
 			aims[active] = direction
 			quiet = 0.0
 			since[active] = 0.0
@@ -369,6 +370,8 @@ class Rig extends Drive:
 		var aim := frame.inverse() * direction
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
+		if model == "象":
+			hull.position = rest + Vector3.UP * (0.22 * _lift() - 0.16 * force)
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		_walk(frame.get_euler().x, delta)
@@ -420,6 +423,10 @@ class Rig extends Drive:
 				_turn("Leg" + suffix, Vector3(upright + 0.30 * flow.y + 0.10 * speed + 0.03 * sway, 0.0, -0.26 * flow.x))
 				_turn("Shin" + suffix, Vector3(0.28 * speed + 0.04 * sway, 0.0, -0.10 * flow.x))
 				fins[i].rotation.z = side * (0.02 * sway + 0.05 * turning) - 0.10 * flow.x
+			if model == "象" and i == 1 - active:
+				var lift := _lift()
+				_turn("Leg" + suffix, limbs["Leg" + suffix].rotation + Vector3(-0.75 * lift, 0.0, side * 0.12 * lift))
+				_turn("Shin" + suffix, limbs["Shin" + suffix].rotation + Vector3(0.70 * lift, 0.0, 0.0))
 			_turn("Arm" + suffix, Vector3(0.16 * flow.y + 0.03 * sway, 0.0, -0.14 * flow.x))
 			_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * side * sway))
 		if model == "馬" and not folding:
@@ -444,6 +451,8 @@ class Rig extends Drive:
 			rails[1].quaternion = Quaternion.IDENTITY.slerp(Quaternion(barrel, way.normalized()), hold)
 			rails[1].position = sockets[1] - rails[1].quaternion * barrel * THRUST[model] * force
 			return
+		if model == "象":
+			return
 		var twist := 0.0
 		for i in 2:
 			if WEAPON.get(model, i) != i:
@@ -455,6 +464,10 @@ class Rig extends Drive:
 			if model == "馬":
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
 		hull.rotation.y = twist
+
+	# How high the next foot of 象 is. It comes down in the frame of the shot.
+	func _lift() -> float:
+		return smoothstep(0.30, 0.85, quiet / beat) * (1.0 - smoothstep(1.3, 2.0, quiet / beat))
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
 	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The arm

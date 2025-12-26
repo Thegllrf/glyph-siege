@@ -190,13 +190,16 @@ func _test() -> void:
 	key(KEY_H)
 	await _settle()
 	check(current_scene.menu.visible and not paused,"Exit pause to title")
-	for glyph in ["馬","炮","車"]:
+	for glyph in ["馬","炮","象","車"]:
 		key(KEY_E)
 		await _settle()
 		app = current_scene
 		check(app.selected == glyph and app.menu.visible,"Selected "+glyph)
 		key(KEY_2)
 		check(app.run.current_glyph==glyph and app.weapon._glyph==glyph,"Loadout "+glyph)
+		var health := 10 if glyph=="象" else 8
+		check(app.run.hp==health and app.run.max_hp==health,"Health of "+glyph)
+		check(app.pilot.reach.call()==(3.2 if glyph=="象" else 16.0),"Reach of "+glyph)
 		app.run.add_kill()
 		app.run.kills = 7
 		app.run.add_kill()
