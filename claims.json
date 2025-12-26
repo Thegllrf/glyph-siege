@@ -15,6 +15,15 @@
     "utc": "2026-12-26T04:34:26.797707+00:00",
     "worker": "claude-boss"
   },
+  "S7-CI": {
+    "branch": "feat/long-game",
+    "paths": [
+      ".github/checks",
+      ".github/workflows/windows.yml"
+    ],
+    "utc": "2026-12-26T04:47:08.484092+00:00",
+    "worker": "claude-siege"
+  },
   "S7-FOES": {
     "branch": "feat/long-foes",
     "paths": [
