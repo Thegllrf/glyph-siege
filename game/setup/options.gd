@@ -5,6 +5,7 @@ extends RefCounted
 const Relief := preload("res://core/drive/relief.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Store := preload("res://save/store.gd")
+const Web := preload("res://web/bridge.gd")
 const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
@@ -99,11 +100,17 @@ static func apply(view: Viewport) -> void:
 
 
 static func apply_window() -> void:
+	if Web.on:
+		if bool(values.full) != Web.is_full():
+			Web.fill(bool(values.full))
+		return
 	if DisplayServer.get_name() != "headless" and bool(values.full) != is_full():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.full else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 static func is_full() -> bool:
+	if Web.on:
+		return Web.is_full()
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 

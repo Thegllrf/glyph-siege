@@ -1,24 +1,26 @@
 extends Node
-## The game in the browser: the page (game/web/page.html) tells when to pause, and is told when the
-## first picture is there. main.gd adds this node only in the browser.
+## The game in the browser. The page around it is game/web/page.html; both talk through its object `battle`.
+## main.gd adds this node only in the browser, and everything here that depends on the page then asks `on`.
 
 static var on := OS.has_feature("web") # Tests switch it.
+static var _page: JavaScriptObject # None on a page of another kind, such as Godot's own.
 static var _pause: JavaScriptObject # Must live as long as the page may call it.
 static var _main: Node
 
 
 func _ready() -> void:
 	_main = get_parent()
-	var page := JavaScriptBridge.get_interface("battle")
-	if page == null: # A page of another kind, as Godot exports it.
+	if _page == null and OS.has_feature("web"):
+		_page = JavaScriptBridge.get_interface("battle")
+		if _page != null:
+			_pause = JavaScriptBridge.create_callback(pause)
+			_page.pause = _pause
+	if _page == null:
 		return
-	if _pause == null:
-		_pause = JavaScriptBridge.create_callback(pause)
-		page.pause = _pause
+	# The page covers the game until the first picture is there.
 	for i in 2:
 		await RenderingServer.frame_post_draw
-	if page.shown != null:
-		page.shown()
+	_page.shown()
 
 
 ## The tab was hidden, the window lost the focus, or the player left the full screen.
@@ -27,9 +29,11 @@ static func pause(_arguments: Array = []) -> void:
 		_main._action("pause")
 
 
-## In place of 退出, which a page cannot do.
-static func switch_full() -> void:
-	const Options := preload("res://setup/options.gd")
-	Options.values.full = int(not Options.is_full())
-	Options.apply_window()
-	Options.save()
+## The whole page goes full screen, not only the picture of the game as the engine would do it.
+static func fill(full: bool) -> void:
+	if _page != null:
+		_page.fill(full)
+
+
+static func is_full() -> bool:
+	return _page != null and _page.isFull()

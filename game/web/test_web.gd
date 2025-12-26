@@ -1,0 +1,58 @@
+extends SceneTree
+## What is different in the browser, tried without one: godot --headless --path game -s res://web/test_web.gd
+
+const Web := preload("res://web/bridge.gd")
+const Options := preload("res://setup/options.gd")
+const Page := preload("res://credits/page.gd")
+const Names := preload("res://core/names.gd")
+var failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ", what)
+
+
+func _run() -> void:
+	_check(not Web.on, "off outside the browser")
+	Web.on = true
+	var app: Node = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	Web.pause()
+	_check(app.mode == app.Mode.TITLE and not paused, "nothing to pause on the title")
+	app._action("exit")
+	_check(is_instance_valid(app) and not app.is_queued_for_deletion(), "the button beside the sound does not quit")
+	Options.values.full = 1
+	Options.apply_window()
+	_check(not Options.is_full(), "the page has the full screen, not the engine")
+	Options.values.full = 0
+	app.start(30)
+	await process_frame
+	Web.pause()
+	_check(app.mode == app.Mode.PAUSED and paused, "a hidden tab pauses the fight")
+	Web.pause()
+	_check(app.mode == app.Mode.PAUSED, "and hiding it again changes nothing")
+	app._action("resume")
+	_check(app.mode == app.Mode.RUNNING, "the player goes on")
+	app.queue_free()
+	paused = false
+	Web.on = false
+	await process_frame
+	_page()
+	print("PASS" if failures == 0 else "FAILED")
+	quit(int(failures > 0))
+
+
+func _page() -> void:
+	var text := FileAccess.get_file_as_string("res://web/page.html")
+	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "需要键盘", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
+		_check(text.contains(word), "the page has " + word)
+	_check(not text.contains("://"), "the page asks no other address")
+	for line: String in Page.CREDITS[0][1].split("\n").slice(0, 2):
+		_check(text.contains(line), "the page says as the credits do: " + line)
