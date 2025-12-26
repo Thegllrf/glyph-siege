@@ -3,7 +3,6 @@ extends Node3D
 ## At rest it winds round the character like the dragon on a medallion, and `hug` lays it round the core.
 
 const Plating := preload("res://giant/plating.gd")
-const Shard := preload("res://boss/shard.gd")
 const COUNT := 14
 const PITCH := 1.24
 const NECK := Vector3(0, 5.75, -1.1)
@@ -12,7 +11,7 @@ const HOVER := 3.2
 const WREATH := Vector2(3.1, 2.6)
 const MIDDLE := Vector3(0, 2.95, -0.85)
 ## The ring round the core.
-const RADIUS := 3.4
+const RADIUS := 2.8
 const LOW := 0.85
 ## The link that carries the hind legs.
 const HIPS := 8
@@ -34,12 +33,13 @@ var _clock := 0.0
 var _facing := Vector3.BACK
 var _scale_at: Vector3
 var _bare := {} # Links that have lost their armour.
+var _left := COUNT
+var _thin := 1.0
+var _wound := 0.0
 
 
 func _init() -> void:
 	top_level = true
-	for list: PackedFloat32Array in [heat, flash, marked]:
-		list.resize(COUNT)
 	heat.resize(COUNT)
 	heat.fill(1.0)
 	flash.resize(COUNT)
@@ -110,7 +110,7 @@ func advance(delta: float, front: Transform3D, side: float, wound: float, hug :=
 		if hug > 0.0:
 			around += side * far / RADIUS
 			var bed := center + Vector3(cos(around) * RADIUS, LOW + 0.12 * sin(i * 1.1 - _clock * 2.0), sin(around) * RADIUS)
-			there = there.lerp(bed, hug)
+			there = there.lerp(bed, hug * minf(1.0, (i + 1) * 0.25)) # The neck comes down to it from the front.
 		there.y = maxf(there.y, 0.55 * size)
 		spots[i + 1] = there
 	_draw(wound)
@@ -127,10 +127,61 @@ func pose_of(i: int, wound := 0.0) -> Transform3D:
 	var up := _ups[i].lerp((Vector3.UP + _facing * 0.5).lerp(_facing + outward * 0.45, wound), 0.2)
 	up = (up - forward * up.dot(forward)).normalized()
 	_ups[i] = up
-	return Transform3D(Basis(up.cross(forward), up, forward).scaled(Vector3.ONE * bulk(i)), at(i))
+	return Transform3D(Basis(up.cross(forward), up, forward).scaled(Vector3.ONE * bulk(i) * _thin), at(i))
+
+
+## Takes the armour off a link and hands it over.
+func strip(i: int) -> MeshInstance3D:
+	_bare[i] = true
+	return _loose(Plating.parts("scale")[0].mesh, pose_of(i, _wound) * Transform3D(Plating.UPRIGHT, _scale_at))
+
+
+## A link that can be broken glows and beats. Broken it goes out until the coil is over.
+func aim_at(links: Array) -> void:
+	marked.fill(0.0)
+	heat.fill(1.0)
+	for i: int in links:
+		marked[i] = 1.0
+
+
+func snap(i: int) -> void:
+	marked[i] = 0.0
+	heat[i] = 0.05
+	flash[i] = 1.0
+
+
+## Takes the last links off, `gone` in all, and hands them over.
+func cut(gone: int) -> Array[MeshInstance3D]:
+	var pieces: Array[MeshInstance3D] = []
+	while _left > COUNT - gone:
+		_left -= 1
+		pieces.append(_loose(_links.mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
+	_links.visible_instance_count = _left
+	_scales.visible_instance_count = _left
+	_tail.hide()
+	_haunch.visible = _left > HIPS
+	return pieces
+
+
+func _loose(mesh: Mesh, there: Transform3D) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = _tail.material_override
+	piece.layers = 2
+	add_child(piece)
+	piece.top_level = true
+	piece.global_transform = there
+	return piece
+
+
+## Shrinks where it is, also in a pause.
+func wither(thin: float) -> void:
+	_thin = thin
+	_draw(_wound)
 
 
 func _draw(wound: float) -> void:
+	_wound = wound
 	skin.set_shader_parameter("clock", _clock)
 	for i in COUNT:
 		var pose := pose_of(i, wound)
