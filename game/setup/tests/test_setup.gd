@@ -82,7 +82,7 @@ func _test() -> void:
 
 func _files() -> void:
 	const NONE := {"車": [0, 0], "馬": [0, 0], "炮": [0, 0], "象": [0, 0]}
-	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"shake\": null, \"車 round\": 9999, \"tier\": 2}"]:
+	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"piece\": 4, \"shake\": null, \"車 round\": 9999, \"tier\": 2}"]:
 		start_with(text)
 		check(Options.values == Options.DEFAULTS and Options.best == NONE and Options.tier == 0, "a broken file gives the defaults: " + text)
 	DirAccess.remove_absolute(FILE)
@@ -90,11 +90,11 @@ func _files() -> void:
 	check(Options.values == Options.DEFAULTS, "no file")
 	start_with("{\"music\": 30, \"sound\": 700}")
 	check(Options.values.music == 30 and Options.values.sound == 100, "what makes sense is kept")
-	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0}
+	Options.values = {"music": 0, "piece": 2, "sound": 45, "quality": 2, "full": 1, "shake": 0}
 	Options.best["馬"] = [10, 3]
 	Options.save()
 	again()
-	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0} and Options.best["馬"] == [10, 3], "saved and loaded")
+	check(Options.values == {"music": 0, "piece": 2, "sound": 45, "quality": 2, "full": 1, "shake": 0} and Options.best["馬"] == [10, 3], "saved and loaded")
 	check(not FileAccess.file_exists(FILE + ".new"), "nothing is left over")
 
 
@@ -178,8 +178,11 @@ func _page() -> void:
 	check(Options.values.music == 0, "not below 0")
 	check(FileAccess.get_file_as_string(FILE).contains("\"music\": 0"), "saved at once")
 	key(KEY_DOWN)
+	key(KEY_RIGHT)
+	check(Options.values.piece == 1 and heard[-1] == "piece", "the next piece of music")
+	key(KEY_DOWN)
 	key(KEY_A)
-	check(Options.values.sound == 95, "second row, other keys")
+	check(Options.values.sound == 95, "third row, other keys")
 	key(KEY_DOWN)
 	key(KEY_RIGHT)
 	check(Options.values.quality == 0 and Relief.fixed == 0, "quality by key")
@@ -188,20 +191,19 @@ func _page() -> void:
 	check(Options.values.quality == -1, "Enter goes around")
 	key(KEY_LEFT)
 	check(Options.values.quality == -1, "the arrows stop at the end")
-	key(KEY_UP)
-	key(KEY_UP)
-	key(KEY_UP)
+	for i in 4:
+		key(KEY_UP)
 	key(KEY_SPACE)
-	check(page._row == 4 and Options.values.shake == 0 and heard[-1] == "shake", "from the first row up to the last")
+	check(page._row == 5 and Options.values.shake == 0 and heard[-1] == "shake", "from the first row up to the last")
 	var scale: Vector2 = page.size / page.FRAME
-	click(page._choice(4, 1).get_center() * scale)
-	click(page._choice(2, 3).get_center() * scale)
+	click(page._choice(5, 1).get_center() * scale)
+	click(page._choice(3, 3).get_center() * scale)
 	check(Options.values.shake == 1 and Options.values.quality == 2, "choices by mouse")
 	mouse(Vector2(page.TRACK.position.x + 100, page._middle(0)) * scale, true)
 	check(Options.values.music == 25, "the volume jumps to the mouse: %d" % Options.values.music)
-	point(Vector2(page.TRACK.end.x + 300, page._middle(3)) * scale)
+	point(Vector2(page.TRACK.end.x + 300, page._middle(4)) * scale)
 	check(Options.values.music == 100 and Options.values.full == 0, "and follows it, also outside")
-	mouse(Vector2(page.TRACK.end.x + 300, page._middle(3)) * scale, false)
+	mouse(Vector2(page.TRACK.end.x + 300, page._middle(4)) * scale, false)
 	point(Vector2(page.TRACK.position.x, page._middle(0)) * scale)
 	check(Options.values.music == 100, "until the button is released")
 	click(page.RESET.get_center() * scale)
@@ -248,7 +250,7 @@ func _main() -> void:
 
 
 func _connected(app: Node) -> void:
-	check(app.sfx.score._player.bus == &"Music" and app.sfx.voices.all(func(voice: Node) -> bool: return voice.bus == &"Sound"), "every player has its bus")
+	check(app.sfx.score.old._player.bus == &"Music" and app.sfx.voices.all(func(voice: Node) -> bool: return voice.bus == &"Sound"), "every player has its bus")
 	check(not app.shake.enabled, "no camera shake")
 	app.menu.setup._change("shake", 1)
 	check(app.shake.enabled, "and again, during a game")

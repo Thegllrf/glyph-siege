@@ -14,18 +14,19 @@ const CINNABAR := Color("a53c28")
 const PAGE := Rect2(340, 90, 920, 720)
 const ROWS := [
 	{"id": "music", "name": "音乐音量"},
+	{"id": "piece", "name": "音乐", "values": [0, 1, 2, 3], "names": ["A 战鼓国乐", "B 赛博国风", "C 重装机甲", "原来的"]},
 	{"id": "sound", "name": "音效音量"},
 	{"id": "quality", "name": "画面质量", "values": [-1, 0, 1, 2], "names": ["自动", "高", "中", "低"]},
 	{"id": "full", "name": "全屏", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "shake", "name": "镜头震动", "values": [0, 1], "names": ["关", "开"]},
 ]
 const NOTES := {
-	"music": "战斗和商店的配乐。", "sound": "开火、爆炸和提示音。",
+	"music": "战斗和商店的配乐。", "piece": "试听三个方向，游戏中按 N 也能换。", "sound": "开火、爆炸和提示音。",
 	"quality": "自动：帧数跟不上时降低 3D 清晰度，文字始终清晰。", "full": "窗口和全屏之间切换。",
 	"shake": "爆炸、受击和巨型敌人倒下时的震动。",
 }
-const FIRST := 268.0 # The middle of the first row.
-const PITCH := 84.0
+const FIRST := 260.0 # The middle of the first row.
+const PITCH := 72.0
 const VALUES := Rect2(700, 0, 500, 52) # x and width of every control, and its height.
 const TRACK := Rect2(712, 0, 400, 8)
 const RESET := Rect2(400, 720, 220, 56)
@@ -205,7 +206,7 @@ func _line(i: int) -> void:
 		for k: int in row.values.size():
 			var chosen: bool = Options.values[row.id] == row.values[k]
 			_plate(_choice(i, k), BRASS if chosen else Color("1e2a2a"), BRASS if chosen or active else HAIR)
-			_label(row.names[k], _choice(i, k).get_center().x, y + 9, 24, INK if chosen else BRASS, 0.5)
+			_label(row.names[k], _choice(i, k).get_center().x, y + 8, 24 if row.names[k].length() < 5 else 19, INK if chosen else BRASS, 0.5)
 		return
 	var volume: int = Options.values[row.id]
 	var track := Rect2(TRACK.position.x, y - 4, TRACK.size.x, TRACK.size.y)
