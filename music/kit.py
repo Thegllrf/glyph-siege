@@ -215,8 +215,16 @@ def width(x, amount, below=140.0):
 # --- loudness ------------------------------------------------------------------------------------
 
 def _weighted(x):
-    x = eq(x, "highshelf", 1681.97, 0.7072, 4.0)
-    return eq(x, "high", 38.135, 0.5003)
+    # The two filters of the standard, moved to 44.1 kHz.
+    k, q = np.tan(np.pi * 1681.974450955533 / SR), 0.7071752369554196
+    high, mid = 10 ** (3.999843853973347 / 20), 10 ** (3.999843853973347 / 20 * 0.4996667741545416)
+    a0 = 1 + k / q + k * k
+    shelf = np.array([[(high + mid * k / q + k * k) / a0, 2 * (k * k - high) / a0, (high - mid * k / q + k * k) / a0,
+                       1.0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0]])
+    k, q = np.tan(np.pi * 38.13547087602444 / SR), 0.5003270373238773
+    a0 = 1 + k / q + k * k
+    rumble = np.array([[1.0, -2.0, 1.0, 1.0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0]])
+    return signal.sosfilt(np.vstack([shelf, rumble]), x, axis=0)
 
 
 def loudness(x, window=0.4, hop=0.1):

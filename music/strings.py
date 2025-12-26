@@ -10,7 +10,7 @@ PIPA = [(238, 0.5, 0.09), (412, 1.0, 0.10), (590, 0.9, 0.08), (873, 0.9, 0.07), 
         (2380, 0.8, 0.035), (3150, 0.7, 0.03), (4300, 0.45, 0.02)]
 ZHENG = [(92, 0.5, 0.25), (184, 0.9, 0.22), (287, 0.9, 0.20), (421, 0.8, 0.17), (603, 0.7, 0.14), (811, 0.6, 0.12),
          (1190, 0.55, 0.09), (1820, 0.5, 0.07), (2900, 0.4, 0.04)]
-CELLO = [(98, 0.8, 0.12), (187, 1.0, 0.12), (228, 0.9, 0.10), (420, 0.7, 0.08), (640, 0.7, 0.06), (1050, 0.5, 0.05),
+CELLO = [(98, 0.35, 0.10), (187, 0.8, 0.12), (228, 0.9, 0.10), (420, 0.7, 0.08), (640, 0.7, 0.06), (1050, 0.5, 0.05),
          (1900, 0.5, 0.03), (2600, 0.5, 0.025), (3400, 0.3, 0.02)]
 
 
@@ -155,7 +155,7 @@ def bowed(notes, players=5, spread=9.0, bright=2600, attack=0.012, release=0.05,
             tone = np.zeros(m)
             top = int(min(48, 11000 / f))
             for k in range(1, top + 1):
-                tone += np.sin(2 * np.pi * k * phase) / k
+                tone += np.sin(2 * np.pi * k * phase) * (0.45 if k == 1 else 1.0) / k ** 0.75
             rasp = eq(kit.noise(m), "band", min(6000, f * 9), 0.6) * grit * (0.35 + np.exp(-t / 0.03))
             env = np.clip(t / attack, 0, 1) * np.where(t < length, 1.0, np.exp(-(t - length) / release))
             env *= 0.72 + 0.28 * np.exp(-t / 0.09)
@@ -163,7 +163,7 @@ def bowed(notes, players=5, spread=9.0, bright=2600, attack=0.012, release=0.05,
             m = min(m, n - i)
             line[i:i + m] += (tone + rasp)[:m] * env[:m] * force
         line = body(line, "cello", 0.9)
-        line = eq(eq(line, "low", bright, 0.7), "high", 45)
+        line = eq(eq(eq(line, "low", bright, 0.7), "high", 60), "bell", 1400, 0.8, 4)
         place = np.linspace(-0.7, 0.7, players)[p] if players > 1 else 0.0
         out[:, 0] += line * np.cos((place + 1) * np.pi / 4)
         out[:, 1] += line * np.sin((place + 1) * np.pi / 4)
