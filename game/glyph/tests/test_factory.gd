@@ -120,6 +120,20 @@ func _check_blades(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## The first shot after a pause leaves the tip of the lance, on every side.
+func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
+	for pause: float in [1.5, 0.6, 0.2]:
+		for turn in 8:
+			unit.recoil(Vector3.LEFT)
+			drive._process(pause)
+			var aim := Vector3.RIGHT.rotated(Vector3.UP, turn * TAU / 8.0)
+			unit.recoil(aim)
+			var lance: Vector3 = unit.muzzle() - drive.rails[0].global_position
+			lance.y = 0.0
+			_check(lance.normalized().dot(aim) > 0.98, "Lance is off the aim, side %d after %.1f s" % [turn, pause])
+	drive._process(3.0)
+
+
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
@@ -150,6 +164,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
 	if text == "車":
 		_check_blades(unit, drive)
+	if text == "馬":
+		_check_lance(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
