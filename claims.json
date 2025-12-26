@@ -7,14 +7,6 @@
     "utc": "2026-12-26T03:17:57.450740+00:00",
     "worker": "claude-ci"
   },
-  "R5-PHASES": {
-    "branch": "feat/forge-art",
-    "paths": [
-      "game/phases"
-    ],
-    "utc": "2026-12-26T03:25:39.762797+00:00",
-    "worker": "codex-phases"
-  },
   "SW-TOOL": {
     "branch": "feat/balance-tool",
     "paths": [
