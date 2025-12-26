@@ -97,6 +97,7 @@ const EDGE_POWER := 9.0
 const FULL := {key = 1.0, edge = 1.0}
 const PLAIN := {key = .7, edge = .0}
 
+var hours := HOURS # Of the battlefield.
 var environment: Environment
 var key_light: DirectionalLight3D
 var rim_light: DirectionalLight3D
@@ -118,16 +119,16 @@ var _omen := OMEN # Seconds since the last arrival.
 var _bolt := 0.0
 
 
-static func hour(number: int) -> Dictionary:
-	if HOURS.has(number):
-		return HOURS[number]
+static func hour(number: int, hours := HOURS) -> Dictionary:
+	if hours.has(number):
+		return hours[number]
 	var before := number
 	var after := number
-	while not HOURS.has(before):
+	while not hours.has(before):
 		before -= 1
-	while not HOURS.has(after):
+	while not hours.has(after):
 		after += 1
-	return _mix(HOURS[before], HOURS[after], float(number - before) / (after - before))
+	return _mix(hours[before], hours[after], float(number - before) / (after - before))
 
 
 static func _mix(a: Dictionary, b: Dictionary, share: float) -> Dictionary:
@@ -138,7 +139,7 @@ static func _mix(a: Dictionary, b: Dictionary, share: float) -> Dictionary:
 
 
 func set_hour(number: int, seconds: float) -> void:
-	turn(hour(number), seconds)
+	turn(hour(number, hours), seconds)
 
 
 ## To a sky that belongs to no round. It has all the names of an hour.
@@ -151,6 +152,16 @@ func turn(sky: Dictionary, seconds: float) -> void:
 		_left = 0.0
 		now = _to
 		_apply(true)
+
+
+## Another battlefield: forgets the pieces of the last one and takes the hours of the next.
+func settle(gone: Array[Node], table: Dictionary) -> void:
+	var skins: Array[ShaderMaterial] = []
+	for piece: MeshInstance3D in gone:
+		if piece.material_override is ShaderMaterial:
+			skins.append(piece.material_override)
+	undress(skins)
+	hours = table
 
 
 ## Forgets the materials of a scene that goes away.

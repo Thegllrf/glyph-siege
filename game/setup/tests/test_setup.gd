@@ -90,6 +90,8 @@ func _files() -> void:
 	check(Options.values == Options.DEFAULTS, "no file")
 	start_with("{\"music\": 30, \"sound\": 700}")
 	check(Options.values.music == 30 and Options.values.sound == 100, "what makes sense is kept")
+	start_with("{\"music\": 30, \"piece\": 2, \"車 round\": 7}")
+	check(Options.values.music == 30 and not Options.values.has("piece") and Options.best["車"] == [7, 0], "a file from the days when the music could be chosen")
 	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0}
 	Options.best["馬"] = [10, 3]
 	Options.save()
@@ -248,7 +250,7 @@ func _main() -> void:
 
 
 func _connected(app: Node) -> void:
-	check(app.sfx.score._player.bus == &"Music" and app.sfx.voices.all(func(voice: Node) -> bool: return voice.bus == &"Sound"), "every player has its bus")
+	check(not app.sfx.is_ancestor_of(app.sfx.score) and app.sfx.voices.all(func(voice: Node) -> bool: return voice.bus == &"Sound"), "every player has its bus")
 	check(not app.shake.enabled, "no camera shake")
 	app.menu.setup._change("shake", 1)
 	check(app.shake.enabled, "and again, during a game")
