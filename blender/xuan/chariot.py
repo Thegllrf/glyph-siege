@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 
 AXLE = (0, -1.62, -.55)
-HUB, RADIUS = (2.98, -1.62, -.95), 1.86
+HUB, RADIUS = (3.26, -1.62, -1.40), 1.86
 TOE, CAMBER = 27, 15            # the wheels show their spokes to the front and to the camera above
 SEAT = move(*HUB) @ spin(-TOE, 'y') @ spin(CAMBER, 'z') @ spin(90, 'y')     # +Z is the axle, outwards
 UP = (0, 1, 0)
@@ -114,12 +114,12 @@ def body(m, o):
         m.put('Cart', ticks(7, .30, (.07, .014)), bone((1.70, -2.42, -.55), (1.68, -2.42, -2.6), (1, 0, 0)), e)
         m.put('Cart', wire([(1.40, -1.66, -1.0), (1.36, -1.10, -2.6), (1.20, -.62, -4.4)], .06, 'gold'), None, e)
         # Suspension: a beam to the hub and a spring.
-        m.put('Cart', hull(((0, .24, .20, -.20, .0), (1.45, .15, .14, -.14, .0)), 'frame', 'frame'), bone((1.45, -1.62, -.95), (2.85, -1.62, -.95), UP), e)
-        piston(m, 'Cart', (1.42, -1.05, -2.35), (2.62, -1.50, -1.15), .075, e)
+        m.put('Cart', hull(((0, .24, .20, -.20, .0), (1.65, .15, .14, -.14, .0)), 'frame', 'frame'), bone((1.45, -1.62, -1.40), (3.10, -1.62, -1.40), UP), e)
+        piston(m, 'Cart', (1.42, -.95, -2.70), (2.85, -1.50, -1.60), .075, e)
         # The guard above the wheel, in three plates.
         for i, (a, fin) in enumerate(((58, 'obsidian'), (92, 'jade'), (126, 'obsidian'))):
             m.put('Cart', ring(RADIUS + .27 + .02*(i == 1), .16, .60, 6, fin, start=radians(a), arc=radians(32)), SEAT @ move(0, 0, .14 + .16*o), e)
-        m.put('Cart', hull(((0, .16, .10, -.10, .02), (.55, .11, .08, -.08, .0)), 'frame', trim=None), bone((1.75, -.30, -1.75), (2.45, .02, -1.35), UP), e)
+        m.put('Cart', hull(((0, .16, .10, -.10, .02), (1.62, .11, .08, -.08, .0)), 'frame', trim=None), bone((1.42, -.75, -2.55), (2.75, .02, -1.85), UP), e)
         # Two engines in the stern.
         way = bone((.72, -1.62, -4.50), (.74, -1.52, -6.0), UP)
         m.put('Cart', stack([(.40, 0), (.52, .10), (.52, .42), (.44, .50)], 12, 'obsidian', edge='gold'), way @ spin(90, 'x'), e)
@@ -127,7 +127,7 @@ def body(m, o):
         m.joint('Jet' + ('L' if e else 'R'), ((-.74 if e else .74), -1.56, -5.30), 'Cart')
     m.both('Jet', jet(.27, 1.15), bone((.74, -1.56, -5.30), (.75, -1.50, -6.4), UP))
     m.put('Cart', drum(.40, 3.9), move(*AXLE))
-    m.put('Cart', stack([(.20, -2.6), (.20, 2.6)], 10, 'frame', bevel=0), move(0, -1.62, -.95) @ spin(90, 'y'), texel=.6)
+    m.put('Cart', stack([(.20, -2.6), (.20, 2.6)], 10, 'frame', bevel=0), move(0, -1.62, -1.40) @ spin(90, 'y'), texel=.6)
     # The deck starts where the shield ends when that leans back.
     m.put('Cart', vents(4, 1.30, .26, light='ink'), move(0, -1.88, -1.75) @ spin(-90, 'x') @ spin(180), texel=.8)
     b = bone((0, .20, -4.02), (0, -1.95, -3.45), (0, .22, 1))
@@ -158,8 +158,8 @@ def banners(m, o):
         m.joint('Fin' + side, a*((-1, 1, 1) if e else (1, 1, 1)), 'Cart')
         m.put('Fin' + side, stack([(.17, -.10), (.20, .0), (.20, .22), (.12, .30)], 8, 'obsidian', edge='gold'), bone(b, a, (0, .2, 1)) @ move(0, -dist(a, b), 0) @ spin(-90, 'x'), e)
         m.put('Fin' + side, wire([a, b], .10, 'gold'), None, e)
-        f = bone(b, a, (0, .2, 1)) @ spin(14*o)
-        for y, low, w, fin in ((-.14, -.88, 1.06, 'jade'), (-.94, -1.78, .94, 'obsidian')):
+        f = bone(b, a, (0, .2, 1))
+        for y, low, w, fin in ((-.14, -.88, 1.06 + .40*o, 'jade'), (-.94, -1.78, .94 + .30*o, 'obsidian')):
             # The plates slope down to the fly and are bound to the pole with two rings.
             m.put('Fin' + side, plate([(.05, y), (.05, low), (w - .10, low - .16), (w, y - .20)], -.05, .05, fin, edge='gold', bevel=.022), f, e)
             m.put('Fin' + side, wire([(.16, y - .19, .062), (w - .12, y - .34, .062)], .04, 'ink'), f, e)
