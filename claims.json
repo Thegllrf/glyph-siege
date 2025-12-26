@@ -1,1 +1,14 @@
-{}
+{
+  "S25-MORPH": {
+    "branch": "feat/morph",
+    "paths": [
+      "game/core/arena.gd",
+      "game/glyph/factory.gd",
+      "game/glyph/tests",
+      "game/pilot",
+      "game/swap"
+    ],
+    "utc": "2026-12-26T12:27:45.625030+00:00",
+    "worker": "claude-chariot"
+  }
+}
