@@ -8,15 +8,6 @@
     "utc": "2026-12-26T05:56:58.249715+00:00",
     "worker": "claude-sound"
   },
-  "S8-CANNON": {
-    "branch": "feat/xuan-cannon",
-    "paths": [
-      "blender/xuan/cannon.py",
-      "blender/xuan/out/cannon.glb"
-    ],
-    "utc": "2026-12-26T05:30:31.292059+00:00",
-    "worker": "claude-cannon"
-  },
   "S8-MECH": {
     "branch": "feat/xuan-mech",
     "paths": [
