@@ -76,7 +76,7 @@ func _test() -> void:
 	await _weapon()
 	await _pause()
 	core.queue_free()
-	for i in 30:
+	for i in 60: # The last ones still sink into the board.
 		await process_frame
 	_check(get_nodes_in_group(&"mobs").is_empty(), "no stale mobs")
 	_check(root.get_child_count() == 0, "everything left the tree: %d" % root.get_child_count())
@@ -97,7 +97,7 @@ func _surface() -> void:
 		for view: MeshInstance3D in foe.find_children("*", "MeshInstance3D", true, false):
 			if view.name != &"Skirt":
 				skins[view.material_override] = true
-		_check(skins.size() == 2, "two materials")
+		_check(skins.size() == (3 if kind == Crossbow else 2), "one material for the machine and one for each thing it uses")
 		foe.free()
 
 
@@ -284,11 +284,11 @@ func _armour() -> void:
 		_check(before - foe._hp == case[1], "%d damage from %s" % [before - foe._hp, case[0]])
 		var parried: bool = case[1] == 1
 		_check(events == (["blocked"] if parried else []), "signal")
-		_check(foe._guard.visible == parried and (foe._flash > 0.0) == not parried, "a blocked hit looks different")
+		_check(foe._guard.visible == parried and (foe.figure.z > 0.0) == not parried, "a blocked hit looks different")
 	foe.take_hit(0)
 	_check(foe._hp == 40 - 3 - 2 - 12, "no damage, no effect")
 	_tick(foe, 0.5, Vector3(4, 0, 0))
-	_check(not foe._guard.visible and foe._flash <= 0.0, "both effects end")
+	_check(not foe._guard.visible and foe.figure.z <= 0.0, "both effects end")
 	foe.take_hit(99)
 	_check(foe.alive, "the front takes 1 of any hit")
 	_tick(foe, TICK, Vector3(13, 0, 0))

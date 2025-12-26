@@ -91,6 +91,21 @@ func _test() -> void:
 	rain.take_hit(999)
 	_check(events.count("destroyed") == 1, "chicken counted once")
 
+	var singer := _unit("雨")
+	_tick(singer, 2.4)
+	var body: Node3D = singer._model
+	for lamps in [4, 3, 2, 1]:
+		_check(singer.current_hp == lamps, "one hit, one lamp")
+		for i in 24:
+			body._process(1.0 / 60.0)
+		var faces := body.find_children("Face*", "MeshInstance3D", true, false).filter(func(face: Node3D) -> bool: return face.visible)
+		_check(faces.size() == 1 and faces[0].name == "Face%d" % lamps, "make-up of stage %d" % lamps)
+		_check(body._part("Torn").visible == (lamps == 1) and body._part("Umbrella").visible == (lamps > 1), "umbrella of stage %d" % lamps)
+		if lamps > 1:
+			singer.take_hit(1)
+	singer.retire()
+	singer.queue_free()
+
 	var pending := _unit("雨")
 	pending.retire()
 	_tick(pending, 15)
