@@ -32,20 +32,6 @@
     "utc": "2026-12-26T05:33:35.161812+00:00",
     "worker": "claude-siege"
   },
-  "S9-STAGE": {
-    "branch": "feat/xuan-stage",
-    "paths": [
-      "game/checks",
-      "game/core/drive/escort.gd",
-      "game/core/drive/siege.gd",
-      "game/core/main.gd",
-      "game/core/tests",
-      "game/shot/test_weapon.gd",
-      "game/shot/weapon.gd"
-    ],
-    "utc": "2026-12-26T05:37:46.011823+00:00",
-    "worker": "claude-siege"
-  },
   "S9-VERSION": {
     "branch": "feat/cinnabar",
     "paths": [
