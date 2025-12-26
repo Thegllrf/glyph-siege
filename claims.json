@@ -8,18 +8,6 @@
     "utc": "2026-12-26T05:30:31.292059+00:00",
     "worker": "claude-cannon"
   },
-  "S8-FX": {
-    "branch": "feat/xuan-fx",
-    "paths": [
-      "game/fx",
-      "game/shot/blast.gdshader",
-      "game/shot/flare.gdshader",
-      "game/shot/pulse.gdshader",
-      "game/shot/volley.gd"
-    ],
-    "utc": "2026-12-26T04:48:32.518501+00:00",
-    "worker": "claude-fx"
-  },
   "S8-HORSE": {
     "branch": "feat/xuan-horse",
     "paths": [
