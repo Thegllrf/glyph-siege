@@ -129,6 +129,14 @@
     "utc": "2026-12-26T14:39:09.093161+00:00",
     "worker": "claude-feel"
   },
+  "S31-FEEL-3": {
+    "branch": "feat/feel",
+    "paths": [
+      "game/core/drive/escort.gd"
+    ],
+    "utc": "2026-12-26T14:58:16.380713+00:00",
+    "worker": "claude-feel"
+  },
   "STEAM-DOC": {
     "branch": "docs/steam",
     "paths": [
