@@ -15,14 +15,6 @@
     "utc": "2026-12-26T03:46:01.361087+00:00",
     "worker": "claude-audio"
   },
-  "S6-GIANT": {
-    "branch": "feat/giant-foe",
-    "paths": [
-      "game/giant"
-    ],
-    "utc": "2026-12-26T03:41:40.912488+00:00",
-    "worker": "claude-giant"
-  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
