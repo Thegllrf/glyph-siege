@@ -197,7 +197,7 @@ func _test() -> void:
 		check(app.selected == glyph and app.menu.visible,"Selected "+glyph)
 		key(KEY_2)
 		check(app.run.current_glyph==glyph and app.weapon._glyph==glyph,"Loadout "+glyph)
-		var health := 10 if glyph=="象" else 8
+		var health := 12 if glyph=="象" else 8
 		check(app.run.hp==health and app.run.max_hp==health,"Health of "+glyph)
 		check(app.pilot.reach.call()==(3.2 if glyph=="象" else 16.0),"Reach of "+glyph)
 		app.run.add_kill()

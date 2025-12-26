@@ -224,6 +224,8 @@ func _test() -> void:
 	key(KEY_E)
 	check(events == ["won", "round 10"] and run.endless and not run.finished, "goes on after the victory")
 	check(run.elapsed == 480 and run.skipped == 40, "from the end of the tenth round")
+	run.win_siege()
+	check(not run.finished, "a late call for the victory changes nothing")
 	run._physics_process(59.9)
 	check(run.held == 10 and not run.finished, "round 11 has 60 seconds")
 	run._physics_process(0.2)
