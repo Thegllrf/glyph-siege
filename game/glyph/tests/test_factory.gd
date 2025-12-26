@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Factory := preload("res://glyph/factory.gd")
+const Rack := preload("res://swap/rack.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 var failures := 0
 var element_lamps := {}
@@ -29,9 +30,13 @@ func _run() -> void:
 		var ranked := Factory.Ranks.has(text)
 		_check(armor.mesh.get_surface_count() == 1 if ranked else jade or armor.mesh.get_surface_count() >= 3, "Missing parts")
 		if jade:
-			_check(armor.position.length() < 0.1, "Uncentered visual")
+			var grounded := armor.has_node("Cart") # Leans about its hinge, not about its centre.
+			_check(grounded or armor.position.length() < 0.1, "Uncentered visual")
 			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
-			_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
+			if grounded:
+				_check(absf(_lowest(unit)) < 0.02, "Feet of %s are at %.3f" % [text, _lowest(unit)])
+			else:
+				_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
 		elif ranked:
 			_check(armor.transform == Transform3D.IDENTITY, "Uncentered visual")
 			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
@@ -278,6 +283,16 @@ func _part(host: Node3D, part_name: String, at: Vector3, size := Vector3(0.2, 0.
 	return view
 
 
+## The lowest corner of the feet, wheels and tracks as they stand in the game.
+func _lowest(unit: Node3D) -> float:
+	var low := INF
+	for part: MeshInstance3D in unit.find_children("*", "MeshInstance3D", true, false):
+		if ["Shin", "Whee", "Trac"].has(String(part.name).left(4)):
+			for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				low = minf(low, (part.global_transform * point).y)
+	return low
+
+
 ## A bare machine with a cart, as the scripts in blender/xuan build them.
 func _machine(text: String) -> Node3D:
 	var unit := Factory.ChessRig.new()
@@ -343,6 +358,12 @@ func _check_cart(text: String) -> void:
 			_check(gun.normalized().dot(-aim) > 0.999, "%s: the turret does not follow the target" % text)
 			unit.track(Vector3.ZERO)
 		drive._process(3.0)
+	var dot := armor.get_node("Stroke_8") as MeshInstance3D
+	var stands := dot.global_transform
+	var mech := Rack.Mech.new(text, unit)
+	mech.pose(0.3)
+	mech.settle()
+	_check(dot.global_transform.is_equal_approx(stands), "%s: the change of mechs moves a stroke" % text)
 	# Towards the camera the top of the wheels goes ahead.
 	var wheel := cart.get_node("WheelR") as MeshInstance3D
 	drive._process(3.0)

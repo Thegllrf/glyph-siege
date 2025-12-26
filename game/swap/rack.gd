@@ -121,7 +121,7 @@ class Mech:
 		if loose:
 			_cut(text)
 		for stroke in strokes:
-			places.append(stroke.position)
+			places.append(stroke.position if loose else unit.drive.places.get(stroke, stroke.position))
 
 	func _cut(text: String) -> void:
 		var skins := {}
