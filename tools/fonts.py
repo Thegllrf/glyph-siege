@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Rebuilds the two Chinese fonts of the game: game/fonts/sans.ttf and game/fonts/serif.otf.
+
+  python3 tools/fonts.py [folder for the downloads]
+
+Needed when game/fonts/test_fonts.gd names a character that is missing. Needs `pip install fonttools`
+and, unless the folder already holds the two archives, 350 MB from the official releases of
+https://github.com/notofonts/noto-cjk (SIL Open Font License 1.1).
+
+What is kept: every character in the files of the game, all of GB 2312 (6763 characters), the common
+traditional characters (Big5, level 1) and punctuation. What is changed: the weight of the Sans is
+fixed at 600, the height of a line is that of the Mac fonts the game was drawn with, and the fonts
+get names of their own, because the licence reserves the name "Source" for the originals.
+"""
+import pathlib
+import sys
+import tempfile
+import urllib.request
+import zipfile
+
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+
+GAME = pathlib.Path(__file__).resolve().parent.parent / "game"
+RELEASES = "https://github.com/notofonts/noto-cjk/releases/download/"
+FONTS = [  # Release, archive, file in it, version, our file, our name
+    ("Sans2.004", "02_NotoSansCJK-TTF-VF.zip", "Variable/TTF/Subset/NotoSansSC-VF.ttf", "2.004", "sans.ttf", "Glyph Siege Sans"),
+    ("Serif2.003", "14_NotoSerifSC.zip", "SubsetOTF/SC/NotoSerifSC-SemiBold.otf", "2.003", "serif.otf", "Glyph Siege Serif"),
+]
+NOTICE = """The two fonts in this folder are changed versions of fonts by Adobe and Google, from
+https://github.com/notofonts/noto-cjk/releases (reduced to fewer characters, renamed, other line height):
+
+Glyph Siege Sans (sans.ttf), from Noto Sans SC 2.004
+  (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Glyph Siege Serif (serif.otf), from Noto Serif SC 2.003
+  (c) 2017-2024 Adobe (http://www.adobe.com/).
+
+"""
+TEXTS = {".gd", ".tscn", ".tres", ".json", ".godot", ".cfg"}
+
+
+def characters() -> set[str]:
+    kept = {chr(c) for c in [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2028), *range(0x2190, 0x219A),
+                             *range(0x2460, 0x2474), *range(0x25A0, 0x2600), *range(0x3000, 0x3020), *range(0xFF01, 0xFF5F)]}
+    for codec, rows in (("gb2312", range(0xB0, 0xF8)), ("big5", range(0xA4, 0xC7))):
+        for row in rows:
+            for cell in range(0x40, 0xFF):
+                kept.update(bytes([row, cell]).decode(codec, "ignore"))
+    for path in GAME.rglob("*"):
+        if path.suffix in TEXTS and ".godot" not in path.parts:
+            kept.update(path.read_text(encoding="utf-8"))
+    return kept
+
+
+def build(source: pathlib.Path, version: str, target: pathlib.Path, name: str, kept: set[str]) -> None:
+    font = TTFont(source)
+    assert f"Version {version}" in font["name"].getDebugName(5), font["name"].getDebugName(5)
+    if "fvar" in font:
+        font = instancer.instantiateVariableFont(font, {"wght": 600})
+    options = subset.Options(layout_features=["kern", "liga", "ccmp"], name_IDs=[0, 7, 13, 14], name_languages=[0x409],
+                             notdef_outline=True, hinting=True, desubroutinize=False)
+    tool = subset.Subsetter(options)
+    tool.populate(unicodes=map(ord, kept))
+    tool.subset(font)
+    for number, text in {1: name, 2: "Regular", 3: f"{name} {version}", 4: name, 6: name.replace(" ", ""),
+                         5: f"Version {version}; subset of {source.stem}, renamed"}.items():
+        font["name"].setName(text, number, 3, 1, 0x409)
+    if "CFF " in font:
+        cff = font["CFF "].cff
+        cff.fontNames = [name.replace(" ", "")]
+        cff.topDictIndex[0].FullName = cff.topDictIndex[0].FamilyName = name
+    font["hhea"].ascent, font["hhea"].descent, font["hhea"].lineGap = 1060, -340, 0
+    font["OS/2"].sTypoAscender, font["OS/2"].sTypoDescender, font["OS/2"].sTypoLineGap = 1060, -340, 0
+    font["OS/2"].usWinAscent, font["OS/2"].usWinDescent = 1060, 340
+    font.save(target)
+    print(f"{target.name}: {len(font.getBestCmap())} characters, {target.stat().st_size / 1e6:.1f} MB")
+
+
+def main() -> None:
+    folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp())
+    kept = characters()
+    for release, archive, member, version, file, name in FONTS:
+        path = folder / archive
+        if not path.exists():
+            print("Downloading", RELEASES + f"{release}/{archive}")
+            urllib.request.urlretrieve(RELEASES + f"{release}/{archive}", path)
+        with zipfile.ZipFile(path) as bundle:
+            build(pathlib.Path(bundle.extract(member, folder)), version, GAME / "fonts" / file, name, kept)
+            licence = bundle.read("LICENSE").decode()
+    (GAME / "fonts" / "OFL.txt").write_text(NOTICE + licence)
+
+
+if __name__ == "__main__":
+    main()

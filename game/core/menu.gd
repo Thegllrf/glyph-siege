@@ -9,7 +9,7 @@ const DIM := Color("B0B9B0")
 const INK := Color("101818")
 var pausing := false
 var buttons: Array[Button] = []
-var song := SystemFont.new()
+var song: Font = preload("res://fonts/serif.tres")
 var bold: Font
 var shown_at := 0
 var gradient := GradientTexture2D.new()
@@ -27,8 +27,6 @@ const SETUP := 12
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	song.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","serif"])
-	song.font_weight = 700
 	bold=get_theme_font("bold","Menu")
 	var g := Gradient.new()
 	g.offsets=PackedFloat32Array([0,.35,.589,1])
