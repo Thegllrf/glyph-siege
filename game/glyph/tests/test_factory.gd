@@ -202,22 +202,49 @@ func _check_clear(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
-## The front feet of 象 come down in turn, and the other one is up before the next stamp.
+## 象 stands on four feet. With an enemy in reach it draws up a forefoot and the trunk, the feet
+## come down in turn, and the other one is up before the next stamp. The feet that stand stay in place.
 func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
-	var up := drive.rails[1].global_position.y
-	for beat in 6:
-		var foot := 1 - beat % 2
-		unit.recoil(Vector3.RIGHT)
-		_check(drive.active == foot, "The feet do not take turns")
-		for i in 5:
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: float in [-9.0, -32.0]:
+		mount.rotation.x = deg_to_rad(view)
+		drive._process(3.0)
+		var feet: Array = drive.bones.map(func(bone: Array) -> Node3D: return bone[0][2])
+		var stand: Array = feet.map(func(foot: Node3D) -> Vector3: return foot.global_position)
+		var tip := drive.limbs["Trunk_3"] as Node3D
+		var hangs := tip.global_position.y
+		_check(absf(_lowest(unit)) < 0.03, "象 stands at %.3f" % _lowest(unit))
+		unit.track(Vector3.RIGHT * 9.0)
+		for i in 60:
 			drive._process(1.0 / 60.0)
-		_check(drive.rails[foot].global_position.y < up - 0.4, "Foot %d does not come down" % foot)
-		for i in 22:
+		_check(drive.raised == [0.0, 0.0], "象 is ready for an enemy far away")
+		unit.track(Vector3.RIGHT * 2.0)
+		for i in 60:
 			drive._process(1.0 / 60.0)
-		_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+		var next := 1 - drive.active
+		_check(drive.rails[next].global_position.y > stand[1 + 2 * next].y + 0.4, "No foot is ready for the enemy")
+		_check(tip.global_position.y > hangs + 0.15, "The trunk does not rise")
+		for beat in 6:
+			var foot := 1 - drive.active
+			unit.recoil(Vector3.RIGHT)
+			_check(drive.active == foot, "The feet do not take turns")
+			for i in 23:
+				drive._process(1.0 / 60.0)
+				if i > 4:
+					_check(drive.rails[foot].global_position.distance_to(stand[1 + 2 * foot]) < 0.02, "Foot %d does not stay down" % foot)
+				for k in [0, 2]:
+					_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Hind foot %d slides by %.3f" % [k, feet[k].global_position.distance_to(stand[k])])
+				for k in 4:
+					_check(feet[k].global_basis.y.normalized().dot(Vector3.UP) > 0.999, "Foot %d is not level" % k)
+			_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+		unit.track(Vector3.ZERO)
+		drive._process(3.0)
+		drive._process(3.0)
+		for k in 4:
+			_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Foot %d does not go back" % k)
+	mount.rotation.x = tilt
 	drive._process(3.0)
-	drive._process(3.0)
-	_check(absf(drive.rails[1].global_position.y - up) < 0.1, "The right foot is not up at rest") # It sways a little.
 
 
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
@@ -333,7 +360,7 @@ func _part(host: Node3D, part_name: String, at: Vector3, size := Vector3(0.2, 0.
 func _lowest(unit: Node3D) -> float:
 	var low := INF
 	for part: MeshInstance3D in unit.find_children("*", "MeshInstance3D", true, false):
-		if ["Shin", "Whee", "Trac"].has(String(part.name).left(4)):
+		if ["Shin", "Foot", "Whee", "Trac"].has(String(part.name).left(4)):
 			for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				low = minf(low, (part.global_transform * point).y)
 	return low
