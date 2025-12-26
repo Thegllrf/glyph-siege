@@ -1,6 +1,7 @@
 extends Control
 
 signal select(action: String)
+const Options := preload("res://setup/options.gd")
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
 const TEXT := Color("F2EEE0")
@@ -14,6 +15,7 @@ var shown_at := 0
 var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
+var setup := preload("res://setup/panel.gd").new()
 const GLYPHS := ["車","馬","炮"]
 const SPECS := ["双剑剑气","四发连射","远程聚能"]
 const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。"]
@@ -40,6 +42,12 @@ func _ready() -> void:
 	for i in 3:
 		_button(GLYPHS[i],Rect2(111+i*196,319,184,78))
 	_button("drill",Rect2(414,616,273,73))
+	_button("setup",Rect2())
+	Options.load_once()
+	Options.apply(get_viewport())
+	if Options.values.full:
+		Options.apply_window()
+	add_child(setup)
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -52,7 +60,12 @@ func _button(action: String, box: Rect2) -> void:
 	b.position=box.position
 	b.size=box.size
 	# The second click of a double click must not hit the next page.
-	b.pressed.connect(func(): if Time.get_ticks_msec()-shown_at > 300: select.emit(action))
+	b.pressed.connect(func():
+		if Time.get_ticks_msec()-shown_at > 300:
+			if action=="setup":
+				setup.open()
+			else:
+				select.emit(action))
 	b.mouse_entered.connect(queue_redraw)
 	b.mouse_exited.connect(queue_redraw)
 	add_child(b)
@@ -63,8 +76,16 @@ func set_view(pause_mode: bool) -> void:
 	shown_at=Time.get_ticks_msec()
 	show()
 	for i in buttons.size():
-		buttons[i].visible = i in [5,6] or (i in [2,3,4])==pausing
+		buttons[i].visible = i in [5,6,11] or (i in [2,3,4])==pausing
+	buttons[11].position = Vector2(597,668) if pausing else Vector2(1092,51)
+	buttons[11].size = Vector2(406,74) if pausing else Vector2(148,50)
+	setup.hide()
 	queue_redraw()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_pressed() and not event.is_echo() and event.keycode==KEY_O:
+		setup.open()
+		get_viewport().set_input_as_handled()
 
 func label(s: String,x:float,y:float,px:int,color:Color,heavy:=false) -> void:
 	draw_string(bold if heavy else get_theme_default_font(),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
@@ -87,10 +108,10 @@ func _draw() -> void:
 	if pausing:
 		draw_rect(bounds,Color("070e10df"))
 		label("战斗暂停",672,315,62,TEXT,true)
-		for i in 3:
-			var c := panel(i+2,i==0)
-			label(["继续战斗","重新开始","返回主菜单"][i],639,445+i*90,25,c,true)
-			label(["ESC","R","H"][i],919,444+i*90,20,c)
+		for i in 4:
+			var c := panel([2,3,4,11][i],i==0)
+			label(["继续战斗","重新开始","返回主菜单","设置"][i],639,445+i*90,25,c,true)
+			label(["ESC","R","H","O"][i],919,444+i*90,20,c)
 	else:
 		draw_texture_rect(gradient,bounds,false)
 		# Construct the seal and typeset the title independently from the mech.
@@ -110,7 +131,8 @@ func _draw() -> void:
 			var center := Vector2(x+40,358)
 			draw_circle(center,27.,tint,false,1.5,true)
 			draw_string(song,center+Vector2(-19,13),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,38,tint)
-			label(SPECS[i],x+79,366,22,tint,true)
+			label(SPECS[i],x+79,353,22,tint,true)
+			label(Options.record(GLYPHS[i]),x+79,380,17,tint if selected==i else DIM)
 		label(HINTS[selected],113,443,23,TEXT)
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
@@ -128,6 +150,10 @@ func _draw() -> void:
 		label("WASD  移动       F  切换视角       Tab  工坊或道具       1 2 3  换字",113,807,21,DIM)
 		label("Z X C V B  切换五行       空格  施放       G  天令       ESC  暂停",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
+	if not pausing:
+		draw_rect(Rect2(1080,40,160,67), Color("081212ce"))
+		draw_line(Vector2(1240,61),Vector2(1240,87),Color("9a805c"))
+		label("O    设置",1114,82,21,CYAN if buttons[11].is_hovered() else TEXT)
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
 	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))
 	label("M    静音" if not muted else "M    开启声音",1261,82,21,CYAN if buttons[5].is_hovered() else TEXT)
