@@ -74,6 +74,19 @@
     "utc": "2026-12-26T07:45:48.468620+00:00",
     "worker": "claude-elements"
   },
+  "S15-ELEPHANT": {
+    "branch": "feat/elephant-2",
+    "paths": [
+      "blender/xuan/elephant.py",
+      "blender/xuan/out/elephant.glb",
+      "game/glyph/factory.gd",
+      "game/glyph/models/elephant.glb",
+      "game/glyph/tests",
+      "game/pilot"
+    ],
+    "utc": "2026-12-26T08:26:46.314254+00:00",
+    "worker": "claude-elephant"
+  },
   "S17-SCORE": {
     "branch": "try/score",
     "paths": [
