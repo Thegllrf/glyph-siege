@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, fog_disabled, shadows_disabled;
 // One stroke of a broken character. It keeps its place in the glyph for a moment, flies off,
 // turns and burns away from the edges. Opaque, so many of them stay cheap.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
@@ -68,4 +69,5 @@ void fragment() {
 	c += (EMBER * 1.7 + GOLD * 0.35 * burn * burn) * burn * smoothstep(0.02, 0.12, t);
 	c += (metal + PALE * 0.22) * (1.0 - smoothstep(0.0, 0.10, t)) * smoothstep(0.35, 0.75, grain + 0.2); // The blow itself.
 	ALBEDO = c;
+	ALBEDO = shown(ALBEDO);
 }
