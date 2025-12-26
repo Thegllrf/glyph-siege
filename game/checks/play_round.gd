@@ -40,6 +40,7 @@ var page := 0
 var page_frames := 0
 var rerolls := 0
 var bought := 0
+var purse := -1 # Money on entering the shop.
 var results: Array[bool] = []
 var frames := 0
 var clock := 0  # frames of unpaused play
@@ -167,6 +168,14 @@ func shop() -> void:
 		page_frames = 0 # Several levels at once open the same page again.
 		return
 	var tokens: Array = current_scene.forge.stock
+	if purse < 0:
+		purse = current_scene.forge.wallet
+		var value := 0
+		for i in 5:
+			value += tokens[i] * current_scene.forge.prices()[i]
+		print("break %d kills=%d hits=%d mech=%d/%d core=%d/%d level=%d wallet=%d tokens=%d worth=%d items=%d dps=%.1f peak=%d" % [
+			run.held, kills, hits, run.hp, run.max_hp, siege.keep.hp, siege.keep.max_hp, siege.track.level, purse,
+			tokens.reduce(func(sum: int, n: int) -> int: return sum + n, 0), value, bought, weapon.damage * (1.0 + weapon.crit) / pilot.fire_interval, peak])
 	for i in 5:
 		if tokens[i] > 0:
 			press([KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B][i], true)
@@ -247,6 +256,7 @@ func _process(_delta: float) -> bool:
 			shop()
 		else:
 			page = 0
+			purse = -1
 		if clock > (duration + 20) * 60:
 			problems.append("round did not end")
 			results.append(false)
@@ -272,9 +282,11 @@ func judge() -> void:
 		var lost := "none" if won else ("core" if run.core_lost else "mech")
 		line += " held=%d core=%d lost=%s" % [run.held, siege.keep.hp, lost]
 		var through := 0
-		while through < Schedule.count() and Schedule.ends(through + 1) <= end_at + 0.1:
+		while through < Schedule.count() and Schedule.ends(through + 1) <= end_at - 0.2:
 			through += 1
-		if (run.held != through and not won) or breaks != mini(Schedule.count() - 1, run.held):
+		# A mech that falls in the last moment of a round may or may not have held it.
+		var edge: int = int(through < Schedule.count() and Schedule.ends(through + 1) <= end_at + 0.2)
+		if ((run.held < through or run.held > through + edge) and not won) or breaks != mini(Schedule.count() - 1, run.held):
 			problems.append("%d rounds held and %d breaks at %.1fs" % [run.held, breaks, end_at])
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])

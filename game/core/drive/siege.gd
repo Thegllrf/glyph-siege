@@ -2,6 +2,8 @@ extends Node
 ## Owns the core, the breaks between the rounds with their shop, and everything that was bought there.
 signal resumed()
 signal cue(id: String)
+## A unit of its own craft, or a giant when it lies on the board.
+signal felled(at: Vector3, glyph: String, strength: float)
 
 enum Step { FIGHT, LEVEL, SHOP }
 const Elements := preload("res://phases/elements.gd")
@@ -23,6 +25,10 @@ const BOSS_HEALTH := 260
 const GIANT_STRIKE := 6
 const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
+const RAGE := ["", "將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]
+const RECOIL := 3.2 # Metres that a hit on the mech clears around it.
+const SIEGE_GROWTH := 0.25 # Added share of the damage to the core for every round held.
+const REPAIR := 3 # Health that the mech gets back in every break.
 const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
 var step := Step.FIGHT
@@ -43,6 +49,8 @@ var _message := ""
 var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
+var _guest: Node3D
+var _recoil := false
 var _pilot: Node3D
 var _run: CanvasLayer
 var _forge: Node
@@ -77,20 +85,23 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	keep.fallen.connect(cue.emit.bind("core_lost"))
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
-	waves.keep_hit.connect(keep.hurt)
+	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH))))
 	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi") + bag.stat("qi"))))
 	forge.track = track
 	forge.bag = bag
 	forge.discount = 0.25
 	forge.least = 8
+	forge.drop_every = 12
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
 	bag.changed.connect(_equip)
 	waves.spawned.connect(_watch)
+	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
-	escort.sent.connect(func(body: Node3D) -> void:
+	escort.sent.connect(func(body: Node3D, glyph: String) -> void:
 		_watch(body)
+		body.destroyed.connect(func() -> void: felled.emit(body.global_position, glyph, 1.6), CONNECT_ONE_SHOT)
 		body.destroyed.connect(forge.on_kill.bind(body), CONNECT_ONE_SHOT))
 	waves.enemy_down.connect(track.gain.bind(1))
 	track.levelled.connect(func(level: int) -> void:
@@ -120,6 +131,9 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
 		return
+	if _recoil:
+		_recoil = false
+		_weapon.burst(_pilot.global_position, RECOIL, 1 + int(_weapon.damage))
 	for i in mini(BURSTS, _bursts.size()):
 		_weapon.burst(_bursts.pop_front())
 	if _run.elapsed >= _guest_at:
@@ -144,20 +158,37 @@ func _shelled(hit: bool) -> void:
 
 func _send_giant() -> void:
 	var final: bool = _run.held + 1 == BOSS_ROUND
-	giant = (Boss if final else Giant).new()
-	giant.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
-	add_child(giant)
+	if not is_instance_valid(_guest):
+		_raise_guest()
+	giant = _guest
+	_guest = null
 	if final:
 		giant.pilot = _pilot
 		giant.summon.connect(escort.summon)
+		giant.swept.connect(_giant_swept)
+		giant.cue.connect(cue.emit)
+		giant.enraged.connect(func(stage: int) -> void: _run.announce(RAGE[mini(stage, 2)]))
 	# From the side away from the player, not from behind the low camera and not under the panels.
-	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -1.0)
+	giant.global_position = Vector3(-11.0 if _pilot.global_position.x > 0 else 11.0, 0, 1.0 if final else -1.0)
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
 	giant.destroyed.connect(_giant_down.bind(final))
+	giant.toppled.connect(func(at: Vector3) -> void: felled.emit(at, "將" if final else "死", 3.0))
 	giant.deploy(keep)
 	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
 	cue.emit("core_low")
+
+## Built during the break before its round, because that takes a tenth of a second.
+func _raise_guest() -> void:
+	var final: bool = _run.held + 1 == BOSS_ROUND
+	_guest = (Boss if final else Giant).new()
+	_guest.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
+	add_child(_guest)
+
+## A blow that reached the mech but not the core.
+func _giant_swept() -> void:
+	if giant.strikes(_pilot.global_position):
+		_waves.player_hit.emit(1)
 
 func _giant_strike() -> void:
 	cue.emit("giant_strike")
@@ -203,7 +234,8 @@ func begin() -> void:
 	var seconds: float = _run.Schedule.SECONDS[number - 1]
 	_waves.begin_round(number, seconds)
 	escort.begin(number, seconds)
-	_run.hp = mini(_run.max_hp, _run.hp + int(bag.stat("mend")))
+	edict.damage = edict.DAMAGE + number / 2
+	_run.hp = mini(_run.max_hp, _run.hp + (REPAIR if number > 1 else 0) + int(bag.stat("mend")))
 	_run.shields = maxi(_run.shields, int(bag.stat("shield")))
 	keep.repair(int(bag.stat("core_mend")))
 	_arm(int(bag.stat("edict_round")))
@@ -216,6 +248,8 @@ func intermission() -> void:
 	if is_instance_valid(giant):
 		giant.retire()
 	giant = null
+	if _run.held + 1 in [GIANT_ROUND, BOSS_ROUND]:
+		_raise_guest()
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))
 	stall.open(_run.held)
@@ -330,7 +364,7 @@ func _equip() -> void:
 		var total := int(bag.stat(stat))
 		gain[stat] = total - int(_given.get(stat, 0))
 		_given[stat] = total
-	_run.max_hp = maxi(1, _run.START_HP + int(bag.stat("max_hp")))
+	_run.max_hp = maxi(1, _run.base_hp + int(bag.stat("max_hp")))
 	_run.hp = clampi(_run.hp + maxi(0, gain.max_hp) + maxi(0, gain.heal), 1, _run.max_hp)
 	_run.lives += maxi(0, gain.life)
 	_run.dodge = bag.stat("dodge")

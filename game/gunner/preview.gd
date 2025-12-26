@@ -60,19 +60,38 @@ func _review() -> void:
 	app.start(180)
 	app.pilot.fire_interval = 1e6
 	app.pilot._cooldown = 1e6
+	# Only the guns, first against a player who stands still.
+	app.waves.halt()
+	app.waves.set_physics_process(false)
 	app.pilot.position = Vector3(0, 0, 6)
 	var gun := _gun(Vector3(-2.5, 0, -5.5))
 	_gun(Vector3(4, 0, -5))
 	_gun(Vector3(9, 0, 0))
-	await _play(70)
-	await _shot("1-low-dug")
-	for step in [[0.05, "2-low-fire"], [0.55, "3-low-air"], [1.05, "4-low-close"], [1.25, "5-low-hit"]]:
-		await _until(gun, step[0])
-		await _shot(step[1])
-	app.pilot.switch_view()
-	await _play(60)
-	await _shot("6-high-dug")
-	for step in [[0.05, "7-high-fire"], [0.55, "8-high-air"], [1.05, "9-high-close"], [1.25, "10-high-hit"]]:
-		await _until(gun, step[0])
-		await _shot(step[1])
+	for view: String in ["high", "low"]:
+		if app.pilot.wide == (view == "low"):
+			app.pilot.switch_view()
+		await _until(gun, -1.0)
+		await _play(60)
+		await _shot(view + "-1-dug")
+		await _until(gun, 0.05)
+		await _shot(view + "-2-fire")
+		await _play(6)
+		app.pilot.position += Vector3(3.2, 0, 0.8)
+		await _until(gun, 0.62)
+		await _shot(view + "-3-air")
+		await _until(gun, 1.05)
+		await _shot(view + "-4-close")
+		await _until(gun, 1.27)
+		await _shot(view + "-5-hit")
+	# Ten guns in the full swarm.
+	app.waves.set_physics_process(true)
+	for i in 7:
+		_gun(Vector3(-12 + i * 4, 0, -9 + 3 * (i % 2)))
+	for i in 420:
+		app.pilot.position = Vector3(4.0 * sin(i * 0.03), 0, 5.0 + 3.0 * cos(i * 0.03))
+		await _play(1)
+		if i == 330:
+			await _shot("low-6-swarm")
+			app.pilot.switch_view()
+	await _shot("high-6-swarm")
 	quit()

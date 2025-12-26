@@ -6,14 +6,14 @@ const Cast := preload("res://core/forge/casting.gd")
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 const PIVOT := Vector3(0.08, 1.40, 0.10)
 const REST_LEAN := -0.46
-const BARREL_LENGTH := 0.92
+const BARREL_LENGTH := 1.08
 const HULL := 0
 const STEEL := 1
 const RED := 2
 const BOLT := 3
 const GLOW := 4
 const BORE := 5
-const PALETTE := ["1c222e", "566072", "e0261a", "d09a4a", "ffb067", "0a0c12"]
+const PALETTE := ["151a24", "5d6879", "cc2016", "d09a4a", "ff9a4a", "07080c"]
 ## Points and width of every stroke except the barrel.
 const STROKES := [
 	[[Vector2(-1.20, 1.78), Vector2(-0.20, 1.78)], 0.25],
@@ -42,8 +42,8 @@ static func body() -> ArrayMesh:
 		for i in range(1, points.size() - 1):
 			_joint(cast, points[i], stroke[1])
 	# Trunnion of the barrel.
-	_disc(cast, HULL, Vector2(PIVOT.x, PIVOT.y), 0.25, 0.30, 0.50)
-	_disc(cast, RED, Vector2(PIVOT.x, PIVOT.y), 0.20, 0.33, 0.05)
+	_disc(cast, HULL, Vector2(PIVOT.x, PIVOT.y), 0.21, 0.30, 0.50)
+	_disc(cast, STEEL, Vector2(PIVOT.x, PIVOT.y), 0.15, 0.33, 0.05)
 	# Base plate with spades that bite into the board.
 	cast.frame = Transform3D.IDENTITY
 	cast.plate(HULL, Vector3(0.0, 0.04, 0.02), Vector3(2.5, 0.08, 0.62), 0.12, 0.02)
@@ -60,14 +60,17 @@ static func barrel() -> ArrayMesh:
 		return _barrel
 	var cast := Cast.new()
 	var top := BARREL_LENGTH
-	cast.arc(HULL, 0.01, 0.20, 0.16, 0.30, 0.0, TAU, 10)
-	cast.arc(RED, 0.01, 0.165, top - 0.10, top - 0.20, 0.0, TAU, 10)
-	cast.arc(STEEL, 0.01, 0.195, 0.44, 0.10, 0.0, TAU, 10)
-	cast.arc(HULL, 0.11, 0.225, top, 0.17, 0.0, TAU, 10)
-	cast.arc(GLOW, 0.11, 0.232, top - 0.05, 0.045, 0.0, TAU, 10)
-	cast.arc(GLOW, 0.001, 0.12, top - 0.06, 0.02, 0.0, TAU, 10)
-	cast.frame = Transform3D(UPRIGHT, Vector3(0, 0.62, 0.15))
-	cast.plate(GLOW, Vector3.ZERO, Vector3(0.065, 0.06, 0.24))
+	cast.arc(HULL, 0.01, 0.19, 0.20, 0.34, 0.0, TAU, 10)
+	cast.arc(RED, 0.01, 0.155, top - 0.20, top - 0.36, 0.0, TAU, 10)
+	for y: float in [0.34, 0.62]:
+		cast.arc(STEEL, 0.01, 0.185, y, 0.09, 0.0, TAU, 10)
+	# Flared muzzle with a dark bore and an ember at its bottom.
+	_cone(cast, STEEL, top - 0.24, 0.16, top - 0.07, 0.25)
+	cast.arc(STEEL, 0.155, 0.25, top, 0.07, 0.0, TAU, 10)
+	_cone(cast, BORE, top, 0.16, top - 0.16, 0.10)
+	cast.arc(GLOW, 0.001, 0.11, top - 0.12, 0.02, 0.0, TAU, 10)
+	cast.frame = Transform3D(UPRIGHT, Vector3(0, 0.48, 0.15))
+	cast.plate(GLOW, Vector3.ZERO, Vector3(0.06, 0.05, 0.5))
 	_barrel = _finish(cast)
 	return _barrel
 
@@ -77,11 +80,10 @@ static func shell() -> ArrayMesh:
 	if _shell:
 		return _shell
 	var cast := Cast.new()
-	cast.arc(HULL, 0.001, 0.24, 0.18, 0.36, 0.0, TAU, 8)
-	cast.arc(RED, 0.001, 0.17, 0.34, 0.16, 0.0, TAU, 8)
-	cast.arc(GLOW, 0.001, 0.255, 0.07, 0.10, 0.0, TAU, 8)
-	for i in 5:
-		cast.arc(GLOW, 0.001, 0.17 - 0.03 * i, -0.20 - 0.30 * i, 0.27, 0.4 * i, TAU, 4)
+	_cone(cast, HULL, -0.18, 0.15, 0.10, 0.25)
+	cast.arc(GLOW, 0.001, 0.262, 0.08, 0.07, 0.0, TAU, 10)
+	_cone(cast, RED, 0.10, 0.25, 0.42, 0.03)
+	_cone(cast, GLOW, -1.9, 0.01, -0.16, 0.15)
 	_shell = _finish(cast)
 	return _shell
 
@@ -91,12 +93,11 @@ static func plume() -> ArrayMesh:
 	if _plume:
 		return _plume
 	var cast := Cast.new()
-	for i in 9:
-		var out := 0.25 + 0.30 * (i % 3)
-		var turn := Basis(Vector3.UP, TAU * i / 9.0) * Basis(Vector3.RIGHT, 0.25 + 0.22 * (i % 3))
-		var high := 1.5 - 0.35 * (i % 3)
-		cast.frame = Transform3D(turn, Vector3(sin(TAU * i / 9.0), 0, cos(TAU * i / 9.0)) * out)
-		cast.plate(GLOW if i % 3 else HULL, Vector3.UP * high * 0.5, Vector3(0.24, high, 0.16), 0.0, 0.07)
+	for i in 12:
+		var ring := i % 3
+		var around := Basis(Vector3.UP, TAU * i / 12.0)
+		cast.frame = Transform3D(around * Basis(Vector3.RIGHT, 0.12 + 0.36 * ring), around.z * (0.12 + 0.26 * ring))
+		_cone(cast, RED if ring == 1 else GLOW, 0.0, 0.15, 1.7 - 0.45 * ring, 0.01, 4)
 	_plume = _finish(cast)
 	return _plume
 
@@ -127,6 +128,15 @@ static func _joint(cast: Cast, at: Vector2, width: float) -> void:
 	_disc(cast, HULL, at, width * 0.62, 0.25, 0.42)
 	_disc(cast, RED, at, width * 0.50, 0.28, 0.05)
 	_disc(cast, BOLT, at, width * 0.22, 0.30, 0.04)
+
+
+static func _cone(cast: Cast, key: int, low: float, low_radius: float, high: float, high_radius: float, sides := 10) -> void:
+	for i in sides:
+		var a := Vector3(sin(TAU * i / sides), 0, cos(TAU * i / sides))
+		var b := Vector3(sin(TAU * (i + 1) / sides), 0, cos(TAU * (i + 1) / sides))
+		var top := Vector3.UP * high
+		var foot := Vector3.UP * low
+		cast._quad(key, top + a * high_radius, top + b * high_radius, foot + b * low_radius, foot + a * low_radius)
 
 
 static func _disc(cast: Cast, key: int, at: Vector2, radius: float, front: float, depth: float) -> void:

@@ -7,7 +7,6 @@ const HOTKEYS := [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B]
 const PRICES := [18,16,20,14,22]
 const SKILLS := ["锐刃  伤害 +1 · 6 秒","回春  恢复 1 点耐久 · 冷却 30 秒","轻身  移速 +30% · 8 秒","急射  射击间隔减半 · 5 秒","壁垒  抵消下次伤害"]
 const COST := 3
-const DROP_EVERY := 5
 const TIMERS := [6.,30.,8.,5.,0.]
 const POWER_PRICE := 120
 
@@ -23,6 +22,7 @@ var bag: RefCounted
 ## The siege sells far more tokens in one break.
 var discount := 2.0 # For each one sold.
 var least := 6
+var drop_every := 5 # Kills for one token.
 var _until := [0.,0.,0.,0.,0.]
 var _defeats := 0
 var _stage := 0
@@ -60,8 +60,8 @@ func on_kill(foe: Node3D) -> void:
 	if _run.finished:
 		return
 	_defeats += 1
-	if _defeats % DROP_EVERY == 0:
-		var index := (_defeats / DROP_EVERY - 1) % 5
+	if _defeats % drop_every == 0:
+		var index := (_defeats / drop_every - 1) % 5
 		if foe.get("element"):
 			index = ELEMENTS.find(foe.element)
 		_drops.drop(foe.global_position, index, 1)
