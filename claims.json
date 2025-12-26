@@ -7,6 +7,14 @@
     "utc": "2026-12-26T03:17:57.450740+00:00",
     "worker": "claude-ci"
   },
+  "S6-KEEP": {
+    "branch": "feat/taiji-core",
+    "paths": [
+      "game/keep"
+    ],
+    "utc": "2026-12-26T03:41:33.789367+00:00",
+    "worker": "claude-keep"
+  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
