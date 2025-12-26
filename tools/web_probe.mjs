@@ -1,5 +1,5 @@
 // Plays an export for the browser in Chrome and prints what the game measures.
-// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--script=file.gd] [--looks] [words for web_probe.gd]
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--script=file.gd] [--looks] [--gpu] [words for web_probe.gd]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +9,34 @@ import { spawn } from 'node:child_process';
 function watch(cold) {
 	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null };
 	window.shaders = count;
+	if (window.probeGpu) {
+		// Milliseconds of the graphics card for each picture, printed after every TIME line of the game.
+		let clock, gl;
+		const spent = [], open = [];
+		const plainFrame = window.requestAnimationFrame.bind(window);
+		window.requestAnimationFrame = (call) => plainFrame((now) => {
+			gl ??= window.probeContext;
+			clock ??= gl?.getExtension('EXT_disjoint_timer_query_webgl2');
+			while (open.length && gl.getQueryParameter(open[0], gl.QUERY_RESULT_AVAILABLE)) {
+				spent.push(gl.getQueryParameter(open[0], gl.QUERY_RESULT) / 1e6);
+				gl.deleteQuery(open.shift());
+			}
+			const query = clock && open.length < 8 ? gl.createQuery() : null;
+			if (query) gl.beginQuery(clock.TIME_ELAPSED_EXT, query);
+			call(now);
+			if (query) {
+				gl.endQuery(clock.TIME_ELAPSED_EXT);
+				open.push(query);
+			}
+		});
+		const plainLog = console.log.bind(console);
+		console.log = (...words) => {
+			plainLog(...words);
+			if (!String(words[0]).startsWith('TIME')) return;
+			const all = spent.splice(0).sort((a, b) => a - b);
+			plainLog(`     graphics card: ${clock ? `median ${all[all.length >> 1]?.toFixed(2)} ms, p90 ${all[Math.floor(all.length * 0.9)]?.toFixed(2)}, worst ${all.at(-1)?.toFixed(1)}, pictures ${all.length}` : 'no clock'}`);
+		};
+	}
 	const gl = WebGL2RenderingContext.prototype;
 	const timed = (name) => {
 		const real = gl[name];
@@ -22,7 +50,9 @@ function watch(cold) {
 	const open = HTMLCanvasElement.prototype.getContext;
 	HTMLCanvasElement.prototype.getContext = function (kind, attributes) {
 		if (kind === 'webgl2' && attributes) count.attributes ??= { ...attributes };
-		return open.call(this, kind, attributes);
+		const context = open.call(this, kind, attributes);
+		if (kind === 'webgl2') window.probeContext ??= context;
+		return context;
 	};
 	const real = { source: gl.shaderSource, attach: gl.attachShader, link: gl.linkProgram, feedback: gl.transformFeedbackVaryings };
 	const create = gl.createShader;
@@ -238,7 +268,7 @@ await send('Profiler.enable');
 await send('Profiler.setSamplingInterval', { interval: 500 });
 // Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
 // browser and of the system, as on the machine of somebody who opens the page for the first time.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
 if (flag('profile', '')) {
