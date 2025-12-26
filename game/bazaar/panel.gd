@@ -822,7 +822,7 @@ func _ledger() -> void:
 		var pulse := _beat("stock%d" % i)
 		_label(ELEMENTS[i], a.x + 22, a.y + 33, 33, tint, 40, 0.5, true)
 		_label(str(held[i]), a.x + 64, a.y + 33, 31, (PAPER if held[i] else Color("88928a")).lerp(BRASS, pulse), 48, 0.5)
-		_label("%s %s" % [["伤害", "耐久", "移速", "射速", "核心"][i], Wheel.amount(i, stats)], a.x + 44, a.y + 59, 17, tint, 90, 0.5)
+		_label("%s %s" % [Wheel.SHORT[i], Wheel.amount(i, stats)], a.x + 44, a.y + 59, 17, tint, 90, 0.5)
 		_ledger_button("Sell%d" % i, a.x, held[i] > 0, KEYS[i], "卖 %d" % _state.prices[i])
 		_ledger_button("All%d" % i, a.x, held[i] > 0, "", "全卖")
 		_ledger_button("Turn%d" % i, a.x, held[i] > 0, "", "化%s" % ELEMENTS[Wheel.FEEDS[i]])
@@ -864,7 +864,7 @@ func _forecast() -> String:
 			var moved := mini(Wheel.TURN, held[i])
 			after[i] -= moved
 			after[Wheel.FEEDS[i]] += moved
-			return "花 %d 文把 %d 枚%s化成%s：%s" % [_state.turn_price, moved, ELEMENTS[i], ELEMENTS[Wheel.FEEDS[i]], Wheel.outcome(held, after)]
+			return "花 %d 文，%d 枚%s化%s：%s" % [_state.turn_price, moved, ELEMENTS[i], ELEMENTS[Wheel.FEEDS[i]], Wheel.outcome(held, after)]
 		if _hot("Sell%d" % i):
 			after[i] -= 1
 			return "卖一枚%s：%s" % [ELEMENTS[i], Wheel.outcome(held, after)]
