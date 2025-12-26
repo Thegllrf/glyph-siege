@@ -10,6 +10,16 @@
     "utc": "2026-12-26T07:33:33.973272+00:00",
     "worker": "claude-cannon"
   },
+  "S13-HORSE": {
+    "branch": "feat/horse-2",
+    "paths": [
+      "blender/xuan/horse.py",
+      "blender/xuan/out/horse.glb",
+      "game/glyph/models/horse.glb"
+    ],
+    "utc": "2026-12-26T07:43:52.987918+00:00",
+    "worker": "claude-horse"
+  },
   "S14-CHARIOT": {
     "branch": "feat/chariot-2",
     "paths": [
