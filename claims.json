@@ -1,11 +1,1 @@
-{
-  "S21-QA-3": {
-    "branch": "fix/qa-eight",
-    "paths": [
-      "game/boss/test_boss.gd",
-      "game/core/tests/test_session.gd"
-    ],
-    "utc": "2026-12-26T11:15:17.766208+00:00",
-    "worker": "claude-qa"
-  }
-}
+{}
