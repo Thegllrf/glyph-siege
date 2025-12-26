@@ -29,7 +29,7 @@ void vertex() {
 	vec3 along = normalize(speed);
 	vec3 side = cross(along, CAMERA_POSITION_WORLD - at);
 	side = length(side) > 0.0001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
-	float size = (0.030 + 0.030 * hash(key + 21.0)) * alive * (look.x > 11.5 ? 1.5 : 1.0);
+	float size = (0.030 + 0.030 * hash(key + 21.0)) * alive * (look.x > 11.5 ? 1.9 : 1.0);
 	at += along * VERTEX.x * (0.10 + length(speed) * 0.045) * alive + side * VERTEX.y * size * 2.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 	tone = look.y < 0.5 ? JADE * 1.2 : (look.y < 1.5 ? GOLD : mix(EMBER * 1.2, JADE * 1.1, step(0.8, luck)));
