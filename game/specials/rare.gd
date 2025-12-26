@@ -74,7 +74,7 @@ func _enter_form(text: String) -> void:
 		"熙":
 			_lamps(0)
 			_protection = 2.85
-			for i in 0 if _model is Rig else 3: # Its machine has a fan of blades instead.
+			for i in 3:
 				var rim := _ring(Vector3.UP * 1.30, 1.42 + i * 0.17, FLAME, false)
 				rim.rotation.x = PI * 0.5 - 0.42
 				rim.position.z = -0.42 - i * 0.12
