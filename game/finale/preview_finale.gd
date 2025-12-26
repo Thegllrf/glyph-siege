@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the arrivals of 死 and 將 and of the three endings, over an empty folder. A second word
+## Pictures of the arrivals of 死, 將 and 龍 and of the three endings, over an empty folder. A second word
 ## picks the mech, a third one only the pictures that begin with it.
 ## godot --fixed-fps 60 --position 30,40 --path game -s res://finale/preview_finale.gd -- <folder> 車
 
@@ -22,7 +22,7 @@ func _initialize() -> void:
 func _review() -> void:
 	for low: bool in [false, true]:
 		var view := "low" if low else "high"
-		for number: int in [5, 10]:
+		for number: int in [5, 10, 15]:
 			await _film("arrival%d-%s" % [number, view], number, low, [8, 20, 36, 62, 78, 96], func() -> void: pass)
 	await _film("won", 10, false, [12, 36, 66, 100, 150, 400], func() -> void: _win())
 	await _film("won-key", 10, true, [37, 42], func() -> void: _win(), 38)
@@ -46,6 +46,7 @@ func _film(title: String, number: int, low: bool, frames: Array, event: Callable
 	app.selected = glyph
 	app.overhead = not low
 	app.start(480 if number else 60)
+	app.run.endless = number > 10
 	app.pilot.position = Vector3(-4.5, 0, 5.5)
 	if number:
 		app.run.held = number - 1
