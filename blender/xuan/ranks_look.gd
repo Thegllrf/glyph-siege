@@ -1,6 +1,7 @@
 extends SceneTree
 # The army on the real board: twelve in two rows, then ninety, from both cameras, at round 1 and at round 8.
-# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick]
+# "heavy": 弩 冲 砲, turned to four sides, then with a crowd of 60 around them.
+# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick|heavy]
 const Factory := preload("res://glyph/factory.gd")
 const ROWS := ["尸", "刀", "口", "甲", "死", "炎", "金", "木", "水", "火", "土", "森"]
 var folder: String
@@ -30,6 +31,63 @@ func _unit(text: String, at: Vector3) -> void:
 	app.arena.add_child(unit)
 	app.pilot.register_foe(unit)
 
+## One that aims, one that has just shot and so on: `ticks` steps with the player as its prey.
+func _heavy(path: String, at: Vector3, yaw := INF, ticks := 0) -> Node3D:
+	var foe: Node3D = load(path).new()
+	app.arena.add_child(foe)
+	foe.position = at
+	if "core" in foe:
+		foe.core = app.siege.keep
+	app.pilot.register_foe(foe)
+	foe.deploy(1.0, 99)
+	for i in ticks:
+		foe.advance(1.0 / 60.0, app.pilot.global_position)
+	if is_finite(yaw):
+		foe.position = at
+		for part in ["_rig", "_turret"]:
+			if part in foe:
+				foe.get(part).rotation.y = yaw
+	return foe
+
+
+func _both(label: String) -> void:
+	await _pass(80)
+	await _shot(label)
+	app.pilot.switch_view()
+	await _pass(80)
+	await _shot(label + "_low")
+	app.pilot.switch_view()
+
+
+func _show_heavy(hero: Vector3) -> void:
+	const PATHS := ["res://foes/crossbow.gd", "res://foes/ram.gd", "res://gunner/gunner.gd"]
+	var shown: Array[Node3D] = []
+	for i in 12:
+		shown.append(_heavy(PATHS[i % 3], hero + Vector3((1.8 if i % 6 > 2 else -1.8) + 2.8 * (i % 6 - 2.5), 0, -4.6 + 4.8 * (i / 6)), [0.0, PI / 2, -PI / 4, PI][i / 3], 10))
+	await _both("heavy")
+	for i in 90: # Now they live: they walk, aim and shoot at the player.
+		await _pass(1)
+		for foe in shown:
+			foe.advance(1.0 / 60.0, app.siege.keep.global_position if foe.quarry else app.pilot.global_position, app.pilot.global_position)
+	await _shot("walk")
+	app.pilot.switch_view()
+	for i in 90:
+		await _pass(1)
+		for foe in shown:
+			foe.advance(1.0 / 60.0, app.pilot.global_position)
+	await _shot("walk_low")
+	app.pilot.switch_view()
+	for foe in shown:
+		foe.queue_free()
+	for i in 60:
+		_unit("尸" if i % 2 else ROWS[[1, 6, 7, 8, 9, 10][i / 2 % 6]], Vector3(-10.5 + 2.1 * (i % 10) + 0.6 * (i / 10 % 2), 0, -9.0 + 2.6 * (i / 10)))
+	for i in 9:
+		_heavy(PATHS[i % 3], Vector3(-8.5 + 2.2 * i, 0, -7.6 + 5.2 * (i % 3) + (0.6 if i > 4 else 0.0)), INF, 60)
+	await _both("mixed")
+	app.arena.evening.set_hour(8, 0)
+	await _both("mixed_8")
+
+
 func _run() -> void:
 	seed(411)
 	app = load("res://core/main.tscn").instantiate()
@@ -44,6 +102,10 @@ func _run() -> void:
 	for mob in get_nodes_in_group("mobs"):
 		mob.queue_free()
 	var hero: Vector3 = app.pilot.global_position
+	if "heavy" in OS.get_cmdline_user_args():
+		await _show_heavy(hero)
+		quit()
+		return
 	for i in ROWS.size():
 		_unit(ROWS[i], hero + Vector3((1.6 if i % 6 > 2 else -1.6) + 2.6 * (i % 6 - 2.5), 0, -3.6 + 4.0 * (i / 6)))
 	await _pass(80)
