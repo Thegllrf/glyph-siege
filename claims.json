@@ -1,14 +1,4 @@
 {
-  "S21-QA-4": {
-    "branch": "fix/qa-eight",
-    "paths": [
-      "game/audio/score/stage.gd",
-      "game/five/purse.gd",
-      "game/five/wheel.gd"
-    ],
-    "utc": "2026-12-26T11:29:14.193510+00:00",
-    "worker": "claude-qa"
-  },
   "S21-QA-5": {
     "branch": "fix/qa-eight",
     "paths": [
