@@ -42,8 +42,10 @@ var siege: Siege
 ## What is new in each round.
 const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
 	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
-const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
-const SIEGE_INTERVALS := {"車":0.28,"馬":0.20,"炮":0.37} # Crowds of up to 120.
+const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56,"象":0.40}
+const SIEGE_INTERVALS := {"車":0.28,"馬":0.20,"炮":0.37,"象":0.45} # Crowds of up to 120.
+const TOUGH := {"象":2} # More health than the others.
+var _tough := 0
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
 var tiles: Control
@@ -101,7 +103,7 @@ func start(seconds: int) -> void:
 		var horizon := preload("res://core/drive/horizon.gd").new()
 		arena.add_child(horizon)
 		horizon.open(arena.environment)
-		if not "--fixed-fps" in OS.get_cmdline_args():
+		if not get_tree().get_script(): # A script that plays or measures wants the full picture.
 			add_child(preload("res://core/drive/relief.gd").new())
 	factory = load(FACTORY)
 	pilot = load(PILOT).instantiate()
@@ -119,6 +121,7 @@ func start(seconds: int) -> void:
 	weapon.configure(selected)
 	weapon.crowd = seconds == SIEGE
 	pilot.fire_interval = _interval(selected)
+	pilot.reach = weapon.reach
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
 	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == SIEGE and overhead))
@@ -147,6 +150,8 @@ func start(seconds: int) -> void:
 			shake.kick(0.5))
 	run.connect("round_over",_intermission)
 	run.begin(seconds)
+	_toughen(selected)
+	run.hp = run.max_hp
 	if seconds != 30:
 		forge = Forge.new()
 		arena.add_child(forge)
@@ -226,7 +231,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue({"炮": "cannon", "車": "slash"}.get(run.chassis, "pierce" if piercing else "thrust"))
+	sfx.cue({"炮": "cannon", "車": "slash", "象": "stamp"}.get(run.chassis, "pierce" if piercing else "thrust"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
@@ -267,9 +272,18 @@ func _evolve() -> void:
 func _interval(glyph: String) -> float:
 	return (SIEGE_INTERVALS if duration == SIEGE else INTERVALS)[glyph]
 
+## Changing into 象 makes room for more health, it does not heal.
+func _toughen(glyph: String) -> void:
+	var more: int = TOUGH.get(glyph,0)
+	run.base_hp += more-_tough
+	run.max_hp += more-_tough
+	run.hp = mini(run.hp,run.max_hp)
+	_tough = more
+
 func _swapped(glyph: String) -> void:
 	chassis = rack.chassis
 	run.chassis = glyph
+	_toughen(glyph)
 	run.get_node("HUD").queue_redraw()
 	weapon.configure(glyph)
 	forge.rebase(_interval(glyph))
@@ -338,7 +352,7 @@ func _next_round() -> void:
 	siege.begin()
 	Options.begin_round(selected,run.held+1)
 	arena.mood(run.held+1,6.0)
-	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held]])
+	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held] if run.held < NEWS.size() else siege.Tiers.news(run.held+1)])
 	sfx.cue("round_start")
 	sfx.music(1 + mini(2,run.held/3))
 
@@ -423,7 +437,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: Key = event.keycode
 	var slot := Forge.HOTKEYS.find(key)
-	var card := maxi([KEY_1,KEY_2,KEY_3].find(key),[KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key))
+	var card := maxi([KEY_1,KEY_2,KEY_3,KEY_4].find(key),[KEY_KP_1,KEY_KP_2,KEY_KP_3,KEY_KP_4].find(key))
 	if siege and mode in [Mode.WORKSHOP,Mode.PREP]:
 		# The shop reads its own keys.
 		if mode == Mode.PREP or key != KEY_ESCAPE:
@@ -470,7 +484,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
 		elif key in [KEY_Q,KEY_E]:
-			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),3)])
+			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),Menu.GLYPHS.size())])
 	elif key in [KEY_ESCAPE,KEY_P]:
 		if mode == Mode.RESULT:
 			# A pause pressed just after the end must not skip the report.

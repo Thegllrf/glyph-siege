@@ -16,9 +16,14 @@ var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
 var setup := preload("res://setup/panel.gd").new()
-const GLYPHS := ["車","馬","炮"]
-const SPECS := ["双剑剑气","四发连射","远程聚能"]
-const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。"]
+var tiers := preload("res://setup/tiers.gd").new()
+const GLYPHS := ["車","馬","炮","象"]
+const SPECS := ["双剑剑气","四发连射","远程聚能","踏地震波"]
+const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。","走进敌群踏地，震波击中身边所有敌机。"]
+## Two rows of two cards.
+const CARD := Vector2(284,54)
+const DRILL := 11
+const SETUP := 12
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,14 +44,16 @@ func _ready() -> void:
 	_button("menu",Rect2(597,578,406,74))
 	_button("sound",Rect2(1252,51,165,50))
 	_button("exit",Rect2(1436,51,99,50))
-	for i in 3:
-		_button(GLYPHS[i],Rect2(111+i*196,319,184,78))
+	for i in GLYPHS.size():
+		_button(GLYPHS[i],Rect2(Vector2(111+i%2*292,315+i/2*62),CARD))
 	_button("drill",Rect2(414,616,273,73))
 	_button("setup",Rect2())
 	Options.load_once()
 	Options.apply(get_viewport())
 	if Options.values.full:
 		Options.apply_window()
+	add_child(tiers)
+	tiers.chosen.connect(queue_redraw)
 	add_child(setup)
 	set_view(false)
 
@@ -76,9 +83,10 @@ func set_view(pause_mode: bool) -> void:
 	shown_at=Time.get_ticks_msec()
 	show()
 	for i in buttons.size():
-		buttons[i].visible = i in [5,6,11] or (i in [2,3,4])==pausing
-	buttons[11].position = Vector2(597,668) if pausing else Vector2(1092,51)
-	buttons[11].size = Vector2(406,74) if pausing else Vector2(148,50)
+		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4])==pausing
+	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
+	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
+	tiers.visible = not pausing
 	setup.hide()
 	queue_redraw()
 
@@ -109,7 +117,7 @@ func _draw() -> void:
 		draw_rect(bounds,Color("070e10df"))
 		label("战斗暂停",672,315,62,TEXT,true)
 		for i in 4:
-			var c := panel([2,3,4,11][i],i==0)
+			var c := panel([2,3,4,SETUP][i],i==0)
 			label(["继续战斗","重新开始","返回主菜单","设置"][i],639,445+i*90,25,c,true)
 			label(["ESC","R","H","O"][i],919,444+i*90,20,c)
 	else:
@@ -125,15 +133,15 @@ func _draw() -> void:
 		label("选择机甲",113,295,22,GOLD,true)
 		draw_line(Vector2(230,287),Vector2(520,287),Color("796a4a"),1)
 		label("Q  /  E    切换",555,295,20,DIM)
-		for i in 3:
-			var x := 111+i*196
+		for i in GLYPHS.size():
 			var tint := panel(i+7,selected==i)
-			var center := Vector2(x+40,358)
-			draw_circle(center,27.,tint,false,1.5,true)
-			draw_string(song,center+Vector2(-19,13),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,38,tint)
-			label(SPECS[i],x+79,353,22,tint,true)
-			label(Options.record(GLYPHS[i]),x+79,380,17,tint if selected==i else DIM)
-		label(HINTS[selected],113,443,23,TEXT)
+			var at := buttons[i+7].position
+			var center := at+Vector2(34,27)
+			draw_circle(center,21.5,tint,false,1.5,true)
+			draw_string(song,center+Vector2(-15,10.5),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,30,tint)
+			label(SPECS[i],at.x+67,at.y+35,22,tint,true)
+			draw_string(get_theme_default_font(),at+Vector2(160,34),Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
+		label(HINTS[selected],113,468,22,TEXT)
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
 		label("守核挑战",141,559,36,pen,true)
@@ -141,19 +149,19 @@ func _draw() -> void:
 		label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i
-			var c := panel(0 if i==0 else 10)
+			var c := panel(0 if i==0 else DRILL)
 			label(["快速出击","彩蛋演练"][i],x+19,662,25,c,true)
 			label(["60 秒","30 秒"][i],x+138,661,21,DIM)
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动       F  切换视角       Tab  工坊或道具       1 2 3  换字",113,807,21,DIM)
+		label("WASD  移动      F  切换视角      Tab  工坊或道具     1 2 3 4  换字",113,807,21,DIM)
 		label("Z X C V B  切换五行       空格  施放       G  天令       ESC  暂停",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	if not pausing:
 		draw_rect(Rect2(1080,40,160,67), Color("081212ce"))
 		draw_line(Vector2(1240,61),Vector2(1240,87),Color("9a805c"))
-		label("O    设置",1114,82,21,CYAN if buttons[11].is_hovered() else TEXT)
+		label("O    设置",1114,82,21,CYAN if buttons[SETUP].is_hovered() else TEXT)
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
 	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))
 	label("M    静音" if not muted else "M    开启声音",1261,82,21,CYAN if buttons[5].is_hovered() else TEXT)

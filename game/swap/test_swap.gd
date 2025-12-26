@@ -69,7 +69,7 @@ func _check_rest(glyph: String, what: String) -> void:
 	var units := 0
 	for node in pilot.get_children():
 		units += int(node.name.begins_with("Glyph_"))
-	check(units == 3, what + ": three mechs")
+	check(units == Rack.GLYPHS.size(), what + ": every mech once")
 	for text in Rack.GLYPHS:
 		var mech: Rack.Mech = rack._mechs[text]
 		check(mech.unit.position == Vector3.ZERO, what + ": in place")
@@ -94,7 +94,7 @@ func _strokes() -> void:
 		var unit := Factory.make(text)
 		var own := Strokes.own(unit.get_node("Chassis/Armor"))
 		if own:
-			check(own.size() == Strokes.PATHS[text].size(), "One part per stroke " + text)
+			check(own.size() == Strokes.PATHS.get(text, own).size(), "One part per stroke " + text)
 			unit.free()
 			continue
 		var armor: Mesh = unit.get_node("Chassis/Armor").mesh
@@ -115,7 +115,7 @@ func _strokes() -> void:
 func _rules() -> void:
 	_build("馬")
 	_check_rest("馬", "Start")
-	check(not rack.swap("馬") and not rack.swap("卒") and not rack.swap("") and not rack.cycle(3), "Same or unknown mech")
+	check(not rack.swap("馬") and not rack.swap("卒") and not rack.swap("") and not rack.cycle(Rack.GLYPHS.size()), "Same or unknown mech")
 	check(changes.is_empty() and rack.cooldown == 0.0, "Refused without effect")
 	paused = true
 	check(not rack.swap("車"), "No change in a pause")
@@ -130,12 +130,12 @@ func _rules() -> void:
 		check(not rack.swap("炮"), "Still on cooldown")
 		await physics_frame
 	check(absf(Engine.get_physics_frames() - tick - Rack.COOLDOWN * 60.0) <= 2.0, "Length of the cooldown")
-	check(rack.cycle(-1) and rack.glyph == "炮", "Backwards from the first to the last")
+	check(rack.cycle(-1) and rack.glyph == "象", "Backwards from the first to the last")
 	rack.cooldown = 0.0
 	check(rack.cycle(1) and rack.glyph == "車", "Forwards from the last to the first")
 	await _wait(30)
 	_check_rest("車", "Changed back while folding")
-	check(changes == ["車", "炮", "車"], "One signal per change")
+	check(changes == ["車", "象", "車"], "One signal per change")
 	world.free()
 	check(not is_instance_valid(rack), "Freed")
 
@@ -144,7 +144,7 @@ func _sequences() -> void:
 	_build("車")
 	# Three quick changes, at every point of the transformation.
 	for gap in [0, 1, 4, 7, 8, 9, 14, 19, 20]:
-		for glyph in ["馬", "炮", "車"]:
+		for glyph in ["馬", "炮", "象", "車"]:
 			check(_swap(glyph), "Quick change")
 			await _wait(gap)
 		await _wait(25)

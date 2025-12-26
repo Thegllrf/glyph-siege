@@ -9,7 +9,7 @@ const WARM := 0.25 # Seconds at the start in which everything is drawn once, emp
 
 enum { WAVE, SWING, SPEAR, DART, SMOKE } # Kinds of streak
 enum { MUZZLE_DART, MUZZLE_SHELL, SHELL, SLASH, STAR, BLOW, FIREBALL, CRITICAL, COUNTER } # of flare
-enum { RING, SCORCH } # of decal
+enum { RING, SCORCH, QUAKE } # of decal
 enum { JADE, GOLD, EMBER } # Colours of sparks
 
 var now := 0.0
