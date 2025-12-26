@@ -52,6 +52,7 @@ class Machine:
         self.faces = []
         self.frame = np.eye(4)
         self.phase, self.reach = 0., None
+        self.enamel, self.size = (RED, LIT, DEEP), [0., 0.]
 
     def face(self, corners, paint, metal=.7, glow=0., facing=None):
         """A flat polygon, counter-clockwise from outside. reach: per corner, for legs."""
@@ -111,7 +112,7 @@ class Machine:
 
     # ------------------------------------------------------------ the character
 
-    def bar(self, line, halves, back, front, bevel, face, rim, side, metal, glow=0.):
+    def bar(self, line, halves, back, front, bevel, face, rim, side, metal=.7, glow=0.):
         p, h = np.array(line, float), np.array(halves, float)
         rings, last = [], len(p) - 1
         for i in range(last + 1):
@@ -140,7 +141,7 @@ class Machine:
         gap = .014/total
         for i, (a, b) in enumerate(zip(marks, marks[1:])):
             q, w = piece(p, h, a + gap*(i > 0), b - gap*(i < len(marks) - 2))
-            self.bar(q, w, base + .03, base + .150 - .012*(i % 2), .038, RED, (LIT, DEEP), DEEP, .15, .12)
+            self.bar(q, w, base + .03, base + .150 - .012*(i % 2), .038, self.enamel[0], self.enamel[1:], self.enamel[2], .15, .12)
         q, w = piece(p, h, .07, .93)
         self.bar(q, w*0 + .017*(1 + (h.max() > .13)), base + .10, base + .158, .004, self.light, self.light, self.light, 0., 1.)
         for c in breaks:
@@ -549,12 +550,13 @@ def grove():
 ARMY = [husk, runner, walker, maw, tortoise, metal, wood, water, fire, earth, blaze, grove]
 
 
-def main():
+def forge(army, path):
+    """Write the machines into one GLB, or into the first argument after --."""
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    path = Path(args[0]) if args else Path(__file__).resolve().parents[2]/'game/glyph/models/ranks.glb'
+    path = Path(args[0]) if args else Path(__file__).resolve().parents[2]/path
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
-    for make in ARMY:
+    for make in army:
         make().write()
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_yup=True, export_normals=True, export_tangents=False,
@@ -562,4 +564,5 @@ def main():
     print(path, round(path.stat().st_size/1024), 'KB')
 
 
-main()
+if __name__ == '__main__':
+    forge(ARMY, 'game/glyph/models/ranks.glb')
