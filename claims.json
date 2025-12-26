@@ -132,5 +132,25 @@
     ],
     "utc": "2026-12-26T14:58:16.380713+00:00",
     "worker": "claude-feel"
+  },
+  "S31-READY": {
+    "branch": "feat/ready",
+    "paths": [
+      ".github/workflows/windows.yml",
+      "docs/STEAM.md",
+      "game/core/arena.gd",
+      "game/core/menu.gd",
+      "game/credits",
+      "game/export_presets.cfg",
+      "game/fonts",
+      "game/phases/elements.gd",
+      "game/project.godot",
+      "game/save",
+      "game/workshop/panel.gd",
+      "licences",
+      "tools/fonts.py"
+    ],
+    "utc": "2026-12-26T15:01:53.346817+00:00",
+    "worker": "claude-ready"
   }
 }
