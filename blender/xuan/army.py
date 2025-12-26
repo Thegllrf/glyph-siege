@@ -42,6 +42,7 @@ class Trooper(Machine):
         self.frame = self.board
         self.joint('body', (0, 0, 0), None)
         self.joint('face', (0, 0, 0), None)
+        self.joint('glyph', (0, 0, 0), 'face')      # Index 2 in the shader: it flies off when the machine breaks.
 
     def joint(self, name, at, under='body', phase=0., **poses):
         """poses: channel = (turn in degrees x y z, shift x y z). Added up, so each may be left out."""
@@ -80,6 +81,10 @@ class Trooper(Machine):
             super().face(tri, paint, metal, glow, facing)
             if len(self.faces) > before:
                 self.rims.append((rim, min(far) if split else 0.))
+
+    def carry(self, lines, height, bold=1., x=0.):
+        with self.on('glyph'):
+            super().carry(lines, height, bold, x)
 
     def stroke(self, line, wide, breaks=(), base=0., scale=1.):
         if self.style:
@@ -208,10 +213,10 @@ def mirror(points, e):
     return q if e > 0 else q[::-1]
 
 
-def casing(m, outline, deep, back=.62, paint=ARMOUR, face='1A1C21', swell=1.07, up=.0, rim=(EDGE, IRON)):
+def casing(m, outline, deep, back=.62, paint=ARMOUR, face='23262D', swell=1.07, up=.0, rim=(EDGE, IRON)):
     """The block of the machine whose front is the character: a dark face in a thick frame, sloped to the back."""
     o = np.array(outline, float)
-    m.plate(outline, -.12, 0., .05, face, rim)
+    m.plate(outline, -.12, 0., .05, face, rim, metal=.45)
     ring = lambda k, z, y=0.: [(x*k, v*k + y, z) for x, v in o]
     m.loft([ring(back, -deep, up), ring((back + swell)/2 + .06, -deep*.72, up*.6), ring(swell, -.34), ring(swell, -.10), ring(.97, -.05)], paint, (True, False))
 
@@ -222,6 +227,30 @@ def box(m, low, high, paint=ARMOUR, slope=.88, metal=.7, glow=0.):
     cx, cz = (x + u)/2, (z + w)/2
     rect = lambda k, h: [(cx + (a - cx)*k, h, cz + (b - cz)*k) for a, b in ((x, w), (u, w), (u, z), (x, z))]
     m.loft([rect(1., y), rect(1., y + (v - y)*.7), rect(slope, v)], paint, metal=metal, glow=glow)
+
+
+def pauldron(m, at, size, tilt, paint=ARMOUR, top=(STEEL, ARMOUR[0]), metal=.7):
+    """Two layers of shoulder armour, tilted outwards."""
+    kept, e = m.frame, 1 if at[0] > 0 else -1
+    m.frame = kept @ move(*at) @ turn('z', -e*tilt)
+    plan = lambda k, y: [(x*k*size, y*size, z*k*size) for x, z in mirror(((-1., 1.05), (1., .85), (1.3, -.1), (.9, -1.15), (-1., -1.1)), e)]
+    m.loft([plan(1.04, -.45), plan(1., .12), plan(.70, .45)], paint, metal=metal)
+    m.loft([plan(.84, .36), plan(.78, .68), plan(.48, .88)], top, (False, True), metal)
+    m.frame = kept
+
+
+def forearm(m, name, shoulder, elbow, hand, w, paint=ARMOUR, metal=.7, under='face', **poses):
+    """An arm of the chest: frame, armour, drums. The joint is the shoulder."""
+    a, b, c = (np.array(v, float) for v in (shoulder, elbow, hand))
+    e = 1 if a[0] > 0 else -1
+    m.joint(name, a, under, **poses)
+    with m.on(name):
+        disc(m, a, (1, 0, 0), w*1.15, w*.7)
+        m.limb(a, b, (w*.55,)*3, (w*.55,)*3, FRAME)
+        shell(m, a*.9 + b*.1, a*.1 + b*.9, (w*.8, w, w*.8), (w*.7, w*.8, w*.6), (e, .15, .5), w*.35, paint, False)
+        disc(m, b, (1, 0, 0), w*.95, w*.75, light=m.light)
+        m.limb(b, c, (w*.85, w*1.15, w*.9), (w*.8, w*1.1, w*.8), paint, metal=metal)
+        piston(m, b*.85 + c*.15 - (0, 0, w), b*.15 + c*.85 - (0, 0, w*.8), w*.28)
 
 
 def shank(m, name, phase, points, wide, thick, toes=((-28, 0, 28), .28, .06), pump=True, lamp=True, out=None, size=1.):
@@ -308,7 +337,7 @@ def runner():
     m = Trooper('刀', .80, .13, .62, tempo=13., stride=.34, step=.24, flutter=.10)
     m.joint('body', (0, .9, -.1), None, bob=((3, 0, 0), (0, .05, 0)), warn=((-12, 0, 0), (0, -.22, -.16)), strike=((26, 0, 0), (0, -.14, .20)),
             hit=((-16, 0, 0), (0, 0, -.08)), fall=((78, 0, 14), (0, -.62, .30)))
-    m.joint('face', (0, 0, 0), None, bob=((2, 0, 0), (0, .05, 0)), warn=((-6, 0, 0), (0, -.18, -.12)), strike=((9, 0, 0), (0, -.08, .20)), hit=((-9, 0, 5), (0, 0, -.06)))
+    m.joint('face', (0, 0, 0), None, bob=((2, 0, 0), (0, .05, 0)), warn=((-6, 0, 0), (0, -.18, -.12)), strike=((9, 0, 0), (0, -.08, .20)), hit=((-9, 0, 5), (0, 0, -.06)), fall=FALL)
     # Pelvis, a thin waist between two pistons, a chest like a wedge.
     hull(m, [(-.42, .90, .13, .10, .10), (-.26, .92, .22, .14, .14), (-.08, .92, .18, .12, .12)], ARMOUR)
     m.limb((0, .96, -.24), (0, 1.26, -.12), (.10,)*3, (.10,)*3, FRAME)
@@ -378,7 +407,7 @@ def fire():
     m = Trooper('火', .93, .10, .62, tempo=11., stride=.22, step=.20, flutter=.22)
     m.joint('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .07, 0)), sin=((0, 0, 5), (0, 0, 0)), warn=((-10, 0, 0), (0, -.12, -.08)), strike=((24, 0, 0), (0, .10, .20)),
             hit=((-14, 0, 0), (0, 0, -.08)), fall=((74, 0, -20), (0, -.42, .20)))
-    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .07, 0)), sin=((0, 0, 4), (0, 0, 0)), warn=((-6, 0, 0), (0, -.10, -.05)), strike=((10, 0, 0), (0, .06, .18)), hit=((-9, 0, 5), (0, 0, -.06)))
+    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .07, 0)), sin=((0, 0, 4), (0, 0, 0)), warn=((-6, 0, 0), (0, -.10, -.05)), strike=((10, 0, 0), (0, .06, .18)), hit=((-9, 0, 5), (0, 0, -.06)), fall=FALL)
     ring = lambda r, y, n=8: [(cos(a)*r, y, -sin(a)*r) for a in (pi/n + 2*pi*i/n for i in range(n))]
     # The bowl, glowing between its staves.
     m.loft([ring(.26, .40), ring(.46, .50), ring(.62, .78)], (IRON, LACQUER), (True, False))
@@ -411,7 +440,7 @@ def ram():
     m.enamel = 'CC3E0A', 'FF8636', '5C1604'
     m.joint('body', (0, .45, -.6), None, bob=((1.5, 0, 0), (0, .035, 0)), sin=((0, 0, 2.5), (0, 0, 0)), warn=((-15, 0, 0), (0, .02, -.34)), strike=((13, 0, 0), (0, -.06, .16)),
             hit=((-3, 0, 3), (0, 0, -.05)), fall=((0, 0, 62), (0, -.36, 0)))
-    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .035, 0)), sin=((0, 0, 1.5), (0, 0, 0)), warn=((-6, 0, 0), (0, .05, -.26)), strike=((7, 0, 0), (0, -.06, .16)), hit=((-4, 0, 3), (0, 0, 0)))
+    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .035, 0)), sin=((0, 0, 1.5), (0, 0, 0)), warn=((-6, 0, 0), (0, .05, -.26)), strike=((7, 0, 0), (0, -.06, .16)), hit=((-4, 0, 3), (0, 0, 0)), fall=((20, 0, 40), (0, -.60, 0)))
     hull(m, [(-.98, .62, .40, .30, .26), (-.60, .64, .50, .36, .30), (.30, .66, .56, .42, .30), (.86, .62, .46, .34, .28)], ARMOUR)
     for e in (-1, 1):
         q = [(e*.572, .60, .28), (e*.545, .60, -.20), (e*.545, .80, -.20), (e*.572, .82, .28)]
@@ -441,7 +470,7 @@ def ram():
             tube(m, q, [.12, .16, .15, .12, .09, .06, .01], FRAME, 6, (0, 0, 1))
             for i, r in enumerate((.20, .215, .19, .155, .115)):
                 a, b = np.array(q[i], float), np.array(q[i + 1], float)
-                tube(m, [a*.92 + b*.08, a*.45 + b*.55, a*.10 + b*.90], [r*.94, r, r*.80], (BRIGHT, STEEL), 6, (0, 0, 1), b - a)
+                tube(m, [a*1.02 - b*.02, a*.5 + b*.5, a*.0 + b*1.], [r*.84, r, r*.90], (BRIGHT, STEEL), 6, (0, 0, 1))
             tube(m, [np.array(q[5])*.8 + np.array(q[6])*.2, q[6]], [.075, .004], (BRIGHT, STEEL), 6, (0, 0, 1))
             # The hydraulics that push the wall.
             piston(m, (e*.62, .78, .10), (e*.80, .74, .84), .085, .55)
@@ -464,17 +493,17 @@ def ram():
         for i, (z, f) in enumerate(((.42, .56), (-.52, -.72))):
             shank(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i > 0)), [(e*.46, .62, z), (e*1.02, .74, z*1.1), (e*1.08, 0, f)], (.20, .20), (.20, .19), toes=((-34, 0, 34), .34, .09))
     with m.on('face', frame=m.chest):
-        casing(m, [(-1.02, -.76), (.62, -.92), (1.04, -.62), (1.20, .0), (1.14, .62), (.70, .92), (-.86, .92), (-1.16, .56), (-1.18, -.46)], 1.10, .60, swell=1.06, up=-.06)
+        casing(m, [(-.86, -.70), (.48, -.86), (.90, -.56), (1.02, .0), (.98, .54), (.62, .80), (-.72, .80), (-.98, .50), (-1.0, -.42)], 1.05, .62, swell=1.08, up=-.06)
         # A brow over the character, its lamps, and the vents behind them.
-        m.limb((-.92, .98, .02), (.92, .98, .02), (.07, .09, .07), (.10, .12, .10), (STEEL, ARMOUR[0]), (0, 0, 1))
+        m.limb((-.78, .86, .0), (.78, .86, .0), (.07, .09, .07), (.10, .12, .10), ARMOUR, (0, 0, 1))
         for e in (-1, 1):
-            for x in (.30, .54, .78):
-                m.face(mirror([(x - .08, .955, .125), (x + .08, .955, .125), (x + .07, .995, .130), (x - .07, .995, .130)], e), m.light, 0., 1.)
-            vent(m, mirror([(.16, .985, -.16), (.74, .985, -.16), (.70, .93, -.58), (.16, .93, -.58)], e))
-            disc(m, (e*1.24, .30, -.22), (1, 0, 0), .20, .10, light=m.light)
+            for x in (.22, .42, .62):
+                m.face(mirror([(x - .08, .835, .105), (x + .08, .835, .105), (x + .07, .875, .110), (x - .07, .875, .110)], e), m.light, 0., 1.)
+            vent(m, mirror([(.12, .868, -.16), (.60, .868, -.16), (.58, .845, -.32), (.12, .845, -.32)], e))
+            disc(m, (e*1.08, .24, -.24), (1, 0, 0), .20, .10, light=m.light)
         m.carry([([(-1.02, .66), (-.70, .28)], [.30, .22], []), ([(-1.10, -.66), (-.86, -.42), (-.58, .02)], [.08, .24, .26], []),
                  ([(-.30, .50), (-.30, -.34)], [.27, .26], []), ([(-.42, .46), (1.02, .46), (1.02, -.34)], [.27, .29, .26], [.30]),
-                 ([(-.30, -.24), (1.02, -.24)], [.25, .26], []), ([(.36, .95), (.36, -.95)], [.29, .33], [.64])], 1.80)
+                 ([(-.30, -.24), (1.02, -.24)], [.25, .26], []), ([(.36, .95), (.36, -.95)], [.29, .33], [.64])], 1.70)
     return m
 
 
@@ -484,7 +513,7 @@ def husk():
     m.enamel = '8E331A', 'BE5A34', '2E0E06'
     m.joint('body', (0, .6, -.2), None, bob=((4, 0, 0), (0, .035, 0)), sin=((0, 0, 7), (.03, 0, 0)), warn=((-14, 10, 0), (0, .04, -.10)), strike=((26, -14, 0), (0, -.06, .18)),
             hit=((-14, 8, 0), (0, 0, -.08)), fall=((84, 10, 30), (0, -.44, .25)))
-    m.joint('face', (0, 0, 0), None, bob=((3, 0, 0), (0, .035, 0)), sin=((0, 0, 5), (.03, 0, 0)), warn=((-7, 0, 5), (0, .05, -.08)), strike=((12, 0, -6), (0, -.05, .16)), hit=((-10, 0, 6), (0, 0, -.06)))
+    m.joint('face', (0, 0, 0), None, bob=((3, 0, 0), (0, .035, 0)), sin=((0, 0, 5), (.03, 0, 0)), warn=((-7, 0, 5), (0, .05, -.08)), strike=((12, 0, -6), (0, -.05, .16)), hit=((-10, 0, 6), (0, 0, -.06)), fall=FALL)
     # A bent back: bare frame with ribs, one plate left on it.
     m.limb((0, .62, -.42), (.04, 1.02, -.34), (.13,)*3, (.13,)*3, FRAME, (0, 0, -1))
     m.limb((.04, 1.0, -.36), (.0, 1.34, .02), (.12,)*3, (.12,)*3, FRAME, (0, 1, -1))
@@ -539,48 +568,43 @@ def husk():
 
 def reaper():
     """死, the reaper: tall and hooded, one arm is a scythe."""
-    m = Trooper('死', 1.11, .10, .56, tempo=6., stride=.24, step=.16, flutter=.14)
-    m.joint('body', (0, 1., -.1), None, bob=((2, 0, 0), (0, .04, 0)), sin=((0, 0, 3), (0, 0, 0)), warn=((-10, 16, 0), (0, .04, -.12)), strike=((18, -20, 0), (0, -.10, .18)),
+    m = Trooper('死', 1.11, .10, .54, tempo=6., stride=.24, step=.16, flutter=.14)
+    m.joint('body', (0, 1., -.1), None, bob=((2, 0, 0), (0, .04, 0)), sin=((0, 0, 3), (0, 0, 0)), warn=((-10, 0, 0), (0, .04, -.12)), strike=((18, 0, 0), (0, -.10, .18)),
             hit=((-12, 0, 0), (0, 0, -.08)), fall=((82, 0, 16), (0, -.78, .40)))
-    m.joint('face', (0, 0, 0), None, bob=((1, 0, 0), (0, .04, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-6, 0, 3), (0, .04, -.10)), strike=((9, 0, -4), (0, -.08, .18)), hit=((-8, 0, 4), (0, 0, -.06)))
+    m.joint('face', (0, 0, 0), None, bob=((1, 0, 0), (0, .04, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-6, 0, 3), (0, .04, -.10)), strike=((9, 0, -4), (0, -.08, .18)), hit=((-8, 0, 4), (0, 0, -.06)), fall=FALL)
     level = lambda rows, paint: m.loft([[(x*w, y, z + dz*k) for x, dz in ((-.6, .26), (.6, .26), (1, .02), (.7, -.24), (-.7, -.24), (-1, .02))] for y, z, w, k in rows], paint)
-    level([(.92, -.16, .22, .7), (1.10, -.16, .30, .8)], ARMOUR)
-    level([(1.10, -.14, .15, .5), (1.40, -.10, .15, .5)], FRAME)
-    level([(1.38, -.10, .30, .9), (1.80, -.06, .56, 1.2), (2.02, -.06, .52, 1.1), (2.14, -.04, .28, .8)], ARMOUR)
-    m.joint('head', (0, 2.10, -.04), idle=((3, 8, 0), (0, 0, 0)), warn=((10, 0, 0), (0, 0, 0)), strike=((-10, 0, 0), (0, 0, .06)))
-    with m.on('head', frame=m.board @ move(0, 2.28, -.04)):
-        # A hood of three plates around the slit.
-        hull(m, [(-.26, .02, .14, .16, .16), (-.06, .04, .24, .22, .20), (.18, .04, .24, .20, .18), (.24, .02, .17, .13, .13)], ARMOUR)
-        visor(m, .03, .300, .15, .036)
-        for e in (-1, 1):
-            m.plate(mirror([(.12, -.26), (.24, -.18), (.32, .08), (.20, .30), (.02, .40), (.02, .30), (.15, .20), (.19, .02)], e), .10, .34, .03, STEEL, (BRIGHT, EDGE))
+    level([(.86, -.12, .24, .7), (1.08, -.12, .34, .9), (1.16, -.10, .30, .8)], ARMOUR)
+    level([(1.12, -.08, .17, .6), (1.50, -.02, .17, .6)], FRAME)
     for e in (-1, 1):
-        m.frame = m.board @ move(e*.78, 2.0, -.06) @ turn('z', e*-18)
-        m.loft([[(x*k, y, z*k) for x, z in ((-.24, .24), (.24, .20), (.32, -.04), (.20, -.28), (-.24, -.28))] for k, y in ((1.04, -.16), (1., .02), (.62, .14))], ARMOUR)
-        m.frame = m.board
-        shank(m, 'leg%d' % (e > 0), 0. if e > 0 else pi, [(e*.26, 1.0, -.18), (e*.58, .66, .16), (e*.58, 0, -.04)], (.19, .20), (.19, .19), toes=((-26, 0, 26), .36, .075))
+        shank(m, 'leg%d' % (e > 0), 0. if e > 0 else pi, [(e*.30, 1.0, -.14), (e*.66, .66, .18), (e*.66, 0, -.02)], (.19, .20), (.19, .19), toes=((-26, 0, 26), .36, .075))
         for i in range(3):     # Torn skirts.
             m.reach = lambda q: -.5*max(0., min(1., (1.06 - m.ground - q[1])/.6))
-            x = .12 + .16*i
-            m.plate(mirror([(x, .42 + .06*i), (x + .13, .50 + .05*i), (x + .14, 1.06), (x, 1.08)], e), .10 - .10*i, .13 - .10*i, .015, RUST, (EDGE, IRON))
+            x = .14 + .18*i
+            m.plate(mirror([(x, .42 + .06*i), (x + .15, .50 + .05*i), (x + .16, 1.06), (x, 1.08)], e), -.42 + .02*i, -.39 + .02*i, .015, RUST, (EDGE, IRON))
             m.reach = None
-    m.joint('hand', (-.80, 1.90, -.06), sin=((8, 0, 0), (0, 0, 0)), warn=((-20, 0, 0), (0, 0, 0)), strike=((-50, 0, 0), (0, 0, 0)))
-    with m.on('hand'):
-        m.limb((-.82, 1.88, -.06), (-.98, 1.34, .06), (.10, .12, .09), (.10, .12, .09), ARMOUR)
-        disc(m, (-.99, 1.32, .07), (1, 0, 0), .11, .08, light=m.light)
-        m.limb((-.99, 1.32, .07), (-.92, .92, .40), (.10, .12, .08), (.10, .12, .08), ARMOUR)
-        for a in (-24, 0, 24):
-            m.spike((-.92, .92, .40), np.array((-.92, .92, .40)) + turn('y', a)[:3, :3] @ np.array((.05, -.22, .26)), .05, (BRIGHT, STEEL))
-    m.joint('scythe', (.80, 1.92, -.06), sin=((-6, 0, 0), (0, 0, 0)), warn=((-52, 0, -14), (0, .05, 0)), strike=((74, -30, 0), (0, 0, .12)), fall=((50, 0, -40), (0, 0, 0)))
-    with m.on('scythe'):
-        m.limb((.82, 1.88, -.06), (1.04, 1.44, .10), (.10, .12, .09), (.10, .12, .09), ARMOUR)
-        disc(m, (1.05, 1.42, .11), (1, 0, 0), .11, .08, light=m.light)
-        tube(m, [(1.10, .74, .30), (1.06, 1.46, .12), (1.02, 2.66, -.18)], [.045, .055, .05], FRAME, 6, (1, 0, 0))
-        tube(m, [(1.06, 1.36, .145), (1.055, 1.60, .085)], [.085, .085], ARMOUR, 6, (1, 0, 0))
-        disc(m, (1.02, 2.62, -.17), (1, 0, 0), .13, .07, light=m.light)
-        blade(m, [(1.02, 2.66, -.20), (1.02, 2.84, .22), (1.02, 2.74, .72), (1.02, 2.36, 1.12)], [.20, .27, .22, .01], (0, -1, -.35), .045)
     with m.on('face', frame=m.chest):
-        casing(m, [(-.70, -.90), (.70, -.90), (.92, -.40), (.92, .52), (.62, .92), (-.62, .92), (-.92, .52), (-.92, -.40)], .52, .56, up=.10)
+        casing(m, [(-.62, -.88), (.62, -.88), (.80, -.40), (.80, .48), (.54, .86), (-.54, .86), (-.80, .48), (-.80, -.40)], .60, .60, up=.10)
+        m.joint('head', (0, .95, -.30), 'face', idle=((3, 8, 0), (0, 0, 0)), warn=((10, 0, 0), (0, 0, 0)), strike=((-10, 0, 0), (0, 0, .06)))
+        m.limb((0, .74, -.30), (0, 1.06, -.26), (.13,)*3, (.13,)*3, FRAME)
+        with m.on('head', frame=m.chest @ move(0, 1.22, -.22)):
+            # A hood of plates around the slit.
+            hull(m, [(-.26, .02, .14, .16, .16), (-.06, .04, .24, .22, .20), (.18, .04, .24, .20, .18), (.24, .02, .17, .13, .13)], ARMOUR)
+            visor(m, .03, .300, .15, .036)
+            for e in (-1, 1):
+                m.plate(mirror([(.12, -.24), (.24, -.18), (.32, .08), (.20, .32), (.02, .44), (.02, .30), (.15, .20), (.19, .02)], e), .10, .34, .03, STEEL, (BRIGHT, EDGE))
+        for e in (-1, 1):
+            pauldron(m, (e*1.02, .72, -.24), .26, 18)
+        forearm(m, 'hand', (-1.02, .58, -.24), (-1.18, .02, -.14), (-1.10, -.42, .22), .13, sin=((8, 0, 0), (0, 0, 0)), warn=((24, 0, 0), (0, 0, 0)), strike=((-54, 0, 0), (0, 0, 0)))
+        with m.on('hand'):
+            for a in (-24, 0, 24):
+                m.spike((-1.10, -.42, .22), np.array((-1.10, -.42, .22)) + turn('y', a)[:3, :3] @ np.array((.05, -.24, .26)), .055, (BRIGHT, STEEL))
+        forearm(m, 'scythe', (1.02, .58, -.24), (1.22, .10, -.12), (1.24, -.10, .22), .13, sin=((-6, 0, 0), (0, 0, 0)), warn=((-40, 0, -22), (0, .10, 0)), strike=((62, 0, 34), (-.10, 0, .16)))
+        with m.on('scythe'):
+            tube(m, [(1.30, -1.0, .34), (1.26, .10, .24), (1.22, 1.52, .02)], [.045, .06, .05], FRAME, 6, (1, 0, 0))
+            for y in (-.30, .10, .84):
+                tube(m, [(1.27, y - .05, .27 - .1*y), (1.27, y + .05, .26 - .1*y)], [.09, .09], ARMOUR, 6, (1, 0, 0))
+            disc(m, (1.22, 1.48, .03), (0, 0, 1), .15, .08, light=m.light)
+            blade(m, [(1.26, 1.52, .03), (.98, 1.80, .08), (.44, 1.84, .14), (-.12, 1.56, .20)], [.22, .30, .25, .01], (-.3, -1, 0), .045)
         m.style = steeled
         m.carry([([(-1.36, 1.24), (1.36, 1.24)], [.30, .36], [.30, .74]),
                  ([(-.72, 1.14), (-.98, .42), (-1.38, -.12)], [.30, .30, .12], []),
@@ -592,58 +616,48 @@ def reaper():
 
 
 # The five elements: each has a sign behind the character that says what it is before one reads it.
+FALL = ((72, 0, 14), (0, -.55, .30))
 GILT, GILT_DARK = ('F2C453', 'A56F1C'), ('8A5A16', '4A2E0A')
-TIMBER, LEAF = ('A8703C', '6A4322'), ('9BE24C', '4E9A24')
-DEEP_SEA, GLASS, FOAM = ('3C5E8C', '1D2F4C'), '2F8CFF', 'CFEFFF'
-CLAY, SLATE = ('D39A54', '8E5F2E'), ('7A5A38', '463220')
+TIMBER, LEAF = ('80552F', '4A2E18'), ('4F8F28', '234F14')
+DEEP_SEA, GLASS, FOAM = ('3C5E8C', '1D2F4C'), '1F6FE0', '9FD6FF'
+CLAY, SLATE = ('A9773F', '6A4623'), ('65503C', '3A2C20')
 
 
 def metal():
     """金, the saw: polished gold plate, and a toothed ring that never stops turning."""
-    m = Trooper('金', .99, .06, .56, light='FFE07A', tempo=8., stride=.20, step=.15)
+    m = Trooper('金', .99, .06, .52, light='FFE07A', tempo=8., stride=.20, step=.15)
     m.joint('body', (0, .8, 0), None, bob=((0, 0, 0), (0, .04, 0)), sin=((0, 4, 0), (0, 0, 0)), warn=((-10, 0, 0), (0, -.10, -.10)), strike=((18, 0, 0), (0, -.04, .22)),
             hit=((-12, 0, 0), (0, 0, -.08)), fall=((80, 0, -10), (0, -.66, .30)))
-    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .04, 0)), warn=((-6, 0, 0), (0, -.08, -.08)), strike=((9, 0, 0), (0, -.02, .22)), hit=((-9, 0, 5), (0, 0, -.06)))
-    hull(m, [(-.44, .82, .20, .14, .14), (-.10, .86, .34, .20, .20), (.16, .84, .24, .15, .15)], ARMOUR)
-    level = lambda rows, paint: m.loft([[(x*w, y, z + dz*k) for x, dz in ((-.6, .24), (.6, .24), (1, .02), (.7, -.24), (-.7, -.24), (-1, .02))] for y, z, w, k in rows], paint, metal=.55)
-    level([(1.0, -.10, .26, .8), (1.40, -.10, .50, 1.2), (1.58, -.10, .46, 1.1), (1.68, -.10, .22, .7)], GILT)
-    hull(m, [(-.12, 1.78, .12, .10, .12), (.0, 1.79, .16, .12, .14), (.16, 1.77, .13, .09, .12)], GILT, metal=.55)
-    visor(m, 1.79, .215, .105, .032, 'FFF6D0')
-    m.spike((0, 1.86, .02), (0, 2.20, -.16), .06, GILT, .55)
+    m.joint('face', (0, 0, 0), None, bob=((0, 0, 0), (0, .04, 0)), warn=((-6, 0, 0), (0, -.08, -.08)), strike=((9, 0, 0), (0, -.02, .22)), hit=((-9, 0, 5), (0, 0, -.06)), fall=FALL)
+    hull(m, [(-.44, .82, .20, .14, .14), (-.10, .86, .36, .20, .20), (.20, .84, .24, .15, .15)], ARMOUR)
+    tube(m, [(0, .86, -.06), (0, 1.16, -.04)], [.16, .16], FRAME, 8, (0, 0, 1))
     for e in (-1, 1):
-        m.frame = m.board @ move(e*.66, 1.54, -.08) @ turn('z', e*-20)
-        for k, y in ((1., -.06), (.78, .07)):
-            m.loft([[(x*k*q, y + h, z*k*q) for x, z in ((-.20, .20), (.20, .16), (.26, -.04), (.16, -.24), (-.20, -.22))] for q, h in ((1.04, -.06), (1., .04), (.72, .10))], GILT, (True, True), .55)
-        m.frame = m.board
-        arm = 'arm%d' % (e > 0)
-        m.joint(arm, (e*.66, 1.46, -.08), sin=((e*14, 0, 0), (0, 0, 0)), warn=((-30, 0, e*-14), (0, 0, 0)), strike=((-60, 0, 0), (0, 0, .1)))
-        with m.on(arm):
-            m.limb((e*.68, 1.44, -.08), (e*.94, 1.04, .0), (.09, .11, .08), (.09, .11, .08), FRAME)
-            disc(m, (e*.95, 1.02, .01), (1, 0, 0), .11, .08, GILT_DARK, m.light)
-            m.limb((e*.95, 1.02, .01), (e*.90, .66, .36), (.10, .14, .10), (.10, .13, .09), GILT, metal=.55)
-            disc(m, (e*.90, .62, .40), (1, 0, 0), .15, .05, (BRIGHT, STEEL))
-        disc(m, (e*.30, .84, -.10), (1, 0, 0), .15, .08, GILT_DARK)
-        shank(m, 'leg%d' % (e > 0), 0. if e > 0 else pi, [(e*.36, .84, -.10), (e*.66, .56, .14), (e*.64, 0, -.02)], (.18, .19), (.18, .18), toes=((-28, 0, 28), .32, .07))
+        disc(m, (e*.36, .84, -.10), (1, 0, 0), .17, .09, GILT_DARK)
+        shank(m, 'leg%d' % (e > 0), 0. if e > 0 else pi, [(e*.42, .84, -.10), (e*.72, .56, .14), (e*.70, 0, -.02)], (.18, .20), (.18, .19), toes=((-28, 0, 28), .34, .075))
     with m.on('face', frame=m.chest):
-        # The ring stands behind the character like a halo, its teeth flash as they pass.
-        m.joint('ring', (0, .10, -.40), 'face', roll=((0, 0, 57.29578), (0, 0, 0)), strike=((0, 0, 0), (0, 0, .30)), fall=((0, 0, 0), (0, 0, 0)))
+        # The ring stands behind the character, its teeth flash as they pass.
+        m.joint('ring', (0, .10, -.40), 'face', roll=((0, 0, 57.29578), (0, 0, 0)), warn=((0, 0, 0), (0, .06, -.10)), strike=((0, 0, 0), (0, 0, .24)))
         with m.on('ring', frame=m.chest @ move(0, .10, -.40)):
-            at = lambda a, r, z: (cos(a)*r, sin(a)*r, z)
-            n = 20
+            at, n = lambda a, r, z: (cos(a)*r, sin(a)*r, z), 20
             for i in range(n):
                 a, b = 2*pi*i/n, 2*pi*(i + 1)/n
-                q = lambda r, z, t: at(t, r, z)
-                for (r0, z0), (r1, z1) in (((.80, .03), (.96, .05)), ((.96, .05), (.96, -.05)), ((.96, -.05), (.80, -.03)), ((.80, -.03), (.80, .03))):
-                    m.face([q(r0, z0, a), q(r1, z1, a), q(r1, z1, b), q(r0, z0, b)], GILT if i % 4 else GILT_DARK, .55)
+                for (r0, z0), (r1, z1) in (((.82, .03), (.96, .055)), ((.96, .055), (.96, -.055)), ((.96, -.055), (.82, -.03)), ((.82, -.03), (.82, .03))):
+                    m.face([at(a, r0, z0), at(a, r1, z1), at(b, r1, z1), at(b, r0, z0)], GILT if i % 4 else ARMOUR, .55)
                 if i % 2 == 0:
-                    m.face([at(a, .95, .035), at(a + .30, 1.16, 0), at(b, .95, .035)], ('FFF1C0', GILT[0]), .55)
-                    m.face([at(b, .95, -.035), at(a + .30, 1.16, 0), at(a, .95, -.035)], GILT, .55)
-                    m.face([at(b, .95, .035), at(a + .30, 1.16, 0), at(b, .95, -.035)], GILT_DARK, .55)
+                    for q, paint in ((((a, .95, .04), (a + .30, 1.18, 0), (b, .95, .04)), (BRIGHT, STEEL)), (((b, .95, -.04), (a + .30, 1.18, 0), (a, .95, -.04)), (BRIGHT, STEEL)), (((b, .95, .04), (a + .30, 1.18, 0), (b, .95, -.04)), STEEL)):
+                        m.face([at(*c) for c in q], paint, .7)
             for i in range(4):
                 a = pi/4 + i*pi/2
-                m.limb(at(a, .10, 0), at(a, .84, 0), (.05,)*3, (.03,)*3, GILT_DARK, metal=.55)
-        casing(m, [(-.70, -.74), (.70, -.74), (.62, .06), (.76, .22), (.40, .60), (0, .84), (-.40, .60), (-.76, .22), (-.62, .06)], .34, .60, GILT_DARK, rim=GILT)
-        m.style = inlaid('FFD35C', 'FFF0B4', 'C98A22', '6A420C', 'FFFBE0', .15, (GILT_DARK[0], LACQUER), .22, .012)
+                m.limb(at(a, .10, 0), at(a, .84, 0), (.06,)*3, (.03,)*3, ARMOUR)
+        casing(m, [(-.62, -.72), (.62, -.72), (.54, .06), (.66, .20), (.34, .56), (0, .78), (-.34, .56), (-.66, .20), (-.54, .06)], .40, .62, GILT_DARK, rim=GILT)
+        for e in (-1, 1):
+            pauldron(m, (e*.86, .34, -.22), .21, 18, GILT, GILT, .55)
+            forearm(m, 'arm%d' % (e > 0), (e*.86, .24, -.22), (e*1.04, -.22, -.18), (e*.98, -.56, .16), .115, GILT, .55, sin=((e*14, 0, 0), (0, 0, 0)), warn=((36, 0, e*12), (0, 0, 0)), strike=((-64, 0, 0), (0, 0, .1)))
+            with m.on('arm%d' % (e > 0)):
+                tube(m, [(e*.98, -.56, .16), (e*.98, -.62, .22)], [.15, .15], (BRIGHT, STEEL), 7, (1, 0, 0))
+                for a in (-28, 28):
+                    m.spike((e*.98 + a*.002, -.60, .20), (e*.98 + a*.006, -.80, .42), .05, (BRIGHT, STEEL))
+        m.style = inlaid('F0C04A', 'FFE79C', 'B87A1C', '5A370A', 'FFF2C0', .5, (GILT_DARK[0], LACQUER), .16, .010)
         m.carry([([(0, 1.48), (-.60, .94), (-1.40, .52)], [.28, .36, .10], []), ([(0, 1.48), (.60, .94), (1.40, .52)], [.28, .36, .10], []),
                  ([(-.64, .50), (.64, .50)], [.28, .30], []), ([(-1.0, -.06), (1.0, -.06)], [.30, .32], []),
                  ([(0, .50), (0, -1.20)], [.32, .32], []),
@@ -653,7 +667,7 @@ def metal():
 
 
 def branch(m, points, radii, leaves, paint=TIMBER, size=.30):
-    """A bough on iron joints, with blades of green light for leaves: (where on it, turn, size)."""
+    """A bough on iron joints. Its leaves are steel fins with a green hot edge: (where on it, turn, size)."""
     tube(m, points, radii, paint, 5, (0, 0, 1), metal=BARK)
     p = np.array(points, float)
     for i in range(1, len(p) - 1):
@@ -663,13 +677,15 @@ def branch(m, points, radii, leaves, paint=TIMBER, size=.30):
     for t, angle, k in leaves:
         at = np.array([np.interp(t, s, p[:, j]) for j in range(3)])
         a, long = radians(angle), size*k
-        w, n = np.array((cos(a), sin(a), 0)), np.array((-sin(a), cos(a), 0))*long*.30
+        w, n, z = np.array((cos(a), sin(a), 0)), np.array((-sin(a), cos(a), 0))*long, np.array((0, 0, .022))
         low = (m.frame @ (*at, 1))[:3]
         m.reach = lambda q: -min(1., float(np.linalg.norm(q - low))/long*.9)
-        tip, mid = at + w*long, at + w*long*.42
-        for e, z in ((1, LEAF[0]), (-1, LEAF[1])):
-            m.face([tuple(at + (0, 0, .03)), tuple(mid + n*e), tuple(tip)][::e], z, BARK, .75 if e > 0 else .55)
-        m.face([tuple(tip), tuple(mid - n), tuple(at - (0, 0, .03)), tuple(mid + n)][::-1], LEAF[1], BARK, .3)
+        tip, belly, back = at + w*long*1.25, at + w*long*.50 - n*.20, at + w*long*.42 + n*.13
+        edge = at + w*long*.52 - n*.30
+        m.face([tuple(at + z), tuple(belly + z), tuple(tip), tuple(back + z)], LEAF[0], .5)
+        m.face([tuple(at - z), tuple(back - z), tuple(tip), tuple(belly - z)], LEAF[1], .5)
+        m.face([tuple(at + z), tuple(edge), tuple(belly + z)], '8EDC3C', 0., 1.)
+        m.face([tuple(belly + z), tuple(edge), tuple(tip)], '8EDC3C', 0., 1.)
         m.reach = None
 
 
@@ -689,10 +705,10 @@ def roots(m, name, phase, points, thick, paint=TIMBER):
 
 def wood():
     """木, the walking tree: timber armour on an iron frame, antlers of branches with leaves of light."""
-    m = Trooper('木', .93, .08, .52, light='A6FF5E', tempo=6., stride=.24, step=.12, flutter=.07)
+    m = Trooper('木', .93, .08, .52, light='8EDC3C', tempo=6., stride=.24, step=.12, flutter=.07)
     m.joint('body', (0, .3, 0), None, bob=((0, 0, 0), (0, .025, 0)), sin=((0, 0, 5), (0, 0, 0)), idle=((3, 0, 3), (0, 0, 0)), warn=((-15, 0, 0), (0, 0, -.06)), strike=((28, 0, 0), (0, -.04, .16)),
             hit=((-13, 0, 6), (0, 0, -.06)), fall=((86, 0, 0), (0, -.20, .10)))
-    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .025, 0)), sin=((0, 0, 4), (0, 0, 0)), idle=((1, 0, 3), (0, 0, 0)), warn=((-8, 0, 0), (0, 0, -.06)), strike=((14, 0, 0), (0, -.03, .14)), hit=((-9, 0, 5), (0, 0, -.06)))
+    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .025, 0)), sin=((0, 0, 4), (0, 0, 0)), idle=((1, 0, 3), (0, 0, 0)), warn=((-8, 0, 0), (0, 0, -.06)), strike=((14, 0, 0), (0, -.03, .14)), hit=((-9, 0, 5), (0, 0, -.06)), fall=FALL)
     # The trunk: staves of timber held by iron hoops.
     ring = lambda r, y, z=-.08, n=7: [(cos(a)*r, y, z - sin(a)*r) for a in (pi/n + 2*pi*i/n for i in range(n))]
     m.loft([ring(.30, .34), ring(.26, .62), ring(.24, 1.10), ring(.34, 1.52), ring(.20, 1.72)], TIMBER, metal=BARK)
@@ -711,20 +727,24 @@ def wood():
                 branch(m, [(e*.42, .84, -.06), (e*.84, .92, -.02), (e*1.16, 1.14, -.10)], [.065, .050, .012], [(q, a if e > 0 else 180 - a, k) for q, a, k in ((.45, -40, .8), (.75, -30, .9), (1., 20, 1.1), (.7, 96, .9))])
                 branch(m, [(e*.36, .10, 0), (e*.80, .22, -.06), (e*1.10, .06, .0)], [.075, .055, .012], [(q, a if e > 0 else 180 - a, k) for q, a, k in ((.6, 70, .8), (1., -20, 1.), (.8, -70, .8))])
             branch(m, [(0, .60, 0), (.02, 1.10, -.08), (-.04, 1.48, -.10)], [.08, .06, .012], [(.8, 130, .8), (.85, 40, .8), (1., 92, 1.2)])
-        casing(m, [(-.30, -.74), (.30, -.74), (.56, -.34), (.50, .0), (.72, .12), (.72, .44), (.28, .72), (-.28, .72), (-.72, .44), (-.72, .12), (-.50, .0), (-.56, -.34)], .34, .60, TIMBER)
-        m.style = inlaid('C98B4C', 'F0BC7A', '7E5128', '3A2210', 'B6FF6A', BARK, (ARMOUR[0], LACQUER), .10, .020)
+        casing(m, [(-.26, -.70), (.26, -.70), (.48, -.34), (.42, .0), (.64, .12), (.64, .40), (.24, .66), (-.24, .66), (-.64, .40), (-.64, .12), (-.42, .0), (-.48, -.34)], .40, .60, ARMOUR)
+        m.style = inlaid('9A6232', 'C68E54', '5E3A1B', '2C190C', '7BD83A', BARK, (ARMOUR[0], LACQUER), .16, .015)
         m.carry(tree(), 1.50)
     return m
 
 
-def wave(m, points, wide, thick, foam=True):
-    """A crest of water: a curved sheet with a pale lip, in the plane of the face."""
-    p = np.array(points, float)
-    m.bar(p[:, :2], wide, p[0, 2] - thick, p[0, 2] + thick, .05, GLASS, ('6FC2FF', '1A5FD0'), '123F94', WATER, .3)
-    if foam:
-        q, w = piece(p[:, :2], np.array(wide), .52, 1.)
-        n = unit(q[-1] - q[0])
-        m.bar(q + np.array((-n[1], n[0]))*w[:, None]*.75, w*.34 + .012, p[0, 2] - thick*.6, p[0, 2] + thick*1.25, .015, FOAM, FOAM, '7CC4FF', WATER, .7)
+def wave(m, points, wide, thick):
+    """A crest of water held by a steel rib: glass with a thin pale lip, in the plane of the face."""
+    p, h = np.array(points, float), np.array(wide, float)
+    low, high = p[0, 2] - thick, p[0, 2] + thick
+    m.bar(p[:, :2], h, low, high, .05, GLASS, ('3F97F2', '1450B4'), '0D2F72', WATER, .22)
+    def along(a, b, at, w, back, front, *paint):        # A strip that follows the crest, `at` of its half width inwards.
+        q, k = piece(p[:, :2], h, a, b)
+        t = np.gradient(q, axis=0)
+        n = np.stack([-t[:, 1], t[:, 0]], 1)/np.linalg.norm(t, axis=1)[:, None]
+        m.bar(q + n*k[:, None]*at, k*w + .008, back, front, .012, *paint)
+    along(.0, .80, .78, .14, low - .02, high + .03, ARMOUR[0], (STEEL, ARMOUR[1]), LACQUER, .6)
+    along(.10, 1., -.86, .10, low + .02, high + .01, FOAM, FOAM, '4A9DEE', WATER, .6)
 
 
 def water():
@@ -732,7 +752,7 @@ def water():
     m = Trooper('水', .93, .08, .56, light='7FD0FF', tempo=4.2, stride=.0, step=.0, flutter=.05)
     glide = dict(bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 7), (.07, 0, 0)), cos=((5, 0, 0), (0, .03, 0)))
     m.joint('body', (0, .5, 0), None, **glide, idle=((0, 0, 0), (0, .05, 0)), warn=((-18, 0, 0), (0, .10, -.12)), strike=((22, 0, 0), (0, -.06, .24)), hit=((-12, 0, 6), (0, 0, -.08)), fall=((0, 0, 40), (0, -.40, 0)))
-    m.joint('face', (0, -.4, 0), None, **glide, idle=((0, 0, 0), (0, .05, 0)), warn=((-8, 0, 0), (0, .08, -.10)), strike=((12, 0, 0), (0, -.04, .22)), hit=((-9, 0, 5), (0, 0, -.06)))
+    m.joint('face', (0, -.4, 0), None, **glide, idle=((0, 0, 0), (0, .05, 0)), warn=((-8, 0, 0), (0, .08, -.10)), strike=((12, 0, 0), (0, -.04, .22)), hit=((-9, 0, 5), (0, 0, -.06)), fall=FALL)
     ring = lambda r, y, n=8, k=1.: [(cos(a)*r, y, -sin(a)*r*k) for a in (pi/n + 2*pi*i/n for i in range(n))]
     # The hull is a flat boat with a glass belly.
     m.loft([ring(.30, .40), ring(.56, .50), ring(.70, .64), ring(.62, .76), ring(.44, .82)], DEEP_SEA)
@@ -748,8 +768,14 @@ def water():
         for z, x in ((.36, .58), (-.40, .60)):
             nozzle(m, (e*x, .46, z), (e*.35, -1, 0), .13)
             m.reach = lambda q: -max(0., min(1., (.36 - m.ground - q[1])/.36))
-            tube(m, [(e*(x + .03), .36, z), (e*(x + .08), .18, z), (e*(x + .13), .02, z)], [.075, .12, .20], '9ED8FF', 6, (0, 0, 1), caps=(False, False), metal=WATER, glow=.65)
+            tube(m, [(e*(x + .03), .36, z), (e*(x + .05), .20, z), (e*(x + .07), .01, z)], [.085, .055, .012], '4FA8FF', 6, (0, 0, 1), caps=(False, False), metal=WATER, glow=.6)
             m.reach = None
+    # The rings it leaves on the board.
+    with m.on('body', lambda q: 1.):
+        for r, w in ((.46, .05), (.80, .035)):
+            for i in range(12):
+                a, b = 2*pi*i/12, 2*pi*(i + 1)/12
+                m.face([(cos(t)*k, .035, -sin(t)*k) for t, k in ((a, r), (a, r + w), (b, r + w), (b, r))], '3E96F0', WATER, .6)
     with m.on('face', frame=m.chest):
         # The wave: it rises behind the character and curls over to both sides.
         m.joint('surf', (0, -.3, -.34), 'face', sin=((0, 0, 9), (0, 0, 0)), idle=((0, 0, 5), (0, .03, 0)), warn=((-16, 0, 0), (0, .12, 0)), strike=((30, 0, 0), (0, 0, .10)))
@@ -758,8 +784,8 @@ def water():
                                     ([(.56, -.50), (.92, -.10), (1.04, .40), (.90, .82), (.62, .92), (.52, .74)], [.10, .19, .20, .15, .09, .02], -.30, .055),
                                     ([(-.70, -.62), (-1.14, -.36), (-1.34, .06), (-1.22, .38), (-1.02, .36)], [.08, .15, .13, .08, .02], -.24, .05)):
                 wave(m, [(x, y, z) for x, y in pts], wide, t)
-        casing(m, [(-.30, -.72), (.26, -.72), (.54, -.36), (.56, .10), (.70, .44), (.36, .72), (-.36, .72), (-.70, .44), (-.62, .10), (-.52, -.36)], .30, .60, DEEP_SEA)
-        m.style = inlaid('46A0FF', '9AD6FF', '1C62D8', '0E3480', 'E2F6FF', WATER, (DEEP_SEA[0], LACQUER), .45, .020)
+        casing(m, [(-.26, -.68), (.22, -.68), (.48, -.36), (.50, .10), (.62, .42), (.30, .68), (-.30, .68), (-.64, .42), (-.56, .10), (-.46, -.36)], .44, .56, DEEP_SEA)
+        m.style = inlaid('2F86F0', '74BCFF', '1550BE', '0B2A66', 'BFE6FF', WATER, (DEEP_SEA[0], LACQUER), .45, .016)
         m.carry([([(0, 1.42), (0, -1.36), (-.52, -1.02)], [.42, .46, .06], [.60]),
                  ([(-1.22, .56), (-.44, .56), (-.70, -.14), (-1.34, -.90)], [.32, .38, .38, .08], [.40]),
                  ([(1.12, 1.02), (.24, .34)], [.38, .24], []),
@@ -767,46 +793,54 @@ def water():
     return m
 
 
+def shard(m, base, tip, wide, paint, twist=0.):
+    """A splinter of rock: four sides, a broken top."""
+    a, b = np.array(base, float), np.array(tip, float)
+    rings = []
+    for t, k in ((0., 1.), (.55, .80), (.86, .46), (1., .16)):
+        c = a + (b - a)*t
+        rings.append([tuple(c + (cos(q)*wide*k, 0, -sin(q)*wide*k*.7)) for q in (twist + .4*t + pi/4 + i*pi/2 for i in range(4))])
+    m.loft(rings, paint, metal=STONE)
+
+
 def earth():
-    """土, the hill: slabs of rammed earth stacked on four pillars. Every step shakes it."""
-    m = Trooper('土', .88, .06, .62, light='FFB648', tempo=5., stride=.16, step=.16)
+    """土, the hill: rock in an iron frame on four pillars, a range of peaks on its back. Every step shakes it."""
+    m = Trooper('土', .88, .08, .60, light='FFA53A', tempo=5., stride=.16, step=.16)
     m.joint('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 6), (0, 0, 0)), warn=((-16, 0, 0), (0, .10, -.10)), strike=((20, 0, 0), (0, -.14, .14)),
             hit=((-4, 0, 3), (0, 0, -.03)), fall=((14, 0, 10), (0, -.56, 0)))
-    m.joint('face', (0, -.4, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 5), (0, 0, 0)), warn=((-8, 0, 0), (0, .10, -.08)), strike=((10, 0, 0), (0, -.12, .12)), hit=((-4, 0, 3), (0, 0, -.03)))
-    box(m, (-.62, .46, -.66), (.62, .72, .46), SLATE, .94, STONE)
-    box(m, (-.70, .72, -.70), (.70, 1.02, .50), CLAY, .92, STONE)
-    box(m, (-.56, 1.02, -.62), (.56, 1.30, .36), SLATE, .90, STONE)
-    box(m, (-.42, 1.30, -.54), (.42, 1.56, .22), CLAY, .84, STONE)
-    for y, w, z0, z1 in ((.72, .715, -.715, .515), (1.02, .575, -.635, .375)):     # Iron straps with light between the layers.
-        m.loft([[(x*w, h, z) for x, z in ((-1, z1), (1, z1), (1, z0), (-1, z0))] for h in (y - .02, y + .02)], m.light, (False, False), 0., 1.)
+    m.joint('face', (0, -.4, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 5), (0, 0, 0)), warn=((-8, 0, 0), (0, .10, -.08)), strike=((10, 0, 0), (0, -.12, .12)), hit=((-4, 0, 3), (0, 0, -.03)), fall=((30, 0, 12), (0, -.55, .10)))
+    ring = lambda r, y, n=8: [(cos(a)*r, y, -.06 - sin(a)*r) for a in (pi/n + 2*pi*i/n for i in range(n))]
+    m.loft([ring(.46, .40), ring(.70, .56), ring(.74, .80), ring(.58, .98)], SLATE, metal=STONE)
+    m.loft([ring(.745, .60), ring(.775, .64), ring(.785, .72), ring(.755, .76)], ARMOUR, (False, False))
+    for i in range(8):
+        with m.on('body', frame=m.board @ move(0, 0, -.06) @ turn('y', 45*i)):
+            m.face([(-.10, .655, .737), (.10, .655, .737), (.10, .705, .737), (-.10, .705, .737)], m.light, 0., 1.)
     for e in (-1, 1):
-        for z in (.10, -.34):
-            m.limb((e*.71, .44, z), (e*.71, 1.10, z), (.05,)*3, (.03,)*3, ARMOUR, (e, 0, 0))
-        arm = 'arm%d' % (e > 0)
-        m.joint(arm, (e*.80, 1.20, -.08), sin=((e*12, 0, 0), (0, 0, 0)), warn=((-70, 0, 0), (0, .06, 0)), strike=((20, 0, 0), (0, 0, .10)))
-        with m.on(arm):
-            disc(m, (e*.76, 1.18, -.08), (1, 0, 0), .19, .12)
-            m.frame = m.board @ move(e*1.02, 0, -.08)
-            box(m, (-.17, .96, -.20), (.17, 1.42, .20), CLAY, .84, STONE)
-            m.limb((0, .98, 0), (0, .62, .10), (.09,)*3, (.09,)*3, FRAME)
-            box(m, (-.20, .30, -.10), (.20, .66, .32), SLATE, .90, STONE)
-            for x in (-.12, 0., .12):
-                m.face([(x - .03, .40, .325), (x + .03, .40, .325), (x + .03, .54, .325), (x - .03, .54, .325)], m.light, 0., 1.)
-        for i, z in enumerate((.30, -.50)):
+        for i, z in enumerate((.36, -.52)):
             name = 'leg%d%d' % (i, e > 0)
-            m.joint(name, (e*.46, .56, z), 'body', pi*((e > 0) ^ (i > 0)))
-            with m.on(name, stance(m, (e*.46, .56, z)), m.board @ move(e*.50, 0, z)):
-                m.limb((0, .60, 0), (0, .20, 0), (.12,)*3, (.12,)*3, FRAME)
-                box(m, (-.20, .0, -.20), (.20, .30, .22), CLAY if i else SLATE, .82, STONE)
+            m.joint(name, (e*.46, .60, z), 'body', pi*((e > 0) ^ (i > 0)))
+            with m.on(name, stance(m, (e*.46, .60, z)), m.board @ move(e*.54, 0, z)):
+                m.limb((0, .62, 0), (0, .20, 0), (.13,)*3, (.13,)*3, FRAME)
+                piston(m, (e*.12, .58, -.10), (e*.12, .22, -.10), .05)
+                foot = lambda k, y: [(x*k, y, w*k) for x, w in ((-.13, .24), (.13, .24), (.22, .10), (.22, -.12), (.12, -.22), (-.12, -.22), (-.22, -.12), (-.22, .10))]
+                m.loft([foot(1.10, .0), foot(1., .16), foot(.70, .30)], CLAY, metal=STONE)
+                m.loft([foot(1.07, .10), foot(1.05, .17)], ARMOUR, (False, False))
     with m.on('face', frame=m.chest):
-        # A range of peaks behind the character.
-        for x, w, h, z in ((0, .40, 1.34, -.62), (-.46, .34, 1.02, -.52), (.48, .34, 1.08, -.54), (-.84, .26, .66, -.44), (.86, .26, .70, -.46)):
-            for k, (a, b) in enumerate(((-.30, .30), (.30, .68), (.68, 1.))):
-                g = lambda t: 1. - .62*max(0., t)
-                lo, hi = a*h, b*h
-                m.loft([[(x + q*w*k_, y, z + r*.17*k_) for q, r in ((-1, 1), (1, 1), (1, -1), (-1, -1))] for y, k_ in ((lo, g(a)), (hi - .05, g(a)*.96), (hi, g(b)*.96))], CLAY if (k + int(x*2 > 0)) % 2 else SLATE, metal=STONE)
-        casing(m, [(-.74, -.74), (.74, -.74), (.78, -.42), (.58, -.10), (.64, .40), (.36, .72), (-.36, .72), (-.64, .40), (-.58, -.10), (-.78, -.42)], .34, .72, ARMOUR)
-        m.style = inlaid('DDA45C', 'F6CD8E', '94642F', '4A3016', 'FFD27A', STONE, (ARMOUR[0], LACQUER), .16, .018)
+        for i, (x, lean, h, w, z) in enumerate(((0, .02, 1.42, .30, -.62), (-.34, -.10, 1.14, .27, -.50), (.36, .10, 1.22, .27, -.54), (-.64, -.24, .84, .24, -.40), (.66, .24, .90, .24, -.44), (-.18, -.02, 1.20, .24, -.84), (.22, .06, 1.08, .24, -.86))):
+            shard(m, (x, -.30, z), (x + lean, h, z - .10), w, CLAY if i % 2 == 0 else SLATE, i*.5)
+        casing(m, [(-.66, -.70), (.66, -.70), (.70, -.42), (.50, -.10), (.54, .36), (.28, .66), (-.28, .66), (-.54, .36), (-.50, -.10), (-.70, -.42)], .40, .74, ARMOUR)
+        for e in (-1, 1):
+            disc(m, (e*.80, .30, -.24), (1, 0, 0), .19, .14, light=m.light)
+            name = 'arm%d' % (e > 0)
+            m.joint(name, (e*.84, .30, -.24), 'face', sin=((e*12, 0, 0), (0, 0, 0)), warn=((-96, 0, 0), (0, .06, 0)), strike=((24, 0, 0), (0, 0, .10)))
+            with m.on(name):
+                shard(m, (e*1.02, .10, -.24), (e*1.10, .74, -.30), .27, CLAY, .3*e)
+                m.limb((e*1.0, .20, -.24), (e*1.06, -.24, -.10), (.09,)*3, (.09,)*3, FRAME)
+                disc(m, (e*1.06, -.24, -.10), (1, 0, 0), .12, .11)
+                fist = lambda k, y: [(e*1.06 + x*k, y, .0 + w*k) for x, w in ((-.12, .22), (.12, .22), (.21, .08), (.20, -.14), (.10, -.21), (-.10, -.21), (-.20, -.14), (-.21, .08))]
+                m.loft([fist(.80, -.68), fist(1.06, -.58), fist(1., -.38), fist(.66, -.26)], CLAY, metal=STONE)
+                m.loft([fist(1.10, -.54), fist(1.09, -.44)], ARMOUR, (False, False))
+        m.style = inlaid('C08A48', 'E6B87A', '7C5226', '3C2612', 'FFB04A', STONE, (ARMOUR[0], LACQUER), .20, .016)
         m.carry([([(-.96, .36), (.96, .36)], [.42, .46], [.26]), ([(0, 1.32), (0, -1.10)], [.44, .48], [.66]),
                  ([(-1.36, -1.14), (1.36, -1.14)], [.46, .52], [.30, .70])], 1.40)
     return m
@@ -817,7 +851,7 @@ def blaze():
     m = Trooper('炎', 1.205, .20, .78, tempo=6., stride=.24, step=.18, flutter=.26)
     m.joint('body', (0, .8, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 4), (0, 0, 0)), warn=((-12, 0, 0), (0, .06, -.12)), strike=((22, 0, 0), (0, -.10, .22)),
             hit=((-6, 0, 3), (0, 0, -.05)), fall=((80, 0, 10), (0, -.60, .20)))
-    m.joint('face', (0, -.4, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 3), (0, 0, 0)), warn=((-6, 0, 0), (0, .06, -.10)), strike=((10, 0, 0), (0, -.08, .20)), hit=((-6, 0, 3), (0, 0, -.04)))
+    m.joint('face', (0, -.4, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 3), (0, 0, 0)), warn=((-6, 0, 0), (0, .06, -.10)), strike=((10, 0, 0), (0, -.08, .20)), hit=((-6, 0, 3), (0, 0, -.04)), fall=FALL)
     hull(m, [(-.86, .84, .44, .26, .26), (-.50, .88, .66, .36, .32), (.26, .88, .66, .36, .32), (.56, .84, .48, .26, .26)], ARMOUR)
     ring = lambda r, y, z=-.16, n=8: [(cos(a)*r, y, z - sin(a)*r) for a in (pi/n + 2*pi*i/n for i in range(n))]
     m.loft([ring(.52, 1.12), ring(.62, 1.40), ring(.68, 1.90), ring(.60, 2.16)], ARMOUR, (True, False))
@@ -832,35 +866,27 @@ def blaze():
         tube(m, [(e*.52, 1.60, -.72), (e*.60, 2.20, -.80), (e*.62, 2.56, -.82), (e*.62, 2.58, -.82), (e*.62, 2.40, -.82)], [.15, .15, .20, .16, .12], ARMOUR, 7, (1, 0, 0), caps=(True, False))
         tube(m, [(e*.565, 1.92, -.76), (e*.57, 2.00, -.765)], [.175, .175], m.light, 7, (1, 0, 0), metal=0., glow=1.)
         tongue(m, (e*.62, 2.44, -.82), .86, .15, (e*.12, -.24), 5, ('FF9A2C', 'FF6410', 'D82C06'))
-        disc(m, (e*.84, 1.74, -.12), (1, 0, 0), .24, .14, light=m.light)
-        m.frame = m.board @ move(e*1.04, 1.96, -.12) @ turn('z', e*-20)
-        m.loft([[(x*k, y, z*k) for x, z in ((-.28, .32), (.30, .26), (.38, -.04), (.26, -.34), (-.28, -.34))] for k, y in ((1.04, -.18), (1., .04), (.66, .18))], ARMOUR)
-        m.loft([[(x*k + e*.04, y, z*k) for x, z in ((-.28, .32), (.30, .26), (.38, -.04), (.26, -.34), (-.28, -.34))] for k, y in ((.80, .10), (.74, .20), (.44, .26))], (STEEL, ARMOUR[0]))
-        m.frame = m.board
-        arm = 'arm%d' % (e > 0)
-        m.joint(arm, (e*1.04, 1.70, -.12), sin=((e*12, 0, 0), (0, 0, 0)), warn=((-58, 0, e*-10), (0, .05, 0)), strike=((34, 0, 0), (0, 0, .14)))
-        with m.on(arm):
-            m.limb((e*1.04, 1.70, -.12), (e*1.26, 1.18, -.02), (.12, .14, .11), (.12, .14, .11), FRAME)
-            shell(m, (e*1.06, 1.66, -.11), (e*1.25, 1.22, -.03), (.13, .16, .12), (.10, .12, .09), (e, .2, .2), .08)
-            disc(m, (e*1.27, 1.16, -.01), (1, 0, 0), .15, .11, light=m.light)
-            m.limb((e*1.27, 1.16, -.01), (e*1.24, .86, .24), (.14, .16, .16), (.14, .16, .16), ARMOUR)
-            with m.on(arm, frame=m.board @ move(e*1.24, .70, .34)):
-                cup = lambda r, y: [(cos(a)*r, y, -sin(a)*r) for a in (pi/6 + 2*pi*i/6 for i in range(6))]
-                m.loft([cup(.12, -.20), cup(.24, -.06), cup(.27, .10)], (EDGE, IRON), (True, False))
-                m.face(cup(.26, .06), 'FFA030', FLAME, 1.)
-                for a in range(3):
-                    x, z = cos(a*2.09)*.27, -sin(a*2.09)*.27
-                    m.spike((x, .06, z), (x*1.3, .34, z*1.3), .05, (BRIGHT, STEEL))
-                tongue(m, (0, .04, 0), .56, .17, (0, -.10), 5, ('FF9A2C', 'FF6410', 'D82C06'))
         for i, (z, f) in enumerate(((.40, .62), (-.56, -.80))):
             shank(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i > 0)), [(e*.54, .84, z*.8), (e*1.08, .82, z*1.1), (e*1.10, 0, f)], (.21, .22), (.21, .21), toes=((-32, 0, 32), .38, .09))
     with m.on('face', frame=m.chest):
-        for x, y, z, h, w, lean in ((0, .74, -.92, 1.36, .28, .04), (-.34, .70, -.86, 1.06, .24, -.20), (.36, .70, -.88, 1.14, .24, .22), (-.16, .72, -1.16, 1.12, .24, -.12), (.20, .72, -1.18, 1.02, .22, .12)):
+        for x, y, z, h, w, lean in ((0, .60, -.86, 1.90, .32, .04), (-.40, .52, -.80, 1.50, .28, -.26), (.42, .52, -.82, 1.62, .28, .28), (-.18, .60, -1.16, 1.52, .28, -.14), (.24, .60, -1.18, 1.40, .26, .14)):
             tongue(m, (x, y, z), h, w, (lean, -.18), tint=('FF9A2C', 'FF6410', 'D82C06'))
-        casing(m, [(-.56, -1.02), (.56, -1.02), (.94, -.62), (.84, .06), (.74, .66), (.36, 1.02), (-.36, 1.02), (-.74, .66), (-.84, .06), (-.94, -.62)], .60, .70)
+        casing(m, [(-.50, -1.0), (.50, -1.0), (.86, -.62), (.76, .06), (.66, .62), (.30, .98), (-.30, .98), (-.66, .62), (-.76, .06), (-.86, -.62)], .66, .72)
         for e in (-1, 1):
-            for y in (-.16, .02, .20):
-                tube(m, [(e*.86, y, -.06), (e*.98, y + .02, -.10)], [.05, .06], ARMOUR, 6, (0, 0, 1))
+            # Vents of the furnace, shoulders, and fists that are burning cups.
+            for y in (-.22, -.06, .10):
+                tube(m, [(e*.80, y, -.04), (e*.94, y + .02, -.08)], [.05, .06], ARMOUR, 6, (0, 0, 1))
+            pauldron(m, (e*1.12, .72, -.30), .36, 20)
+            name = 'arm%d' % (e > 0)
+            forearm(m, name, (e*1.14, .50, -.30), (e*1.36, -.10, -.22), (e*1.34, -.46, .16), .17, sin=((e*12, 0, 0), (0, 0, 0)), warn=((-66, 0, e*10), (0, .05, 0)), strike=((40, 0, 0), (0, 0, .14)))
+            with m.on(name, frame=m.chest @ move(e*1.34, -.56, .28)):
+                cup = lambda r, y: [(cos(a)*r, y, -sin(a)*r) for a in (pi/6 + 2*pi*i/6 for i in range(6))]
+                m.loft([cup(.13, -.22), cup(.27, -.06), cup(.30, .10)], (EDGE, IRON), (True, False))
+                m.face(cup(.29, .06), 'FFA030', FLAME, 1.)
+                for a in range(3):
+                    x, z = cos(a*2.09)*.30, -sin(a*2.09)*.30
+                    m.spike((x, .06, z), (x*1.3, .36, z*1.3), .055, (BRIGHT, STEEL))
+                tongue(m, (0, .04, 0), .60, .19, (e*.10, -.10), 5, ('FF9A2C', 'FF6410', 'D82C06'))
         m.style = flaming
         m.carry(flame(0, .86, .86, .60, .32, False) + flame(0, -.86, 1.10, .62, .34, False), 2.05)
     return m
@@ -868,10 +894,10 @@ def blaze():
 
 def grove():
     """森, the walking forest: three trunks on an iron beetle with six roots for legs."""
-    m = Trooper('森', 1.205, .16, .78, light='A6FF5E', tempo=4.6, stride=.26, step=.12, flutter=.08)
+    m = Trooper('森', 1.205, .16, .78, light='8EDC3C', tempo=4.6, stride=.26, step=.12, flutter=.08)
     m.joint('body', (0, .6, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 3), (0, 0, 0)), idle=((1.5, 0, 1.5), (0, 0, 0)), warn=((-14, 0, 0), (0, .06, -.10)), strike=((18, 0, 0), (0, -.10, .20)),
             hit=((-6, 0, 3), (0, 0, -.05)), fall=((20, 0, 30), (0, -.60, 0)))
-    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2.5), (0, 0, 0)), idle=((1, 0, 1.5), (0, 0, 0)), warn=((-7, 0, 0), (0, .06, -.10)), strike=((9, 0, 0), (0, -.08, .18)), hit=((-6, 0, 3), (0, 0, -.04)))
+    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2.5), (0, 0, 0)), idle=((1, 0, 1.5), (0, 0, 0)), warn=((-7, 0, 0), (0, .06, -.10)), strike=((9, 0, 0), (0, -.08, .18)), hit=((-6, 0, 3), (0, 0, -.04)), fall=((30, 0, 24), (0, -.55, .20)))
     hull(m, [(-1.06, .76, .36, .22, .20), (-.60, .84, .74, .34, .28), (.10, .86, .82, .36, .30), (.56, .80, .58, .26, .24), (.78, .74, .34, .15, .16)], ARMOUR)
     for z, w in ((-.72, .66), (-.20, .80), (.32, .72)):      # Timber ribs over the shell.
         tube(m, [(-w, .84, z), (-w*.72, 1.20, z), (0, 1.28, z), (w*.72, 1.20, z), (w, .84, z)], [.08, .10, .11, .10, .08], TIMBER, 5, (0, 0, 1), metal=BARK)
@@ -881,80 +907,97 @@ def grove():
         for i, (z, f) in enumerate(((.38, .74), (-.18, -.14), (-.66, -1.02))):
             roots(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i == 1)), [(e*.60, .84, z), (e*1.10, 1.02, z*1.1 + .02), (e*1.40, .50, f*.95), (e*1.62, 0, f*1.1)], [.15, .14, .10, .015])
     with m.on('face', frame=m.chest):
-        for name, x, y, z, h in (('mid', 0, .50, -.70, 1.), ('left', -.72, -.10, -.56, .74), ('right', .72, -.10, -.56, .78)):
-            m.joint(name, (x, y, z), 'face', sin=((0, 0, -3), (0, 0, 0)), idle=((0, 0, 4 if x >= 0 else -4), (0, 0, 0)), warn=((-10, 0, 0), (0, 0, 0)), strike=((22, 0, 0), (0, 0, 0)))
-            with m.on(name, frame=m.chest @ move(x, y, z)):
-                tube(m, [(0, -.50, 0), (0, .50*h, 0), (.02, 1.10*h, -.04)], [.20*h, .16*h, .09*h], TIMBER, 6, (0, 0, 1), metal=BARK)
-                for t in (.10, .62):
-                    tube(m, [(0, t*h - .05, 0), (0, t*h + .05, 0)], [.23*h]*2, ARMOUR, 6, (0, 0, 1))
+        # Three trunks, and each carries its own 木: together they write the character.
+        yoke = [(-.96, -.62, -.50), (-.40, -.10, -.56), (0, .06, -.56), (.40, -.10, -.56), (.96, -.62, -.50)]
+        tube(m, yoke, [.15, .17, .19, .17, .15], ARMOUR, 7, (0, 0, 1))
+        shape = [(-.24, -.62), (.24, -.62), (.52, -.30), (.42, .0), (.62, .12), (.62, .40), (.24, .62), (-.24, .62), (-.62, .40), (-.62, .12), (-.42, .0), (-.52, -.30)]
+        for name, x, y, w, v, h in (('mid', 0, .52, 1.10, .72, 1.), ('left', -.66, -.52, .82, .78, .74), ('right', .66, -.52, .82, .78, .78)):
+            m.joint(name, (x, y - .4, -.40), 'face', sin=((0, 0, -2), (0, 0, 0)), idle=((0, 0, 3 if x >= 0 else -3), (0, 0, 0)), warn=((-8, 0, 0), (0, 0, 0)), strike=((14, 0, 0), (0, 0, 0)))
+            with m.on(name, frame=m.chest @ move(x, y, 0)):
+                casing(m, [(p*w, q*v) for p, q in shape], .44, .60, TIMBER if x else ARMOUR)
+            with m.on(name, frame=m.chest @ move(x, y, -.50)):
+                tube(m, [(0, -.40, 0), (0, .30*h, 0), (.02, .92*h, -.04)], [.22*h, .19*h, .11*h], TIMBER, 6, (0, 0, 1), metal=BARK)
+                tube(m, [(0, .50*h, 0), (0, .60*h, 0)], [.23*h]*2, ARMOUR, 6, (0, 0, 1))
                 for e in (-1, 1):
-                    branch(m, [(0, .56*h, 0), (e*.34*h, .92*h, -.04), (e*.66*h, 1.22*h, .0)], [.09*h, .06*h, .014], [(q, a if e > 0 else 180 - a, k*h) for q, a, k in ((.5, 110, 1.), (.75, -12, 1.), (.85, 96, 1.1), (1., 36, 1.4))], size=.36)
-                branch(m, [(.02, 1.06*h, -.04), (.0, 1.30*h, -.06), (-.03, 1.56*h, -.08)], [.08*h, .05*h, .014], [(.4, 150, h), (.45, 26, h), (1., 92, 1.4*h)], size=.36)
-        casing(m, [(-.98, -1.0), (.98, -1.0), (1.10, -.30), (.80, .16), (.80, .66), (.40, 1.02), (-.40, 1.02), (-.80, .66), (-.80, .16), (-1.10, -.30)], .56, .66, TIMBER)
-        m.style = inlaid('C98B4C', 'F0BC7A', '7E5128', '3A2210', 'B6FF6A', BARK, (ARMOUR[0], LACQUER), .10, .018)
+                    branch(m, [(0, .44*h, 0), (e*.40*h, .78*h, -.04), (e*.62*h, 1.10*h, .0), (e*.96*h, 1.30*h, -.06)], [.10*h, .075*h, .05*h, .014],
+                           [(q, a if e > 0 else 180 - a, k*h) for q, a, k in ((.45, 112, 1.), (.70, -16, 1.), (.80, 100, 1.1), (1., 30, 1.3))], size=.36)
+                branch(m, [(.02, .88*h, -.04), (.0, 1.20*h, -.06), (-.03, 1.50*h, -.08)], [.10*h, .06*h, .014], [(.5, 150, h), (.55, 26, h), (1., 92, 1.3*h)], size=.36)
+        m.style = inlaid('9A6232', 'C68E54', '5E3A1B', '2C190C', '7BD83A', BARK, (ARMOUR[0], LACQUER), .16, .015)
         m.carry(tree(0, .86, 1.18, .56, .31, False) + tree(-.84, -.86, .62, .62, .30, False) + tree(.84, -.86, .62, .62, .30, False), 2.05)
     return m
 
 
 def crossbow():
-    """弩, a bow that walks: the arms bend and the string comes back before the bolt leaves."""
-    m = Trooper('弩', 1.44, .16, .42, tempo=7., stride=.18, step=.13)
+    """弩, a bow that walks: a ballista on top of the machine. Its arms bend and the string comes back before
+    the bolt leaves."""
+    m = Trooper('弩', 1.44, -.16, .40, tempo=7., stride=.18, step=.13)
     m.enamel = 'CC3E0A', 'FF8636', '5C1604'
-    m.joint('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-3, 0, 0), (0, -.10, -.08)), strike=((-12, 0, 0), (0, .05, -.26)),
+    m.joint('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-2, 0, 0), (0, -.08, -.06)), strike=((-9, 0, 0), (0, .04, -.20)),
             hit=((-6, 0, 3), (0, 0, -.05)), fall=((24, 0, 40), (0, -.40, 0)))
-    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 1.5), (0, 0, 0)), warn=((-2, 0, 0), (0, -.10, -.06)), strike=((-8, 0, 0), (0, .04, -.24)), hit=((-6, 0, 3), (0, 0, -.04)))
-    hull(m, [(-.92, .58, .22, .16, .14), (-.60, .60, .34, .22, .18), (.10, .60, .34, .20, .18), (.40, .56, .20, .13, .13)], ARMOUR)
-    for e in (-1, 1):       # Rails for the bolt.
-        m.limb((e*.13, .74, -.62), (e*.11, .66, 1.02), (.045,)*3, (.06,)*3, (STEEL, ARMOUR[0]), (0, 1, 0))
-        vent(m, mirror([(.345, .52, .06), (.345, .52, -.44), (.345, .70, -.44), (.345, .70, .06)], e))
-    m.limb((0, .58, .30), (0, .56, .96), (.16, .18, .12), (.12, .14, .10), ARMOUR, (0, 1, 0))
+    m.joint('face', (0, -.6, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 1.5), (0, 0, 0)), warn=((-2, 0, 0), (0, -.08, -.05)), strike=((-6, 0, 0), (0, .03, -.18)), hit=((-6, 0, 3), (0, 0, -.04)), fall=FALL)
+    hull(m, [(-.72, .66, .24, .18, .16), (-.46, .70, .42, .24, .22), (.34, .70, .42, .24, .22), (.60, .66, .26, .16, .16)], ARMOUR)
+    for e in (-1, 1):
+        vent(m, mirror([(.425, .62, .20), (.425, .62, -.34), (.425, .80, -.34), (.425, .80, .20)], e))
+    # The mast and the turntable of the ballista.
+    tube(m, [(0, .86, -.16), (0, 2.06, -.16)], [.20, .17], FRAME, 8, (0, 0, 1))
+    for e in (-1, 1):
+        piston(m, (e*.26, .88, -.30), (e*.20, 1.98, -.26), .055)
+    tube(m, [(0, 2.02, -.16), (0, 2.12, -.16), (0, 2.18, -.16)], [.34, .36, .26], ARMOUR, 8, (0, 0, 1))
+    m.joint('stock', (0, 2.24, -.16), warn=((-3, 0, 0), (0, 0, 0)), strike=((-7, 0, 0), (0, 0, -.12)))
+    with m.on('stock'):
+        m.limb((0, 2.28, -.78), (0, 2.28, .74), (.15, .17, .14), (.12, .14, .11), ARMOUR, (0, 1, 0))
+        for e in (-1, 1):
+            m.limb((e*.12, 2.42, -.62), (e*.11, 2.42, .82), (.040,)*3, (.05,)*3, (STEEL, ARMOUR[0]), (0, 1, 0))
+        box(m, (-.17, 2.16, -1.0), (.17, 2.44, -.66), ARMOUR)
+        m.face([(.10, 2.24, -1.004), (-.10, 2.24, -1.004), (-.10, 2.34, -1.004), (.10, 2.34, -1.004)], m.light, 0., 1.)
     for e in (-1, 1):
         name = 'bow%d' % (e > 0)
-        m.joint(name, (e*.16, .62, .86), warn=((0, e*24, 0), (0, 0, 0)), strike=((0, e*-9, 0), (0, 0, 0)))
+        m.joint(name, (e*.14, 2.32, .62), 'stock', warn=((0, e*24, 0), (0, 0, 0)), strike=((0, e*-9, 0), (0, 0, 0)))
         with m.on(name):
-            disc(m, (e*.20, .62, .86), (0, 1, 0), .15, .10, light=m.light)
+            disc(m, (e*.20, 2.32, .62), (0, 1, 0), .15, .11, light=m.light)
             # Three leaves of spring steel, then the wheel of the string.
-            q = [(e*.20, .62, .88), (e*.74, .66, 1.02), (e*1.30, .70, .84), (e*1.72, .72, .40)]
-            m.limb(q[0], q[1], (.08, .10, .09), (.09, .11, .09), ARMOUR, (0, 0, 1))
-            m.limb(q[1], q[2], (.09, .10, .08), (.08, .09, .07), (STEEL, ARMOUR[0]), (0, 0, 1))
-            m.limb(q[2], q[3], (.08, .08, .05), (.06, .07, .04), (BRIGHT, STEEL), (0, 0, 1))
-            m.limb((e*.34, .66, 1.02), (e*1.02, .70, 1.04), (.05, .06, .04), (.05, .05, .03), (BRIGHT, STEEL), (0, 0, 1))
-            disc(m, (e*1.74, .72, .38), (0, 1, 0), .11, .05, light=m.light)
-            piston(m, (e*.44, .56, .72), (e*1.02, .62, .90), .045)
-    m.joint('nock', (0, .76, .30), warn=((0, 0, 0), (0, .02, -.46)), strike=((0, 0, 0), (0, 0, .10)))
+            q = [(e*.20, 2.32, .64), (e*.72, 2.36, .80), (e*1.24, 2.40, .64), (e*1.66, 2.42, .22)]
+            m.limb(q[0], q[1], (.10, .13, .11), (.09, .11, .09), ARMOUR, (0, 0, 1))
+            m.limb(q[1], q[2], (.11, .12, .10), (.08, .09, .07), (STEEL, ARMOUR[0]), (0, 0, 1))
+            m.limb(q[2], q[3], (.10, .10, .05), (.06, .07, .04), (BRIGHT, STEEL), (0, 0, 1))
+            m.limb((e*.34, 2.36, .82), (e*.98, 2.40, .84), (.06, .08, .05), (.05, .05, .03), (BRIGHT, STEEL), (0, 0, 1))
+            disc(m, (e*1.68, 2.42, .20), (0, 1, 0), .11, .05, light=m.light)
+            piston(m, (e*.36, 2.24, .46), (e*.98, 2.32, .70), .045)
+    m.joint('nock', (0, 2.44, .12), 'stock', warn=((0, 0, 0), (0, 0, -.50)), strike=((0, 0, 0), (0, 0, .10)))
     with m.on('nock'):
-        m.limb((-.12, .76, .28), (.12, .76, .28), (.05,)*3, (.05,)*3, (STEEL, ARMOUR[0]), (0, 1, 0))
+        m.limb((-.12, 2.44, .10), (.12, 2.44, .10), (.05,)*3, (.05,)*3, (STEEL, ARMOUR[0]), (0, 1, 0))
     for e in (-1, 1):
         far, near = 'bow%d' % (e > 0), 'nock'
         for up, side in ((1, 0), (0, 1)):
-            a, b, w = np.array((e*1.70, .74, .36)), np.array((e*.06, .77, .28)), np.array((0, .018*up, .018*side))
-            m.pinned([tuple(a - w), tuple(b - w), tuple(b + w), tuple(a + w)][::1], (far, near, near, far), CORE)
+            a, b, w = np.array((e*1.66, 2.44, .20)), np.array((e*.06, 2.45, .10)), np.array((0, .018*up, .018*side))
+            m.pinned([tuple(a - w), tuple(b - w), tuple(b + w), tuple(a + w)], (far, near, near, far), CORE)
             m.pinned([tuple(a + w), tuple(b + w), tuple(b - w), tuple(a - w)], (far, near, near, far), CORE)
-    for i, (z, f) in enumerate(((.22, .42), (-.66, -.94))):
+    for i, (z, f) in enumerate(((.30, .54), (-.40, -.72))):
         for e in (-1, 1):
-            shank(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i > 0)), [(e*.30, .60, z), (e*.86, .74, z*1.2 + .02), (e*1.02, 0, f)], (.13, .14), (.13, .13), toes=((-30, 30), .28, .06))
+            shank(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i > 0)), [(e*.38, .70, z), (e*.98, .86, z*1.2 + .02), (e*1.14, 0, f)], (.14, .15), (.14, .14), toes=((-30, 30), .30, .065))
     with m.on('face', frame=m.chest):
-        casing(m, [(-.66, -.98), (.66, -.98), (.74, -.40), (.62, -.04), (.96, .14), (.98, .74), (.66, 1.0), (-.66, 1.0), (-.98, .74), (-.96, .14), (-.62, -.04), (-.74, -.40)], .56, .64, up=-.10)
-        # The magazine: five bolts ready behind the character.
-        box(m, (-.52, .86, -.52), (.52, 1.12, -.20), ARMOUR)
-        for x in (-.40, -.20, 0., .20, .40):
-            tube(m, [(x, 1.08, -.36), (x, 1.30, -.38)], [.045, .045], FRAME, 5, (0, 0, 1))
-            tube(m, [(x, 1.28, -.38), (x, 1.36, -.385), (x, 1.60, -.41)], [.045, .085, .004], m.light, 4, (0, 0, 1), metal=0., glow=1.)
+        casing(m, [(-.50, -.90), (.50, -.90), (.58, -.36), (.52, -.04), (.82, .12), (.84, .64), (.56, .88), (-.56, .88), (-.84, .64), (-.82, .12), (-.52, -.04), (-.58, -.36)], .44, .60)
         for e in (-1, 1):
-            disc(m, (e*.90, -.24, -.16), (1, 0, 0), .16, .09, light=m.light)
+            disc(m, (e*.72, -.22, -.18), (1, 0, 0), .16, .10, light=m.light)
+            # Two bolts in reserve on each side.
+            for i in range(2):
+                x = e*(.98 + .14*i)
+                tube(m, [(x, -.10, -.24), (x, .54, -.24)], [.045, .045], ARMOUR, 5, (0, 0, 1))
+                tube(m, [(x, .54, -.24), (x, .64, -.24), (x, .92, -.24)], [.045, .08, .004], m.light, 4, (0, 0, 1), metal=0., glow=1.)
+            m.limb((e*.80, .30, -.20), (e*1.18, .30, -.24), (.05,)*3, (.05,)*3, ARMOUR, (0, 0, 1))
         m.carry([([(-.44, .90), (-.63, .40), (-.10, .08)], [.17]*3, []), ([(-.20, .64), (-.34, .32), (-.78, .06)], [.17, .17, .04], []),
                  ([(-.84, .59), (-.02, .59)], [.17]*2, []),
                  ([(.10, .78), (.72, .78), (.50, .38), (.02, .06)], [.17, .18, .17, .04], []), ([(.14, .58), (.42, .32), (.86, .06)], [.16, .18, .05], []),
-                 ([(-.48, -.12), (.44, -.12), (.44, -.39), (-.42, -.39), (-.50, -.66), (.54, -.66), (.44, -.95), (.12, -.88)], [.16, .17, .16, .16, .16, .17, .16, .05], [])], 1.94)
+                 ([(-.48, -.12), (.44, -.12), (.44, -.39), (-.42, -.39), (-.50, -.66), (.54, -.66), (.44, -.95), (.12, -.88)], [.16, .17, .16, .16, .16, .17, .16, .05], [])], 1.72)
     return m
 
 
 def mortar():
     """砲, the siege gun: a tracked carriage that digs in its spades, a barrel that leaps back on its sledge."""
-    m = Trooper('砲', 1.42, .04, .74, tempo=9., stride=.0, step=.0, flutter=.12)
+    m = Trooper('砲', 1.42, -.04, .78, tempo=9., stride=.0, step=.0, flutter=.12)
     m.enamel = 'CC3E0A', 'FF8636', '5C1604'
     m.joint('body', (0, .4, -.4), None, sin=((1.5, 0, 1.5), (0, .02, 0)), warn=((-3, 0, 0), (0, -.07, 0)), strike=((-7, 0, 0), (0, .0, -.30)), hit=((-4, 0, 3), (0, 0, -.04)), fall=((0, 0, 50), (0, -.30, 0)))
-    m.joint('face', (0, -.6, 0), None, sin=((.8, 0, 1.), (0, .02, 0)), warn=((-1, 0, 0), (0, -.07, 0)), strike=((-6, 0, 0), (0, .0, -.26)), hit=((-4, 0, 3), (0, 0, -.03)))
+    m.joint('face', (0, -.6, 0), None, sin=((.8, 0, 1.), (0, .02, 0)), warn=((-1, 0, 0), (0, -.07, 0)), strike=((-6, 0, 0), (0, .0, -.26)), hit=((-4, 0, 3), (0, 0, -.03)), fall=FALL)
     hull(m, [(-1.10, .56, .52, .16, .18), (-.80, .60, .66, .24, .24), (.60, .60, .66, .24, .24), (1.02, .52, .50, .14, .16)], ARMOUR)
     for e in (-1, 1):
         # Tracks: a belt of plates around three wheels.
@@ -967,9 +1010,9 @@ def mortar():
                 n = 2 if abs(z - w) > .9 else 1
                 a, b = np.array((z, y))*(1 - u/n) + np.array((w, v))*u/n, np.array((z, y))*(1 - (u + 1)/n) + np.array((w, v))*(u + 1)/n
                 q = [(x0, a[1], a[0]), (x1, a[1], a[0]), (x1, b[1], b[0]), (x0, b[1], b[0])]
-                m.face(q if e > 0 else q[::-1], (IRON, LACQUER))
+                m.face(q if e < 0 else q[::-1], (IRON, LACQUER))
         side = [(x1, y, z) for z, y in belt]
-        m.face(side if e < 0 else side[::-1], (IRON, LACQUER))
+        m.face(side if e > 0 else side[::-1], (IRON, LACQUER))
         for z, r in ((.72, .24), (-.08, .24), (-.88, .24)):
             disc(m, (e*1.10, .36, z), (1, 0, 0), r, .05, ARMOUR)
         box(m, (min(e*.62, e*1.16), .70, -1.02), (max(e*.62, e*1.16), .82, .92), (STEEL, ARMOUR[0]), .94)
@@ -979,39 +1022,37 @@ def mortar():
         with m.on(name):
             m.limb((e*.44, .56, -1.06), (e*.44, .80, -1.62), (.08, .09, .08), (.08, .09, .08), ARMOUR, (0, 1, 0))
             m.plate(mirror([(.24, .66), (.64, .66), (.60, 1.04), (.28, 1.04)], e), -1.72, -1.62, .03, STEEL, (BRIGHT, EDGE))
-    # The barrel on its sledge; the origin of its joint is the trunnion.
-    m.limb((0, .80, -.20), (0, 1.30, -.42), (.40, .36, .30), (.30, .30, .26), ARMOUR, (0, 0, 1))
-    m.joint('cradle', (0, 1.50, -.46), warn=((-34, 0, 0), (0, .16, 0)))
-    m.joint('barrel', (0, 1.50, -.46), 'cradle', strike=((0, 0, 0), (0, -.50, -.10)))
-    with m.on('cradle', frame=m.board @ move(0, 1.50, -.46) @ turn('x', 40)):
+    # The barrel stands over the character on a sledge; the origin of its joint is the trunnion.
+    for e in (-1, 1):
+        m.limb((e*.30, .80, -.36), (e*.38, 2.02, -.34), (.14, .13, .12), (.20, .17, .14), ARMOUR, (0, 0, 1))
+        piston(m, (e*.30, .84, -.62), (e*.34, 1.84, -.52), .07)
+    m.joint('cradle', (0, 2.06, -.34), warn=((-30, 0, 0), (0, .10, 0)))
+    m.joint('barrel', (0, 2.06, -.34), 'cradle', strike=((0, 0, 0), (0, -.40, -.30)))
+    with m.on('cradle', frame=m.board @ move(0, 2.06, -.34) @ turn('x', 46)):
         for e in (-1, 1):
-            disc(m, (e*.36, 0, 0), (1, 0, 0), .24, .07, light=m.light)
-            m.limb((e*.33, -.20, -.02), (e*.33, .86, -.02), (.06, .07, .05), (.09, .10, .07), ARMOUR, (0, 0, 1))
-            piston(m, (e*.33, -.30, .16), (e*.27, .72, .20), .06, .5)
-    with m.on('barrel', frame=m.board @ move(0, 1.50, -.46) @ turn('x', 40)):
+            disc(m, (e*.42, 0, 0), (1, 0, 0), .25, .08, light=m.light)
+            m.limb((e*.36, -.26, -.02), (e*.36, .80, -.02), (.06, .08, .05), (.10, .12, .08), ARMOUR, (0, 0, 1))
+            piston(m, (e*.36, -.34, .18), (e*.30, .70, .22), .06, .5)
+    with m.on('barrel', frame=m.board @ move(0, 2.06, -.34) @ turn('x', 46)):
         up, at = (0, 1, 0), lambda *ys: [(0, y, 0) for y in ys]
-        tube(m, at(-.46, -.34, .06), (.18, .32, .30), ARMOUR, 9, (0, 0, 1), up)
-        tube(m, at(.06, .84), (.25, .23), m.enamel[:2][::-1], 9, (0, 0, 1), up, (False, False), .15, .12)
-        for y in (.14, .42, .70):
+        tube(m, at(-.50, -.38, .06), (.18, .33, .31), ARMOUR, 9, (0, 0, 1), up)
+        tube(m, at(.06, .84), (.25, .23), (STEEL, ARMOUR[0]), 9, (0, 0, 1), up, (False, False))
+        for y in (.16, .44, .70):
             tube(m, at(y, y + .05), (.27, .27), m.light, 9, (0, 0, 1), up, metal=0., glow=1.)
             tube(m, at(y + .05, y + .13), (.30, .30), ARMOUR, 9, (0, 0, 1), up)
         tube(m, at(.84, 1.0, 1.18, 1.26, 1.26, .96), (.25, .29, .42, .42, .29, .22), ARMOUR, 9, (0, 0, 1), up, (False, False))
         m.face([(.23*cos(a), 1.0, -.23*sin(a)) for a in (k*2*pi/9 for k in range(9))], m.light, 0., 1.)
         m.face([(.11*cos(a), 1.01, -.11*sin(a)) for a in (k*2*pi/9 for k in range(9))], CORE, 0., 1.)
     with m.on('face', frame=m.chest):
-        casing(m, [(-1.28, -.94), (1.30, -.94), (1.46, -.56), (1.44, .46), (1.22, .84), (.10, .84), (-.06, .98), (-1.24, .98), (-1.42, .70), (-1.46, -.56)], .52, .70, up=-.16)
+        casing(m, [(-1.02, -.78), (1.06, -.78), (1.18, -.46), (1.16, .38), (.98, .70), (.10, .70), (-.04, .80), (-1.0, .80), (-1.14, .56), (-1.18, -.46)], .56, .74)
         for e in (-1, 1):
-            vent(m, mirror([(.30, .90, -.14), (1.10, .90, -.14), (1.06, .82, -.34), (.30, .82, -.34)], e)) if e > 0 else None
-            disc(m, (e*1.52, -.10, -.20), (1, 0, 0), .20, .09, light=m.light)
-        for i, (p, w, breaks) in enumerate((
-                ([(-1.20, .78), (-.20, .78)], [.28, .30], [.5]), ([(-.70, .72), (-.86, .10), (-1.30, -.42)], [.26, .27, .06], []),
-                ([(-.84, .10), (-.84, -.82)], [.24, .24], []), ([(-.94, .0), (-.28, .0), (-.28, -.82)], [.24, .26, .24], []), ([(-.84, -.74), (-.28, -.74)], [.24, .24], []),
-                ([(.36, .90), (.24, .62), (.02, .36)], [.24, .26, .06], []),
-                ([(.16, .62), (1.24, .62), (1.20, -.34), (.96, -.44)], [.27, .30, .28, .06], [.55]),
-                ([(.18, .20), (.80, .20), (.80, -.30)], [.23, .25, .23], []), ([(.18, -.26), (.80, -.26)], [.22, .23], []),
-                ([(.18, .30), (.18, -.82), (1.26, -.82), (1.32, -.48)], [.26, .28, .28, .06], [.55]))):
-            m.stroke(p, w, breaks, .012 - .004*i)
-        m.size = [2.6, 1.84]
+            disc(m, (e*1.26, -.08, -.22), (1, 0, 0), .20, .11, light=m.light)
+        m.carry([([(-1.20, .78), (-.20, .78)], [.28, .30], [.5]), ([(-.70, .72), (-.86, .10), (-1.30, -.42)], [.26, .27, .06], []),
+                 ([(-.84, .10), (-.84, -.82)], [.24, .24], []), ([(-.94, .0), (-.28, .0), (-.28, -.82)], [.24, .26, .24], []), ([(-.84, -.74), (-.28, -.74)], [.24, .24], []),
+                 ([(.36, .98), (.24, .62), (.02, .36)], [.24, .26, .06], []),
+                 ([(.16, .62), (1.24, .62), (1.20, -.34), (.96, -.44)], [.27, .30, .28, .06], [.55]),
+                 ([(.18, .20), (.80, .20), (.80, -.30)], [.23, .25, .23], []), ([(.18, -.26), (.80, -.26)], [.22, .23], []),
+                 ([(.18, .30), (.18, -.82), (1.26, -.82), (1.32, -.48)], [.26, .28, .28, .06], [.55])], 1.62)
     return m
 
 
