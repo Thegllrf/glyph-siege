@@ -7,11 +7,23 @@ const VOICE_COUNT := 12
 const MIN_PITCH := 0.5
 const MAX_PITCH := 2.0
 const COMBO_MAX_STREAK := 12
+## Cues that a crowd repeats, with the seconds that must pass before the same one sounds again.
+## Each repeat is also WEAR dB softer, down to MAX_WEAR, and gets REST dB back in a second.
+const CROWD := {
+	"shatter": 0.08, "ram_clang": 0.12, "ram_charge": 0.5, "wing_shot": 0.06,
+	"bow_draw": 0.3, "bow_shot": 0.15, "gun_shot": 0.25, "gun_whistle": 0.3, "gun_impact": 0.25,
+}
+const WEAR := 2.0
+const MAX_WEAR := 9.0
+const REST := 8.0
 
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
 var score := Music.new()
+var _time := 0.0
+var _heard := {} # Crowd cue -> [time it was last played, how many dB softer the next one is].
+var _dice := RandomNumberGenerator.new()
 var muted := false:
 	set(value):
 		muted = value
@@ -65,6 +77,10 @@ func _ready() -> void:
 		voices.append(player)
 
 
+func _process(delta: float) -> void:
+	_time += delta
+
+
 func has_cue(id: String) -> bool:
 	if clips.is_empty():
 		return Synth.cue_ids().has(id)
@@ -79,13 +95,33 @@ func _trigger_voice(voice: AudioStreamPlayer) -> void:
 func cue(id: String, pitch := 1.0) -> void:
 	if muted or voices.is_empty() or not clips.has(id):
 		return
+	var free := _free_voice()
+	var softer := 0.0
+	if CROWD.has(id):
+		var last: Array = _heard.get(id, [-INF, 0.0])
+		var past: float = _time - last[0]
+		if past < CROWD[id] or voices[free].playing:
+			return
+		softer = maxf(0.0, last[1] - REST * past)
+		_heard[id] = [_time, minf(MAX_WEAR, softer + WEAR)]
+		pitch *= _dice.randf_range(0.93, 1.07)
 	var entry: Array = clips[id]
-	var voice := voices[index]
-	index = (index + 1) % voices.size()
+	var voice := voices[free]
+	index = (free + 1) % voices.size()
 	voice.stream = entry[0]
-	voice.volume_db = entry[1]
+	voice.volume_db = entry[1] - softer
 	voice.pitch_scale = clampf(pitch, MIN_PITCH, MAX_PITCH)
 	_trigger_voice(voice)
+
+
+## The next voice that is silent. If all are busy, the one after the last used:
+## a single event takes it over, a crowd cue stays out.
+func _free_voice() -> int:
+	for i in voices.size():
+		var next := (index + i) % voices.size()
+		if not voices[next].playing:
+			return next
+	return index
 
 
 func cue_combo(id: String, streak: int) -> void:
