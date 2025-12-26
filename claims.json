@@ -18,6 +18,17 @@
     "utc": "2026-12-26T05:57:46.522636+00:00",
     "worker": "claude-siege"
   },
+  "S10-QA": {
+    "branch": "fix/qa-seven",
+    "paths": [
+      "game/checks/chaos.gd",
+      "game/checks/chaos.gd.uid",
+      "game/checks/fall.gd",
+      "game/checks/fall.gd.uid"
+    ],
+    "utc": "2026-12-26T06:03:57.166556+00:00",
+    "worker": "claude-qa"
+  },
   "S10-SOUND": {
     "branch": "feat/war-sounds",
     "paths": [
