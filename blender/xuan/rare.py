@@ -719,7 +719,7 @@ AZURE = dict(
     steel=('A8BCD0', 1., .20), pearl=('DCE2F6', .35, .26, .10), silk=('8FB4EE', .25, .34, .10), plum=('B0559C', .40, .30, .12), paper=('3F6FD0', .10, .55, .22), petal=('B86AB4', .10, .55, .26), veil=('E07CB8', .10, .50, .30),
     ink=('BDF0FF', 0., .4, 1.), arc=('E8FCFF', 0., .4, 1.), ember=('46C8FF', 0., .4, .9), sun=('9AF0FF', 0., .4, 1., 1), blush=('F08CD0', 0., .4, .8),
     lamp1=('52E4FF', 0., .3, 1., 1), lamp2=('52E4FF', 0., .3, 1., 2), lamp3=('52E4FF', 0., .3, 1., 3), lamp4=('52E4FF', 0., .3, 1., 4),
-    crack1=('FFE27A', 0., .4, 1., 14), crack2=('FFE27A', 0., .4, 1., 13), crack3=('FFE27A', 0., .4, 1., 12), cold=('CBB4FF', 0., .4, 1., 1))
+    crack1=('FFE27A', 0., .4, 1., 14), crack2=('FFE27A', 0., .4, 1., 13), crack3=('FFE27A', 0., .4, 1., 12), cold=('CBB4FF', 0., .4, 1., 1), fang=('EEF2FF', .3, .3, .55))
 JAG = (0., .16, -.14, .18, -.15, .14, -.16, .12, 0.)
 POLE = (-.36, .44, -.82)                     # which way the umbrella leans over the shoulder, also in rare_rig.gd
 
@@ -806,7 +806,7 @@ def painted(m, stage, put, o, f):
         put(q, stack([(.115, .06), (.07, .14)], 12, 'cold', bevel=0), lens)
         line([(.05, .02), (.14, .18), (.05, .30), (.16, .46)], .026, 'obsidian', .010)
         put(q, hull(((.90, .44, .10, -.30, .02), (1.62, .30, .02, -.30, .02)), 'obsidian', 'obsidian', trim=None, bevel=.02), f)
-        tooth = lambda x, y, tip, z: plate([(x - .062, y), (x + .062, y), (x*.96, tip)][::1 if tip > y else -1], z - .05, z + .015, 'steel', edge='steel', bevel=0)
+        tooth = lambda x, y, tip, z: plate([(x - .062, y), (x + .062, y), (x*.96, tip)][::1 if tip > y else -1], z - .05, z + .015, 'fang', edge='fang', bevel=0)
         for i in range(7):
             x = -.42 + .14*i
             put(q, tooth(x, -1.00, -1.17 - .05*(i % 2), face(x, 1.0)[2] - .03), f)
