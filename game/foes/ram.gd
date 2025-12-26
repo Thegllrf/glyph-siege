@@ -132,6 +132,7 @@ func _pose(delta: float) -> void:
 		shake = 0.018 * sin(_clock * 11.0)
 	_rig.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, lean)
 	_rig.position = _rig.basis.x * shake - facing() * 0.25 * smoothstep(0.0, 0.7, tension)
+	_parts[1].set_instance_shader_parameter(&"pace", 0.0 if _phase == Phase.BRACE else 1.0)
 	_mount.position = Vector3(_rig.position.x, HEIGHT + absf(shake), _rig.position.z)
 	if _guard_left > 0.0:
 		_guard_left -= delta
