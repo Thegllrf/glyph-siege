@@ -32,14 +32,6 @@
     "utc": "2026-12-26T03:45:57.634734+00:00",
     "worker": "claude-glyph"
   },
-  "S6-LEVEL": {
-    "branch": "feat/battle-levels",
-    "paths": [
-      "game/level"
-    ],
-    "utc": "2026-12-26T03:45:59.433863+00:00",
-    "worker": "claude-level"
-  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
