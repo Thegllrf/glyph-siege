@@ -189,21 +189,52 @@ func _shopping(app: Node) -> void:
 	check(not app.codex.visible and app.shop.visible, "Closed again")
 
 
+## A few boards that together hold every character, as close as they fit.
+func _packed() -> Array:
+	var open := Words.WORDS.keys()
+	var boards := []
+	while open and boards.size() < 20:
+		var board := Board.new()
+		for word: String in open.duplicate():
+			if _fit(board, word):
+				open.erase(word)
+		boards.append(board)
+	return boards
+
+
+func _fit(board: Board, word: String) -> bool:
+	var goal: Array = board.units().map(func(unit: Dictionary) -> String: return unit.word) + [word]
+	goal.sort()
+	var shapes: Array = [[[0, 0, Words.parts(word)]]] if Words.WORDS[word].has("frame") else Words.shapes(word)
+	for cell in Board.CELLS:
+		for shape: Array in shapes:
+			var trial: Board = board.copy()
+			var free := true
+			for part: Array in shape:
+				var x: int = cell % Board.WIDTH + part[0]
+				var y: int = cell / Board.WIDTH + part[1]
+				if x < 0 or x >= Board.WIDTH or y >= Board.HEIGHT or trial.cells[y * Board.WIDTH + x]:
+					free = false
+					break
+				trial.cells[y * Board.WIDTH + x] = part[2]
+			if free:
+				var now: Array = trial.units().map(func(unit: Dictionary) -> String: return unit.word)
+				now.sort()
+				if now == goal:
+					board.cells = trial.cells
+					return true
+	return false
+
+
 ## All characters fight, played back frame by frame.
 func _playback(app: Node) -> void:
-	var texts := ["木口人木囗[木]/口木3/3木木/木木1火1", "日月禾口门[马]/人人人山1/火1火包1/火火2石", "土人木禾火/土人人水木/囗[口]门[人]1車1/2車車1",
-		"石1金1雨/石石金金田/水2山1/水水1石1", "雨1火火土/木木火1囗[人]/木4/木木石包1"]
+	var boards := _packed()
 	var seen := {}
 	var played := {}
-	for i in texts.size():
-		var left := Board.from_text("字1:" + texts[i])
-		var right := Board.from_text("字1:" + texts[(i + 1) % texts.size()])
-		if left == null or right == null:
-			check(false, "Not a board: " + texts[i])
-			return
-		app.game.board.cells = left.cells
+	for i in boards.size():
+		app.game.board.cells = boards[i].cells.duplicate()
 		app.game.number = 12
-		app.game.rival = Run.Rivals.meet(right.to_text())
+		app.game.rival = Run.Rivals.meet(boards[(i + 1) % boards.size()].to_text())
 		app.shop.open(app.game)
 		press(app.shop, "fight")
 		check(app.duel.visible and app.field.visible and not app.shop.visible, "The fight begins")
@@ -216,21 +247,25 @@ func _playback(app: Node) -> void:
 			await _wait(20)
 			check(app.ask.visible and app.field.clock == clock and clock > 0.0, "The question stops the fight")
 			key(KEY_ESCAPE)
+		Engine.time_scale = 6.0
 		var result: Dictionary = app.duel.result
 		for event: Dictionary in result.events:
 			seen[event.kind] = true
 		for unit: Dictionary in result.sides[0].units:
 			played[unit.word] = true
-		var frames := 0
-		while not app.duel.over and frames < 4000:
+		# Without a picture the frames are much shorter than usual, so this goes by the clock.
+		var latest := Time.get_ticks_msec() + 20000
+		while not app.duel.over and Time.get_ticks_msec() < latest:
 			await process_frame
-			frames += 1
 		check(app.duel.over and app.field.clock >= result.ticks - 1, "It plays to the end")
 		for s in 2:
 			check(app.field.cores[s].hp == maxi(0, result.sides[s].hp), "The core shows what the fight says: %d, %d" % [app.field.cores[s].hp, result.sides[s].hp])
-		await _wait(70)
+		check(app.duel.doors().is_empty(), "The last blow can be seen before the report")
+		while app.duel.doors().is_empty() and Time.get_ticks_msec() < latest:
+			await process_frame
 		press(app.duel, "next")
 		check(app.shop.visible and not app.field.visible, "On to the shop")
+	Engine.time_scale = 1.0
 	check(Words.WORDS.keys().all(func(word: String) -> bool: return played.has(word)), "All characters were on the field, only %s" % [played.keys()])
 	for kind in ["act", "hit", "burn", "scorch", "heal", "shield", "dodge", "miss", "thorns", "stun", "root", "jail", "free", "rush", "soak", "wash"]:
 		check(seen.has(kind), "The picture had to show " + kind)
