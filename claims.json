@@ -1,13 +1,1 @@
-{
-  "S22-RELEASE": {
-    "branch": "release/0.8.1",
-    "paths": [
-      "README.md",
-      "docs/HANDOFF.md",
-      "game/export_presets.cfg",
-      "game/project.godot"
-    ],
-    "utc": "2026-12-26T11:25:46.764843+00:00",
-    "worker": "claude-siege"
-  }
-}
+{}
