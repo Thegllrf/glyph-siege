@@ -41,9 +41,11 @@ def main() -> None:
         raw.mkdir()
         godot(ROOT / "game", "--import")
         godot(ROOT / "game", "--export-release", "Web", str(raw / "index.html"))
-        packed = {"wasm": gzip.compress((raw / "index.wasm").read_bytes(), 9, mtime=0),
-                  "pack": gzip.compress((raw / "index.pck").read_bytes(), 9, mtime=0)}
-        scripts = ["index.js", "index.audio.worklet.js", "index.audio.position.worklet.js"]
+        # The shaders that the page has translated before the game starts.
+        shutil.copy(ROOT / "game/warm/programs.js", raw)
+        packed = {kind: gzip.compress(path.read_bytes(), 9, mtime=0) for kind, path in {
+            "wasm": raw / "index.wasm", "pack": raw / "index.pck", "warm": ROOT / "game/warm/index.programs.json"}.items()}
+        scripts = ["index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "programs.js"]
         mark = hashlib.sha256(b"".join([*packed.values(), *((raw / name).read_bytes() for name in scripts)])).hexdigest()[:10]
         shutil.rmtree(folder, ignore_errors=True)
         data = folder / f"game-{mark}"
@@ -58,9 +60,6 @@ def main() -> None:
                 manifest[kind].append([name, (data / name).stat().st_size])
         for name in scripts:
             shutil.copy(raw / name, data / name)
-        warm = [ROOT / "game/warm/programs.js", ROOT / "game/warm/index.programs.json"]
-        if all(path.exists() for path in warm):
-            manifest["warm"] = [shutil.copy(path, data / path.name).name for path in warm]
         shutil.copy(raw / "index.icon.png", folder / "icon.png")
     shutil.copy(ROOT / "game/core/title.png", folder / "title.png")
     (folder / "licences").mkdir()

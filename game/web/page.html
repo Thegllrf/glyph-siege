@@ -72,8 +72,8 @@ footer a { color: var(--faded); }
 <noscript>请打开浏览器的 JavaScript。</noscript>
 <script>
 'use strict'
-const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: [[name, bytes], …], warm: [script, data]}. The parts of one file are one gzip stream.
-const TOTAL = [...FILES.wasm, ...FILES.pack].reduce((sum, part) => sum + part[1], 0)
+const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: …, warm: …}. The parts of one file are one gzip stream.
+const TOTAL = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((sum, part) => sum + part[1], 0)
 const EXECUTABLE = FILES.folder + '/index'
 const find = (id) => document.getElementById(id)
 const canvas = find('canvas')
@@ -193,41 +193,50 @@ async function load() {
 	progress()
 	try {
 		if (!window.Engine) await script(EXECUTABLE + '.js')
-		program = file(FILES.wasm, 'application/wasm')
+		if (FILES.warm) warming ??= warm()
+		// The engine is set up once. A second try only fetches what is missing.
+		if (!engine) program = file(FILES.wasm, 'application/wasm')
 		const pack = file(FILES.pack, 'application/octet-stream')
 		program.catch(() => {}) // Both are awaited below. Neither may count as unhandled before.
 		pack.catch(() => {})
 		await program
-		Engine.unload()
-		engine = new Engine({executable: EXECUTABLE, canvas, args: [], canvasResizePolicy: 2, focusCanvas: true, onExit: () => location.reload()})
-		const started = engine.init(EXECUTABLE)
-		started.catch(() => {})
+		if (!engine) {
+			engine = new Engine({executable: EXECUTABLE, canvas, args: [], canvasResizePolicy: 2, focusCanvas: true, onExit: () => location.reload()})
+			engine.init(EXECUTABLE)
+		}
 		const buffer = await (await pack).arrayBuffer()
 		done.clear()
 		find('phase').textContent = '正在准备'
-		await started
+		await engine.init()
 		await engine.preloadFile(buffer, 'index.pck')
 	} catch (error) {
 		console.error(error)
 		notice('下载没有完成，请检查网络后重试。已经下载的部分会保留。', '重试', load)
 		return
 	}
-	await warm()
+	showing = true
+	find('phase').textContent = '正在准备画面，第一次稍慢'
+	find('amount').textContent = ''
+	await warming
 	show('ready')
 	find('start').focus()
 }
 
-/** Has the graphics card translate the shaders now, so that the fight does not stall (game/warm). The game also runs without it. */
+/**
+ * Has the graphics card translate the shaders now, so that the fight does not stall (game/warm). It runs beside
+ * the download and is shown when it takes longer. The game also starts without it.
+ */
+let warming = null
+let showing = false // The bar shows this and no longer the download.
 async function warm() {
-	if (!FILES.warm) return
 	try {
-		await script(`${FILES.folder}/${FILES.warm[0]}`)
-		find('phase').textContent = '正在准备画面，第一次稍慢'
-		await window.warmPrograms(canvas, `${FILES.folder}/${FILES.warm[1]}`, (count, total) => {
+		const list = await file(FILES.warm, 'application/json')
+		await script(`${FILES.folder}/programs.js`)
+		await window.warmPrograms(canvas, URL.createObjectURL(await list.blob()), (count, total) => {
+			if (!showing) return
 			const share = total ? count / total : 1
 			find('fill').style.width = share * 100 + '%'
 			find('percent').textContent = Math.floor(share * 100) + '%'
-			find('amount').textContent = ''
 		})
 	} catch (error) {
 		console.warn('warm:', error)
