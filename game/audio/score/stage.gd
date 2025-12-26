@@ -34,6 +34,7 @@ var _siege: Node
 var _storm := 0 # The round in which the storm began.
 var _look := 0.0
 var _sign: Label
+var _fade: Tween
 
 
 ## Before the game quits. Twice, because the first pass of the mixer may have been under way when the players stopped.
@@ -187,10 +188,12 @@ func show_name() -> void:
 		_sign.add_theme_color_override("font_color", Color("e3bf7c"))
 		_sign.add_theme_color_override("font_outline_color", Color("0d1718"))
 		_sign.add_theme_constant_override("outline_size", 10)
-		_sign.position = Vector2(40, 820)
 		layer.add_child(_sign)
 	_sign.text = "音乐  ·  " + Pieces.LIST[Options.values.piece].name
+	_sign.position = Vector2(960, 112 if state == "title" else 24) # Off the mech tiles and the keys: beside the clock, or under the strip of the title page.
 	_sign.modulate.a = 1.0
-	var fade := _sign.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale()
-	fade.tween_interval(1.6)
-	fade.tween_property(_sign, "modulate:a", 0.0, 0.5)
+	if _fade:
+		_fade.kill()
+	_fade = _sign.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale()
+	_fade.tween_interval(1.6)
+	_fade.tween_property(_sign, "modulate:a", 0.0, 0.5)

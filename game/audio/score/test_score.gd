@@ -296,6 +296,9 @@ func _choice() -> void:
 	for i in 4:
 		_press(KEY_N)
 		_check(Options.values.piece == (i + 1) % 4 and stage._sign.text.ends_with(Pieces.LIST[(i + 1) % 4].name), "N: " + Pieces.LIST[(i + 1) % 4].name)
+		for frame in 80: # The end of the last name must not take this one away.
+			await process_frame
+		_check(stage._sign.modulate.a == 1.0, "The name stays: " + Pieces.LIST[(i + 1) % 4].name)
 	stage.free()
 	await process_frame
 
