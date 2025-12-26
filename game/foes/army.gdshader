@@ -3,7 +3,7 @@ render_mode skip_vertex_transform;
 // Paint and movement of the cinnabar army. blender/xuan/army.py says what the vertex channels mean and
 // writes the joints; foes/army.gd hands them over, foes/trooper.gd says what the machine is doing.
 const int JOINTS = 20;
-const int CHANNELS = 8;	// sin and cos of the step, bob, idle, warn, strike, hit, fall
+const int CHANNELS = 9;	// sin and cos of the step, bob, idle, warn, strike, hit, fall, and roll that never stops
 uniform vec4 joint[JOINTS];	// where it turns and the joint it hangs on, -1 for none
 uniform float phase[JOINTS];	// of the step
 uniform vec3 turns[JOINTS * CHANNELS];	// axis times angle
@@ -48,7 +48,7 @@ void vertex() {
 	float beat = TIME * tempo + gait.z;
 	float idle = sin(TIME * 2.3 + gait.z * 3.);
 	float pace = gait.x * (1. - act.w);
-	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, act.x, act.y, act.z, act.w};
+	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, act.x, act.y, act.z, act.w, mod(TIME * 2.6, TAU)};
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	int root = at;
@@ -93,7 +93,7 @@ void vertex() {
 void fragment() {
 	Iron m = iron(spot, COLOR.rgb, vec2(min(UV.x, .7), UV.y), dot(NORMAL, VIEW));
 	vec3 grid = fwidth(spot);
-	if (UV.x > .3 && UV.x < 1.5 && UV.y < .5) m = plated(m, spot, margin, max(grid.x, max(grid.y, grid.z)), UV.x);
+	if (UV.x > .3 && UV.x < 1.5 && UV.y < .5) m = plated(m, spot, COLOR.rgb, margin, max(grid.x, max(grid.y, grid.z)), UV.x);
 	else if (UV.x > 1.5) m = element(m, spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
 	ALBEDO = m.albedo * dim;
 	METALLIC = m.metallic;
