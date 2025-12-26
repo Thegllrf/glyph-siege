@@ -337,7 +337,7 @@ func _show() -> void:
 	_run.balance = _forge.wallet
 	var owned: Array = bag.owned()
 	for item: Dictionary in owned:
-		item.lines = Catalog.lines(item.id) # The effect of one, for the hint under the mouse.
+		item.lines = Catalog.effect(item.id, item.count) # The effect of one, for the hint under the mouse.
 	bazaar.present({
 		"round": _run.held + int(step == Step.FIGHT), "rounds": _run.Schedule.count(),
 		"wallet": _forge.wallet, "stock": _forge.stock.duplicate(), "prices": _forge.prices(),
