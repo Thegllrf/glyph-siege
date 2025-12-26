@@ -122,15 +122,15 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
 	for i in BEATS.size():
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
-		stage.streak(Stage.DART, start, end, 0.15 if _boost else 0.125, 0.24, 0.0, BEATS[i], lane)
+		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, 0.0, BEATS[i], lane)
 		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, 1.0 if _boost else 0.8, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
 		stage.streak(Stage.SPEAR, start, end, 0.46, 0.26)
 		stage.flare(Stage.MUZZLE_DART, start, 1.8, 0.14, axis)
 	for point in _hits:
 		var delay := start.distance_to(point) / DART_SPEED
-		stage.flare(Stage.STAR, point, 1.25 if _boost else 0.92, 0.22, axis, 0.0, delay)
-		stage.spray(Stage.GOLD, point, 12.0 if _boost else 9.0, 0.28, 9 if _boost else 6, axis * 1.8, delay)
+		stage.flare(Stage.STAR, point, 1.25 if _boost else 1.1, 0.22, axis, 0.0, delay)
+		stage.spray(Stage.GOLD, point, 13.0 if _boost else 11.0, 0.32, 12 if _boost else 9, axis * 1.6, delay)
 		if not _boost:
 			stage.flare(Stage.STAR, point + side * 0.22, 0.6, 0.16, axis, 0.0, delay + BEATS[2])
 	if _boost and _hits:
