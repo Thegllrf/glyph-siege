@@ -6,6 +6,7 @@ signal spawned(body: Node3D, glyph: String)
 signal rare_arrived(body: Node3D, glyph: String, number: int)
 signal rare_left(glyph: String, killed: bool, location: Vector3)
 signal drill_ended(cleared: bool)
+signal keep_hit(amount: int)
 
 const Drone := preload("res://wave/drone.gd")
 const Encounters := preload("res://wave/encounters.gd")
@@ -13,6 +14,16 @@ const Rare := preload("res://specials/rare.gd")
 const EDGE := 14.0
 const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
+# With a core, by round. The beats are slower than above because every leak costs core health.
+const SIEGE_BEATS := [1.1, 1.4, 1.25]
+const SIEGE_SHARE := [0.4, 0.65, 0.7]  # The part of the 口 that walks to the core.
+const MARCH_PACE := 1.4
+const LANE_SPREAD := 0.16
+const LANE_BEATS := 6
+# A quiet start, so that the first form is seen before the evolution at eight kills.
+const SIEGE_SQUAD := 2
+const SIEGE_WARMUP := 6
+const PLAYER_GAP := 7.0
 
 @export_range(1, 100) var max_alive := 60
 
@@ -24,8 +35,12 @@ var _beat := 0
 var _angle := 0.0
 var _swarm: Array[Drone] = []
 var _separation_timer := 0.0
+var _lane := 0.0
+var _owed := 0.0
+var _marched := 0
 var schedule := Encounters.new()
 var rare: Node3D
+var keep: Node3D  # The core, set before start. Without one everything hunts the player.
 
 func start(player: Node3D, duration: int) -> void:
 	clear_rare()
@@ -42,9 +57,11 @@ func start(player: Node3D, duration: int) -> void:
 	_next_beat = 1.15
 	_separation_timer = 0.0
 	_angle = randf_range(0.0, TAU)
+	_owed = 0.0
+	_marched = 0
 	if schedule.drill:
 		return
-	for i in mini(max_alive, 8):
+	for i in mini(max_alive, SIEGE_SQUAD if is_instance_valid(keep) else 8):
 		_spawn(_angle + TAU * i / 8.0, 6.5 + (i % 3) * 1.65, false)
 
 func _physics_process(delta: float) -> void:
@@ -70,7 +87,35 @@ func _physics_process(delta: float) -> void:
 	# A signal receiver can kill, pause or remove a unit during this step.
 	for drone in _swarm.duplicate():
 		if is_instance_valid(drone) and drone.alive and not get_tree().paused:
-			drone.advance(delta, _pilot.global_position)
+			drone.advance(delta, _heading(drone), _pilot.global_position)
+
+# End of a round. The rare one leaves as if it had escaped, so its panel closes too.
+func halt() -> void:
+	for drone in _swarm:
+		drone.withdraw()
+	_swarm.clear()
+	if is_instance_valid(rare):
+		var unit := rare
+		unit.retire()
+		_depart(unit, false)
+		unit.queue_free()
+	_next_beat = _elapsed + 1.5
+
+func _heading(drone: Drone) -> Vector3:
+	var prey := _pilot.global_position
+	if not is_instance_valid(keep):
+		return prey
+	var core := keep.global_position
+	if drone.quarry == keep:
+		return core + drone.berth
+	# Hunters walk around the core. A 刀 needs its true line for the dash.
+	var path := prey - drone.global_position
+	var along := (core - drone.global_position).dot(path) / maxf(path.length_squared(), 0.01)
+	var side := drone.global_position + path * along - core
+	var room: float = keep.RADIUS + 0.9
+	if drone.is_knife() or along <= 0 or along >= 1 or side.length() > room:
+		return prey
+	return core + (side if side.length() > 0.01 else path.cross(Vector3.UP)).normalized() * room
 
 func _emit_wave() -> void:
 	var stage := mini(2, int(_elapsed / 60.0))
@@ -79,15 +124,22 @@ func _emit_wave() -> void:
 	var count := 2 + int(_beat % 3 == 0) + int(local_time > 40.0 or stage > 1)
 	if _beat % 9 == 8:
 		count += 3
+	if is_instance_valid(keep) and _beat < SIEGE_WARMUP:
+		count = 1
 	_angle += GOLDEN_ANGLE
+	if _beat % LANE_BEATS == 0:
+		_lane = _angle
 	for i in count:
 		if _swarm.size() + int(is_instance_valid(rare)) >= max_alive:
 			break
 		var flank := PI if i >= 2 else 0.0
 		var knife := stage > 0 and i == 0 and _beat % (5 - stage) == 0
 		var elite := stage > 0 and i == 1 and _beat % 14 == 0
+		if is_instance_valid(keep) and not knife and _marches(stage, elite):
+			_spawn_marcher(stage, elite)
+			continue
 		_spawn(_angle + flank + randf_range(-0.28, 0.28), 8.0 + (i % 2) * 2.1, knife, elite)
-	_next_beat = _elapsed + BEATS[stage]
+	_next_beat = _elapsed + (SIEGE_BEATS if is_instance_valid(keep) else BEATS)[stage]
 	_beat += 1
 
 func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
@@ -99,12 +151,48 @@ func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
 		point.x = origin.x - (point.x - origin.x)
 	if absf(point.z) > EDGE:
 		point.z = origin.z - (point.z - origin.z)
+	_deploy(point, knife, elite)
+
+func _marches(stage: int, elite: bool) -> bool:
+	if elite:
+		return true
+	_owed += SIEGE_SHARE[stage]
+	if _owed < 1.0:
+		return false
+	_owed -= 1.0
+	return true
+
+# Core-bound units enter at the edge of the board. The lane holds for a few beats so that
+# the player can read it and step in; the last round opens a second one.
+func _spawn_marcher(stage: int, elite: bool) -> void:
+	_marched += 1
+	var angle := _lane + randf_range(-LANE_SPREAD, LANE_SPREAD)
+	if stage > 1 and _marched % 2 == 0:
+		angle += PI * 0.6
+	var point := _edge_point(angle)
+	if point.distance_to(_pilot.global_position) < PLAYER_GAP:
+		angle += PI
+		point = _edge_point(angle)
+	# Fan out over the near side of the ring instead of queueing on one spot.
+	var fan := (fmod(_marched * 0.618, 1.0) - 0.5) * 2.4
+	_deploy(point, false, elite, angle + fan)
+
+func _edge_point(angle: float) -> Vector3:
+	var axis := Vector3(cos(angle), 0, sin(angle))
+	return axis * EDGE / maxf(absf(axis.x), absf(axis.z))
+
+func _deploy(point: Vector3, knife: bool, elite: bool, berth := INF) -> void:
 	var drone := Drone.new()
 	add_child(drone)
 	drone.global_position = point
 	drone.destroyed.connect(_on_destroyed.bind(drone))
 	drone.contact.connect(_on_contact)
+	drone.quarry = _pilot
 	var speed := randf_range(1.45, 2.15) + _elapsed * 0.006
+	if is_finite(berth):
+		drone.besiege(keep, keep.RADIUS, berth)
+		drone.strike.connect(keep_hit.emit)
+		speed *= MARCH_PACE
 	drone.deploy(knife, speed, elite)
 	_swarm.append(drone)
 	spawned.emit(drone, "甲" if elite else ("刀" if knife else "口"))
