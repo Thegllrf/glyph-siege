@@ -6,7 +6,6 @@ extends SceneTree
 const INCLUDE := '#include "res://scene/renderer.gdshaderinc"'
 ## Take them off the list when they are done.
 const LATER := [
-	"res://shot/pulse.gdshader", # Waits for the claim S17-MUZZLE.
 	"res://fx/spark.gdshader", "res://shot/blast.gdshader", "res://shot/flare.gdshader", # Done on try/elements.
 ]
 
