@@ -1,4 +1,15 @@
 {
+  "S12-STAGE": {
+    "branch": "feat/stage-2",
+    "paths": [
+      "game/core/arena.gd",
+      "game/core/drive/horizon.gd",
+      "game/core/ground.gdshader",
+      "game/scene"
+    ],
+    "utc": "2026-12-26T06:53:39.431605+00:00",
+    "worker": "agy-stage"
+  },
   "S13-RANKS": {
     "branch": "feat/ranks-2",
     "paths": [
