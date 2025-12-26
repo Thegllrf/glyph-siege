@@ -6,7 +6,9 @@ const RIM := Color("c7a669")
 const PAPER := Color("f0e5ca")
 const HOT := Color("ff664a")
 const HALO := Color("81e6de")
+const SIEGE := Color("ff9ad5") # Heads for the core.
 var pilot: Node3D
+var keep: Node3D
 var _cooldown := 0.0
 
 func _ready() -> void:
@@ -29,6 +31,9 @@ func _draw() -> void:
 		var axis := Vector2.RIGHT.rotated(TAU*i/32)
 		draw_line(CENTER+axis*(79. if i%8==0 else 86.),CENTER+axis*90.,RIM,1.9,true)
 	var pos := pilot.global_position
+	if is_instance_valid(keep):
+		var home := Vector2(keep.global_position.x-pos.x,keep.global_position.z-pos.z)
+		draw_circle(CENTER+(home*6.0).limit_length(80.),9.,HALO,false,2.4,true)
 	var danger := INF
 	var warn := Vector2.ZERO
 	for foe:Node3D in get_tree().get_nodes_in_group("mobs"):
@@ -36,7 +41,8 @@ func _draw() -> void:
 		var ray := Vector2(offset.x,offset.z)
 		var d := ray.length()
 		var rare := foe.has_signal("changed")
-		var c := Color("ffcc45") if rare else HOT
+		var raider: bool = is_instance_valid(keep) and foe.get("quarry") == keep
+		var c := Color("ffcc45") if rare else (SIEGE if raider else HOT)
 		var at := CENTER+(ray*6.0).limit_length(85.)
 		draw_circle(at,6. if rare else 3.7,c,true,-1,true)
 		if rare:

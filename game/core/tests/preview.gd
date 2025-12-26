@@ -70,14 +70,24 @@ func _review() -> void:
 	for i in 22:
 		await physics_frame
 	await _shot("04-evolved")
-	app.run._physics_process(45)
-	await _shot("05-choice")
-	_click(Vector2(799,455))
-	if app.run.chosen!="power" or paused:
-		push_error("Card click failed")
-		quit(1)
-		return
-	app.run._physics_process(91)
+	app.run._physics_process(15)
+	await _shot("05-trade")
+	app.siege.advance()
+	await _shot("05-upgrade")
+	app.siege._choose(1)
+	await _shot("05-deploy")
+	app.siege._choose(1)
+	for i in 400:
+		await physics_frame
+	await _shot("06-round2")
+	app.siege.release()
+	for i in 40:
+		await physics_frame
+	await _shot("06-edict")
+	app.run._physics_process(60)
+	for i in 3:
+		app.siege.advance()
+	app.run._physics_process(60)
 	await process_frame
-	await _shot("06-won")
+	await _shot("07-won")
 	quit()

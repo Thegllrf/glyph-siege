@@ -1,6 +1,6 @@
 extends Node3D
 
-enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, CHOICE, RESULT, LEAVING }
+enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, PREP, RESULT, LEAVING }
 const Arena := preload("res://core/arena.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
@@ -33,6 +33,9 @@ var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 const Forge := preload("res://core/drive/forge.gd")
 var forge: Forge
+const Siege := preload("res://core/drive/siege.gd")
+var siege: Siege
+var ended_at := 0
 var overlay := CanvasLayer.new()
 
 func _ready() -> void:
@@ -84,6 +87,8 @@ func start(seconds: int) -> void:
 	weapon = load(WEAPON).instantiate()
 	waves = load(WAVES).instantiate()
 	run = load(ROUND).instantiate()
+	if seconds == 180:
+		pilot.position = Vector3(0,0,5) # The core stands in the centre.
 	# World nodes pause as one. Input, menus and the result screen remain live.
 	arena.add_child(pilot)
 	arena.add_child(weapon)
@@ -109,14 +114,19 @@ func start(seconds: int) -> void:
 	run.connect("retry",_reload.bind(seconds))
 	run.connect("menu_requested",_reload.bind(0))
 	run.connect("hurt_feedback",func(blocked: bool): sfx.cue("start" if blocked else "hit"))
-	run.connect("offer",_offer)
-	run.connect("picked",_pick)
+	run.connect("round_over",_intermission)
 	run.begin(seconds)
 	if seconds != 30:
 		forge = Forge.new()
 		arena.add_child(forge)
 		forge.setup(pilot,weapon,run,overlay)
 		forge.panel.closed.connect(_close_shop)
+	if seconds == 180:
+		siege = Siege.new()
+		arena.add_child(siege)
+		siege.setup(pilot,run,forge,waves,overlay)
+		siege.resumed.connect(_next_round)
+		radar.keep = siege.keep
 	waves.start(pilot,seconds)
 	sfx.cue("start")
 
@@ -189,6 +199,8 @@ func _flight_ui(enabled:bool) -> void:
 	radar.visible = enabled
 	if forge:
 		forge.belt.visible = enabled
+	if siege:
+		siege.show_hud(enabled)
 	scanner.queue_redraw()
 
 func _open_shop() -> void:
@@ -202,6 +214,8 @@ func _open_shop() -> void:
 	sfx.cue("start")
 
 func _close_shop() -> void:
+	if mode == Mode.PREP and siege.step == Siege.Step.TRADE:
+		siege.advance()
 	if mode != Mode.WORKSHOP:
 		return
 	forge.close_shop()
@@ -211,29 +225,26 @@ func _close_shop() -> void:
 	mode = Mode.RUNNING
 	sfx.cue("start")
 
-func _offer() -> void:
-	if mode != Mode.RUNNING:
-		return
-	mode = Mode.CHOICE
+func _intermission(_number: int) -> void:
+	mode = Mode.PREP
+	waves.halt()
 	_flight_ui(false)
 	get_tree().paused = true
-	sfx.cue("start")
-
-func _pick(kind: String) -> void:
-	if mode != Mode.CHOICE:
-		return
-	match kind:
-		"speed": pilot.fire_interval *= .75
-		"power": weapon.damage += 1
-		"shield": pass # Managed by the round, including consumption.
-		_: return
-	mode = Mode.RUNNING
-	_flight_ui(true)
-	get_tree().paused = false
+	run.hide()
+	siege.intermission()
 	sfx.cue("evolve")
+
+func _next_round() -> void:
+	get_tree().paused = false
+	run.show()
+	_flight_ui(true)
+	mode = Mode.RUNNING
+	run.announce("第 %d 回合开始  ·  守住太极核心" % (run.held+1))
+	sfx.cue("start")
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
+	ended_at = Time.get_ticks_msec()
 	scanner.clear()
 	waves.clear_rare()
 	if is_instance_valid(receipt):
@@ -295,13 +306,14 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: Key = event.keycode
 	var slot := Forge.HOTKEYS.find(key)
-	if mode == Mode.WORKSHOP:
+	var card := maxi([KEY_1,KEY_2,KEY_3].find(key),[KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key))
+	if mode == Mode.WORKSHOP or (mode == Mode.PREP and siege.step == Siege.Step.TRADE):
 		if key in [KEY_TAB,KEY_ESCAPE]:
 			_close_shop()
 		elif slot >= 0:
 			forge.sell(slot)
-		elif key in [KEY_1,KEY_2,KEY_3]:
-			forge.buy(key-KEY_1)
+		elif card >= 0:
+			forge.buy(card)
 		else:
 			return
 	elif mode == Mode.RUNNING:
@@ -312,6 +324,9 @@ func _input(event: InputEvent) -> void:
 		elif key == KEY_SPACE:
 			if forge.cast():
 				sfx.cue("evolve")
+		elif key == KEY_G and siege:
+			if siege.release():
+				sfx.cue("cannon")
 		else:
 			return
 	else:
@@ -325,17 +340,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_M:
 		_action("sound")
 	elif mode == Mode.TITLE:
-		if key == KEY_1:
+		if key in [KEY_1,KEY_KP_1]:
 			start(60)
-		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2]:
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2,KEY_KP_2]:
 			start(180)
-		elif key == KEY_3:
+		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
 		elif key in [KEY_Q,KEY_E]:
 			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),3)])
 	elif key in [KEY_ESCAPE,KEY_P]:
 		if mode == Mode.RESULT:
-			_reload(0)
+			# A pause pressed just after the end must not skip the report.
+			if Time.get_ticks_msec()-ended_at > 600:
+				_reload(0)
 		elif mode in [Mode.PAUSED,Mode.RUNNING]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
 	elif key == KEY_F and mode == Mode.RUNNING:

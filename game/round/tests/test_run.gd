@@ -40,8 +40,7 @@ func _test() -> void:
 	run.evolved.connect(func(): events.append("evolve"))
 	run.ended.connect(func(victory): events.append("won" if victory else "lost"))
 	run.retry.connect(func(): events.append("retry"))
-	run.offer.connect(func(): events.append("offer"))
-	run.picked.connect(func(kind): events.append(kind))
+	run.round_over.connect(func(number): events.append("round %d" % number))
 	run.menu_requested.connect(func(): events.append("menu"))
 	check(not run.visible, "inactive before begin")
 	reset()
@@ -95,47 +94,52 @@ func _test() -> void:
 	reset()
 	await process_frame
 	check(events.is_empty() and run.elapsed == 0 and not run.finished, "ignore stale timeout after restart")
-	for i in 3:
-		reset(180)
-		run._physics_process(45)
-		paused = true
-		run._physics_process(60)
-		run.hurt(1)
-		run.add_kill()
-		check(run.elapsed == 45 and run.hp == 5 and run.kills == 0, "manual pause freezes run")
-		paused = false
-		run._physics_process(45)
-		check(run.choosing and events == ["evolve", "offer"], "upgrade opens once")
-		run._physics_process(45)
-		check(run.elapsed == 90, "pause while choosing")
-		paused = true
-		run.choose("other")
-		check(run.choosing, "ignore invalid choice")
-		if i == 0:
-			run.get_node("HUD/高速装填").pressed.emit()
-		else:
-			key([KEY_1, KEY_2, KEY_3][i])
-		run.choose("speed")
-		check(events == ["evolve", "offer", run.UPGRADES[i]] and not run.choosing, "pick once via click or keyboard")
-		paused = false
-		run.hurt(2)
-		check(run.hp == (5 if i == 2 else 3) and not run.shield, "shield negates only first hit")
-		run._physics_process(1.0)
-		run.hurt(1)
-		check(run.hp == (4 if i == 2 else 2), "no repeat shield")
-		run._physics_process(89.0)
-		await process_frame
-		check(events.size() == 4 and events.back() == "won", "long run won")
+	reset(180)
+	run._physics_process(45)
+	paused = true
+	run._physics_process(60)
+	run.hurt(1)
+	run.add_kill()
+	check(run.elapsed == 45 and run.hp == 5 and run.kills == 0, "manual pause freezes run")
+	paused = false
+	run._physics_process(100)
+	check(run.elapsed == 60 and run.held == 1 and events == ["evolve", "round 1"], "a round ends exactly at 60 s")
+	run._physics_process(30)
+	check(run.elapsed == 90 and events.size() == 2, "next round runs on")
+	run._physics_process(100)
+	check(run.elapsed == 120 and run.held == 2 and events.back() == "round 2", "second round")
+	run._physics_process(100)
+	await process_frame
+	check(run.held == 3 and events == ["evolve", "round 1", "round 2", "won"], "siege won after three rounds")
+	run.lose_core()
+	check(run.won and not run.core_lost and events.size() == 4, "late loss of the core ignored")
+	reset(180)
+	run._physics_process(60)
+	run._physics_process(60)
+	run._physics_process(60)
+	run.lose_core()
+	await process_frame
+	check(events.back() == "lost" and run.core_lost and run.hp == 5 and run.held == 2, "loss of the core wins a tied tick")
+	reset(180)
+	for kind in ["speed", "power", "power", "other"]:
+		run.upgrade(kind)
+	check(run.boosts == {"speed": 1, "power": 2}, "upgrades add up, unknown ones are ignored")
+	run.lives = 1
+	run.hurt(9)
+	run.hurt(9)
+	check(run.hp == 5 and run.lives == 0 and events.is_empty(), "spare mech with a short protection")
+	run._physics_process(2)
+	run.hurt(9)
+	check(events == ["lost"] and not run.core_lost, "no second spare")
 	for i in 5:
 		reset()
-		check(run.hp == 5 and run.kills == 0 and not run.shield and not run.upgraded and run.chosen.is_empty(), "clean restart")
+		check(run.hp == 5 and run.kills == 0 and not run.shield and not run.upgraded and run.held == 0 and run.lives == 0 and run.boosts.power == 0, "clean restart")
 		run.hurt(5)
 		run.request_exit(true)
 		check(events == ["lost", "retry"], "restart guard cleared")
 	reset(180)
 	run.shield = true
-	run._physics_process(90)
-	run.choose("shield")
+	run.upgrade("shield")
 	check(run.shield and run.reserve_shield, "keep prior earth shield")
 	run.hurt(1)
 	check(run.shield and not run.reserve_shield and run.hp == 5, "consume first layer only")
