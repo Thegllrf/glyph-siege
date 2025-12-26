@@ -37,8 +37,8 @@ void fragment() {
 	float far = length(world-CAMERA_POSITION_WORLD);
 	// Dim around the board, so that the eye stays on it.
 	float open = smoothstep(18.,56.,max(abs(world.x),-world.z));
-	col *= mix(.50,1.,open);
-	col = mix(col,light_of(mist)*mix(.34,.70,open),smoke*.72);
+	col *= mix(.42,1.,open);
+	col = mix(col,mix(light_of(shade)*.7,light_of(mist),mix(.18,.70,open)),smoke*.78);
 	ALBEDO = mix(col,light_of(mist)*1.1,smoothstep(45.,140.,far)*.85);
 	ALBEDO = shown(ALBEDO);
 }
