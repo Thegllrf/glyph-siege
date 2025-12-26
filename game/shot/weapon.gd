@@ -21,6 +21,7 @@ const HIT_HEIGHT := Vector3.UP * 0.8
 @export var damage := 1.0
 var crit := 0.0 # Chance of double damage.
 var pierce := 0 # More targets for each shot.
+var crowd := false # The ten rounds: every volley of 馬 goes through one more enemy.
 var blast := 0.0 # Added share of the explosion's radius.
 var counter := 0.0 # Added share of damage with the countering element.
 var element := "" # The tuned one of the 五行.
@@ -59,9 +60,9 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 	var volley := Volley.new(_glyph, powered, piercing)
 	add_child(volley)
 	discharged.emit(piercing)
-	var hits_left := 1
-	if not cannon:
-		hits_left = 4 if piercing else 2
+	var hits_left := 3 if piercing else 1
+	if crowd and not cannon:
+		hits_left += 1
 	var half_width := HALF_WIDTH
 	if laser:
 		hits_left = 4 if powered else 2

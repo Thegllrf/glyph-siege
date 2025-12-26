@@ -47,21 +47,21 @@ func _test() -> void:
 	var dead := _target(0.25, 0)
 	dead.queue_free()
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
-	_check(near.hits == 1 and middle.hits == 1 and fourth.hits + far.hits == 0, "nearest two")
+	_check(near.hits == 1 and middle.hits + fourth.hits + far.hits == 0, "nearest only")
 	weapon.upgrade()
 	weapon.damage = 2
 	weapon.shoot(Vector3.ZERO, Vector3(5, 22, 0))
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
-	_check(near.hits == 3 and near.total == 5 and middle.hits == 3 and fourth.hits == 0, "upgrade reset")
+	_check(near.hits == 3 and near.total == 5 and middle.hits == 0, "upgrade reset")
 	weapon.upgrade()
 	weapon.shoot(Vector3.ZERO, Vector3.UP)
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
-	_check([near.hits, middle.hits, fourth.hits, far.hits] == [4, 4, 1, 1], "third shot and idempotent upgrade")
+	_check([near.hits, middle.hits, fourth.hits, far.hits] == [4, 1, 1, 0], "third shot and idempotent upgrade")
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	near.remove_on_hit = middle
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
-	_check([near.hits, middle.hits, fourth.hits, far.hits] == [7, 6, 2, 2], "sixth shot skips removed mob")
+	_check([near.hits, middle.hits, fourth.hits, far.hits] == [7, 1, 2, 1], "sixth shot skips removed mob")
 	_check(behind.hits + wide.hits + beyond.hits + dead.hits == 0, "rejected targets")
 	weapon.shoot(Vector3(1, 0, 0.5), Vector3.RIGHT)
 	_check(near.hits == 8, "overlapping target")
@@ -131,9 +131,14 @@ func _test() -> void:
 		elif glyph == "火":
 			_check(impacts.count(false) == 9 and discharge.count(false) == 3, "legacy cannon")
 		else:
-			_check(discharge == [false, false, true] and impacts.size() == 7, glyph + " third shot")
-	var expected := [12, 12, 8]
+			_check(discharge == [false, false, true] and impacts.size() == 5, glyph + " third shot")
+	var expected := [12, 8, 8]
 	_check(row.map(func(m): return m.hits) == expected, "one hit per target per volley")
+	weapon.configure("馬")
+	weapon.crowd = true
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	expected = [expected[0] + 1, expected[1] + 1, expected[2]]
+	_check(row.map(func(m): return m.hits) == expected, "馬 hits two in a crowd")
 	var volleys: int = weapon.get_child_count()
 	paused = true
 	await create_timer(0.40).timeout # Longer than the longest effect, while paused.
