@@ -42,7 +42,7 @@ const LEDGER := Vector2(64, 646)
 const LEDGER_STEP := 117.0
 const BAG := Rect2(674, 646, 558, 218)
 ## Columns, tile and gap of the owned items, the first one that holds them all.
-const GRIDS := [[7, 74, 6], [8, 64, 6], [10, 50, 6], [12, 41, 5], [14, 35, 4], [18, 26, 4]]
+const GRIDS := [[8, 64, 6], [10, 50, 6], [12, 41, 5], [14, 35, 4], [18, 26, 4]]
 const SHEET := Rect2(1258, 152, 278, 520)
 const CLOSE := Rect2(1258, 690, 278, 174)
 ## Players still hammer keys when a round ends, so the first moments take no input.
@@ -159,6 +159,7 @@ func _turn(slot: int, last: Dictionary) -> void:
 
 func _kick(what: String, seconds: float) -> void:
 	_beats[what] = [seconds, seconds]
+	queue_redraw()
 
 
 ## 1 when the reaction starts, 0 at its end.
@@ -177,11 +178,15 @@ func _process(delta: float) -> void:
 		_guard -= delta
 		if _guard <= 0.0:
 			_refresh()
+	# A full drawing takes some milliseconds, so a page at rest is not drawn again.
+	if not _beats.is_empty():
+		queue_redraw()
 	for what: String in _beats.keys():
 		_beats[what][0] -= delta
 		if _beats[what][0] <= 0.0:
 			_beats.erase(what)
 	var at := get_local_mouse_position() * FRAME / size
+	var before := [_card_under, _tile_under]
 	_card_under = -1
 	for i in _state.offers.size():
 		if Rect2(SHELF + Vector2(i * STEP, 0), CARD).has_point(at):
@@ -190,7 +195,8 @@ func _process(delta: float) -> void:
 	for i in _state.owned.size():
 		if _tile(i).has_point(at):
 			_tile_under = i
-	queue_redraw()
+	if before != [_card_under, _tile_under]:
+		queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -325,6 +331,8 @@ func _button(node_name: String, box: Rect2, action: Callable) -> void:
 	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	b.pressed.connect(action)
+	for change: Signal in [b.mouse_entered, b.mouse_exited, b.button_down, b.button_up]:
+		change.connect(queue_redraw)
 	_buttons[node_name] = b
 	_boxes[node_name] = box
 	add_child(b)
@@ -371,7 +379,7 @@ func _wrap(text: String, font: Font, px: int, width: float) -> PackedStringArray
 func _compose(lines: Array) -> Dictionary:
 	var font := get_theme_default_font()
 	var made := {}
-	for px: int in [21, 20, 19, 18, 17, 16]:
+	for px: int in [23, 22, 21, 20, 19, 18, 17, 16]:
 		var pitch := px + 6
 		var parts := []
 		var height := -7.0
@@ -501,10 +509,11 @@ func _shelf() -> void:
 	_diamond(Vector2(1232, 112), 5, BRASS)
 	for i in 4:
 		var corner := SHELF + Vector2(i * STEP, 0)
+		var offer: Dictionary = _state.offers[i] if i < _state.offers.size() else {}
+		var kept: bool = not offer.is_empty() and offer.locked
 		_pen()
 		for x: float in [44.0, CARD.x - 44.0]:
-			draw_line(corner + Vector2(x, -14), corner + Vector2(x, 2), HAIR, 2)
-		var offer: Dictionary = _state.offers[i] if i < _state.offers.size() else {}
+			draw_line(corner + Vector2(x, -14), corner + Vector2(x, 2), BRASS if kept else HAIR, 6 if kept else 2)
 		var zoom := 1.0
 		var p := 1.0 - _beat("turn%d" % i)
 		if p < 0.4:
@@ -539,6 +548,10 @@ func _card(i: int, offer: Dictionary) -> void:
 	_label(look.name, 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
 	for k: int in offer.tier + 1:
 		_diamond(Vector2(56 + k * 13, 30), 5, look.tone)
+	if offer.max > 0 or offer.owned > 0:
+		var tint: Color = look.tone if offer.tier == 3 else FADED
+		_label("已有", CARD.x - 16, 116, 17, tint, 50, 1.0)
+		_label(("%d / %d" % [offer.owned, offer.max]) if offer.max > 0 else str(offer.owned), CARD.x - 16, 139, 21, tint, 54, 1.0)
 	_label(offer.title, CARD.x * 0.5, 194, 31, PAPER, 244, 0.5, true)
 	_effects(offer)
 	_price(i, offer)
@@ -583,9 +596,10 @@ func _emblem(tier: int, look: Dictionary, p: Vector2, turn: int) -> void:
 		_: # The trigrams, and for the highest tier rays behind them.
 			var tint: Color = look.edge
 			if tier == 3:
-				for k in 24:
-					var ray := Vector2.UP.rotated(k * TAU / 24)
-					draw_line(p + ray * 50, p + ray * (70 if k % 2 else 55), Color("e0793f"), 2, true)
+				for k in 8:
+					var ray := Vector2.UP.rotated((k + 0.5 + turn / 4.0) * TAU / 8)
+					draw_line(p + ray * 50, p + ray * 74, Color("ffcf7d"), 3, true)
+					_diamond(p + ray * 74, 4, Color("ffcf7d"))
 				draw_circle(p, 51, Color("6d1f14"), true, -1, true)
 			draw_circle(p, 51, tint, false, 2, true)
 			for k in 8:
@@ -637,14 +651,8 @@ func _price(i: int, offer: Dictionary) -> void:
 	if _state.shopping:
 		_keycap(str(i + 1), Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
 	_label("%d 文" % offer.price, r.get_center().x, r.position.y + 34, 27, ink, 110, 0.5)
-	var note := ""
 	if short > 0 and _state.shopping and not offer.sold:
-		note = "差 %d" % short
-	elif offer.max > 0:
-		note = "%d / %d" % [offer.owned, offer.max]
-	elif offer.owned > 0:
-		note = "已有 %d" % offer.owned
-	_label(note, r.end.x - 12, r.position.y + 32, 19, ink, 70, 1.0)
+		_label("差 %d" % short, r.end.x - 12, r.position.y + 32, 19, ink, 70, 1.0)
 
 
 func _padlock(i: int, offer: Dictionary) -> void:
@@ -683,6 +691,10 @@ func _counter() -> void:
 		text = "按 1 到 4 购买，Shift 加数字锁住，留到下回合。" if shopping else "战斗中只能查看，回合结束后才能买卖。"
 		tone = FADED
 	tone = tone.lerp(PAPER, _beat("message"))
+	for i in _state.offers.size():
+		if _hot("Lock%d" % i):
+			text = ("Shift + %d 解开这张卡的锁。" if _state.offers[i].locked else "Shift + %d 锁住这张卡，换一批和下回合都留着。") % (i + 1)
+			tone = PAPER
 	draw_rect(Rect2(68, 555, 5, 26), tone)
 	_label(text, 88, 577, 23, tone, 840)
 	var usable := _rollable()
@@ -817,11 +829,18 @@ func _sheet() -> void:
 		elif i % 2 == 0:
 			draw_rect(r, Color("152122"))
 		var y := r.position.y + pitch * 0.5 + px * 0.37
-		var plain: bool = row.value.to_float() == 0.0
+		var plain: bool = _is_zero(row.value)
 		_label(row.name, r.position.x + 10, y, px, FADED, 130)
 		_label(row.value, r.end.x - 32, y, px + 1, Color("7d8882") if plain else PAPER if row.good else LOSS, 120, 1.0)
 		if not plain and (row.value.begins_with("+") or not row.good):
 			_arrow(Vector2(r.end.x - 15, r.get_center().y), row.good, GAIN if row.good else LOSS, 5.5)
+
+
+func _is_zero(value: String) -> bool:
+	for digit in "123456789":
+		if digit in value:
+			return false
+	return true
 
 
 func _exit() -> void:
