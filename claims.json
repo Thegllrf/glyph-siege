@@ -44,24 +44,6 @@
     "utc": "2026-12-26T08:27:35.445070+00:00",
     "worker": "claude-compat"
   },
-  "S14-ELEMENTS": {
-    "branch": "try/elements",
-    "paths": [
-      "game/bazaar",
-      "game/core/drive/forge.gd",
-      "game/core/drive/sheet.gd",
-      "game/core/drive/siege.gd",
-      "game/five",
-      "game/items",
-      "game/phases",
-      "game/round/hud.gd",
-      "game/shot/weapon.gd",
-      "game/stock",
-      "game/wave/director.gd"
-    ],
-    "utc": "2026-12-26T07:50:03.687222+00:00",
-    "worker": "claude-elements"
-  },
   "S14-ELEMENTS-2": {
     "branch": "try/elements",
     "paths": [
