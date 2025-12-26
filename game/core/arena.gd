@@ -167,7 +167,7 @@ func _board() -> void:
 	Fields.rim(field,_court,evening)
 	for x in [-1,1]:
 		var title := Label3D.new()
-		title.text = "楚　河" if x < 0 else "漢　界"
+		title.text = "香蜜湖" if x < 0 else "C C D"
 		title.font = preload("res://fonts/serif.tres")
 		title.font_size = 192
 		title.pixel_size = .009

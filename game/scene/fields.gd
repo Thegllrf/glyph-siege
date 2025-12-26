@@ -6,7 +6,7 @@ extends RefCounted
 const CLOUDS := 0
 const SNOW := 1
 const FOUNDRY := 2
-## 楚河 and 漢界 on the board.
+## 香蜜湖 and CCD on the board, where a chessboard has 楚河 and 漢界.
 const INK := [Color("b58d59ac"), Color("c3a878b4"), Color("a88a62ac")]
 const Evening := preload("res://scene/evening.gd")
 const Rim := preload("res://scene/rim.gd")
