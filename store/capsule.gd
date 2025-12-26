@@ -231,7 +231,7 @@ func _plan_d1() -> void:
 	_guest("雨", Vector3(0.35, 0.55, 3.0), 0.0, 1.45)
 	_guest("奶奶", Vector3(-4.0, 0, 1.6), 0.24, 1.35)
 	_guest("熙", Vector3(4.1, 0, 1.8), -0.22, 1.4, 1.7)
-	_mech("車", Vector3(-0.1, 0, 7.4), 0.0, 0.52)
+	_mech("車", Vector3(0.28, 0.72, 6.6), 0.0, 0.36)
 	_lamp(Vector3(-1.5, 4.2, 8.0), Color("ffe9cf"), 3.0, 10.0)
 	_lamp(Vector3(3.0, 1.6, 7.0), Color("ff9ad0"), 1.4, 7.0)
 	for i in 60:
@@ -291,9 +291,9 @@ func _plan_d3() -> void:
 
 
 func _view_d3(kind: String, wide: float) -> void:
-	_look(face + Vector3(0, 0.4, 9.0), face + Vector3(0, -0.45, 0), 34.0)
+	_look(face + Vector3(0, 0.2, 10.6), face + Vector3(0, -0.35, 0), 38.0)
 	if wide > 2.0:
-		_look(face + Vector3(0, 0.4, 9.0), face + Vector3(0, 0.35, 0), 22.0)
+		_look(face + Vector3(0, 0.4, 9.0), face + Vector3(0, 0.1, 0), 20.0)
 
 
 # --- The title ----------------------------------------------------------------------------------------------------
