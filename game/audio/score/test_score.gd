@@ -370,6 +370,22 @@ func _game() -> void:
 	paused = false
 	app.free()
 	await process_frame
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	await process_frame
+	app.start(app.SIEGE)
+	app.run.held = 14
+	app.siege.begin()
+	await process_frame
+	await process_frame
+	_check(asked.call() == "fight calm", "round 15 holds its breath too")
+	app.run.elapsed = app.siege._guest_at - 0.1
+	_check(await _until(func() -> bool: return stage.part == "boss") and app.siege.giant.GLYPH == "龍", "龍")
+	_check(stage._entrance == "general" and stage.state in ["hymn", "storm"] and absf(stage._due - 1.7) < 0.05, "it is in the air for longer: %.2f s" % stage._due)
+	paused = false
+	app.free()
+	await process_frame
 	_check(is_instance_valid(stage) and stage.is_inside_tree(), "the music outlives the scene")
 	stage.free()
 
@@ -420,7 +436,10 @@ func _playing() -> void:
 	stage.part = "boss"
 	stage.state = "hymn"
 	stage._entrance = "general"
-	stage._due = 1.6
+	stage._due = Stage.RUSH + 1.4
+	var asked: float = stage.deck.now()
+	await process_frame
+	_check(stage._bridge.at >= asked + 1.39 and stage._bridge.at <= stage.deck.now() + 1.41 and stage._bridge.late == 0.0, "it waits for one that is long in the air")
 	_check(await _until(func() -> bool: return plays.call("boss", "hymn"), 8.0), "將")
 	stage.part = "rest"
 	stage.state = ""
