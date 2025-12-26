@@ -48,6 +48,14 @@
     "utc": "2026-12-26T07:28:45.630220+00:00",
     "worker": "claude-elements"
   },
+  "S14-MUSIC": {
+    "branch": "feat/music-demos",
+    "paths": [
+      "music"
+    ],
+    "utc": "2026-12-26T07:29:07.060504+00:00",
+    "worker": "claude-music"
+  },
   "S14-RANKS": {
     "branch": "feat/ranks-3",
     "paths": [
