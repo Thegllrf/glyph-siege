@@ -18,6 +18,16 @@
     "utc": "2026-12-26T05:56:58.249715+00:00",
     "worker": "claude-sound"
   },
+  "S10-SOUND-SIGNALS": {
+    "branch": "feat/war-sounds",
+    "paths": [
+      "game/core/drive/escort.gd",
+      "game/foes",
+      "game/gunner"
+    ],
+    "utc": "2026-12-26T05:58:59.572191+00:00",
+    "worker": "claude-sound"
+  },
   "S8-MECH": {
     "branch": "feat/xuan-mech",
     "paths": [
