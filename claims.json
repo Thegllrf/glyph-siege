@@ -11,5 +11,14 @@
     ],
     "utc": "2026-12-26T08:33:49.630950+00:00",
     "worker": "claude-elements"
+  },
+  "S19-LIMITER": {
+    "branch": "fix/limiter",
+    "paths": [
+      "game/setup/options.gd",
+      "game/setup/tests/test_setup.gd"
+    ],
+    "utc": "2026-12-26T09:07:29.518872+00:00",
+    "worker": "claude-music"
   }
 }
