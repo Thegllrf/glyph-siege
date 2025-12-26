@@ -23,6 +23,14 @@
     "utc": "2026-12-26T03:41:39.185808+00:00",
     "worker": "claude-edict"
   },
+  "S6-GIANT": {
+    "branch": "feat/giant-foe",
+    "paths": [
+      "game/giant"
+    ],
+    "utc": "2026-12-26T03:41:40.912488+00:00",
+    "worker": "claude-giant"
+  },
   "S6-KEEP": {
     "branch": "feat/taiji-core",
     "paths": [
