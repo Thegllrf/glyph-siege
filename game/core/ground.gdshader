@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#define RIM_SHARE .11
+#include "res://scene/stone_light.gdshaderinc"
 // Polished obsidian with inlaid gold. The grooves carry jade light away from the core.
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
@@ -87,7 +89,7 @@ void fragment() {
 	float vein = 1.-abs(broad.g*2.-1.);
 	stone += vec3(.030,.044,.041)*smoothstep(.965,1.,vein)*fine.r;
 	float current = 1.-abs(texture(grain,vec2(p.x*.030-drift*.004,p.y*.17)+fine.rg*.03).r*2.-1.);
-	stone = mix(stone,vec3(.004,.021,.021)+vec3(.006,.055,.047)*smoothstep(.86,1.,current),river);
+	stone = mix(stone,vec3(.004,.021,.021)+vec3(.005,.043,.037)*smoothstep(.86,1.,current),river);
 
 	// Gold sits in a groove. Its edges are chewed away where the wear is high.
 	float bite = smoothstep(.44,.66,wear)*.012;
@@ -131,7 +133,7 @@ void fragment() {
 	NORMAL = normalize(NORMAL-vec3(normalize(slope+vec2(.00001))*vec2(1.,-1.)*bevel*.42,0.)
 		+vec3(fine.g-.5,fine.r-.5,0.)*.035);
 	ALBEDO *= mix(LIFT,1.+.08*LIFT,brass);
-	METALLIC = brass*.72;
+	METALLIC = brass*.52;
 	ROUGHNESS = mix(.27+.20*fine.g+.16*roll,.38+.25*tarnish,brass);
 	SPECULAR = .36;
 
@@ -153,16 +155,4 @@ void fragment() {
 	float graze = pow(1.-max(0.,-eye.y),4.);
 	glow += mirror(at,bounce)*graze*(.55-.25*fine.g)*(1.-.6*brass)*(1.-.35*roll);
 	EMISSION = glow+GOLD*brass*.11*(.9+.1*LIFT)*(1.-.55*tarnish);
-}
-
-// The rim light belongs to the units. The stone only keeps a trace of it, so that they stand out.
-void light() {
-	float behind = step((INV_VIEW_MATRIX*vec4(LIGHT,0.)).z,0.);
-	float share = LIGHT_IS_DIRECTIONAL ? mix(1.,.16,behind) : 1.;
-	vec3 power = LIGHT_COLOR*ATTENUATION*share;
-	float facing = max(0.,dot(NORMAL,LIGHT));
-	DIFFUSE_LIGHT += power*facing/PI;
-	float shine = max(0.,dot(NORMAL,normalize(LIGHT+VIEW)));
-	float tight = mix(260.,18.,ROUGHNESS);
-	SPECULAR_LIGHT += power*facing*pow(shine,tight)*(.05+.60*METALLIC)*SPECULAR_AMOUNT;
 }

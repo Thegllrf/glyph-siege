@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#define RIM_SHARE .30
+#include "res://scene/stone_light.gdshaderinc"
 // Rim of the board, loose slabs and chains: obsidian, old gold, lamps.
 // COLOR: albedo. UV: metal, lamp. UV2: phase of a floating piece, 0 for what stands still.
 
@@ -47,5 +49,5 @@ void fragment() {
 	float sunk = 1.-smoothstep(-10.5,-2.6,world.y);
 	ALBEDO = mix(ALBEDO,vec3(0.),sunk);
 	EMISSION = mix(light+vec3(.010,.018,.018)*edge+base*UV.x*.10,mix(shade,mist,.6),sunk);
-	SPECULAR = mix(.35,.0,sunk);
+	SPECULAR = mix(.25,.0,sunk);
 }

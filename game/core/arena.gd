@@ -52,7 +52,7 @@ func _ready() -> void:
 	for side in 2:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-42,-36,0)
-		light.light_specular = .46 if side == 0 else .5
+		light.light_specular = .46 if side == 0 else .9
 		light.shadow_enabled = side == 0
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		light.directional_shadow_max_distance = 48
