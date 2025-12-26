@@ -23,6 +23,7 @@ const THROW_TIME := 0.16
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Elements := preload("res://phases/elements.gd")
+const Numbers := preload("res://feel/numbers.gd")
 const MUZZLE := Vector3.UP * 1.25
 const HIT_HEIGHT := Vector3.UP * 0.8
 
@@ -201,14 +202,19 @@ func _volley(glyph: String, powered: bool, piercing: bool) -> Volley:
 func _strike(target: Node3D, volley: Volley) -> void:
 	var kind: Variant = target.get(&"element")
 	var amount := _whole(damage)
+	var mark := Numbers.PLAIN
 	if crit > 0.0 and randf() < crit:
 		amount *= 2
+		mark = Numbers.CRIT
 		volley.critical(target.global_position + HIT_HEIGHT)
 	var dealt := amount
 	if kind and Wuxing.COUNTERS.get(element) == kind:
 		dealt = _whole(amount * edge * (1.0 + counter))
+		if mark == Numbers.PLAIN:
+			mark = Numbers.COUNTER
 		countered.emit(target.global_position + HIT_HEIGHT)
 		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
+	Numbers.tell(target, dealt, mark)
 	target.call(&"take_hit", dealt)
 	landed.emit(target, dealt)
 
@@ -223,6 +229,7 @@ func burst(center: Vector3, radius := BURST_RADIUS, amount := 1) -> void:
 	var volley := _volley("炮", false, false)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= radius * radius:
+			Numbers.tell(mob, amount)
 			mob.call(&"take_hit", amount)
 	volley.detonate(center, radius)
 
