@@ -77,5 +77,19 @@
     ],
     "utc": "2026-12-26T05:37:25.226425+00:00",
     "worker": "claude-boss"
+  },
+  "S9-STAGE": {
+    "branch": "feat/xuan-stage",
+    "paths": [
+      "game/checks",
+      "game/core/drive/escort.gd",
+      "game/core/drive/siege.gd",
+      "game/core/main.gd",
+      "game/core/tests",
+      "game/shot/test_weapon.gd",
+      "game/shot/weapon.gd"
+    ],
+    "utc": "2026-12-26T05:37:46.011823+00:00",
+    "worker": "claude-siege"
   }
 }
