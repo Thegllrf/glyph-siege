@@ -33,19 +33,6 @@
     "utc": "2026-12-26T05:40:13.886175+00:00",
     "worker": "claude-mech"
   },
-  "S9-VERSION": {
-    "branch": "feat/cinnabar",
-    "paths": [
-      "README.md",
-      "docs/ART.md",
-      "docs/HANDOFF.md",
-      "game/export_presets.cfg",
-      "game/project.godot",
-      "preview.png"
-    ],
-    "utc": "2026-12-26T05:54:09.214251+00:00",
-    "worker": "claude-siege"
-  },
   "SETUP": {
     "branch": "feat/settings",
     "paths": [
