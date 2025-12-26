@@ -53,6 +53,12 @@ class Machine:
         self.frame = np.eye(4)
         self.phase, self.reach = 0., None
         self.enamel, self.size = (RED, LIT, DEEP), [0., 0.]
+        self.parts, self.shade = [], .55        # shade: how far a corner looks for its neighbours
+
+    def part(self, at, **notes):
+        """From here on the faces belong to a piece of its own around `at`, modelled lying on its back:
+        that is how it comes to rest when the machine falls apart."""
+        self.parts.append((np.array(at, float), {'at': [float(v) for v in at], **notes}))
 
     def face(self, corners, paint, metal=.7, glow=0., facing=None):
         """A flat polygon, counter-clockwise from outside. reach: per corner, for legs."""
@@ -66,7 +72,7 @@ class Machine:
         if isinstance(paint, tuple):        # (towards the light, away from it)
             paint = paint[0] if n @ SUN > .30 else paint[1]
         reach = [self.reach(q) for q in p] if self.reach else [0.]*len(p)
-        self.faces.append((p, n, linear(paint), metal, glow, self.phase, reach))
+        self.faces.append((p, n, linear(paint), metal, glow, self.phase, reach, len(self.parts)))
 
     def loft(self, rings, paint, caps=(True, True), metal=.7, glow=0.):
         """Rings with the same number of corners, each counter-clockwise when seen from the last one."""
@@ -174,30 +180,38 @@ class Machine:
         z = rng.random(40)
         a = rng.random(40)*2*pi
         local = np.stack([np.sqrt(z)*np.cos(a), np.sqrt(z)*np.sin(a), np.sqrt(1 - z)], 1)
-        mesh = bpy.data.meshes.new(self.name)
-        mesh.from_pydata([v for v in verts[:-4]], [], [list(q) for q in polys[:-1]])
+        for k, (at, notes) in enumerate(self.parts or [(np.zeros(3), {'character': self.size})]):
+            own = [f for f in self.faces if f[7] == k + bool(self.parts)]
+            self.cast(self.name + ('_%02d' % k if self.parts else ''), own, at, notes, tree, local)
+
+    def cast(self, name, faces, home, notes, tree, local):
+        mesh, spots, polys = bpy.data.meshes.new(name), [], []
+        for p, *_ in faces:
+            polys.append(range(len(spots), len(spots) + len(p)))
+            # Blender is Z up, the exporter turns it back. The game takes the bare mesh, not the node.
+            spots += [Vector((x, -z, y) if not self.parts else (x, y, z)) for x, y, z in p - home]
+        mesh.from_pydata(spots, [], [list(q) for q in polys])
         paint = mesh.color_attributes.new('Paint', 'FLOAT_COLOR', 'CORNER')
         uv, uv2 = mesh.uv_layers.new(name='Finish'), mesh.uv_layers.new(name='Step')
         k = 0
-        for p, n, tint, metal, glow, phase, reach in self.faces:
+        for p, n, tint, metal, glow, phase, reach, _ in faces:
             x = unit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0)))
             way = local @ np.stack([x, np.cross(n, x), n])
             middle = p.mean(0)
             for q, r in zip(p, reach):
                 at = Vector(q + (middle - q)*.06 + n*.006)
-                hits = [tree.ray_cast(at, Vector(w), .55)[3] for w in way]
-                open_ = np.mean([1. if h is None else min(1., h/.55)**.8 for h in hits])
+                hits = [tree.ray_cast(at, Vector(w), self.shade)[3] for w in way]
+                open_ = np.mean([1. if h is None else min(1., h/self.shade)**.8 for h in hits])
                 paint.data[k].color = (*(tint*(1. if glow > .5 else .18 + .92*open_**1.4)), 1.)
                 uv.data[k].uv = (metal, 1. - glow)          # glTF turns V over
                 uv2.data[k].uv = (phase, 1. - r)
                 k += 1
         mesh.materials.append(material())
-        obj = bpy.data.objects.new(self.name, mesh)
-        obj['character'] = self.size
+        obj = bpy.data.objects.new(name, mesh)
+        for key, value in notes.items():
+            obj[key] = value
         bpy.context.scene.collection.objects.link(obj)
-        # Blender is Z up, the exporter turns it back. The game takes the bare mesh, not the node.
-        mesh.transform(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
-        print('%-4s %5d triangles' % (self.name, sum(len(f[0]) - 2 for f in self.faces)))
+        print('%-14s %5d triangles' % (name, sum(len(f[0]) - 2 for f in faces)))
 
 
 def inset(o, by):
@@ -251,8 +265,8 @@ def leg(m, hip, knee, foot, phase, size=1.):
     m.phase, m.reach = 0., None
 
 
-def skull(m, size=1.):
-    """An iron muzzle facing +Z with a heavy brow, one burning slit and two fangs."""
+def skull(m, size=1., fangs=True):
+    """An iron muzzle facing +Z with a heavy brow, one burning eye and two fangs."""
     s = size
     m.loft([[(x*s, y*s, z*s) for x, y, z in ring] for ring in (
         [(-.20, -.10, -.30), (.20, -.10, -.30), (.26, .12, -.30), (.14, .24, -.30), (-.14, .24, -.30), (-.26, .12, -.30)],
@@ -262,7 +276,8 @@ def skull(m, size=1.):
         # The brow overhangs the eye and runs back into a horn.
         m.limb((0, .055*s, .24*s), (e*.28*s, .19*s, .06*s), (.05*s,)*3, (.05*s,)*3, (EDGE, IRON), (0, 1, .3))
         m.spike((e*.24*s, .14*s, .06*s), (e*.44*s, .42*s, -.12*s), .07*s)
-        m.spike((e*.09*s, -.18*s, .15*s), (e*.13*s, -.40*s, .27*s), .05*s)
+        if fangs:
+            m.spike((e*.09*s, -.18*s, .15*s), (e*.13*s, -.40*s, .27*s), .05*s)
     eye(m, (0, -.045*s, .215*s), .115*s)
 
 
