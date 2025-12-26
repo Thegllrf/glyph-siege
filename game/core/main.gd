@@ -53,6 +53,7 @@ var rack: Rack
 const Growth := preload("res://growth/growth.gd")
 var growth: Growth
 var tiles: Control
+var _refused := 0 # How often a key for another mech did nothing.
 const Elements := preload("res://phases/elements.gd")
 const BLOOD := Color("ff5338") # Enemies without an element.
 const JADE := Color("66f2cd")
@@ -300,6 +301,14 @@ func _toughen(glyph: String) -> void:
 	run.hp = mini(run.hp,run.max_hp)
 	_tough = more
 
+## The other mechs need an item from the shop.
+func _change(glyph: String) -> void:
+	if siege.bag.count("type"):
+		rack.swap(glyph)
+	elif glyph != rack.glyph and _refused < 2:
+		_refused += 1
+		run.announce("要先有「活字印」才能换机甲")
+
 func _swapped(glyph: String) -> void:
 	chassis = rack.chassis
 	run.chassis = glyph
@@ -316,7 +325,7 @@ func _swapped(glyph: String) -> void:
 
 func _process(_delta: float) -> void:
 	if tiles and mode == Mode.RUNNING:
-		tiles.show_state(rack.glyph,rack.cooldown)
+		tiles.show_state(rack.glyph,rack.cooldown,siege.bag.count("type")>0)
 
 func _flight_ui(enabled:bool) -> void:
 	radar.visible = enabled
@@ -373,7 +382,10 @@ func _next_round() -> void:
 	siege.begin()
 	Options.begin_round(selected,run.held+1)
 	arena.mood(run.held+1,6.0)
-	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held] if run.held < NEWS.size() else siege.Tiers.news(run.held+1)])
+	var news: String = NEWS[run.held] if run.held < NEWS.size() else siege.Tiers.news(run.held+1)
+	if siege.bag.count("type") and not tiles.open: # Bought just now.
+		news = "按 1 到 4 换机甲"
+	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,news])
 	sfx.cue("round_start")
 	sfx.music(1 + mini(2,run.held/3))
 
@@ -485,7 +497,7 @@ func _input(event: InputEvent) -> void:
 			elif forge.cast():
 				sfx.cue("evolve")
 		elif card >= 0 and rack:
-			rack.swap(Rack.GLYPHS[card])
+			_change(Rack.GLYPHS[card])
 		elif key == KEY_G and siege:
 			siege.release()
 		else:
