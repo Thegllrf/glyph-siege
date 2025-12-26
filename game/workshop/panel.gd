@@ -14,7 +14,7 @@ const TINT := [Color("ffd34f"), Color("44ef87"), Color("3bbcff"), Color("ff5835"
 const ELEMENTS := ["金","木","水","火","土"]
 const KEYS := ["Z","X","C","V","B"]
 
-var _song := SystemFont.new()
+var _song: Font = preload("res://fonts/serif.tres")
 var _stock: Array = []
 var _prices: Array = []
 var _offers: Array = []
@@ -35,8 +35,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_song.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "serif"])
-	_song.font_weight = 700
 	for i in 5:
 		_button("Sell" + str(i),Rect2(551,276+i*90,184,54))
 	for i in 3:
