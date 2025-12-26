@@ -255,6 +255,13 @@ func _test_stage() -> void:
 	_check(stage.get_children().filter(func(child): return child is Light3D).size() == 2, "never more than two lights")
 	_check(stage.visible_pools() > 0, "pools are drawn while effects live")
 
+	_check(stage.room(&"test") == 1.0, "a rare effect has its full size")
+	for i in 20:
+		stage.now += 0.08
+		stage.room(&"test")
+	_check(stage.room(&"test") < 0.5 and stage.room(&"other") == 1.0, "in rapid fire it shrinks, others do not")
+	stage.now += 2.0
+	_check(stage.room(&"test") == 1.0, "and grows back after a pause in the fire")
 	weapons[2].burst(Vector3(3, 0, 0)) # An explosion without a shot.
 	var volley: Node = weapons[1].Volley.new("馬", false, false)
 	weapons[1].add_child(volley)
