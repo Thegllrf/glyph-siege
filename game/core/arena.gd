@@ -12,10 +12,13 @@ const LAMP := 7
 const Evening := preload("res://scene/evening.gd")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
+const HERO := 1.695 # Height of the machine on the title page above the deck.
+const LEAN := .20
 const EDGE := 16 # Render layer of the player's mech. Only the edge light looks at it alone.
 
 var environment := Environment.new()
 var hero: Node3D
+var _grounded := false
 var time := 0.0
 var menu_set := Node3D.new()
 var evening := Evening.new()
@@ -94,7 +97,8 @@ func _expect(guest: Node) -> void:
 ## The mech of the player, also after a change of character.
 func _outline(body: Node) -> void:
 	for part: GeometryInstance3D in body.find_children("*","GeometryInstance3D",true,false):
-		part.layers |= EDGE
+		if part.name != "Cart": # Its level plates would throw that light into the view, brighter than the character.
+			part.layers |= EDGE
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
@@ -325,8 +329,13 @@ func preview(glyph: String, factory: Script) -> void:
 		child.hide()
 		child.queue_free()
 	var chassis: Node3D = factory.make(glyph)
-	# Around the centre of its character. A mech with legs and head is taller than the old ones.
-	chassis.position.y = -chassis.get_node("Chassis").altitude
+	var mount: Node3D = chassis.get_node("Chassis")
+	_grounded = mount.has_node("Armor/Cart")
+	if _grounded: # Stands on the deck, only the plate with the character leans.
+		chassis.position.y = -HERO / hero.scale.y
+		mount.rotation.x = LEAN
+	else: # Around the centre of its character.
+		chassis.position.y = -mount.altitude
 	hero.add_child(chassis)
 
 
@@ -346,6 +355,8 @@ func deploy() -> void:
 func _process(delta: float) -> void:
 	if hero:
 		time += delta
-		hero.position = DECK_CENTER + Vector3.UP*1.695
-		hero.rotation = Vector3(.20,-.37+.17*sin(time*.64),.012*sin(time*.95))
+		hero.position = DECK_CENTER + Vector3.UP*HERO
+		hero.rotation.y = -.37+.17*sin(time*.64)
+		hero.rotation.x = 0. if _grounded else LEAN
+		hero.rotation.z = 0. if _grounded else .012*sin(time*.95)
 		_dial.rotation.y = time*.041
