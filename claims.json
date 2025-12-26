@@ -1,0 +1,15 @@
+{
+  "PR-FLOW": {
+    "branch": "docs/swarm-pr",
+    "paths": [
+      ".github",
+      "AGENTS.md",
+      "docs/COLLABORATION.md",
+      "docs/briefs",
+      "tools/claim.py",
+      "tools/test_claim.py"
+    ],
+    "utc": "2026-12-26T02:43:07.368711+00:00",
+    "worker": "codex-lead"
+  }
+}
