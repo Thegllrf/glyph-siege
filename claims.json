@@ -1,32 +1,4 @@
 {
-  "S31-FEEL": {
-    "branch": "feat/feel",
-    "paths": [
-      "game/ally/wing.gd",
-      "game/bazaar/panel.gd",
-      "game/bazaar/tests",
-      "game/checks/play_round.gd",
-      "game/core/drive/forge.gd",
-      "game/core/drive/pops.gd",
-      "game/core/drive/radar.gd",
-      "game/core/main.tscn",
-      "game/edict/edict.gd",
-      "game/feel",
-      "game/five/purse.gd",
-      "game/five/touch.gd",
-      "game/level",
-      "game/pilot",
-      "game/prep",
-      "game/round/run.gd",
-      "game/round/tests/test_run.gd",
-      "game/shot/test_weapon.gd",
-      "game/shot/weapon.gd",
-      "game/wave/director.gd",
-      "game/wave/tests/test_director.gd"
-    ],
-    "utc": "2026-12-26T14:33:01.187358+00:00",
-    "worker": "claude-feel"
-  },
   "S31-FEEL-2": {
     "branch": "feat/feel",
     "paths": [
