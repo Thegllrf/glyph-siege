@@ -1,4 +1,12 @@
 {
+  "CI-WINDOWS-LOOK": {
+    "branch": "feat/windows-screenshots",
+    "paths": [
+      ".github"
+    ],
+    "utc": "2026-12-26T03:17:57.450740+00:00",
+    "worker": "claude-ci"
+  },
   "R4-ARMOR": {
     "branch": "feat/forge-art",
     "paths": [
