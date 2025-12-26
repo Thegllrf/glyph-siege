@@ -19,6 +19,27 @@
     "utc": "2026-12-26T06:06:55.990979+00:00",
     "worker": "claude-qa"
   },
+  "S11-STAMP": {
+    "branch": "feat/stamp",
+    "paths": [
+      "game/audio",
+      "game/core/forge/inspect.gd",
+      "game/core/main.gd",
+      "game/core/menu.gd",
+      "game/core/sfx.gd",
+      "game/core/tests/test_session.gd",
+      "game/fx",
+      "game/glyph/factory.gd",
+      "game/glyph/models/elephant.glb",
+      "game/glyph/models/elephant.glb.import",
+      "game/glyph/tests",
+      "game/pilot",
+      "game/shot",
+      "game/swap"
+    ],
+    "utc": "2026-12-26T06:07:28.886444+00:00",
+    "worker": "claude-stamp"
+  },
   "S11-TIERS": {
     "branch": "feat/tiers",
     "paths": [
