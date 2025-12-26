@@ -26,6 +26,14 @@
     "utc": "2026-12-26T03:11:25.554491+00:00",
     "worker": "codex-director"
   },
+  "R4-BENCH-030": {
+    "branch": "feat/bench-030",
+    "paths": [
+      "game/bench"
+    ],
+    "utc": "2026-12-26T03:16:42.896678+00:00",
+    "worker": "agy-bench-030"
+  },
   "R4-EXTRA-EGGS": {
     "branch": "feat/extra-eggs",
     "paths": [
