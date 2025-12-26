@@ -42,10 +42,14 @@ var siege: Siege
 const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
 	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
-const SIEGE_INTERVALS := {"車":0.25,"馬":0.20,"炮":0.37} # Crowds of up to 120.
+const SIEGE_INTERVALS := {"車":0.28,"馬":0.20,"炮":0.37} # Crowds of up to 120.
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
 var tiles: Control
+const Elements := preload("res://phases/elements.gd")
+const BLOOD := Color("ff5338") # Enemies without an element.
+var shatter: Node3D
+var shake: Node
 var ended_at := 0
 var overlay := CanvasLayer.new()
 
@@ -115,6 +119,11 @@ func start(seconds: int) -> void:
 	radar.pilot = pilot
 	pilot.connect("fire",_fire)
 	weapon.discharged.connect(_discharge)
+	weapon.exploded.connect(func(radius: float) -> void: shake.kick(radius * 0.08))
+	shatter = preload("res://fx/shatter.gd").new()
+	arena.add_child(shatter)
+	shake = preload("res://fx/shake.gd").new()
+	pilot.get_node("Camera").add_child(shake)
 	waves.connect("spawned",_spawn)
 	waves.connect("player_hit",run.hurt)
 	waves.connect("enemy_down",run.add_kill)
@@ -125,7 +134,10 @@ func start(seconds: int) -> void:
 	run.connect("ended",_end)
 	run.connect("retry",_reload.bind(seconds))
 	run.connect("menu_requested",_reload.bind(0))
-	run.connect("hurt_feedback",func(blocked: bool): sfx.cue("start" if blocked else "hit"))
+	run.connect("hurt_feedback",func(blocked: bool):
+		sfx.cue("start" if blocked else "hit")
+		if not blocked:
+			shake.kick(0.5))
 	run.connect("round_over",_intermission)
 	run.begin(seconds)
 	if seconds != 30:
@@ -139,6 +151,7 @@ func start(seconds: int) -> void:
 		siege.setup(pilot,weapon,run,forge,waves,overlay)
 		siege.bazaar.closed.connect(_close_shop)
 		siege.cue.connect(sfx.cue)
+		siege.felled.connect(_shatter)
 		weapon.countered.connect(siege.pops.show_at)
 		forge.belt.counters = true
 		# The first model of a glyph takes several milliseconds to build.
@@ -213,8 +226,16 @@ func _spawn(body: Node3D, glyph: String) -> void:
 	var model: Node3D = factory.make(nameplate)
 	body.add_child(model)
 	pilot.register_foe(model)
+	body.destroyed.connect(func() -> void: _shatter(body.global_position, nameplate, 1.6 if nameplate in ["死", "炎", "森"] else 1.0), CONNECT_ONE_SHOT)
 	if forge:
 		body.destroyed.connect(forge.on_kill.bind(body),CONNECT_ONE_SHOT)
+
+## A destroyed enemy breaks into the strokes of its character.
+func _shatter(at: Vector3, glyph: String, strength: float) -> void:
+	var kind := Elements.GLYPHS.find({"炎": "火", "森": "木"}.get(glyph, glyph))
+	shatter.burst(at, glyph, BLOOD if kind < 0 else Elements.COLORS[kind], strength)
+	if strength > 2.0:
+		shake.kick(1.0)
 
 func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
