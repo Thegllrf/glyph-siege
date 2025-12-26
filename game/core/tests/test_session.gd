@@ -90,5 +90,26 @@ func _test() -> void:
 	key(KEY_H)
 	await _settle()
 	check(current_scene.menu.visible and not paused,"Exit pause to title")
+	for glyph in ["光","火","弓"]:
+		key(KEY_E)
+		await _settle()
+		app = current_scene
+		check(app.selected == glyph and app.menu.visible,"Selected "+glyph)
+		key(KEY_2)
+		check(app.run.current_glyph==glyph and app.weapon._glyph==glyph,"Loadout "+glyph)
+		app.run.add_kill()
+		app.run.kills = 7
+		app.run.add_kill()
+		var label: String = "引" if glyph=="弓" else glyph
+		check(app.run.current_glyph==label and app.chassis.name=="Glyph_"+label and app.weapon._upgraded,"Upgrade "+glyph)
+		key(KEY_ESCAPE)
+		key(KEY_R)
+		await _settle()
+		app = current_scene
+		check(app.run.current_glyph==glyph and not app.evolved,"Retry "+glyph)
+		key(KEY_ESCAPE)
+		key(KEY_H)
+		await _settle()
+		check(current_scene.selected==glyph,"Retained selection "+glyph)
 	print("SESSION ",checks," checks, ",failures," failures")
 	quit(1 if failures else 0)

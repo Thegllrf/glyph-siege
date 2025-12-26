@@ -21,15 +21,15 @@ var _direction := Vector3.ZERO
 var _rearm := 0.0
 var _warning: MeshInstance3D
 
-func deploy(knife: bool, speed: float) -> void:
-	_knife = knife
-	_hp = 2 if knife else 1
-	_speed = speed
+func deploy(knife: bool, speed: float, elite := false) -> void:
+	_knife = knife and not elite
+	_hp = 4 if elite else (2 if knife else 1)
+	_speed = speed * (0.72 if elite else 1.0)
 	alive = true
 	add_to_group("mobs")
 	scale = Vector3.ONE * 0.10
 	create_tween().tween_property(self, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if knife:
+	if _knife:
 		_create_warning()
 
 func retire() -> void:

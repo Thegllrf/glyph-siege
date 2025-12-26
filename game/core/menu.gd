@@ -11,6 +11,10 @@ var buttons: Array[Button] = []
 var bold: FontVariation
 var gradient := GradientTexture2D.new()
 var muted := false
+var selected := 0
+const GLYPHS := ["弓","光","火"]
+const SPECS := ["连射","激光","聚能炮"]
+const HINTS := ["装上竖轨进化为「引」，每第三箭贯穿敌群。","沿直线击穿敌机，升级后光束加宽。","命中后引爆周围目标，升级后扩大爆炸范围。"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -31,6 +35,8 @@ func _ready() -> void:
 	_button("menu",Rect2(597,578,406,74))
 	_button("sound",Rect2(1252,51,165,50))
 	_button("exit",Rect2(1436,51,99,50))
+	for i in 3:
+		_button(GLYPHS[i],Rect2(113+i*194,288,182,68))
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -52,7 +58,7 @@ func set_view(pause_mode: bool) -> void:
 	pausing=pause_mode
 	show()
 	for i in buttons.size():
-		buttons[i].visible = i>4 or (i>=2)==pausing
+		buttons[i].visible = i in [5,6] or (i in [2,3,4])==pausing
 	queue_redraw()
 
 func label(s: String,x:float,y:float,px:int,color:Color,heavy:=false) -> void:
@@ -85,8 +91,13 @@ func _draw() -> void:
 		for i in 3:
 			draw_rect(Rect2(114+13*i,77,7,23),CYAN)
 		label("H A N Z I   M E C H A",174,98,24,CYAN,true)
-		label("汉字机甲",108,303,121,TEXT,true)
-		label("驾驶「弓」突破包围，装上竖轨进化为「引」。",114,376,26,DIM)
+		label("汉字机甲",108,245,112,TEXT,true)
+		for i in 3:
+			var x := 113+i*194
+			var tint := panel(i+7,selected==i)
+			label(GLYPHS[i],x+20,334,35,tint,true)
+			label(SPECS[i],x+74,330,24,tint)
+		label(HINTS[selected],114,405,23,DIM)
 		for i in 2:
 			var y := 508+108*i
 			var c := panel(i,i==0)
@@ -95,7 +106,7 @@ func _draw() -> void:
 			var k := Rect2(542,y-39,102,48)
 			draw_rect(k,c,false,1.5)
 			label(["ENTER","2"][i],561 if i==0 else 586,y-7,20,c,true)
-		label("WASD / 方向键    移动      自动射击      ESC    暂停",115,738,22,DIM)
+		label("Q / E  选机       WASD / 方向键  移动       ESC  暂停",115,731,22,DIM)
 		draw_line(Vector2(112,827),Vector2(683,827),Color("31465C"),1.3)
 		label("原型版本   "+str(ProjectSettings.get_setting("application/config/version")),114,861,17,DIM)
 		label("单人模式     /     本地运行",480,861,17,DIM)

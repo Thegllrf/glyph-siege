@@ -141,6 +141,22 @@ func showroom() -> void:
 	rig.add_child(glow)
 	_process(0)
 
+func preview(glyph: String, factory: Script) -> void:
+	hero.get_child(0).visible = glyph == "弓"
+	for i in range(1,hero.get_child_count()):
+		hero.get_child(i).hide()
+		hero.get_child(i).queue_free()
+	if glyph == "弓":
+		return
+	# Reuse the actual combat mesh, centered at the display pivot.
+	var glyph_root: Node3D = factory.make(glyph)
+	var armor := glyph_root.get_node("Chassis/Armor") as MeshInstance3D
+	var display := Node3D.new()
+	hero.add_child(display)
+	armor.reparent(display,false)
+	glyph_root.free()
+	display.scale = Vector3.ONE * 1.78
+
 func deploy() -> void:
 	hero = null
 	menu_set.visible = false
