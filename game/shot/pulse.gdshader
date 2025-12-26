@@ -2,9 +2,11 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 // Everything round: muzzle flashes, the shell, hits, the fireball and the marks of special hits.
 // One instance is one quad that faces the camera, with +x along the shot on the screen.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
+uniform vec3 mouth; // Where the muzzle is now.
 varying flat vec4 info; // role, share of the life, power, seed
 varying flat vec3 tint;
 varying vec2 face;
@@ -26,6 +28,7 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float t = (now - form.y) / form.z;
 	int role = int(look.x);
+	at += role <= MUZZLE_SHELL ? mouth : vec3(0.0);
 	info = vec4(look.x, t, look.y, look.z);
 	tint = aim;
 	vec2 turn = vec2(1.0, 0.0);
@@ -217,4 +220,6 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	ALPHA = clamp(c.a, 0.0, 1.0);
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }

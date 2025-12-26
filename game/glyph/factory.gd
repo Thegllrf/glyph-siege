@@ -295,6 +295,7 @@ class Rig extends Drive:
 	# The cart.
 	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
 	const STEER := 0.16
+	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
 	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
@@ -387,26 +388,35 @@ class Rig extends Drive:
 			length = maxf(length, moved[i].distance_to(points[i] if track.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED else Vector3.ZERO))
 		return length
 
-	# The point farthest from the hand, and the direction of the widest part around that axis.
+	# The middle of the points farthest from the hand, a tip or the rim of a mouth, and the direction of
+	# the widest part around that axis.
 	static func _tip(weapon: MeshInstance3D) -> Array[Vector3]:
 		var points: PackedVector3Array = weapon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var at := 0
+		var opened := points
+		var shapes: Array = weapon.mesh.surface_get_blend_shape_arrays(0)
+		if shapes:
+			opened = shapes[0][Mesh.ARRAY_VERTEX]
+		var reach := 0.0
+		for point in points:
+			reach = maxf(reach, point.length())
+		var rim := {} # Each corner once.
 		for i in points.size():
-			if points[i].length_squared() > points[at].length_squared():
-				at = i
-		var axis := points[at].normalized()
+			if points[i].length() > reach - 0.02:
+				rim[points[i]] = opened[i]
+		var tip := Vector3.ZERO
+		var open := Vector3.ZERO
+		for point: Vector3 in rim:
+			tip += point / rim.size()
+			open += rim[point] / rim.size()
+		if shapes and (weapon.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
+			open += tip
+		var axis := tip.normalized()
 		var wide := Vector3.ZERO
 		for point in points:
 			var off := point.slide(axis)
 			if off.length_squared() > wide.length_squared():
 				wide = off
-		var open := points[at]
-		var shapes: Array = weapon.mesh.surface_get_blend_shape_arrays(0)
-		if shapes:
-			open = shapes[0][Mesh.ARRAY_VERTEX][at]
-			if (weapon.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
-				open += points[at]
-		return [points[at], open, wide.normalized()]
+		return [tip, open, wide.normalized()]
 
 	func muzzle(side: int) -> Vector3:
 		var i: int = WEAPON.get(model, active if side < 0 else side)
@@ -589,13 +599,13 @@ class Rig extends Drive:
 			return Transform3D.IDENTITY
 		return Transform3D(Basis(cart.quaternion), hinge) * Transform3D(Basis.IDENTITY, -hinge)
 
-	# The turret follows the next target and looks at it when the shot leaves.
+	# The turret looks at the target while the shot leaves and burns, then it follows the next one.
 	func _aim(delta: float, force: float) -> void:
 		var gun := rails[active]
 		var yoke := gun.get_parent_node_3d()
 		var barrel: Vector3 = tips[active][0].normalized()
 		var home := atan2(barrel.x, barrel.z)
-		var way := direction if quiet == 0.0 or not seek else seek
+		var way := direction if quiet < HOLD[model] or not seek else seek
 		var goal := home
 		var high := asin(barrel.y)
 		if way and (seek or quiet < 1.8):

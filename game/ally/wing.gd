@@ -17,7 +17,11 @@ const PILOT_ROOM := 1.5
 const KEEP_ROOM := 2.6
 const PEER_ROOM := 1.4
 const SLIDE := .13 # Per step, when something is in the way.
-const MUZZLE := Vector3.UP * .95
+# The gun turns around this place of the body, its mouth is so far in front of it.
+const SHOULDER := Vector3(.62, 1.74, -.18)
+const MOUTH := .76
+const RECOIL := .26
+const LOOK_AHEAD := .3 # Seconds before a shot in which it takes aim.
 const HIT_HEIGHT := Vector3.UP * .8
 const STREAK := .14
 
@@ -38,6 +42,14 @@ var _cooldown := PERIOD * .5
 var _age := 0.0
 var _rig := Node3D.new()
 var _mount := Node3D.new()
+var _body := Pawn.piece("pawn")
+var _gun := Pawn.piece("lance")
+var _flash := Pawn.piece("flash")
+var _light := OmniLight3D.new()
+var _aim := Vector3.BACK
+var _sight := Vector3.BACK
+var _kick := 0.0
+var _beat := 0.0
 var _streak := MeshInstance3D.new()
 var _glow := 0.0
 var _from: Vector3
@@ -49,13 +61,21 @@ func _init() -> void:
 	add_child(_rig)
 	_mount.name = "Chassis"
 	_rig.add_child(_mount)
-	var body := MeshInstance3D.new()
-	body.mesh = Pawn.body()
-	_mount.add_child(body)
+	_mount.add_child(_body)
 	var ring := MeshInstance3D.new()
 	ring.mesh = Pawn.ring()
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rig.add_child(ring)
+	_rig.add_child(_gun)
+	_flash.position = Vector3(0, .03, MOUTH)
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash.hide()
+	_gun.add_child(_flash)
+	_light.light_color = Pawn.PALE
+	_light.omni_range = 3.5
+	_light.position = _flash.position
+	_light.hide()
+	_gun.add_child(_light)
 	var bolt := BoxMesh.new()
 	bolt.size = Vector3(.045,.045,1)
 	var light := StandardMaterial3D.new()
@@ -100,7 +120,12 @@ func _physics_process(delta: float) -> void:
 		_velocity = Vector3.ZERO
 		return
 	_fly(delta)
+	var before := _cooldown
 	_cooldown -= delta
+	if before > LOOK_AHEAD and _cooldown <= LOOK_AHEAD:
+		var target := _nearest()
+		if target:
+			_look(target)
 	if _cooldown <= 0.0:
 		_shoot()
 
@@ -164,7 +189,7 @@ func _go_round(center: Vector3, room: float, goal: Vector3) -> void:
 	position = center + away.normalized() * room
 
 
-func _shoot() -> void:
+func _nearest() -> Node3D:
 	var target: Node3D
 	var nearest := RANGE * RANGE
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
@@ -174,15 +199,34 @@ func _shoot() -> void:
 		if distance <= nearest:
 			nearest = distance
 			target = mob
+	return target
+
+
+func _look(target: Node3D) -> void:
+	var way := _flat(target) - position
+	if way.length_squared() > .01:
+		_aim = way.normalized()
+
+
+func _shoot() -> void:
+	var target := _nearest()
 	if not target:
 		_cooldown = 0.0
 		return
 	_cooldown += PERIOD
-	_from = position + MUZZLE
+	_look(target)
+	_sight = _aim
+	_kick = 1.0
+	_from = _shoulder() + position + _aim * MOUTH
 	_to = _flat(target) + HIT_HEIGHT
 	_glow = STREAK
 	target.take_hit(damage) # May free any enemy, so nothing below touches the target.
 	shot.emit(_from, _to)
+
+
+# The body leans with the camera, the gun stays level.
+func _shoulder() -> Vector3:
+	return _mount.transform * SHOULDER
 
 
 func _process(delta: float) -> void:
@@ -191,8 +235,13 @@ func _process(delta: float) -> void:
 	_drawn = _drawn.lerp(now, 1.0 - exp(-24.0*delta))
 	_rig.position = _drawn - position
 	_age += delta
-	_mount.position.y = .92 + sin(_age*3.6)*.045
+	var pace := clampf(_velocity.length() / 4.0, 0.0, 1.0)
+	_beat += _velocity.length() * 2.6 * delta
+	_body.set_instance_shader_parameter(&"beat", _beat)
+	_body.set_instance_shader_parameter(&"pace", pace)
+	_mount.position.y = .03 + sin(_age*3.6)*.02 + absf(sin(_beat))*.05*pace
 	_mount.rotation.z = lerpf(_mount.rotation.z, _velocity.x*-.022, 1.0 - exp(-8.0*delta))
+	_draw_gun(delta)
 	_glow -= delta
 	_streak.visible = _glow > 0.0
 	if _streak.visible:
@@ -202,3 +251,19 @@ func _process(delta: float) -> void:
 		_streak.global_basis = Basis.looking_at(axis, Vector3.RIGHT if absf(axis.y) > .99 else Vector3.UP)
 		_streak.global_position = (tail+_to) * .5
 		_streak.scale = Vector3(1.0-gone, 1.0-gone, tail.distance_to(_to))
+
+
+func _draw_gun(delta: float) -> void:
+	_kick = move_toward(_kick, 0.0, delta * 4.5)
+	var turn := lerp_angle(atan2(_sight.x, _sight.z), atan2(_aim.x, _aim.z), 1.0 - exp(-14.0*delta))
+	_sight = Vector3(sin(turn), 0, cos(turn))
+	var back := _kick * _kick
+	_gun.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -.28 * back)
+	_gun.position = _shoulder() - _sight * RECOIL * back
+	_mount.rotation.y = .10 * back * signf(_sight.z + .01)
+	_gun.set_instance_shader_parameter(&"heat", back)
+	var burst := maxf(0.0, _kick * 2.0 - 1.0)
+	_flash.visible = burst > 0.0
+	_flash.scale = Vector3.ONE * (.35 + .65*burst)
+	_light.visible = burst > 0.0
+	_light.light_energy = 2.2 * burst
