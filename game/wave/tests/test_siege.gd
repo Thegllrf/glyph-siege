@@ -106,7 +106,6 @@ func _run() -> void:
 	_check(_mobs().all(func(mob): return not mob is Drone or mob.quarry == player), "Without a core all hunt the player")
 	host.keep_hit.connect(func(amount: int): strikes.append(amount))
 	host.keep = core
-	_tiers()
 	_rounds()
 	_full()
 	_shapes()
@@ -115,6 +114,7 @@ func _run() -> void:
 	_touch()
 	_detour()
 	await _halt()
+	_tiers()
 	host.queue_free()
 	player.queue_free()
 	core.queue_free()
