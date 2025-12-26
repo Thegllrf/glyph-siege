@@ -104,6 +104,15 @@
     "utc": "2026-12-26T14:29:25.452238+00:00",
     "worker": "claude-elements"
   },
+  "S30-WEAPONS": {
+    "branch": "feat/weapons",
+    "paths": [
+      "docs/plans/SECOND_WEAPONS.md",
+      "game/arms"
+    ],
+    "utc": "2026-12-26T14:34:19.683581+00:00",
+    "worker": "claude-weapons"
+  },
   "S31-FEEL": {
     "branch": "feat/feel",
     "paths": [
