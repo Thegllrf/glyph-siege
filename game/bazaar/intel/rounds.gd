@@ -12,7 +12,7 @@ const PAGES := [
 		"glyph": "刀", "title": "迎面突刺", "threat": "突击刀阵",
 		"tell": "刀停步亮出红线，随后沿线冲刺",
 		"tactic": "看到红线就横移，别顺着红线后退",
-		"secondary": "按 1 换車，让剑气斩中前后两台",
+		"secondary": "引它们靠拢再打，一次能打中两台",
 	},
 	{
 		"glyph": "木", "title": "五行初阵", "threat": "五行敌军",
