@@ -4,7 +4,9 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
 ## and steers roughly), idle (stands still), guard (like human, but goes for the enemies that
-## head for the core). With 象 human and guard stay about 2 m from the nearest enemy. --pick=1|2|3 chooses the level cards of the 480 s siege.
+## head for the core). With 象 human and guard stay about 2 m from the nearest enemy.
+## --pick=1|2|3 chooses the level cards of the 480 s siege. --tier=1|2 plays it harder, and
+## --endless goes on after the victory until the mech or the core falls.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
@@ -53,6 +55,9 @@ var dead_in_group := 0
 var out_of_bounds := 0
 var retried := false
 var guest: Node
+var tier := 0
+var endless := false
+var onward := false # Past the victory.
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -69,6 +74,10 @@ func _initialize() -> void:
 			chassis = arg.get_slice("=", 1)
 			# Preserve old command lines in external automation.
 			chassis = {"弓":"馬", "光":"車", "火":"炮"}.get(chassis, chassis)
+		elif arg.begins_with("--tier="):
+			tier = int(arg.get_slice("=", 1))
+		elif arg == "--endless":
+			endless = true
 		elif arg.begins_with("--pick="):
 			pick = int(arg.get_slice("=", 1))
 	var err := change_scene_to_file(MAIN)
@@ -90,6 +99,7 @@ func hook() -> bool:
 		return false
 	if not started and current_scene.has_method("start"):
 		started = true
+		load("res://setup/options.gd").tier = tier
 		if chassis != "":
 			if current_scene.has_method("_select_chassis"):
 				current_scene._select_chassis(chassis)
@@ -279,11 +289,17 @@ func _process(_delta: float) -> bool:
 		else:
 			page = 0
 			purse = -1
-		if clock > (duration + 20) * 60:
+		if clock > (duration + 20) * 60 and not onward:
 			problems.append("round did not end")
 			results.append(false)
 		return false
 	if frames < end_frame + 90:
+		return false
+	if endless and results == [true]:
+		print("victory at %.1fs kills=%d hits=%d core=%d" % [end_at, kills, hits, siege.keep.hp])
+		results.clear()
+		onward = true
+		press(KEY_E)
 		return false
 	judge()
 	for action: String in MOVES:
@@ -303,12 +319,14 @@ func judge() -> void:
 	if siege:
 		var lost := "none" if won else ("core" if run.core_lost else "mech")
 		line += " held=%d core=%d lost=%s" % [run.held, siege.keep.hp, lost]
+		if onward:
+			print("endless: fell in round %d" % (run.held + 1))
 		var through := 0
 		while through < Schedule.count() and Schedule.ends(through + 1) <= end_at - 0.2:
 			through += 1
 		# A mech that falls in the last moment of a round may or may not have held it.
 		var edge: int = int(through < Schedule.count() and Schedule.ends(through + 1) <= end_at + 0.2)
-		if ((run.held < through or run.held > through + edge) and not won) or breaks != mini(Schedule.count() - 1, run.held):
+		if not onward and ((run.held < through or run.held > through + edge) and not won or breaks != mini(Schedule.count() - 1, run.held)):
 			problems.append("%d rounds held and %d breaks at %.1fs" % [run.held, breaks, end_at])
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
