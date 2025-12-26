@@ -48,6 +48,7 @@ var stall := preload("res://items/stall.gd").new()
 var bazaar := preload("res://bazaar/panel.gd").new()
 var escort := preload("res://core/drive/escort.gd").new()
 var _given := {}
+var _most := {} # The highest that every stat of ONCE has been.
 var _message := ""
 var _bursts: Array[Vector3] = []
 var _weapon: Node3D
@@ -411,15 +412,20 @@ func _lock(index: int) -> void:
 ## Applies what the bag gained since the last time, and everything that is always on.
 func _equip() -> void:
 	var gain := {}
+	var fresh := {} # The part above the most that there ever was. Only that heals: tokens come and go.
 	for stat: String in ONCE:
 		var total := int(bag.stat(stat))
 		gain[stat] = total - int(_given.get(stat, 0))
 		_given[stat] = total
+		fresh[stat] = maxi(0, total - int(_most.get(stat, 0)))
+		_most[stat] = maxi(total, int(_most.get(stat, 0)))
 	_run.max_hp = maxi(1, _run.base_hp + int(bag.stat("max_hp")))
-	_run.hp = clampi(_run.hp + maxi(0, gain.max_hp) + maxi(0, gain.heal), 1, _run.max_hp)
+	_run.hp = clampi(_run.hp + fresh.max_hp + maxi(0, gain.heal), 1, _run.max_hp)
 	_run.lives += maxi(0, gain.life)
 	_run.dodge = bag.stat("dodge")
+	var core: int = keep.hp
 	keep.grow(gain.core_max)
+	keep.hp = mini(keep.hp, core + fresh.core_max)
 	keep.repair(gain.core_heal)
 	keep.guard = bag.stat("core_guard")
 	_arm(gain.edict)

@@ -19,6 +19,7 @@ const FLOW_TOUCHES := ["连弹两个并冻住", "引燃周围，兼修核心", "
 ## What one token gives, with the stat keys of the items.
 const GIVES := [["damage", 0.02], ["max_hp", 0.2], ["speed", 0.01], ["rate", 0.02], ["core_max", 3.0]]
 const NAMES := ["伤害", "机体耐久", "移速", "射速", "核心耐久"]
+const SHORT := ["伤害", "耐久", "移速", "射速", "核心"]
 const WHOLE_NUMBERS := ["max_hp", "core_max"]
 const FORMED := 10
 const STRONG := 30
@@ -220,9 +221,9 @@ static func outcome(before: Array, after: Array) -> String:
 	var new := stats_of(after)
 	var to := title(read(after))
 	var parts: Array[String] = ["命格不变" if to == title(read(before)) else "命格变成「%s」" % to]
-	for i in 5:
-		if amount(i, old) != amount(i, new):
-			parts.append("%s %s → %s" % [NAMES[i], amount(i, old), amount(i, new)])
+	var moved := range(5).filter(func(i: int) -> bool: return amount(i, old) != amount(i, new))
+	for i: int in moved: # The line of the shop has no room for more than two with both values.
+		parts.append("%s %s → %s" % [NAMES[i], amount(i, old), amount(i, new)] if moved.size() < 3 else "%s %s" % [SHORT[i], amount(i, new)])
 	return "，".join(parts)
 
 

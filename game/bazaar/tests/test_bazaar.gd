@@ -156,6 +156,11 @@ func _every_action() -> void:
 		click("All%d" % i)
 		did([["sell", i, true]], "sell all button")
 		check("命格" in panel._forecast(), "a sale tells what it would change: " + panel._forecast())
+		var few: Array = panel._state.stock
+		panel._state.stock = [114, 103, 120, 106, 112] # The end of 混元 changes all five values.
+		var line: String = panel._forecast()
+		check(panel.get_theme_default_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x <= Bazaar.NOTE_WIDTH, "and all of it fits: " + line)
+		panel._state.stock = few
 		click("Turn%d" % i)
 		did([["turn", i]], "turn button")
 		click("Call%d" % i)

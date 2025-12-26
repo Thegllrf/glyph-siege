@@ -92,12 +92,13 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 	var span := origin.distance_to(endpoint)
 	# Begins outside the chassis. Keep a readable short flash at contact range.
 	var start := origin + axis * minf(1.05 if _type == Type.CANNON else 0.86, span * 0.35)
+	var flash := (start if muzzle == Vector3.INF else muzzle) - stage.mouth
 	if muzzle != Vector3.INF and _type != Type.LASER:
 		start = muzzle + axis * maxf(0.0, 0.7 - (muzzle - origin).dot(axis)) # Never through the mech itself.
 	match _type:
 		Type.LASER: _slash(stage, origin, endpoint, axis, muzzle, side)
-		Type.CANNON: _shell(stage, start, endpoint, axis, muzzle != Vector3.INF)
-		_: _gallop(stage, start, endpoint, axis)
+		Type.CANNON: _shell(stage, start, endpoint, axis, flash, muzzle != Vector3.INF)
+		_: _gallop(stage, start, endpoint, axis, flash)
 	for point in _splash:
 		var away := point - _center if _center != Vector3.INF else axis
 		stage.flare(Stage.BLOW, point, 0.80, 0.20, away, 0.0, FUSE)
@@ -149,17 +150,17 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 		stage.pulse(_hits[0], _tint(_type), 2.0, 3.0, 0.16, flight * 0.5)
 
 
-func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
+func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, flash: Vector3) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
 	var room := stage.room(&"volley")
 	var near := start.distance_to(_hits[0]) if _hits else 4.0
 	for i in 4 if room > 0.7 else 2: # In rapid fire the volleys themselves are the rhythm.
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
 		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, near, BEATS[i], lane)
-		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, (1.0 if _boost else 0.8) * room, 0.08, axis, 0.0, BEATS[i])
+		stage.flare(Stage.MUZZLE_DART, flash + side * lane * 0.4, (1.0 if _boost else 0.8) * room, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
 		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26, near)
-		stage.flare(Stage.MUZZLE_DART, start, 1.8 * room, 0.14 * room, axis)
+		stage.flare(Stage.MUZZLE_DART, flash, 1.8 * room, 0.14 * room, axis)
 	for point in _hits:
 		var delay := start.distance_to(point) / DART_SPEED
 		stage.flare(Stage.STAR, point, (1.25 if _boost else 1.1) * maxf(room, 0.55), 0.22 * maxf(room, 0.6), axis, 0.0, delay)
@@ -172,13 +173,13 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 
 ## The gun is raised, most of all towards the camera (LIFT in factory.gd). The shell leaves along it and falls
 ## on the target. Towards the camera it cannot be seen halfway, or it would cross the character.
-func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, raised: bool) -> void:
+func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, flash: Vector3, raised: bool) -> void:
 	var facing := smoothstep(0.0, 0.8, axis.z) if raised else 0.0
 	var slope := lerpf(0.10, 1.03, facing) if raised else 0.0
 	var way := (end - start).dot(axis)
 	var bow := maxf(0.0, (way * slope + start.y - end.y) / 4.0) if raised else 0.0
 	var out := (axis + Vector3.UP * slope).normalized()
-	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, out + Vector3.UP * facing)
+	stage.flare(Stage.MUZZLE_SHELL, flash, 1.65 if _boost else 1.3, 0.11, out + Vector3.UP * facing)
 	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, out * 1.6)
 	if way > 0.5: # Otherwise the long barrel reaches beyond the target.
 		stage.flare(Stage.SHELL, start, 1.05 if _boost else 0.85, FUSE + 0.01, end - start, bow, 0.0, 1.0 + facing)
