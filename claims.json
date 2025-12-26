@@ -40,6 +40,14 @@
     "utc": "2026-12-26T03:41:33.789367+00:00",
     "worker": "claude-keep"
   },
+  "S6-LEVEL": {
+    "branch": "feat/battle-levels",
+    "paths": [
+      "game/level"
+    ],
+    "utc": "2026-12-26T03:45:59.433863+00:00",
+    "worker": "claude-level"
+  },
   "S6-PREP": {
     "branch": "feat/round-prep",
     "paths": [
