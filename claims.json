@@ -1,23 +1,4 @@
 {
-  "S14-COMPAT-2": {
-    "branch": "feat/compat-light",
-    "paths": [
-      "game/boss/armour.gdshader",
-      "game/core/arena.gd",
-      "game/core/forge/bronze.gdshader",
-      "game/edict/seal.gdshader",
-      "game/foes/hull.gdshader",
-      "game/giant/plating.gdshader",
-      "game/glyph/ranks.gdshader",
-      "game/gunner/steel.gdshader",
-      "game/keep/body.gdshader",
-      "game/keep/ring.gdshader",
-      "game/scene/renderer.gdshaderinc",
-      "game/scene/stone.gdshader"
-    ],
-    "utc": "2026-12-26T08:25:50.369859+00:00",
-    "worker": "claude-compat"
-  },
   "S14-COMPAT-3": {
     "branch": "feat/compat-light",
     "paths": [
