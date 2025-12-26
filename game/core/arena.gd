@@ -97,7 +97,8 @@ func _expect(guest: Node) -> void:
 ## The mech of the player, also after a change of character.
 func _outline(body: Node) -> void:
 	for part: GeometryInstance3D in body.find_children("*","GeometryInstance3D",true,false):
-		part.layers |= EDGE
+		if part.name != "Cart": # Its level plates would throw that light into the view, brighter than the character.
+			part.layers |= EDGE
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
