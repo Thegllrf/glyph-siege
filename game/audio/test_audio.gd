@@ -14,6 +14,7 @@ const EXPECTED_NEW := [
 const EXPECTED_SIEGE := [
 	"core_hit", "core_low", "core_lost", "level_up", "round_start", "round_won",
 	"edict_charge", "edict_strike", "giant_step", "giant_strike", "giant_fall", "wing_shot", "swap",
+	"bow_draw", "bow_shot", "gun_shot", "gun_whistle", "gun_impact", "ram_charge", "ram_clang", "shatter", "thrust",
 ]
 
 var checks := 0
@@ -36,9 +37,9 @@ func _check(ok: bool, description: String) -> void:
 
 
 func _test() -> void:
-	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege = 33)
+	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege + 9 of the enemies and the spear = 42)
 	var ids := Synth.cue_ids()
-	_check(ids.size() == 33, "cue_ids returns all 33 cues")
+	_check(ids.size() == 42, "cue_ids returns all 42 cues")
 	for id in EXPECTED_LEGACY:
 		_check(ids.has(id), "legacy cue listed: " + id)
 	for id in EXPECTED_NEW:
@@ -60,8 +61,8 @@ func _test() -> void:
 		actual_rng.append(randf())
 	_check(actual_rng == expected_rng, "build_bank does not disturb global randf()")
 
-	# 3. Validate all 33 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
-	_check(bank_a.size() == 33 and bank_b.size() == 33, "both banks contain 33 cues")
+	# 3. Validate all 42 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
+	_check(bank_a.size() == 42 and bank_b.size() == 42, "both banks contain 42 cues")
 	for id in ids:
 		_check(bank_a.has(id) and bank_b.has(id), "bank contains cue: " + id)
 		var entry_a: Array = bank_a[id]
@@ -113,7 +114,7 @@ func _test() -> void:
 	_check(sfx.has_cue("shell") and sfx.has_cue("flash") and not sfx.has_cue("nonexistent"), "has_cue works pre-ready")
 	root.add_child(sfx)
 	_check(sfx.process_mode == Node.PROCESS_MODE_ALWAYS, "sfx processes while paused")
-	_check(sfx.clips.size() == 33, "sfx pre-bakes all 33 clips at ready")
+	_check(sfx.clips.size() == 42, "sfx pre-bakes all 42 clips at ready")
 	_check(sfx.has_cue("bolt") and sfx.has_cue("shell") and sfx.has_cue("flash") and sfx.has_cue("award"), "has_cue reports all expected cues")
 	_check(not sfx.has_cue("nonexistent"), "has_cue rejects unknown cue")
 	if DisplayServer.get_name() == "headless" and AudioServer.get_driver_name() == "Dummy":
@@ -177,6 +178,30 @@ func _test() -> void:
 	sfx.muted = false
 	sfx.cue("element", 1.15)
 	_check(v2.stream == sfx.clips["element"][0] and is_equal_approx(v2.pitch_scale, 1.15), "unmuted cue resumes with pitch")
+
+	# 8. A crowd cue is thinned out and gets softer, everything else always sounds
+	for id: String in Sfx.CROWD:
+		_check(sfx.has_cue(id), "crowd cue exists: " + id)
+	sfx.set_process(false)
+	var loud := float(sfx.clips["shatter"][1])
+	var played: Array[float] = []
+	for frame in 120:
+		sfx._process(1.0 / 60.0)
+		var before: int = sfx.index
+		var voice: AudioStreamPlayer = sfx.voices[before]
+		for i in 5:
+			sfx.cue("shatter")
+		if sfx.index != before:
+			played.append(voice.volume_db)
+	_check(played.size() >= 20 and played.size() <= 25, "600 breaking enemies in 2 s give %d sounds" % played.size())
+	_check(is_equal_approx(played[0], loud) and played[-1] < loud - 7.0, "a crowd is softer: %.1f to %.1f dB" % [played[0], played[-1]])
+	sfx._process(2.0)
+	sfx.cue("shatter")
+	_check(is_equal_approx(maxf(v1.volume_db, v2.volume_db), loud), "full volume again after a rest")
+	sfx.index = 0
+	sfx.cue("award")
+	sfx.cue("award")
+	_check(sfx.index == 0 and v1.stream == v2.stream, "single events are never held back")
 
 	# Clean exit teardown
 	sfx.queue_free()
