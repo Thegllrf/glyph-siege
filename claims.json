@@ -14,21 +14,5 @@
     ],
     "utc": "2026-12-26T02:49:51.516129+00:00",
     "worker": "agy-c3"
-  },
-  "R3-INTEGRATE": {
-    "branch": "feat/rare-encounters",
-    "paths": [
-      "README.md",
-      "docs/OUTLINE.md",
-      "field.png",
-      "game/core",
-      "game/export_presets.cfg",
-      "game/project.godot",
-      "game/wave",
-      "preview.png",
-      "tools/check.sh"
-    ],
-    "utc": "2026-12-26T02:55:37.167677+00:00",
-    "worker": "codex-lead"
   }
 }
