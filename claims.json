@@ -1,12 +1,4 @@
 {
-  "S11-MUSIC": {
-    "branch": "feat/music-demos",
-    "paths": [
-      "music"
-    ],
-    "utc": "2026-12-26T06:33:07.833196+00:00",
-    "worker": "claude-music"
-  },
   "S11-TIERS": {
     "branch": "feat/tiers",
     "paths": [
