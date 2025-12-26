@@ -100,5 +100,15 @@
     ],
     "utc": "2026-12-26T07:54:31.567982+00:00",
     "worker": "claude-cannon"
+  },
+  "S17-SCORE": {
+    "branch": "try/score",
+    "paths": [
+      "game/audio",
+      "game/core/sfx.gd",
+      "game/setup"
+    ],
+    "utc": "2026-12-26T08:21:21.041082+00:00",
+    "worker": "claude-music"
   }
 }
