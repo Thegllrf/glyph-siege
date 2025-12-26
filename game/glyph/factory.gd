@@ -50,6 +50,7 @@ const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
+static var _bottoms := {}
 
 static func make(text: String) -> Node3D:
 	if not HEIGHT.has(text):
@@ -435,9 +436,9 @@ class Rig extends Drive:
 			hull.rotation += Vector3(0.10, 0.0, 0.10 * (1 - 2 * active)) * force
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		if cart:
+			_roll(delta)
 			if not turret:
 				_fight(frame, open, force)
-			_roll(delta)
 			_level(frame, force)
 			if turret:
 				_aim(delta, force)
@@ -794,13 +795,22 @@ static func _sole(body: Node3D) -> float:
 	var lowest := 0.0
 	for kind in ["Shin*", "Wheel*", "Track*"]:
 		for foot: MeshInstance3D in body.find_children(kind, "MeshInstance3D", true, false):
-			var low := foot.mesh.get_aabb().position.y
+			var low := _bottom(foot.mesh) if body.has_node("Cart") else foot.mesh.get_aabb().position.y
 			var above: Node3D = foot
 			while above != body:
 				low += above.position.y
 				above = above.get_parent_node_3d()
 			lowest = minf(lowest, low)
 	return lowest
+
+# Of the closed part. Its box also holds the open one.
+static func _bottom(mesh: Mesh) -> float:
+	if not _bottoms.has(mesh):
+		var lowest := INF
+		for point: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lowest = minf(lowest, point.y)
+		_bottoms[mesh] = lowest
+	return _bottoms[mesh]
 
 static func _make_shadow() -> MeshInstance3D:
 	if not _shadow:
