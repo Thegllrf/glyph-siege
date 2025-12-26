@@ -101,14 +101,6 @@
     "utc": "2026-12-26T07:54:31.567982+00:00",
     "worker": "claude-cannon"
   },
-  "S17-XRAY": {
-    "branch": "feat/see-through",
-    "paths": [
-      "game/core/arena.gd"
-    ],
-    "utc": "2026-12-26T07:58:31.877727+00:00",
-    "worker": "claude-chariot"
-  },
   "S17-XRAY-2": {
     "branch": "feat/see-through",
     "paths": [
