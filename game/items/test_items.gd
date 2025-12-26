@@ -4,8 +4,8 @@ extends SceneTree
 const Catalog := preload("res://items/catalog.gd")
 const Bag := preload("res://items/bag.gd")
 const Stall := preload("res://items/stall.gd")
-const KEYS := ["damage", "rate", "crit", "pierce", "blast", "counter", "burst", "speed", "dodge", "max_hp", "heal",
-	"mend", "shield", "life", "magnet", "income", "luck", "core_max", "core_heal", "core_mend", "core_guard", "qi",
+const KEYS := ["damage", "rate", "crit", "pierce", "blast", "fate", "token", "lure", "sale", "burst", "speed", "dodge", "max_hp", "heal",
+	"mend", "shield", "life", "magnet", "income", "luck", "core_max", "core_heal", "core_mend", "core_guard", "charge",
 	"edict", "edict_round", "wing", "wing_damage"]
 const OFFER := ["id", "glyph", "title", "tier", "lines", "price", "locked", "sold", "owned", "max"]
 ## Seen elsewhere in the fight or on the level cards.
@@ -105,7 +105,7 @@ func _texts() -> void:
 
 ## Each way to play finds its items in at least three tiers.
 func _builds() -> void:
-	for keys: Array in [["rate"], ["crit"], ["counter"], ["blast"], ["wing", "wing_damage"], ["core_guard", "core_max"],
+	for keys: Array in [["rate"], ["crit"], ["fate", "token", "lure"], ["blast"], ["wing", "wing_damage"], ["core_guard", "core_max"],
 			["dodge"], ["income", "luck"], ["burst"], ["damage"]]:
 		var tiers := {}
 		for item: Dictionary in Catalog.ITEMS.values():
