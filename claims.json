@@ -1,19 +1,4 @@
 {
-  "S14-COMPAT": {
-    "branch": "feat/compat-light",
-    "paths": [
-      "game/core/ground.gdshader",
-      "game/scene/cloth.gdshader",
-      "game/scene/evening.gd",
-      "game/scene/glass.gdshader",
-      "game/scene/moon_gate.gdshader",
-      "game/scene/sea.gdshader",
-      "game/scene/stone_light.gdshaderinc",
-      "game/scene/tests"
-    ],
-    "utc": "2026-12-26T08:18:02.393321+00:00",
-    "worker": "claude-compat"
-  },
   "S14-COMPAT-2": {
     "branch": "feat/compat-light",
     "paths": [
