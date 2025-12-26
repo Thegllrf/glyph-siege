@@ -51,7 +51,7 @@ func _ready() -> void:
 	add_child(world)
 	for side in 2:
 		var light := DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-42,-36,0)
+		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
 		light.light_specular = .46 if side == 0 else .9
 		light.shadow_enabled = side == 0
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
