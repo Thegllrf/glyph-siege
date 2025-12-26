@@ -58,6 +58,8 @@ func _draw() -> void:
 	var screen := camera.unproject_position(unit.global_position+Vector3.UP)
 	var center := Vector2(800,450)
 	var direction := screen - center
+	if camera.to_local(unit.global_position+Vector3.UP).z > 0.0:
+		direction = -direction # The projection of a point behind the camera is mirrored.
 	var overflow := maxf(absf(direction.x)/743.0,absf(direction.y)/290.0)
 	if overflow > 1.0:
 		var tip := center + direction / overflow

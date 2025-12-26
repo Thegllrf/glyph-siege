@@ -65,9 +65,10 @@ func _test() -> void:
 	check(forge.wallet == 2 and app.weapon.damage==2 and forge.forged==1, "Buy once")
 	forge.panel.closed.emit()
 	check(not paused,"Close by button")
+	var view: bool = pilot.wide
 	for i in 5:
 		key([KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B][i])
-		check(forge.active == i and not pilot.wide, "Hotkey %d" % i)
+		check(forge.active == i and pilot.wide == view, "Hotkey %d" % i)
 		forge.stock[i]=6
 		if i==1:
 			key(KEY_SPACE)
@@ -77,6 +78,11 @@ func _test() -> void:
 		check(forge.stock[i] == 3,"Pay for skill %d" % i)
 		key(KEY_SPACE)
 		check(forge.stock[i] == 3,"No duplicate activation %d" % i)
+		if i==1:
+			run.hp = 4
+			key(KEY_SPACE)
+			check(run.hp==4 and forge.stock[1]==3,"Healing has a cooldown")
+			run.hp = 5
 	check(app.weapon.damage==3 and run.hp==5 and run.shield,"Damage, heal and shield")
 	check(pilot.move_speed>9 and is_equal_approx(pilot.fire_interval,.195),"Haste and movement")
 	forge.credit(500)
@@ -108,6 +114,11 @@ func _test() -> void:
 	key(KEY_TAB)
 	key(KEY_3)
 	check(run.hp==5 and forge.wallet==217, "Repair")
+	run.hp = 4
+	forge.open_shop()
+	key(KEY_3)
+	check(run.hp==4 and forge.wallet==217, "One repair a round")
+	run.hp = 5
 	key(KEY_TAB)
 	run.hurt(9)
 	run._physics_process(1.)

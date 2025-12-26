@@ -5,10 +5,10 @@ signal tuned(index: int)
 const ELEMENTS := ["金","木","水","火","土"]
 const HOTKEYS := [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B]
 const PRICES := [18,16,20,14,22]
-const SKILLS := ["锐刃  伤害 +1 · 6 秒","回春  恢复 1 点耐久","轻身  移速 +30% · 8 秒","急射  射击间隔减半 · 5 秒","壁垒  抵消下次伤害"]
+const SKILLS := ["锐刃  伤害 +1 · 6 秒","回春  恢复 1 点耐久 · 冷却 30 秒","轻身  移速 +30% · 8 秒","急射  射击间隔减半 · 5 秒","壁垒  抵消下次伤害"]
 const COST := 3
 const DROP_EVERY := 5
-const TIMERS := [6.,0.,8.,5.,0.]
+const TIMERS := [6.,30.,8.,5.,0.]
 const POWER_PRICE := 120
 
 var stock := [0,0,0,0,0]
@@ -17,6 +17,7 @@ var active := 0
 var sales := [0,0,0,0,0]
 var forged := 0
 var springs := 0
+var repairs := 0 # In this round. Without a limit, standing still and repairing wins.
 var track: RefCounted # The levels of the siege, null in the other modes.
 var _until := [0.,0.,0.,0.,0.]
 var _defeats := 0
@@ -89,6 +90,9 @@ func cast() -> bool:
 	if stock[active] < COST:
 		_run.announce("%s不足  ·  同属性拾取可得双份" % ELEMENTS[active])
 		return false
+	if active == 1 and _live(1):
+		_run.announce("回春还需 %d 秒" % ceili(_until[1] - _run.elapsed))
+		return false
 	if _live(active) or (active == 4 and _run.shield):
 		_run.announce("效果仍在持续")
 		return false
@@ -143,6 +147,7 @@ func _physics_process(_delta:float) -> void:
 func restock(stage:int) -> void:
 	_stage = stage
 	sales.fill(0)
+	repairs = 0
 
 func prices() -> Array:
 	var result := []
@@ -155,7 +160,7 @@ func offers() -> Array:
 	return [
 		{"title":"精锻","detail":"本局每次命中伤害 +1","price":POWER_PRICE,"enabled":forged<1,"status":"已满级" if forged else "0 / 1"},
 		{"title":"机簧","detail":"本局射击间隔缩短 10%","price":60+springs*25,"enabled":springs<3,"status":"已满级" if springs==3 else "%d / 3" % springs},
-		{"title":"补甲","detail":"恢复 1 点耐久","price":30,"enabled":repair,"status":"%d / 5" % _run.hp if repair else "耐久已满"}
+		{"title":"补甲","detail":"恢复 1 点耐久，每回合一次","price":30,"enabled":repair and repairs<1,"status":"本回合已修" if repairs else ("%d / 5" % _run.hp if repair else "耐久已满")}
 	]
 
 func open_shop(message: String = "每售一枚，同类收购价下调 2 文。下一回合重新定价。") -> void:
@@ -189,7 +194,9 @@ func buy(index:int) -> void:
 	match index:
 		0: forged += 1
 		1: springs += 1
-		2: _run.hp += 1
+		2:
+			_run.hp += 1
+			repairs += 1
 	apply()
 	open_shop("「%s」已生效  −%d 文" % [offer.title,offer.price])
 
@@ -206,7 +213,7 @@ func _refresh() -> void:
 func _hint() -> void:
 	var label: String = SKILLS[active]
 	if _live(active):
-		label = "%s中  ·  剩余 %d 秒" % [label.left(2),ceili(_until[active] - _run.elapsed)]
+		label = "%s%s  ·  剩余 %d 秒" % [label.left(2),"冷却" if active==1 else "中",ceili(_until[active] - _run.elapsed)]
 	elif active==4 and _run.shield:
 		label = "壁垒生效中"
 	else:
