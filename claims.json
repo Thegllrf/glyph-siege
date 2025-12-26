@@ -26,6 +26,14 @@
     "utc": "2026-12-26T02:43:09.426712+00:00",
     "worker": "codex-lead"
   },
+  "R2-GUNS": {
+    "branch": "feat/unit-roles",
+    "paths": [
+      "game/shot"
+    ],
+    "utc": "2026-12-26T02:43:14.333704+00:00",
+    "worker": "pilot-weapon"
+  },
   "R2-MODELS": {
     "branch": "feat/unit-roles",
     "paths": [
