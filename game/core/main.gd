@@ -58,6 +58,8 @@ var shatter: Node3D
 var shake: Node
 var ended_at := 0
 var overlay := CanvasLayer.new()
+var arrival: Node3D # Of 死 and 將.
+var ending: Node3D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -185,8 +187,14 @@ func start(seconds: int) -> void:
 		tiles.offset_top = 82 # No weapon panel below them.
 		tiles.offset_bottom = 82
 		radar.keep = siege.keep
+	ending = preload("res://finale/ending.gd").new()
+	arena.add_child(ending)
+	ending.setup(self)
 	waves.start(pilot,seconds)
 	if siege:
+		arrival = preload("res://finale/arrival.gd").new()
+		arena.add_child(arrival)
+		arrival.setup(self)
 		siege.begin()
 		Options.begin_round(selected,1)
 		arena.mood(1,0.0)
@@ -374,6 +382,7 @@ func _end(won: bool) -> void:
 	if siege:
 		overlay.add_child(preload("res://setup/result.gd").new(Options.finish(won)))
 	get_tree().paused = true
+	ending.begin(won)
 	sfx.music(-1)
 	if not run.core_lost:
 		sfx.cue("evolve" if won else "end")
