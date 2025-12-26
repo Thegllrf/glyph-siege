@@ -94,5 +94,13 @@
     ],
     "utc": "2026-12-26T17:20:00.553043+00:00",
     "worker": "claude-feel"
+  },
+  "S40-ZAOZI": {
+    "branch": "feat/zaozi",
+    "paths": [
+      "game/zaozi"
+    ],
+    "utc": "2026-12-26T17:21:46.326396+00:00",
+    "worker": "claude-cloud"
   }
 }
