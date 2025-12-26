@@ -19,14 +19,6 @@
     "utc": "2026-12-26T06:07:10.186608+00:00",
     "worker": "claude-tiers"
   },
-  "S12-ELEMENTS": {
-    "branch": "try/elements",
-    "paths": [
-      "game/five"
-    ],
-    "utc": "2026-12-26T06:40:03.164985+00:00",
-    "worker": "claude-elements"
-  },
   "S12-ELEMENTS-2": {
     "branch": "try/elements",
     "paths": [
