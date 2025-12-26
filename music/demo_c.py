@@ -169,7 +169,7 @@ def main(folder, stems):
 
     glue = lambda x: kit.squeeze(x, -15, 2.6, 0.018, 0.14)
     song.mix({"drums": -19.5, "snare": -22.5, "taiko": -21.5, "iron": -24.0, "gong": -26.0, "cymbal": -28.0, "fx": -28.0, "sub": -22.0, "bass": -20.5,
-              "chug": -18.5, "horns": -21.5, "hymn": -17.5, "bows": -24.5, "choir": -22.5},
+              "chug": -17.0, "horns": -21.5, "hymn": -17.5, "bows": -24.5, "choir": -22.5},
              {"drums": glue, "snare": glue, "taiko": lambda x: kit.eq(glue(x), "high", 72, order=2),
               "bass": lambda x: kit.eq(kit.eq(x, "high", 46, order=2), "bell", 300, 0.8, -3), "sub": lambda x: kit.eq(x, "high", 30),
               "chug": lambda x: kit.eq(kit.eq(x, "high", 100, order=2), "bell", 420, 0.9, -2.5),

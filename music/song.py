@@ -133,18 +133,23 @@ class Song:
             notes[state] = {"bar": part[0], "bars": part[1], "samples": n, "stems": list(stems), "lufs": round(float(kit.lufs(out[state])), 1),
                             "seam_error": round(float(np.abs(x[n:n + k] - x[2 * n:2 * n + k]).max()), 4)}
             kit.save(folder / f"{self.name}_loop_{state}.wav", out[state])
-        # The walk: 20 ms of cross-fade at each change.
-        k = seconds(0.02)
-        walk = np.zeros((sum(2 * len(x) for x in out.values()) + k, 2))
-        at = 0
-        for x in out.values():
-            long = np.concatenate([x, x, x[:k]])
-            long[:k] *= np.linspace(0, 1, k)[:, None]
-            long[-k:] *= np.linspace(1, 0, k)[:, None]
-            walk[at:at + len(long)] += long
-            at += 2 * len(x)
-        wav = folder / f"{self.name}_loops.wav"
-        kit.save(wav, walk)
-        subprocess.run(["lame", "--quiet", "-b", "256", "--tt", f"Glyph Siege loops {self.name}", str(wav), str(folder / f"{self.name}_loops.mp3")], check=True)
+        walk(folder, self.name, list(out.values()))
         (folder / f"{self.name}_loops.json").write_text(json.dumps(notes, indent=1))
         return notes
+
+
+def walk(folder, name, loops):
+    """All loops one after the other, each twice, changing on the bar line. The new loop fades in during the last 20 ms before
+    the line, with its own end, so that its first stroke keeps its edge."""
+    k = seconds(0.02)
+    out = np.zeros((sum(2 * len(x) for x in loops) + k, 2))
+    at = 0
+    for x in loops:
+        long = np.concatenate([x[-k:], x, x])
+        long[:k] *= np.linspace(0, 1, k)[:, None]
+        long[-k:] *= np.linspace(1, 0, k)[:, None]
+        out[at:at + len(long)] += long
+        at += 2 * len(x)
+    wav = folder / f"{name}_loops.wav"
+    kit.save(wav, out)
+    subprocess.run(["lame", "--quiet", "-b", "256", "--tt", f"Glyph Siege loops {name}", str(wav), str(folder / f"{name}_loops.mp3")], check=True)
