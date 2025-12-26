@@ -64,15 +64,6 @@
     "utc": "2026-12-26T07:58:03.229560+00:00",
     "worker": "claude-cannon"
   },
-  "S16-CANNON-RIG": {
-    "branch": "feat/cannon-2",
-    "paths": [
-      "game/glyph/factory.gd",
-      "game/glyph/tests"
-    ],
-    "utc": "2026-12-26T07:57:38.515922+00:00",
-    "worker": "claude-cannon"
-  },
   "S17-SCORE": {
     "branch": "try/score",
     "paths": [
