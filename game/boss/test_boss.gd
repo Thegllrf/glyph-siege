@@ -313,7 +313,7 @@ func _fall() -> void:
 						var reach := maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z))
 						_check(reach < 14.45, "lies on the board: %.2f" % reach)
 		_check(low > -0.02, "nothing falls through the board: %.2f" % low)
-		_check(parts == 11 + 12 + 4 + 1, "every part comes down: %d" % parts)
+		_check(parts == General.Figure.Plating.parts("general").size() + General.Figure.FLAGS.size(), "every part comes down: %d" % parts)
 		_check(events == ["destroyed", "toppled"], "toppled once: %s" % str(events))
 		_check(seconds > 2.6 and seconds < 3.8, "the fall takes %.1f s" % seconds)
 
