@@ -31,5 +31,15 @@
     ],
     "utc": "2026-12-26T03:11:20.307195+00:00",
     "worker": "codex-armor"
+  },
+  "R4-PLATFORM": {
+    "branch": "feat/forge-art",
+    "paths": [
+      "game/core/arena.gd",
+      "game/core/forge",
+      "game/core/ground.gdshader"
+    ],
+    "utc": "2026-12-26T03:11:22.120017+00:00",
+    "worker": "codex-architect"
   }
 }
