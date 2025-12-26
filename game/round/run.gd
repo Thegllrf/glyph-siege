@@ -16,15 +16,17 @@ const OFFER_SECONDS := 90.0
 const UPGRADES := ["speed", "power", "shield"]
 const EPSILON := 0.000001
 
-var chassis := "弓"
+var chassis := "車"
 var current_glyph: String:
 	get:
-		return "引" if chassis == "弓" and upgraded else chassis
+		return chassis
 
 var duration := 0
+var skill_hint := ""
 var hp := MAX_HP
 var kills := 0
 var coins := 0
+var balance := 0
 var notice := ""
 var notice_time := 0.0
 var elapsed := 0.0
@@ -32,6 +34,7 @@ var upgraded := false
 var choosing := false
 var chosen := ""
 var shield := false
+var reserve_shield := false
 var finished := false
 var won := false
 var invulnerable := 0.0
@@ -47,9 +50,11 @@ var _timeout_pending := false
 func begin(seconds: int) -> void:
 	_run_id += 1
 	duration = maxi(1, seconds)
+	skill_hint = ""
 	hp = MAX_HP
 	kills = 0
 	coins = 0
+	balance = 0
 	notice = ""
 	notice_time = 0.0
 	elapsed = 0.0
@@ -57,6 +62,7 @@ func begin(seconds: int) -> void:
 	choosing = false
 	chosen = ""
 	shield = false
+	reserve_shield = false
 	finished = false
 	won = false
 	invulnerable = 0.0
@@ -152,7 +158,8 @@ func hurt(amount: int) -> void:
 	feedback_time = 0.36
 	blocked_hit = shield
 	if shield:
-		shield = false
+		shield = reserve_shield
+		reserve_shield = false
 	else:
 		hp = maxi(0, hp - amount)
 	$HUD.queue_redraw()
@@ -165,7 +172,9 @@ func choose(kind: String) -> void:
 	if not choosing or finished or not kind in UPGRADES:
 		return
 	chosen = kind
-	shield = kind == "shield"
+	if kind == "shield":
+		reserve_shield = shield
+		shield = true
 	choosing = false
 	$HUD.refresh_buttons()
 	picked.emit(kind)
