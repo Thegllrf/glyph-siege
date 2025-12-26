@@ -5,6 +5,7 @@ extends SceneTree
 ## fit=1 also writes the 120 x 45 version of the small capsule, which Steam makes itself.
 
 const Lettering := preload("lettering.gd")
+const Names := preload("res://core/names.gd") # What stands on every picture.
 const Factory := preload("res://glyph/factory.gd")
 const General := preload("res://boss/general.gd")
 const Giant := preload("res://giant/giant.gd")
@@ -16,14 +17,13 @@ const SIZES := {
 	"main": Vector2i(1232, 706), "small": Vector2i(462, 174), "header": Vector2i(920, 430), "vertical": Vector2i(748, 896),
 	"library": Vector2i(600, 900), "library_header": Vector2i(920, 430), "hero": Vector2i(3840, 1240), "background": Vector2i(1438, 810),
 	"logo": Vector2i(1280, 720), "icon": Vector2i(512, 512), "app_icon": Vector2i(184, 184),
+	"title": Vector2i(1184, 364), # For the title screen of the game, core/title.png.
 }
+const CLEAR := ["logo", "title"] # Only letters, nothing behind them.
 const BARE := ["hero", "background", "icon", "app_icon"] # Without any text.
-## The names on every picture. The English one is not decided yet.
-const SUBTITLE := "出战"
-const ENGLISH := "CINNABAR SIEGE"
 const CINNABAR := Color("a8321f")
 
-var opt := {"plan": "a,b,c", "size": "main,small", "sub": SUBTITLE, "en": ENGLISH, "fit": "1"}
+var opt := {"plan": "a,b,c", "size": "main,small", "sub": Names.SUBTITLE, "en": Names.ENGLISH, "fit": "1"}
 var folder: String
 var arena := preload("res://core/arena.gd").new()
 var stage: Node3D
@@ -79,9 +79,9 @@ func _run() -> void:
 func _render(plan: String, kind: String) -> void:
 	var size: Vector2i = SIZES[kind]
 	sheet.size = size * SCALE
-	sheet.transparent_bg = kind == "logo"
-	sheet.disable_3d = kind == "logo"
-	stage.visible = kind != "logo"
+	sheet.transparent_bg = kind in CLEAR
+	sheet.disable_3d = kind in CLEAR
+	stage.visible = kind not in CLEAR
 	call("_view_" + plan, kind, float(size.x) / size.y)
 	for old in cover.get_children():
 		old.free()
@@ -98,7 +98,7 @@ func _render(plan: String, kind: String) -> void:
 		var from := picture.get_width() / 2
 		picture.blit_rect(other, Rect2i(from, 0, from, picture.get_height()), Vector2i(from, 0))
 	picture.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)
-	picture.convert(Image.FORMAT_RGBA8 if kind == "logo" else Image.FORMAT_RGB8)
+	picture.convert(Image.FORMAT_RGBA8 if kind in CLEAR else Image.FORMAT_RGB8)
 	picture.save_png(folder.path_join("%s_%s_%dx%d.png" % [plan, kind, size.x, size.y]))
 	print(plan, " ", kind)
 	if kind == "small" and opt.fit == "1":
@@ -354,20 +354,20 @@ const PLACES := {
 
 func _title(plan: String, kind: String, area: Vector2) -> void:
 	var small := kind == "small"
-	var place: Array = [0.5, 0.5, 0.94] if kind == "logo" else PLACES[plan].get(kind.trim_prefix("library_"), PLACES[plan].main)
+	var place: Array = [0.5, 0.48, 0.95] if kind == "title" else [0.5, 0.5, 0.94] if kind == "logo" else PLACES[plan].get(kind.trim_prefix("library_"), PLACES[plan].main)
 	var word := Lettering.new()
 	word.rows = place[3] if place.size() > 3 else 1
 	word.size = area.x * place[2] / word.width() * word.size
 	word.spread = 0.0 if small else 1.0
 	word.rim = 4.5 if small else 3.2
 	word.position = Vector2(area.x * place[0] - word.width() * 0.5, area.y * place[1] - word.height() * 0.5)
-	if kind != "logo":
+	if kind not in CLEAR:
 		if word.rows == 1:
 			_veil(Rect2(0, word.position.y - word.size * 0.55, area.x, word.size * 2.1), Vector2.DOWN, 0.45 if small else 0.60)
 		else:
 			_veil(Rect2(-area.x * 0.3, 0, area.x * 1.05, area.y), Vector2.RIGHT, 0.75)
 	cover.add_child(word)
-	if small:
+	if small or kind == "title":
 		return
 	var foot := word.position + Vector2(0, word.height() + word.size * 0.13)
 	if place.size() > 4:
