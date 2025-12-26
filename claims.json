@@ -81,6 +81,15 @@
     "utc": "2026-12-26T03:45:55.273401+00:00",
     "worker": "claude-swap"
   },
+  "S7-ART": {
+    "branch": "feat/siege-mainline",
+    "paths": [
+      "blender",
+      "docs/MECHA.md"
+    ],
+    "utc": "2026-12-26T03:53:51.474248+00:00",
+    "worker": "claude-art"
+  },
   "SW-TOOL": {
     "branch": "feat/balance-tool",
     "paths": [
