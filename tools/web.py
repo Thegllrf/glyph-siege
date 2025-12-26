@@ -28,7 +28,7 @@ PART = 20_000_000  # Bytes.
 
 def godot(project: pathlib.Path, *arguments: str) -> None:
     importing = "--import" in arguments
-    # The editor sometimes crashes while it imports a font. What is missing then is imported by the next run.
+    # After an import the editor sometimes crashes while it quits. The next run then has little left to do.
     for attempt in range(3 if importing else 1):
         done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
         if done.returncode == 0:
@@ -43,6 +43,7 @@ def main() -> None:
     folder = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "build/web").resolve()
     if folder.exists() and any(folder.iterdir()) and not (folder / "index.html").exists():
         sys.exit(f"{folder} holds something else")
+    shutil.rmtree(folder, ignore_errors=True)  # If something fails below, no older build is left to be taken for the new one.
     with tempfile.TemporaryDirectory() as work:
         raw = pathlib.Path(work, "raw")
         raw.mkdir()
