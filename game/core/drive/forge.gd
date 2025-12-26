@@ -17,6 +17,7 @@ var active := 0
 var sales := [0,0,0,0,0]
 var forged := 0
 var springs := 0
+var track: RefCounted # The levels of the siege, null in the other modes.
 var _until := [0.,0.,0.,0.,0.]
 var _defeats := 0
 var _stage := 0
@@ -108,9 +109,18 @@ func cast() -> bool:
 
 func apply() -> void:
 	# Rebuild from base values so expiring buffs never erase upgrades.
-	_weapon.damage = 1 + forged + _run.boosts.power + int(_live(0))
-	_pilot.fire_interval = _base_period * pow(.90,springs) * pow(.75,_run.boosts.speed) * (.5 if _live(3) else 1.)
-	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.)
+	_weapon.damage = 1 + forged + _run.boosts.power + int(_live(0)) + int(_bonus("damage"))
+	_pilot.fire_interval = _base_period * pow(.90,springs) * pow(.75,_run.boosts.speed) * (.5 if _live(3) else 1.) * (1. - _bonus("interval"))
+	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.) * (1. + _bonus("speed"))
+	_drops.magnet = _drops.MAGNET_RADIUS + _bonus("magnet")
+
+func _bonus(stat:String) -> float:
+	return track.bonus(stat) if track else 0.
+
+## Another mech has another rate of fire.
+func rebase(period:float) -> void:
+	_base_period = period
+	apply()
 
 func _physics_process(_delta:float) -> void:
 	if not _run or _run.finished or get_tree().paused:
