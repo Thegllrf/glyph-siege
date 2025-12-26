@@ -590,12 +590,12 @@ SOUNDS = {
     # The largest things on the board.
     edict_strike: (1, -16.5), giant_strike: (3, -17.0), giant_fall: (2, -16.5), giant_step: (3, -23.0), mortar: (2, -19.0),
     # The own weapons, heard three to five times a second.
-    slash: (5, -26.5), thrust: (5, -27.5), pierce: (3, -25.5), cannon: (5, -25.0), burst: (4, -25.0), stamp: (5, -24.5), stamp_hard: (3, -21.5), wing_shot: (4, -38.0),
+    slash: (5, -25.0), thrust: (5, -26.0), pierce: (3, -24.0), cannon: (5, -23.5), burst: (4, -24.0), stamp: (5, -23.0), stamp_hard: (3, -20.5), wing_shot: (4, -38.0),
     # The crowd.
     iron: (6, -35.0), shatter: (6, -30.0), ram_clang: (3, -29.0), bow_shot: (3, -26.5), gun_shot: (3, -25.5), gun_impact: (3, -23.5),
     # Changes, rounds and money.
     swap: (2, -23.0), guard: (2, -23.0), evolve: (1, -20.0), level_up: (1, -21.0), round_start: (1, -18.0), round_won: (1, -18.0), end: (1, -18.0),
-    buy: (1, -22.5), refuse: (1, -24.0), coin: (3, -26.0), token: (5, -30.0), start: (2, -27.0),
+    buy: (1, -22.5), refuse: (1, -24.0), coin: (3, -26.0), token: (5, -32.0), start: (2, -27.0),
     # The rare ones.
     boom: (2, -21.5), spark: (2, -26.0), rain: (1, -24.0), jump: (2, -26.0), shell: (2, -22.0),
 }
