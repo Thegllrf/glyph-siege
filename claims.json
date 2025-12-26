@@ -1,13 +1,1 @@
-{
-  "S23-MARK-2": {
-    "branch": "fix/counter-mark",
-    "paths": [
-      "README.md",
-      "docs/HANDOFF.md",
-      "game/export_presets.cfg",
-      "game/project.godot"
-    ],
-    "utc": "2026-12-26T12:03:42.897083+00:00",
-    "worker": "claude-siege"
-  }
-}
+{}
