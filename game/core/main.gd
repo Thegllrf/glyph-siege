@@ -2,6 +2,7 @@ extends Node3D
 
 enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, PREP, RESULT, LEAVING }
 const Arena := preload("res://core/arena.gd")
+const Stage := preload("res://fx/stage.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
 const RarePanel := preload("res://core/rare_panel.gd")
@@ -238,6 +239,7 @@ func _discharge(piercing: bool) -> void:
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
 		chassis.recoil(direction)
+		Stage.of(arena).gunner = chassis
 		var side := (1 if chassis.swinging == 1 else -1) if run.chassis == "車" else 0
 		weapon.shoot(origin,direction,chassis.muzzle(chassis.swinging),side)
 

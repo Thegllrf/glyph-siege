@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // progress 0 to 1: the strip fills from its middle line. 1 to 2: it burns out.
+#include "res://scene/renderer.gdshaderinc"
 uniform float progress = 0.0;
 uniform float clock = 0.0;
 uniform float way = 1.0;
@@ -29,4 +30,6 @@ void fragment() {
 	ALPHA = mix(min(warn, 1.0), (1.0 - burn) * (1.0 - side * side * .6), step(1.0, progress));
 	vec3 red = vec3(1.0, .07, .02);
 	ALBEDO = mix(red * 1.4 + vec3(1.0, .45, .10) * rail * .7, mix(vec3(1.5, .55, .12), red, min(1.0, burn * 1.6)) + vec3(1.2, 1.0, .7) * exp(-side * side * 26.0) * (1.0 - burn), step(1.0, progress));
+	ALPHA = cover(ALBEDO, ALPHA);
+	ALBEDO = shown(ALBEDO);
 }
