@@ -1,12 +1,4 @@
 {
-  "S11-MUSIC": {
-    "branch": "feat/music-demos",
-    "paths": [
-      "music"
-    ],
-    "utc": "2026-12-26T06:53:40.994634+00:00",
-    "worker": "agy-music"
-  },
   "S14-CLEANUP": {
     "branch": "chore/handoff-cleanup",
     "paths": [
