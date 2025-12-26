@@ -6,15 +6,15 @@ extends RefCounted
 
 ## Enamel, lit edge, light in the seams.
 const PAINT := {
-	"尸": ["a8180c", "d63a1c", "ff4a16"], "口": ["a8180c", "d63a1c", "ff4a16"],
-	"刀": ["b8260a", "f0641f", "ff8a2a"], "甲": ["7d0f1a", "c02a28", "ff3a1a"], "死": ["7a0a16", "c02222", "ff3512"],
-	"金": ["bf7c06", "f0a01c", "ffab1e"], "木": ["0c7a34", "1fae50", "39ff78"], "水": ["0c56b0", "2c84de", "2fb0ff"],
-	"火": ["d8420a", "ff7a20", "ffa21c"], "土": ["7f4a20", "bd7a3e", "ffa04a"],
-	"炎": ["d83a08", "ff8018", "ffc22a"], "森": ["096a2c", "24b452", "9cff3a"],
+	"尸": ["8a1208", "d03416", "ff4a16"], "口": ["8a1208", "d03416", "ff4a16"],
+	"刀": ["a01e08", "f0641f", "ff8a2a"], "甲": ["660b16", "b82426", "ff3a1a"], "死": ["620812", "b81c1e", "ff3512"],
+	"金": ["a86a04", "eb9a18", "ffab1e"], "木": ["08642a", "1ba64a", "39ff78"], "水": ["0a4896", "2878d2", "2fb0ff"],
+	"火": ["c2380a", "ff7a20", "ffa21c"], "土": ["6c3c18", "b0703a", "ffa04a"],
+	"炎": ["c03006", "ff8018", "ffc22a"], "森": ["075824", "20aa4a", "9cff3a"],
 }
-const LACQUER := Color("12100f")
-const IRON := Color("2a2523")
-const RUST := Color("4a2a1c")
+const LACQUER := Color("0e0c0c")
+const IRON := Color("262120")
+const RUST := Color("4a2618")
 const EMBER := Color("ff4312")
 const SUN := Vector2(-0.45, 0.89)
 
@@ -170,8 +170,8 @@ func _stroke(path: Array, wide: Array, breaks := []) -> void:
 		box = box.merge(own) if box.has_area() else own
 	var cradle: Array[float] = []
 	for h in halves:
-		cradle.append(h + 0.08)
-	_bar(line, cradle, 0.10, 0.34, 0.07, LACQUER, RUST, LACQUER, 0.75)
+		cradle.append(h + 0.095)
+	_bar(line, cradle, 0.10, 0.34, 0.07, LACQUER, RUST, LACQUER, 0.6)
 	var total := 0.0
 	for i in range(1, line.size()):
 		total += line[i].distance_to(line[i - 1])
@@ -255,6 +255,13 @@ func _eye(at: Vector2, r: float) -> void:
 		_face(slit, [EMBER], 0.0, 1.6)
 
 
+## Thorns on the outer side of a stroke.
+func _thorns(from: Vector2, to: Vector2, way: Vector2, count: int, size := 0.26) -> void:
+	for i in count:
+		var at := from.lerp(to, (i + 0.5) / count)
+		_spike(_at(at, -0.06), _at(at + way.normalized() * size * (1.0 - 0.18 * i), -0.02), size * 0.42, 0.01, IRON, RUST)
+
+
 ## Dark strut behind the plates.
 func _strut(a: Vector2, b: Vector2) -> void:
 	_spike(_at(a, -0.18), _at(b, -0.18), 0.09, 0.09, LACQUER, IRON)
@@ -270,14 +277,16 @@ func _draw(text: String) -> void:
 			_stroke([Vector2(-0.92, 1.12), Vector2(-0.95, 0.10), Vector2(-1.30, -1.30)], [0.36, 0.40, 0.14], [0.42])
 			_talon(Vector2(-1.28, -1.22), Vector2(-0.2, -1), 0.34)
 			_horn(Vector2(0.86, 1.34), Vector2(0.55, 0.83), 0.42)
-			_horn(Vector2(1.10, 0.72), Vector2(0.95, -0.30), 0.42, 0.09)
-			_eye(Vector2(0.92, 1.16), 0.25)
+			_horn(Vector2(1.10, 0.72), Vector2(0.95, -0.30), 0.46, 0.10)
+			_thorns(Vector2(-1.12, 1.00), Vector2(-1.24, -0.70), Vector2(-1, 0.45), 3, 0.34)
+			_eye(Vector2(0.92, 1.16), 0.28)
 		"刀":
 			_stroke([Vector2(-1.02, 0.98), Vector2(0.92, 0.98), Vector2(0.72, -1.02), Vector2(0.22, -0.78)], [0.34, 0.42, 0.40, 0.08], [0.34, 0.70])
 			_stroke([Vector2(-0.06, 0.90), Vector2(-0.30, -0.20), Vector2(-1.12, -1.10)], [0.36, 0.38, 0.10], [0.45])
 			_spike(_at(Vector2(1.18, 1.10), 0.04), _at(Vector2(1.10, -1.30), 0.16), 0.07, 0.012, Color("8a7a70"), Color("ffb070"), 0.9, 0.12)
 			_talon(Vector2(-1.08, -1.04), Vector2(-0.7, -0.8), 0.32)
-			_horn(Vector2(-0.92, 1.12), Vector2(-0.62, 0.78), 0.44)
+			_horn(Vector2(-0.92, 1.12), Vector2(-0.62, 0.78), 0.50)
+			_thorns(Vector2(0.40, 1.16), Vector2(1.00, 1.16), Vector2(0.5, 1), 2, 0.34)
 			_eye(Vector2(-0.06, 0.98), 0.27)
 		"口":
 			_stroke([Vector2(-0.98, 1.05), Vector2(-0.90, -1.10)], [0.38, 0.36], [0.5])
@@ -309,12 +318,16 @@ func _draw(text: String) -> void:
 				_horn(Vector2(side * 1.24, 1.38), Vector2(side * 0.45, 0.89), 0.62, 0.13)
 			_leg(Vector2(0.66, -1.05), Vector2(0.92, -1.22), Vector2(0.80, -1.66))
 			_talon(Vector2(-1.16, -1.28), Vector2(-0.6, -0.8), 0.34)
-			_eye(Vector2(0, 1.24), 0.29)
+			_thorns(Vector2(0.62, -1.20), Vector2(1.30, -1.20), Vector2(0.2, -1), 2, 0.30)
+			_thorns(Vector2(-0.80, 1.40), Vector2(-0.30, 1.40), Vector2(-0.3, 1), 2, 0.30)
+			_thorns(Vector2(0.80, 1.40), Vector2(0.30, 1.40), Vector2(0.3, 1), 2, 0.30)
+			_eye(Vector2(0, 1.24), 0.33)
 		"金":
 			for side in [-1, 1]:
 				_stroke([Vector2(0, 1.48), Vector2(side * 0.60, 0.94), Vector2(side * 1.40, 0.52)], [0.26, 0.34, 0.10])
 				_stroke([Vector2(side * 0.74, -0.34), Vector2(side * 0.46, -0.88)], [0.28, 0.20])
-				_leg(Vector2(side * 0.80, -1.30), Vector2(side * 1.12, -1.42), Vector2(side * 1.02, -1.86), 0.12)
+				_leg(Vector2(side * 0.80, -1.30), Vector2(side * 1.12, -1.42), Vector2(side * 1.02, -1.86), 0.14)
+				_thorns(Vector2(side * 0.26, 1.44), Vector2(side * 1.10, 0.88), Vector2(side * 0.6, 1), 2, 0.30)
 			_stroke([Vector2(-0.64, 0.50), Vector2(0.64, 0.50)], [0.26, 0.28])
 			_stroke([Vector2(-1.00, -0.06), Vector2(1.00, -0.06)], [0.28, 0.30], [0.5])
 			_stroke([Vector2(0, 0.50), Vector2(0, -1.20)], [0.30, 0.30])
@@ -323,7 +336,8 @@ func _draw(text: String) -> void:
 		"木":
 			_tree(Vector2.ZERO, Vector2.ONE, 0.40)
 			for side in [-1, 1]:
-				_talon(Vector2(side * 1.30, -1.00), Vector2(side * 0.8, -0.8))
+				_talon(Vector2(side * 1.30, -1.00), Vector2(side * 0.8, -0.8), 0.36)
+				_horn(Vector2(side * 1.16, 0.62), Vector2(side * 0.72, 0.69), 0.44)
 			_talon(Vector2(0, -1.40), Vector2.UP)
 			_eye(Vector2(0, 0.52), 0.30)
 		"水":
@@ -332,20 +346,23 @@ func _draw(text: String) -> void:
 			_stroke([Vector2(1.12, 1.02), Vector2(0.24, 0.34)], [0.34, 0.20])
 			_stroke([Vector2(0.20, 0.36), Vector2(0.62, -0.34), Vector2(1.42, -1.02)], [0.24, 0.36, 0.14])
 			for side in [-1, 1]:
-				_talon(Vector2(side * 1.34, -0.92), Vector2(side * 0.8, -0.8))
+				_talon(Vector2(side * 1.34, -0.92), Vector2(side * 0.8, -0.8), 0.36)
+				_horn(Vector2(side * 0.10, 1.40), Vector2(side * 0.70, 0.71), 0.46)
 			_talon(Vector2(0.02, -1.42), Vector2.UP)
 			_eye(Vector2(0, 0.62), 0.29)
 		"火":
 			_flame(Vector2.ZERO, Vector2.ONE, 0.40)
 			for side in [-1, 1]:
-				_talon(Vector2(side * 1.34, -1.34), Vector2(side * 0.7, -0.8), 0.32)
+				_talon(Vector2(side * 1.34, -1.34), Vector2(side * 0.7, -0.8), 0.36)
+				_horn(Vector2(side * 0.10, 1.42), Vector2(side * 0.55, 0.83), 0.50)
 			_eye(Vector2(0, 0.10), 0.29)
 		"土":
 			_stroke([Vector2(-0.96, 0.36), Vector2(0.96, 0.36)], [0.36, 0.40], [0.26])
 			_stroke([Vector2(0, 1.32), Vector2(0, -1.10)], [0.38, 0.42], [0.66])
 			_stroke([Vector2(-1.36, -1.14), Vector2(1.36, -1.14)], [0.40, 0.46], [0.30, 0.70])
 			for side in [-1, 1]:
-				_leg(Vector2(side * 0.84, -1.24), Vector2(side * 1.18, -1.38), Vector2(side * 1.06, -1.88), 0.15)
+				_leg(Vector2(side * 0.84, -1.24), Vector2(side * 1.18, -1.38), Vector2(side * 1.06, -1.88), 0.17)
+				_horn(Vector2(side * 0.90, 0.52), Vector2(side * 0.72, 0.69), 0.46)
 			_eye(Vector2(0, 0.36), 0.31)
 		"炎":
 			_flame(Vector2(0, 0.86), Vector2(0.86, 0.60), 0.29)

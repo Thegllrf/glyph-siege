@@ -67,4 +67,11 @@ func _run() -> void:
 	app.pilot.switch_view()
 	await _pass(80)
 	await _shot("low")
+	for hour in [4, 10]:
+		app.arena.evening.set_hour(hour, 0)
+		await _pass(20)
+		await _shot("low_%d" % hour)
+	app.pilot.switch_view()
+	await _pass(80)
+	await _shot("crowd_10")
 	quit()
