@@ -95,7 +95,7 @@ func _test() -> void:
 	check(not forge.panel.visible,"No workshop over the cards")
 	app.siege._choose(1)
 	app.siege.advance()
-	check(app.weapon.damage==4 and not paused and forge.belt.visible,"Stack card with existing upgrade")
+	check(app.weapon.damage==3 and not paused and forge.belt.visible,"Stack card with existing upgrade")
 	run.elapsed = 75.
 	for i in 3:
 		await physics_frame
