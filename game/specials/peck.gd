@@ -5,7 +5,7 @@ extends Node3D
 const LOCK := 3.0 # Seconds without F.
 const REST := 5.0 # Seconds between two forced changes.
 const SWING := 0.25
-const FEATHERS := 12
+const FLAKES := 12
 const CLUCK := "cluck"
 
 var _pilot: Node3D
@@ -15,7 +15,7 @@ var _rare: Node3D # The one in the arena, if any.
 var _lock := 0.0
 var _rest := 0.0
 var _swing := 0.0
-var _plumes: Array[MeshInstance3D] = []
+var _flakes: Array[MeshInstance3D] = []
 var _age := 9.0
 var _from := Vector3.ZERO
 
@@ -31,16 +31,13 @@ func setup(pilot: Node3D, run: CanvasLayer, waves: Node, sfx: Node) -> void:
 
 
 func _ready() -> void:
-	var leaf := PrismMesh.new()
-	leaf.size = Vector3(0.32, 0.95, 0.04)
-	for i in FEATHERS:
-		var plume := MeshInstance3D.new()
-		plume.mesh = leaf
-		plume.material_override = preload("res://specials/rare.gd")._flat(Color("ffe08a") if i % 3 else Color("9fd05a"))
-		plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		plume.hide()
-		add_child(plume)
-		_plumes.append(plume)
+	for i in FLAKES:
+		var flake := MeshInstance3D.new()
+		flake.mesh = preload("res://specials/rare_rig.gd").mesh_of("鸡", "Fluff")
+		flake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flake.hide()
+		add_child(flake)
+		_flakes.append(flake)
 
 
 ## Whether F has to wait.
@@ -73,15 +70,15 @@ func _physics_process(delta: float) -> void:
 	if _age > 1.7:
 		return
 	_age += delta
-	for i in FEATHERS:
-		var plume := _plumes[i]
-		var a := TAU * i / FEATHERS
+	for i in FLAKES:
+		var flake := _flakes[i]
+		var a := TAU * i / FLAKES
 		var out := 1.0 - exp(-3.2 * _age)
 		var rock := sin(_age * 5.0 + i * 1.7)
-		plume.visible = _age < 1.7
-		plume.global_position = _from + Vector3(cos(a) * out * 2.1 + rock * 0.16, maxf(0.1, 2.0 + 1.7 * out - 1.5 * _age - 0.16 * (i % 3)), sin(a) * out * 1.4 + 0.5)
-		plume.rotation = Vector3(0.5 * rock, a, 1.2 * rock + i)
-		plume.scale = Vector3.ONE * minf(1.0, (1.7 - _age) * 2.5)
+		flake.visible = _age < 1.7
+		flake.global_position = _from + Vector3(cos(a) * out * 2.1 + rock * 0.16, maxf(0.1, 2.0 + 1.7 * out - 1.5 * _age - 0.16 * (i % 3)), sin(a) * out * 1.4 + 0.5)
+		flake.rotation = Vector3(0.5 * rock, a, 1.2 * rock + i)
+		flake.scale = Vector3.ONE * (0.42 + 0.12 * (i % 3)) * clampf((1.7 - _age) * 2.5, 0.01, 1.0)
 
 
 # Two short clucks and a longer one that rises and falls; low and round, not sharp.

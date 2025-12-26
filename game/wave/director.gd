@@ -55,7 +55,7 @@ const MARCH_PACE := 1.4
 const CALM := 4.0  # Before that a round has not begun properly, however empty the board is.
 const EMPTY_PACE := 0.4  # The groups come so much faster while the board is empty,
 const ROOMY := 0.6  # which is up to this share of the crowd.
-const GRACE := 1.0  # The round gets less short than the wait was: time to shoot is income too.
+const SKIP := 0.6   # The share of the wait that the round gets shorter by: time to shoot is income too.
 const LANE_BEATS := 6
 const PLAYER_GAP := 7.0
 const REACH := 10.0  # From the player to the shapes around them.
@@ -170,7 +170,7 @@ func hasten() -> float:
 	_next_beat = INF if last else _elapsed
 	if last:
 		return 0.0
-	var saved := maxf(0.0, left - GRACE)
+	var saved := left * SKIP
 	_began -= saved
 	_ends -= saved
 	schedule.next_at -= saved
