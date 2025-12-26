@@ -35,13 +35,5 @@
     ],
     "utc": "2026-12-26T13:34:11.461733+00:00",
     "worker": "claude-ranks"
-  },
-  "S26-PERF-TEST": {
-    "branch": "feat/pace",
-    "paths": [
-      "game/core/tests/test_load.gd"
-    ],
-    "utc": "2026-12-26T12:56:53.305462+00:00",
-    "worker": "claude-ranks"
   }
 }
