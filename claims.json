@@ -1,17 +1,4 @@
 {
-  "S18-ELEMENTS": {
-    "branch": "try/elements",
-    "paths": [
-      "game/five",
-      "game/fx/common.gdshaderinc",
-      "game/fx/spark.gdshader",
-      "game/fx/stage.gd",
-      "game/fx/tests",
-      "game/shot"
-    ],
-    "utc": "2026-12-26T08:33:49.630950+00:00",
-    "worker": "claude-elements"
-  },
   "S18-ELEMENTS-2": {
     "branch": "try/elements",
     "paths": [
