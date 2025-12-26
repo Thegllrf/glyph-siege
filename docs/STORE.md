@@ -222,7 +222,6 @@ Single-player, no internet connection needed. Played with the keyboard, mouse su
 - 对方的标志是繁体宋体、黑底、背后叠一枚印章。我们的是简体、切角的装甲板、青玉色光缝，明显不同。
 - **D1 上有「熙」，提醒一次：** 对方作者的名字里有这个字，两个游戏的名字又很像，外人可能看成在讽刺。想换的话，改 `TROUPE` 一处就行。
 - 「奶奶」「熙」「雨」一局各只出现一次（第 3、6、8 回合，顺序随机）。封面用了他们，截图里就要有他们，否则玩家会觉得货不对板。
-- D1 到 D3 要用 `feat/rare-dance` 里的新「雨」。它合并之前，用另一个工作树的 `game` 当 `--path`。
 
 ```sh
 G=/Applications/Godot-4.5.2.app/Contents/MacOS/Godot
