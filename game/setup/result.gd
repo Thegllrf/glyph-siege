@@ -1,7 +1,9 @@
 extends Control
-## The record in one line, below the buttons of the battle report.
+## The record in one line, in the battle report below the mech.
 
 const FRAME := Vector2(1600, 900)
+const AT := Vector2(1122, 265)
+const ROOM := 408.0
 var _text: String
 
 
@@ -18,5 +20,7 @@ func _ready() -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	var font := get_theme_default_font()
-	var width := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	draw_string(font, Vector2(800 - width * 0.5, 652), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("efca84"))
+	var px := 19
+	while px > 14 and font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > ROOM:
+		px -= 1
+	draw_string(font, AT, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("efca84"))
