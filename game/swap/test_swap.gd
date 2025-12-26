@@ -282,9 +282,18 @@ func _restart() -> void:
 	_check_rest("炮", "After a restart")
 	check(rack.cooldown == 0.0, "Fresh cooldown")
 	# In the first frames every other machine is drawn once below the ground.
+	for mech: Body in rack._mechs.values():
+		for stroke in mech.strokes:
+			stroke.material_overlay = ShaderMaterial.new()
+			stroke.material_overlay.shader = preload("res://pilot/through.gdshader")
+			stroke.tree_exiting.connect(stroke.set_material_overlay.bind(null))
 	for frames in 5:
 		await _wait(1)
 		check(_shown().size() == (2 if frames < 3 else 1), "Drawn in advance")
+		for mech: Body in rack._mechs.values():
+			for stroke in mech.strokes:
+				var strength: Variant = stroke.material_overlay.get_shader_parameter(&"strength")
+				check(strength == (0.0 if mech in rack._unseen.slice(0, 1) else null), "Nothing shines through the ground")
 	_check_rest("炮", "Drawn in advance")
 	pilot.free()
 	check(not rack.swap("車"), "No pilot, no change")
