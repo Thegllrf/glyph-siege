@@ -1,12 +1,4 @@
 {
-  "S6-ALLY": {
-    "branch": "feat/wingman",
-    "paths": [
-      "game/ally"
-    ],
-    "utc": "2026-12-26T03:41:37.416685+00:00",
-    "worker": "claude-ally"
-  },
   "S6-AUDIO": {
     "branch": "feat/battle-audio",
     "paths": [
