@@ -52,6 +52,8 @@ func _fates() -> void:
 	_is([1, 2, 1, 5, 1], Wheel.SINGLE, "单行 · 火", 3)
 	_is([2, 2, 2, 2, 2], Wheel.WHOLE, "混元")
 	_is([1, 2, 2, 2, 3], Wheel.WHOLE, "混元")
+	_is([4, 3, 2, 2, 1], Wheel.CLASH, "相冲 · 金克木", 0, 1) # A third is too much for 混元,
+	_is([3, 3, 3, 2, 0], Wheel.FLOW, "金生水 · 寒锋", 2, 0) # and nothing may be missing.
 	_is([0, 4, 1, 5, 0], Wheel.FLOW, "木生火 · 薪火", 3, 1)
 	_is([0, 6, 0, 5, 0], Wheel.FLOW, "木生火 · 薪火", 1, 3)
 	_is([5, 0, 4, 1, 0], Wheel.FLOW, "金生水 · 寒锋", 0, 2)
@@ -105,6 +107,7 @@ func _stats() -> void:
 	_check(is_equal_approx(Wheel.stats_of([0, 0, 0, 40, 0]).rate, 1.16), "单行 with many: 45% more")
 	var flow := Wheel.stats_of([0, 10, 1, 10, 0])
 	_check(is_equal_approx(flow.rate, 0.24) and flow.max_hp == 2 and is_equal_approx(flow.speed, 0.01), "相生: both 20% more, no other")
+	_check(is_equal_approx(Wheel.stats_of([0, 12, 1, 10, 0]).rate, 0.24), "相生: also the second")
 	var clash := Wheel.stats_of([0, 0, 10, 9, 0])
 	_check(is_equal_approx(clash.speed, 0.08) and is_equal_approx(clash.rate, 0.18), "相冲: only the leading one loses")
 	_check(is_equal_approx(Wheel.stats_of([5, 5, 5, 5, 5]).damage, 0.11), "混元: all 10% more")
