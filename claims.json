@@ -58,15 +58,6 @@
     "utc": "2026-12-26T14:05:25.551137+00:00",
     "worker": "claude-ranks"
   },
-  "S30-WEAPONS": {
-    "branch": "feat/weapons",
-    "paths": [
-      "docs/plans/SECOND_WEAPONS.md",
-      "game/arms"
-    ],
-    "utc": "2026-12-26T14:34:19.683581+00:00",
-    "worker": "claude-weapons"
-  },
   "S30-WEAPONS-2": {
     "branch": "feat/weapons",
     "paths": [
