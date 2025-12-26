@@ -6,8 +6,9 @@
 The head looks past the character to the left, with two ears, two tusks and a trunk that hangs clear
 of the strokes. In the high view the game leans Armor back: the twelve strokes, the chest, the neck and
 the head. Everything below Cart stays level: the body, the tower, the tail and the four legs.
-ArmL/R > ForeL/R > RailL/R are the forelegs: shoulder, wrist and foot; the feet carry the stamp ring.
-LegL/R > ShinL/R are the hind legs. FinL/R are the ears. Trunk_1 > Trunk_2 > Trunk_3 is the trunk.
+ArmL/R > ForeL/R > RailL/R are the forelegs: shoulder, wrist and foot; LegL/R > ShinL/R > FootL/R the hind legs.
+The game bends them at the middle joint (its axis is the cross product of the two bones, so keep them from
+being in line) and holds the feet level. FinL/R are the ears, Trunk_1 > Trunk_2 > Trunk_3 the trunk, Tail the tail.
 """
 import sys
 from pathlib import Path
@@ -94,11 +95,21 @@ def torso(m, o):
             g, n = bone(p + (0, top, 0) - e*SIDE*.42, p + (0, low, 0), e*SIDE), top - low
             m.put('Cart', hull(((0, w*.8, .12, -.12, .03), (.25*n, w, .22, -.12, .05), (.80*n, w*.95, .18, -.12, .05), (n, w*.45, .08, -.08, .01)), fin), g @ move(0, 0, .04 + .10*o))
             m.put('Cart', ticks(4, .10, light='sun'), g @ move(0, -.34*n, .32 + .10*o))
+    # Straps that hold the blanket, and the ridge of the back with a line of light.
+    for d in (1.40, 2.36):
+        for h in shells(cut(BARREL, d, d + .13, .05), .02, 'jade', bevel=.012):
+            m.put('Cart', h, b)
+    for d, h, w in ((-.02, 1.06, .20), (.42, 1.62, .26), (2.92, 1.72, .28), (3.40, 1.44, .24), (3.84, 1.10, .18)):
+        p = HEART + d*BACK + (0, h, 0)
+        g = bone(p, p + BACK + (0, -.45 if d > 2.5 else .55, 0), (0, 1, 0))
+        m.put('Cart', hull(((-.24, .03, .06, -.12, .01), (-.02, w, .12, -.14, .07), (.28, w*.8, .13, -.12, .09), (.52, .03, .10, -.06, .01)), 'jade'), g @ move(0, 0, .02 + .06*o))
+        m.put('Cart', wire([(0, .10, .19), (0, -.36, .23)], .06, 'ink'), g @ move(0, 0, .02 + .06*o))
     tower(m, o)
     # The tail, a thin rod with a tuft.
     root = HEART + 4.22*BACK + (0, .42, 0)
     path = lambda t: root + (.55*t, -2.1*t, -.30*t) + np.array((.55, .5, -.3))*sin(pi*t)
-    m.put('Cart', leaf(path, prof((0, .11), (.75, .07), (.82, .16), (.92, .13), (1, .01)), prof((0, .10), (.75, .06), (1, .01)), (1, 0, .3), DARK, stations=9, ridge=0, light='sun', fuller=(.1, .95)))
+    m.joint('Tail', root, 'Cart')
+    m.put('Tail', leaf(path, prof((0, .11), (.75, .07), (.82, .16), (.92, .13), (1, .01)), prof((0, .10), (.75, .06), (1, .01)), (1, 0, .3), DARK, stations=9, ridge=0, light='sun', fuller=(.1, .95)))
 
 
 def tower(m, o):
@@ -137,6 +148,10 @@ def head(m, o):
         m.put('Head', stack([(.135, -.04), (.135, .03), (.08, .07)], 8, 'sun', bevel=0), f @ bone((e*.74, -1.10, .62), (e*.74, -2.10, .52), (e*.75, .05, .8)))
     m.put('Head', hull(((.06, .10, .62, .30, .04), (.60, .26, .92, .30, .08), (1.20, .22, .96, .30, .06), (1.62, .08, .78, .30, .02)), 'jade'), f @ move(0, 0, .02 + .06*o))
     m.put('Head', wire([(0, -.30, .84), (0, -.62, 1.03), (0, -1.18, 1.05), (0, -1.50, .90)], .055, 'ink'), f @ move(0, 0, .02 + .06*o))
+    # The mouth below the root of the trunk, a cheek plate at each side.
+    m.put('Head', hull(((1.30, .30, -.10, -.46, .02), (1.75, .30, .10, -.40, .04), (2.16, .16, .26, -.10, .04), (2.34, .04, .26, .10, .01))), f)
+    for e in (1, -1):
+        m.put('Head', hull(((.98, .06, .06, -.10, .01), (1.20, .30, .12, -.12, .05), (1.62, .22, .12, -.10, .05), (1.92, .04, .06, -.06, .01)), 'jade', bevel=.014), f @ move(e*(.74 + .05*o), 0, .16) @ spin(72*e, 'y'))
     tusks(m, o)
     trunk(m, o)
     ears(m, o)
@@ -169,6 +184,7 @@ def trunk(m, o):
         m.put(node, wire([(0, -.08*n, r + .004), (0, -.70*n, r*.98 + .004)], .055 - .0015*i, 'sun'), bone(a, b, (.1, .3, 1)))
     g = bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
     m.put('Trunk_3', stack([(.18, 0), (.25, .05), (.25, .13), (.19, .17)], 10, 'obsidian', edge='gold', bevel=.012), g)
+    m.put('Trunk_3', stack([(.15, .15), (.13, .19)], 10, 'sun', bevel=0), g)
 
 
 def ears(m, o):
@@ -217,6 +233,8 @@ def pillar(m, node, a, b, k, o, front=(0, 0, 1)):
     m.put(node, axle(.34*k, .96*k), f)
     m.put(node, hull(((0, .30*k, .28*k, -.32*k, 0), (n + .06, .34*k, .32*k, -.34*k, 0)), 'frame', 'frame', trim=None, bevel=0), f, texel=.6)
     m.put(node, wire([(0, -.24*k, .47*k), (0, -n*.55, .56*k), (0, -n + .06, .50*k)], .055*k, 'sun'), f)
+    for e in (1, -1):       # the outline of the column on the dark board
+        m.put(node, wire([(e*.44*k, -.16*n, .24*k), (e*.545*k, -.40*n, .20*k), (e*.555*k, -.56*n, .20*k)], .05*k, 'ink'), f @ move(e*.15*k*o, 0, .02*o))
     form = ((-.16*k, .24*k, .28*k, -.36*k, .03*k), (.18*n, .48*k, .44*k, -.56*k, .08*k), (.66*n, .56*k, .48*k, -.58*k, .09*k), (n - .03, .50*k, .44*k, -.52*k, .06*k))
     for s, e in zip(shells(form, .020, bevel=.028), (1, -1)):
         m.put(node, s, f @ move(e*.15*k*o, 0, .02*o))
@@ -251,7 +269,13 @@ def legs(m, o):
         knee[1], foot[1] = -1.80, ankle
         top, low = 'Leg' + side, 'Shin' + side
         m.joint(top, hip, 'Cart'), m.joint(low, knee, top)
-        limb(m, top, low, low, hip, knee, foot, o, 1.02, SIDE)
+        m.joint('Foot' + side, foot, low)
+        limb(m, top, low, 'Foot' + side, hip, knee, foot, o, 1.02, SIDE)
+        # The hip under a round shield.
+        g = bone(hip + e*.62*SIDE + (0, .42, 0), hip + e*1.62*SIDE + (0, .42, 0)) @ spin(90, 'x')
+        m.put('Cart', stack([(.60, -.10), (.68, .0), (.68, .10), (.56, .17 + .05*o)], 12, 'obsidian', edge='gold', bevel=.02), g)
+        m.put('Cart', stack([(.48, .14), (.45, .20 + .05*o)], 12, 'sun', bevel=0), g)
+        m.put('Cart', stack([(.38, .14), (.38, .22 + .08*o), (.22, .30 + .08*o)], 12, 'jade', edge='gold', bevel=.015), g)
 
 
 def make(o):
