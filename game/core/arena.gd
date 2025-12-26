@@ -308,7 +308,9 @@ func preview(glyph: String, factory: Script) -> void:
 		child.queue_free()
 	var chassis: Node3D = factory.make(glyph)
 	# Around the centre of its character. A mech with legs and head is taller than the old ones.
-	chassis.position.y = -chassis.get_node("Chassis").altitude
+	# Smaller than in the game, or raised weapons leave the picture and reach under the buttons.
+	chassis.scale = Vector3.ONE * 0.85
+	chassis.position.y = -chassis.get_node("Chassis").altitude * chassis.scale.y
 	hero.add_child(chassis)
 
 
