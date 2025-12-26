@@ -3,10 +3,26 @@ extends Node
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
-var muted := false
+var muted := false:
+	set(value):
+		muted = value
+		if muted:
+			_silence()
+
+func _silence() -> void:
+	for voice in voices:
+		voice.stop()
+		voice.stream = null
+
+func _exit_tree() -> void:
+	_silence()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Accelerated headless matches can finish before the dummy mixer drains.
+	# Never enqueue playback when the process has no audio output.
+	if DisplayServer.get_name() == "headless" and AudioServer.get_driver_name() == "Dummy":
+		return
 	for i in 7:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
@@ -66,7 +82,7 @@ func _texture(id: String, seconds: float) -> AudioStreamWAV:
 	return wave
 
 func cue(id: String) -> void:
-	if muted:
+	if muted or voices.is_empty():
 		return
 	var voice := voices[index]
 	index=(index+1)%voices.size()
