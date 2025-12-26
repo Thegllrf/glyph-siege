@@ -1,4 +1,15 @@
 {
+  "S31-FEEL-7": {
+    "branch": "feat/feel",
+    "paths": [
+      "game/checks/chaos.gd",
+      "game/feel/test_feel.gd",
+      "game/wave/director.gd",
+      "game/wave/test_director.gd"
+    ],
+    "utc": "2026-12-26T16:23:16.689287+00:00",
+    "worker": "claude-feel"
+  },
   "S34-CHICK": {
     "branch": "feat/rare-chick",
     "paths": [
