@@ -258,7 +258,7 @@ func _clear_view(at: Vector3, room: float) -> void:
 			mob.withdraw()
 	var giant: Variant = _app.siege.giant if _app.siege else null
 	if is_instance_valid(giant) and giant.alive:
-		if giant.has_signal(&"summon"):
+		if giant.has_method(&"_cancel"):
 			giant._cancel()
 		else:
 			giant._mark.hide()

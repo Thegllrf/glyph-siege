@@ -45,6 +45,7 @@ func _game(number: int, seconds := 480) -> void:
 	current_scene = app
 	app.sfx.muted = true
 	app.start(seconds)
+	app.run.endless = number > 10
 	if number:
 		app.run.held = number - 1
 		app.run.elapsed = app.run.Schedule.ends(number - 1)
@@ -69,9 +70,11 @@ func _run() -> void:
 
 func _arrivals() -> void:
 	check(load("res://finale/arrival.gd").LANDING["將"] == General.ENTRY, "the ground shakes when the general lands")
-	for number: int in [5, 10]:
+	var arrival: GDScript = load("res://finale/arrival.gd")
+	check(is_equal_approx(arrival.LANDING["龍"] + arrival.FLIGHT["龍"], load("res://dragon/dragon.gd").ENTRY), "and when the dragon does")
+	for number: int in [5, 10, 15]:
 		await _game(number)
-		var glyph := "死" if number == 5 else "將"
+		var glyph: String = {5: "死", 10: "將", 15: "龍"}[number]
 		var card: Control = app.arrival.card
 		check(not card.playing(), "no card before the arrival")
 		var told: Array[String] = []
@@ -217,6 +220,15 @@ func _defeats() -> void:
 	check(app.siege.keep._wreck == 1.0, "the core breaks to the end while the game is paused")
 	check(get_nodes_in_group(&"mobs").all(func(mob: Node3D) -> bool: return mob.global_position.length() > 3.0), "nobody hides the broken core")
 	check(app.run.held == 6 and app.waves._elapsed <= app.run.elapsed + .1, "the clocks stand still")
+	for number: int in [5, 10, 15]:
+		await _game(number)
+		app.siege._guest_at = app.run.elapsed
+		await _wait(280)
+		check(app.siege.giant.alive, "it is there")
+		app.siege.keep.hurt(99999)
+		await _wait(30)
+		var giant: Node3D = app.siege.giant
+		check(not (giant._mark.visible if number == 5 else giant._blows.any(func(blow: Node3D) -> bool: return blow.live)), "no mark is left on the ground in round %d" % number)
 
 
 func _quick() -> void:
