@@ -17,7 +17,8 @@ const NEAR := 10.0
 const FAR := 13.0
 const HOLD_NEAR := 7.0
 const HOLD_FAR := 17.0
-const PATIENCE := 3.0  # A player who never stops would keep it walking for ever.
+const ROOM := 2.7  # Between two guns, a little more than the width of the glyph.
+const PATIENCE := Vector2(3.0, 15.0)  # Before it takes any place in range, against a moving and a resting prey.
 const ALARM := 5.0
 const CALM := 7.0
 const ESCAPE_SPEED := 1.5
@@ -83,6 +84,7 @@ func _init() -> void:
 	_shell.top_level = true
 	add_child(_shell)
 	_skin.shader = preload("res://gunner/mark.gdshader")
+	_skin.render_priority = 1  # Above the seal under the player.
 	_mark.mesh = Mold.ground(RADIUS)
 	_mark.material_override = _skin
 	_mark.top_level = true
@@ -184,13 +186,13 @@ func _walk(delta: float, prey: Vector3, player: Vector3) -> void:
 	_walked += delta
 	_think -= delta
 	if _think <= 0.0:
-		_think = 0.25
+		_think = 0.2
+		var moving := _ring == 0.0 and _drift.length() > 2.0
+		if gap >= NEAR and gap <= FAR and not _is_taken(position) or fits and _walked > (PATIENCE.x if moving else PATIENCE.y):
+			_phase = Phase.DUG
+			return
 		_spot = _find_spot(prey)
-	var hurried := _walked > PATIENCE and _ring == 0.0 and _drift.length() > 2.0
-	if gap >= NEAR and gap <= FAR and steering.length() < 1.0 or fits and hurried:
-		_phase = Phase.DUG
-	else:
-		_step(_spot - position, _speed, delta, steering.limit_length(1.8))
+	_step(_spot - position, _speed, delta, steering.limit_length(1.8))
 
 
 ## The place at a good distance that is the shortest way around the prey.
@@ -200,9 +202,16 @@ func _find_spot(prey: Vector3) -> Vector3:
 	for i in 19:
 		var turn := deg_to_rad(20.0) * ((i + 1) / 2) * (1 if i % 2 else -1)
 		var spot := _flat(prey) + bearing.rotated(Vector3.UP, turn) * (NEAR + FAR) * 0.5
-		if maxf(absf(spot.x), absf(spot.z)) <= EDGE - MARGIN and spot.length() > CORE_ROOM + 0.6:
+		if maxf(absf(spot.x), absf(spot.z)) <= EDGE - MARGIN and spot.length() > CORE_ROOM + 0.6 and not _is_taken(spot):
 			return spot
 	return position
+
+
+func _is_taken(at: Vector3) -> bool:
+	for other in get_tree().get_nodes_in_group(&"gunners"):
+		if other != self and other._phase == Phase.DUG and at.distance_squared_to(other.position) < ROOM * ROOM:
+			return true
+	return false
 
 
 func _step(course: Vector3, speed: float, delta: float, push := Vector3.ZERO) -> void:
@@ -316,10 +325,9 @@ func _pose(delta: float) -> void:
 	_body.rotation.z = sin(_stride) * 0.075 * (1.0 - settle)
 	_body.scale.y = 1.0 - 0.07 * recoil
 	var up := smoothstep(0.0, 1.0, _raise)
-	var side := clampf((_mark_at.x if _flight >= 0.0 else _seen.x) - position.x, -10.0, 10.0) if _seen.is_finite() else 0.0
-	var lean := lerpf(Mold.REST_LEAN, -0.026 * side, up)
-	_barrel.rotation.z = lean
-	_barrel.position = Mold.PIVOT + Vector3(-sin(lean), cos(lean), 0) * (0.34 * up - 0.30 * recoil)
+	var aim := _flat((_mark_at if _flight >= 0.0 else _seen) - position).limit_length(12.0) if _seen.is_finite() else Vector3.ZERO
+	_barrel.rotation = Vector3(lerpf(0.15, 0.03 * aim.z, up), 0, lerpf(Mold.REST_LEAN, -0.03 * aim.x, up))
+	_barrel.position = Mold.PIVOT + _barrel.basis.y * (0.34 * up - 0.34 * recoil)
 
 
 func _flat(v: Vector3) -> Vector3:
