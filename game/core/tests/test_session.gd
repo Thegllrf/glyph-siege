@@ -1,0 +1,94 @@
+extends SceneTree
+## Exercise the real game, including reload, without a window.
+var failures := 0
+var checks := 0
+
+func _initialize() -> void:
+	_test.call_deferred()
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		push_error(what)
+		failures += 1
+
+func key(code: Key) -> void:
+	for down in [true,false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		root.push_input(e,true)
+
+func _settle() -> void:
+	for i in 4:
+		await process_frame
+
+func _test() -> void:
+	var app = preload("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	seed(671)
+	check(app.menu.visible,"Menu at boot")
+	for pair in [["move_left",KEY_LEFT],["move_right",KEY_RIGHT],["move_up",KEY_UP],["move_down",KEY_DOWN]]:
+		var e := InputEventKey.new()
+		e.keycode = pair[1]
+		check(InputMap.event_is_action(e,pair[0]),"Arrow "+pair[0])
+	key(KEY_M)
+	key(KEY_ENTER)
+	check(app.duration==60 and not paused and app.sfx.muted,"Quick run")
+	check(get_node_count_in_group(&"mobs")==8,"Starting wave")
+	Input.action_press(&"move_right")
+	for i in 12:
+		await physics_frame
+	Input.action_release(&"move_right")
+	check(app.pilot.position.x>0.0 and app.run.kills>0,"Movement and kill")
+	key(KEY_ESCAPE)
+	var at: float = app.run.elapsed
+	var wave_at: float = app.waves._elapsed
+	await _settle()
+	check(paused and app.menu.visible and app.run.elapsed==at and app.waves._elapsed==wave_at,"Pause blocks simulation")
+	key(KEY_ESCAPE)
+	for i in 195:
+		await physics_frame
+	check(app.run.kills>=8 and app.evolved and app.weapon._upgraded and app.chassis.name=="Glyph_引","Eight real kills evolve rig")
+	for i in 5:
+		app.run.hurt(5)
+		check(app.run.finished and not app.run.won and paused,"Fatal hit "+str(i))
+		key(KEY_ENTER)
+		await _settle()
+		app=current_scene
+		check(app!=null and app.duration==60 and not paused and not app.evolved and app.run.hp==5 and app.run.kills<2 and not app.weapon._upgraded,"Clean reload "+str(i))
+		check(get_node_count_in_group(&"mobs")<=8 and app.menu.muted,"No old enemies and mute retained")
+	app.run._physics_process(60.0)
+	await _settle()
+	check(app.run.won and paused,"Quick victory")
+	key(KEY_ESCAPE)
+	await _settle()
+	app=current_scene
+	check(app.menu.visible and not paused and get_node_count_in_group(&"mobs")==0,"Return to menu")
+	key(KEY_2)
+	for option in [KEY_1,KEY_2,KEY_3]:
+		check(app.duration==180 and app.run.hp==5 and app.weapon.damage==1 and is_equal_approx(app.pilot.fire_interval,.36),"Fresh survival")
+		app.run._physics_process(90.)
+		check(app.run.choosing and app.evolved and paused,"Pause at offer")
+		key(option)
+		check(not paused and not app.run.choosing,"Resume after choice")
+		if option==KEY_1:
+			check(is_equal_approx(app.pilot.fire_interval,.27),"Reload boost")
+		if option==KEY_2:
+			check(app.weapon.damage==2,"Power boost")
+		if option==KEY_3:
+			app.run.hurt(1)
+			check(app.run.hp==5 and not app.run.shield,"Shield intercept")
+		app.run._physics_process(90.)
+		await _settle()
+		check(paused and app.run.won,"Long victory")
+		key(KEY_R)
+		await _settle()
+		app=current_scene
+	key(KEY_P)
+	key(KEY_H)
+	await _settle()
+	check(current_scene.menu.visible and not paused,"Exit pause to title")
+	print("SESSION ",checks," checks, ",failures," failures")
+	quit(1 if failures else 0)
