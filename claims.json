@@ -16,6 +16,21 @@
     "utc": "2026-12-26T13:46:14.745523+00:00",
     "worker": "claude-music"
   },
+  "S26-ARENAS": {
+    "branch": "feat/arenas",
+    "paths": [
+      "blender/arenas",
+      "docs/ART.md",
+      "game/core/arena.gd",
+      "game/core/drive/horizon.gd",
+      "game/core/ground.gdshader",
+      "game/core/tests/pace.gd",
+      "game/core/tests/test_load.gd",
+      "game/scene"
+    ],
+    "utc": "2026-12-26T13:58:30.689288+00:00",
+    "worker": "claude-elephant"
+  },
   "S27-WEB": {
     "branch": "feat/web",
     "paths": [
