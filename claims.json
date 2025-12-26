@@ -23,15 +23,6 @@
     "utc": "2026-12-26T03:41:40.912488+00:00",
     "worker": "claude-giant"
   },
-  "S6-GLYPH": {
-    "branch": "feat/element-foes",
-    "paths": [
-      "game/glyph",
-      "game/wuxing"
-    ],
-    "utc": "2026-12-26T03:45:57.634734+00:00",
-    "worker": "claude-glyph"
-  },
   "S6-SIEGE": {
     "branch": "feat/siege-mainline",
     "paths": [
