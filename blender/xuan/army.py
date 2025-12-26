@@ -27,7 +27,7 @@ STEEL, BRIGHT = '6A6F7B', 'A3A8B4'
 DEEP = '24262D'
 ARMOUR, FRAME, ROD = ('484C56', '2B2E36'), ('1E2026', LACQUER), ('9DA2AE', '6C717D')
 NARROW = .080       # Plates whose middle is nearer to the rim stay plain.
-CHANNELS = ('sin', 'cos', 'bob', 'idle', 'warn', 'strike', 'hit', 'fall', 'roll')
+CHANNELS = ('sin', 'cos', 'bob', 'idle', 'roll', 'warn', 'strike', 'hit', 'fall')
 
 
 class Trooper(Machine):
@@ -40,6 +40,7 @@ class Trooper(Machine):
         self.gait = {'tempo': 8.5, 'stride': .15, 'step': .12, 'flutter': .10, **gait}
         self.names, self.joints = [], []
         self.style, self.rims, self.pins = None, [], {}
+        self.minor, self.minors = False, []
         self.frame = self.board
         self.joint('body', (0, 0, 0), None)
         self.joint('face', (0, 0, 0), None)
@@ -64,6 +65,13 @@ class Trooper(Machine):
         yield self
         self.phase, self.reach, self.frame = kept
 
+    @contextmanager
+    def fine(self):
+        """Parts that only a close view shows. From the distance of a fight they are left out."""
+        kept, self.minor = self.minor, True
+        yield self
+        self.minor = kept
+
     def face(self, corners, paint, metal=.7, glow=0., facing=None):
         """A metal plate becomes a fan around its middle, so that every corner knows how far the rim is."""
         p = np.array(corners, float)
@@ -82,6 +90,18 @@ class Trooper(Machine):
             super().face(tri, paint, metal, glow, facing)
             if len(self.faces) > before:
                 self.rims.append((rim, min(far) if split else 0.))
+                self.minors.append(self.minor)
+
+    def limb(self, a, b, wide, thick, paint=(EDGE, IRON), out=(0, 0, 1), metal=.7):
+        """A bone of even thickness needs no ring in the middle."""
+        if len({*wide}) > 1 or len({*thick}) > 1:
+            return super().limb(a, b, wide, thick, paint, out, metal)
+        a, b, w, d = np.array(a, float), np.array(b, float), wide[0], thick[0]
+        y = unit(b - a)
+        x = unit(np.cross(y, out))
+        n = np.cross(x, y)
+        ring = [x*u*w + n*v*d for u, v in ((.5, -.8), (-.5, -.8), (-1, -.2), (-.55, .8), (.55, .8), (1, -.2))]
+        self.loft([[tuple(c + r) for r in ring] for c in (a, b)], paint, metal=metal)
 
     def carry(self, lines, height, bold=1., x=0.):
         self.count = 0
@@ -94,7 +114,8 @@ class Trooper(Machine):
         self.reach = lambda q, own=float(self.count): own
         p, h = np.array(line, float)*scale, np.array(wide, float)*scale/2
         self.bar(p, h + .055, base - .17, base - .035, .04, DEEP, (STEEL, DEEP), LACQUER, .6)
-        self.bar(p, h + .030, base - .40, base - .22, .04, DEEP, (ARMOUR[0], DEEP), LACQUER, .6)
+        with self.fine():
+            self.bar(p, h + .030, base - .40, base - .22, .04, DEEP, (ARMOUR[0], DEEP), LACQUER, .6)
         if self.style:
             self.style(self, np.array(line, float)*scale, np.array(wide, float)*scale/2, breaks, base)
         else:
@@ -104,6 +125,12 @@ class Trooper(Machine):
         poses = [{**j, 'poses': {k: [float(x) for v in p for x in v] for k, p in j['poses'].items()}} for j in self.joints]
         self.notes = {'character': self.size, 'ground': float(self.ground), 'joints': json.dumps(poses), **self.gait}
         self.hollow()
+        # What counts from far away comes first.
+        order = sorted(range(len(self.faces)), key=lambda i: self.minors[i])
+        self.pins = {order.index(i): j for i, j in self.pins.items()}
+        self.faces, self.rims, self.minors = ([a[i] for i in order] for a in (self.faces, self.rims, self.minors))
+        self.notes['far'] = sum(len(f[0]) - 2 for f, minor in zip(self.faces, self.minors) if not minor)
+        print('%-9s far %5d triangles' % (self.name, self.notes['far']))
         super().write()
 
     def hollow(self):
@@ -129,7 +156,7 @@ class Trooper(Machine):
 
         keep = [i for i, f in enumerate(self.faces) if i in self.pins or seen(i, f[0], f[1], f[5])]
         self.pins = {keep.index(i): j for i, j in self.pins.items()}
-        self.faces, self.rims = [self.faces[i] for i in keep], [self.rims[i] for i in keep]
+        self.faces, self.rims, self.minors = ([a[i] for i in keep] for a in (self.faces, self.rims, self.minors))
 
     def cast(self, name, faces, home, notes, tree, local):
         super().cast(name, faces, home, {**notes, **self.notes}, tree, local)
@@ -148,6 +175,7 @@ class Trooper(Machine):
         """A small face whose corners hang on different joints, like a string."""
         super().face(corners, paint, metal, glow)
         self.rims.append(([1.]*len(corners), 0.))
+        self.minors.append(False)
         self.pins[len(self.faces) - 1] = joints
 
 
@@ -187,10 +215,11 @@ def disc(m, at, axis, r, half, paint=ARMOUR, light=None, sides=8):
     """A joint: a flat drum with a pin, or a small lamp, on both sides."""
     at, w = np.array(at, float), unit(axis)
     out = (0, 1, 0) if abs(w[1]) < .8 else (0, 0, 1)
-    tube(m, [at - w*half, at + w*half], [r, r], paint, sides, out, w)
-    for e in (-1, 1):
-        q = [at + w*e*half, at + w*e*(half + r*.18)]
-        tube(m, q if e > 0 else q[::-1], [r*.5]*2, light or ROD, 6, out, w, (e < 0, e > 0), 0. if light else .9, 1. if light else 0.)
+    with m.fine():
+        tube(m, [at - w*half, at + w*half], [r, r], paint, sides, out, w)
+        for e in (-1, 1):
+            q = [at + w*e*half, at + w*e*(half + r*.18)]
+            tube(m, q if e > 0 else q[::-1], [r*.5]*2, light or ROD, 6, out, w, (e < 0, e > 0), 0. if light else .9, 1. if light else 0.)
 
 
 def piston(m, a, b, r=.035, share=.5):
@@ -198,8 +227,9 @@ def piston(m, a, b, r=.035, share=.5):
     a, b = np.array(a, float), np.array(b, float)
     c = a + (b - a)*share
     out = (0, 0, 1) if abs(unit(b - a)[2]) < .8 else (0, 1, 0)
-    tube(m, [a, c], [r, r], ARMOUR, 6, out)
-    tube(m, [c, b], [r*.5, r*.5], ROD, 5, out, metal=.9, caps=(False, True))
+    with m.fine():
+        tube(m, [a, c], [r, r], ARMOUR, 6, out)
+        tube(m, [c, b], [r*.5, r*.5], ROD, 5, out, metal=.9, caps=(False, True))
 
 
 def shell(m, a, b, wide, thick, out, off, paint=ARMOUR, crest=True):
@@ -209,7 +239,8 @@ def shell(m, a, b, wide, thick, out, off, paint=ARMOUR, crest=True):
     m.limb(a + o*off, b + o*off, wide, thick, paint, o)
     if crest:
         c, d, w = a + (b - a)*.12, a + (b - a)*.62, wide[1]*.34
-        m.limb(c + o*(off + thick[1]*.62), d + o*(off + thick[1]*.62), (w, w, w*.5), (thick[1]*.42,)*3, (STEEL, ARMOUR[0]), o)
+        with m.fine():
+            m.limb(c + o*(off + thick[1]*.62), d + o*(off + thick[1]*.62), (w, w, w*.5), (thick[1]*.42,)*3, (STEEL, ARMOUR[0]), o)
 
 
 def vent(m, corners, frame=ARMOUR):
@@ -282,7 +313,8 @@ def forearm(m, name, shoulder, elbow, hand, w, paint=ARMOUR, metal=.7, under='fa
     m.joint(name, a, under, **poses)
     with m.on(name):
         disc(m, a, (1, 0, 0), w*1.15, w*.7)
-        m.limb(a, b, (w*.55,)*3, (w*.55,)*3, FRAME)
+        with m.fine():
+            m.limb(a, b, (w*.55,)*3, (w*.55,)*3, FRAME)
         shell(m, a*.9 + b*.1, a*.1 + b*.9, (w*.8, w, w*.8), (w*.7, w*.8, w*.6), (e, .15, .5), w*.35, paint, False)
         disc(m, b, (1, 0, 0), w*.95, w*.75, light=m.light)
         m.limb(b, c, (w*.85, w*1.15, w*.9), (w*.8, w*1.1, w*.8), paint, metal=metal)
@@ -301,7 +333,8 @@ def shank(m, name, phase, points, wide, thick, toes=((-28, 0, 28), .28, .06), pu
         bones = [*p[:-1], ankle]
         for i, (a, b) in enumerate(zip(bones, bones[1:])):
             w, t = wide[i], thick[i]
-            m.limb(a, b, (w*.45,)*3, (t*.45,)*3, FRAME, o)
+            with m.fine():
+                m.limb(a, b, (w*.45,)*3, (t*.45,)*3, FRAME, o)
             shell(m, a + (b - a)*.10, a + (b - a)*.93, (w*.80, w, w*.62), (t*.6, t*.7, t*.42), o, t*.40, crest=i == len(bones) - 2)
             disc(m, b, across, max(.05, w*(.62 if i < len(bones) - 2 else .42)), w*(.60 if i < len(bones) - 2 else .45), light=m.light if lamp and i == 0 else None, sides=7)
             if pump and i:
@@ -309,8 +342,11 @@ def shank(m, name, phase, points, wide, thick, toes=((-28, 0, 28), .28, .06), pu
         ahead = unit((p[-1][0]*.25, 0, 1.))
         for a in toes[0]:
             way = turn('y', a)[:3, :3] @ ahead
-            m.limb(ankle - (0, .04*size, 0), p[-1] + way*toes[1]*.62 + (0, .05, 0), (toes[2]*.9, toes[2]*1.1, toes[2]*.8), (toes[2]*.8, toes[2], toes[2]*.7), ARMOUR, (0, 1, 0))
-            m.spike(p[-1] + way*toes[1]*.55 + (0, .045, 0), p[-1] + way*toes[1]*1.05, toes[2]*.8, (BRIGHT, STEEL))
+            tip = p[-1] + way*toes[1]*1.05
+            m.spike(ankle - (0, .03*size, 0), tip, toes[2], ARMOUR)
+            with m.fine():
+                m.limb(ankle - (0, .04*size, 0), p[-1] + way*toes[1]*.62 + (0, .05, 0), (toes[2]*.9, toes[2]*1.1, toes[2]*.8), (toes[2]*.8, toes[2], toes[2]*.7), ARMOUR, (0, 1, 0))
+                m.spike(p[-1] + way*toes[1]*.55 + (0, .045, 0), tip, toes[2]*.8, (BRIGHT, STEEL))
 
 
 def tongue(m, root, height, wide, lean=(0, 0), sides=5, tint=('F0A040', 'D85E18', '7A1A08'), loose=1., glow=1.):
@@ -551,7 +587,7 @@ def husk():
     for i, (y, z, w) in enumerate(((.84, -.36, .30), (1.0, -.32, .38), (1.16, -.20, .42))):
         for e in (-1, 1):
             m.limb((e*.05, y, z - .06), (e*w, y - .03, z + .10), (.03,)*3, (.03,)*3, (IRON, LACQUER))
-            m.limb((e*w, y - .03, z + .10), (e*w*.8, y - .10, z + .34), (.03, .03, .012), (.03, .03, .012), (IRON, LACQUER))
+            m.spike((e*w, y - .03, z + .08), (e*w*.8, y - .10, z + .36), .035, (IRON, LACQUER))
     m.frame = m.board @ move(.30, 1.36, -.16) @ turn('z', -16) @ turn('x', -10)
     m.loft([[(x*k, y, z*k) for x, z in ((-.24, .22), (.22, .20), (.28, -.06), (.16, -.28), (-.22, -.26))] for k, y in ((1.04, -.10), (1., .02), (.66, .12))], ('6A4636', '3A241C'))
     m.frame = m.board

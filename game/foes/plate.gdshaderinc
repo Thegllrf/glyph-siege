@@ -12,9 +12,10 @@ Iron plated(Iron m, vec3 at, vec3 bare, vec2 rim, float pixel, float finish) {
 		return m;
 	}
 	if (rim.y <= 0.) return m;
-	float worn = smoothstep(max(.016, pixel * 1.4), .002, rim.x) * smoothstep(.30, .62, grain(at * 19.) * .6 + grain(at * 6.) * .4);
+	float cloud = grain(at * vec3(9., 4., 9.));
+	float worn = smoothstep(max(.016, pixel * 1.4), .002, rim.x) * smoothstep(.30, .62, cloud);
 	float line = smoothstep(.0065, .003, abs(rim.x - LINE)) * step(LINE * 1.7, rim.y) * close;
-	float stain = smoothstep(.45, .8, grain(at * vec3(9., 2.2, 9.))) * .45;
+	float stain = smoothstep(.45, .8, cloud) * .45;
 	m.albedo *= (1. - line * .85) * (1. - stain);
 	m.albedo = mix(m.albedo, max(vec3(.40, .41, .44), bare * 1.5), worn * .75);
 	m.light *= 1. - line;

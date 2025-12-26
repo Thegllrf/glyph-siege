@@ -3,9 +3,11 @@ render_mode skip_vertex_transform;
 // Paint and movement of the cinnabar army. blender/xuan/army.py says what the vertex channels mean and
 // writes the joints; foes/army.gd hands them over, foes/trooper.gd says what the machine is doing.
 const int JOINTS = 20;
-const int CHANNELS = 9;	// sin and cos of the step, bob, idle, warn, strike, hit, fall, and roll that never stops
+const int ALWAYS = 5;	// The others are 0 most of the time.
+const int CHANNELS = 9;	// sin and cos of the step, bob, idle, roll that never stops, warn, strike, hit, fall
 uniform vec4 joint[JOINTS];	// where it turns and the joint it hangs on, -1 for none
 uniform float phase[JOINTS];	// of the step
+uniform int posed[JOINTS];	// 0: it only goes along
 uniform vec3 turns[JOINTS * CHANNELS];	// axis times angle
 uniform vec3 slides[JOINTS * CHANNELS];
 uniform float ground = 1.;	// of the pivot above the board
@@ -53,19 +55,22 @@ void vertex() {
 	float birth = max(-act.w, 0.);
 	float pace = gait.x * (1. - fall) * (1. - birth);
 	// It lies on the board at .55 and then sinks.
-	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, act.x, act.y, act.z, min(1., fall / .55), mod(TIME * 2.6, TAU)};
+	float channel[CHANNELS] = {sin(beat) * pace, cos(beat) * pace, cos(beat * 2.) * pace, idle, mod(TIME * 2.6, TAU), act.x, act.y, act.z, min(1., fall / .55)};
+	int channels = act.x + act.y + act.z + fall > 0. ? CHANNELS : ALWAYS;
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	int root = at;
 	for (int i = at, hops = 0; i >= 0 && hops < 4; hops++) {
-		vec3 by = vec3(0.), slide = vec3(0.);
-		for (int k = 0; k < CHANNELS; k++) {
-			by += turns[i * CHANNELS + k] * channel[k];
-			slide += slides[i * CHANNELS + k] * channel[k];
+		if (posed[i] > 0) {
+			vec3 by = vec3(0.), slide = vec3(0.);
+			for (int k = 0; k < channels; k++) {
+				by += turns[i * CHANNELS + k] * channel[k];
+				slide += slides[i * CHANNELS + k] * channel[k];
+			}
+			if (i == 1) slide = yawed(slide, gait.y);	// The character moves with the body.
+			p = spin(p - joint[i].xyz, by) + joint[i].xyz + slide;
+			n = spin(n, by);
 		}
-		if (i == 1) slide = yawed(slide, gait.y);	// The character moves with the body.
-		p = spin(p - joint[i].xyz, by) + joint[i].xyz + slide;
-		n = spin(n, by);
 		root = i;
 		i = int(joint[i].w);
 	}
