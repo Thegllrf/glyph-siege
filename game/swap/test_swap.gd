@@ -3,15 +3,17 @@ extends SceneTree
 
 const Factory := preload("res://glyph/factory.gd")
 const Rack := preload("res://swap/rack.gd")
-const Strokes := preload("res://swap/strokes.gd")
+const Body := preload("res://swap/body.gd")
 const Tiles := preload("res://swap/tiles.gd")
-const TIME := Rack.FOLD + Rack.UNFOLD
+const TIME := Rack.WAIT + Rack.RISE
+const READABLE := 0.25
 
 var failures := 0
 var checks := 0
 var world: Node3D
 var pilot: Node3D
 var rack: Rack
+var rests := {} # Of every part, before the first change.
 var changes: Array[String] = []
 
 
@@ -39,6 +41,10 @@ func _build(start: String) -> void:
 	rack.setup(pilot, Factory, start)
 	rack.adopt(built)
 	check(rack.chassis == built and rack.glyph == start, "Adopted mech in use")
+	rests.clear()
+	for mech: Body in rack._mechs.values():
+		for part in _parts(mech):
+			rests[part] = part.transform
 	pilot.configure_view(start, rack.chassis, false)
 	rack.changed.connect(func(glyph: String) -> void:
 		changes.append(glyph)
@@ -46,15 +52,19 @@ func _build(start: String) -> void:
 		pilot.configure_view(glyph, rack.chassis, pilot.wide))
 
 
+func _parts(mech: Body) -> Array:
+	return mech.armor.find_children("*", "Node3D", true, false)
+
+
 func _shown() -> Array:
-	return pilot.get_children().filter(func(node: Node) -> bool:
-		return node.name.begins_with("Glyph_") and node.visible)
+	return rack._mechs.values().filter(func(mech: Body) -> bool: return mech.unit.visible)
 
 
 func _wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
-		check(_shown().size() == 1, "Exactly one mech is visible")
+		for mech: Body in rack._mechs.values():
+			check(mech.unit.visible == (mech.unit == rack.chassis or mech.moving), "Only a mech that folds up is visible beside the new one")
 
 
 func _swap(glyph: String) -> bool:
@@ -64,55 +74,84 @@ func _swap(glyph: String) -> bool:
 
 ## The state that every sequence has to end with.
 func _check_rest(glyph: String, what: String) -> void:
-	check(rack.glyph == glyph and _shown() == [rack.chassis], what + ": the right mech is visible")
-	check(rack._leaving == null, what + ": nothing is left to fold")
+	check(rack.glyph == glyph and _shown() == [rack._mechs[glyph]] and rack.chassis == rack._mechs[glyph].unit, what + ": the right mech is visible")
+	check(rack._moving.is_empty() and (rack._unseen.is_empty() or not rack._unseen[0].moving) and rack._open == 0.0 and pilot.get_node("Seal").scale == Vector3.ONE, what + ": nothing is left to fold")
 	var units := 0
 	for node in pilot.get_children():
 		units += int(node.name.begins_with("Glyph_"))
 	check(units == Rack.GLYPHS.size(), what + ": every mech once")
 	for text in Rack.GLYPHS:
-		var mech: Rack.Mech = rack._mechs[text]
-		check(mech.unit.position == Vector3.ZERO, what + ": in place")
-		check(mech.unit.can_process() == (text == glyph), what + ": hidden mechs stand still")
+		var mech: Body = rack._mechs[text]
+		check(mech.unit.transform == Transform3D.IDENTITY, what + ": in place")
+		check(mech.unit.can_process() == (text == glyph) and mech.drive.is_processing(), what + ": hidden mechs stand still")
+		check(not mech.drive.packed, what + ": the weapon is out")
 		for stroke in mech.strokes:
-			check(stroke.visible != mech.loose, what + ": only cut strokes are hidden")
-		for limb in mech.limbs:
-			# The drive changes the length of the flames.
-			check(limb.name.begins_with("Jet") or limb.scale.is_equal_approx(Vector3.ONE), what + ": limbs have their size")
-		if not mech.loose:
-			for i in mech.strokes.size():
-				var rest: Transform3D = mech._level(mech.strokes[i], 1.0) * Transform3D(Basis.IDENTITY, mech.places[i])
-				var off := (rest.affine_inverse() * mech.strokes[i].transform).basis
-				# The gallop of 馬 fades out for a moment longer.
-				check(mech.strokes[i].position.is_equal_approx(rest.origin) and off.x.x > 0.9998 and off.y.y > 0.9998 and off.z.z > 0.9998, what + ": strokes are in place")
-			for i in mech.limbs.size():
-				check(mech.limbs[i].position.is_equal_approx(mech.hinges[i]), what + ": limbs are in place")
-	var drive: Factory.Drive = rack.chassis.drive
-	if drive.deployment == 0.0:
-		check(drive.rails[1].position.distance_to(drive.sockets[1]) < 0.09, what + ": rails are back")
-
-
-func _strokes() -> void:
-	for text in Rack.GLYPHS:
-		var unit := Factory.make(text)
-		var own := Strokes.own(unit.get_node("Chassis/Armor"))
-		if own:
-			check(own.size() == Strokes.PATHS.get(text, own).size(), "One part per stroke " + text)
-			unit.free()
+			check(stroke.visible, what + ": strokes are visible")
+		if mech.drive.deployment > 0.0:
 			continue
-		var armor: Mesh = unit.get_node("Chassis/Armor").mesh
-		var pieces := Strokes.cut(text, armor)
-		check(pieces.size() == Strokes.PATHS[text].size(), "One mesh per stroke " + text)
-		check(pieces == Strokes.cut(text, armor), "Cut once " + text)
-		var corners := 0
-		for piece: ArrayMesh in pieces:
-			check(piece.get_surface_count() >= 5, "No stroke is bare " + text)
-			for s in piece.get_surface_count():
-				corners += piece.surface_get_array_index_len(s)
-		for s in armor.get_surface_count():
-			corners -= armor.surface_get_array_index_len(s)
-		check(corners == 0, "Every triangle belongs to one stroke " + text)
-		unit.free()
+		for part in _parts(mech):
+			var rest: Transform3D = rests[part]
+			# The last lock and shots push the weapon back. The dots of 馬 stand on its legs.
+			var free: bool = part in mech.drive.places or part.name.begins_with("Rail") and mech.drive.kick > 0.0
+			check(free or part.position.distance_to(rest.origin) < 0.02, "%s: %s is in place" % [what, part.name])
+			check(part.name.begins_with("Jet") or part.scale.distance_to(rest.basis.get_scale()) < 0.001, "%s: %s has its size" % [what, part.name])
+
+
+## All twelve changes: how soon the new character is complete, and that the old machine is gone by then.
+func _characters() -> void:
+	_build("車")
+	for from in Rack.GLYPHS:
+		for to in Rack.GLYPHS:
+			if from == to:
+				continue
+			if rack.glyph != from:
+				_swap(from)
+				await _wait(30)
+			var what: String = from + " to " + to
+			seed(7)
+			check(_swap(to), what)
+			var mech: Body = rack._mechs[to]
+			var most := 0
+			for i in floori(READABLE * 60.0) + 1:
+				most = maxi(most, rack._flight._pieces.size())
+				await _wait(1)
+			check(most == maxi(mech.strokes.size(), rack._mechs[from].strokes.size()), what + ": every stroke has a way")
+			check(_shown() == [mech], what + ": the old machine is gone")
+			for i in mech.strokes.size():
+				var at := mech.plate * mech.strokes[i].transform
+				check(mech.strokes[i].visible and at.origin.distance_to(mech.homes[i].origin) < 0.12, what + ": the character is complete")
+			await _wait(ceili((TIME - READABLE) * 60.0) + 1)
+			_check_rest(to, what)
+			var dice := randi()
+			seed(7)
+			check(dice == randi(), what + ": no random numbers")
+	world.free()
+
+
+## Folded up a machine is below the ground, whole. Its shots leave from where the character is.
+func _folded() -> void:
+	_build("車")
+	for text in Rack.GLYPHS:
+		var mech: Body = rack._mechs[text]
+		mech.show(true)
+		mech.start()
+		mech.amount = 0.0
+		mech.drive.packed = true
+		mech.step(0.0)
+		var top := -9.0
+		for part: MeshInstance3D in mech.armor.find_children("*", "MeshInstance3D", true, false) + [mech.armor]:
+			if part in mech.strokes:
+				continue
+			var points: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for i in range(0, points.size(), 5):
+				top = maxf(top, (part.global_transform * points[i]).y)
+		print("%s folded: %.2f m" % [text, top])
+		check(top < 0.0, text + " is below the ground")
+		check(mech.unit.muzzle().distance_to(pilot.global_position + Vector3.UP * 1.7) < 0.6, text + " shoots from the middle")
+		mech.finish()
+		mech.show(text == "車")
+	_check_rest("車", "Folded and back")
+	world.free()
 
 
 func _rules() -> void:
@@ -127,7 +166,7 @@ func _rules() -> void:
 	check(rack.swap("車") and changes == ["車"], "Changed at once")
 	check(is_equal_approx(rack.cooldown, Rack.COOLDOWN) and not rack.swap("炮"), "Cooldown")
 	rack.chassis.recoil(Vector3.RIGHT)
-	await _wait(ceili(0.35 * 60.0))
+	await _wait(ceili(TIME * 60.0) + 1)
 	_check_rest("車", "Changed")
 	while rack.cooldown > 0.0:
 		check(not rack.swap("炮"), "Still on cooldown")
@@ -146,19 +185,27 @@ func _rules() -> void:
 func _sequences() -> void:
 	_build("車")
 	# Three quick changes, at every point of the transformation.
-	for gap in [0, 1, 4, 7, 8, 9, 14, 19, 20]:
+	for gap in [0, 1, 3, 5, 7, 8, 9, 11, 14, 19, 24, 27, 30]:
 		for glyph in ["馬", "炮", "象", "車"]:
 			check(_swap(glyph), "Quick change")
 			await _wait(gap)
-		await _wait(25)
+		await _wait(30)
 		_check_rest("車", "Three quick changes %d" % gap)
+	# There and back.
+	for gap in [0, 2, 5, 9, 13, 20, 26]:
+		_swap("象")
+		await _wait(gap)
+		_swap("車")
+		await _wait(30)
+		_check_rest("車", "Back after %d" % gap)
 	# The camera changes in the middle: both mechs keep the tilt.
 	check(_swap("馬"), "Change with the camera")
 	pilot.switch_view()
 	for i in 5:
 		await _wait(1)
 		var tilt: float = pilot._mount.rotation.x
-		check(absf(_shown()[0].get_node("Chassis").rotation.x - tilt) < 0.1, "Tilt of the visible mech")
+		for mech in _shown():
+			check(absf(mech.mount.rotation.x - tilt) < 0.1, "Tilt of the visible mechs")
 	await _wait(60)
 	check(pilot.wide and is_equal_approx(rack.chassis.get_node("Chassis").rotation.x, deg_to_rad(-32.0)), "High view")
 	_check_rest("馬", "Change with the camera")
@@ -167,15 +214,15 @@ func _sequences() -> void:
 		var next := "炮" if rack.glyph == "馬" else "馬"
 		check(_swap(next), "Change before a pause")
 		await _wait(gap)
-		var age := rack._age
+		var age: float = rack._mechs[next].amount
 		var left := rack.cooldown
 		var pose: Transform3D = rack._mechs[next].strokes[0].transform
 		paused = true
 		await _wait(30)
-		check(rack._age == age and rack.cooldown == left and rack._mechs[next].strokes[0].transform == pose, "Pause stops the change")
+		check(rack._mechs[next].amount == age and rack.cooldown == left and rack._mechs[next].strokes[0].transform == pose, "Pause stops the change")
 		check(not rack.cycle(1), "No change in a pause")
 		paused = false
-		await _wait(25)
+		await _wait(30)
 		_check_rest(next, "After a pause")
 	# Death and a change in the same step, in both orders.
 	paused = true
@@ -204,8 +251,8 @@ func _evolve() -> void:
 		check(rack.chassis.drive.deployment == 1.0, "Evolved after the change")
 		_check_rest("炮", "Change while evolving")
 		check(_swap("馬"), "Third mech")
-		await _wait(9)
 		check(rack.chassis.drive.charged and rack.chassis.drive.deployment == 1.0, "The others are evolved at once")
+		await _wait(9)
 		world.free()
 	# Evolution in the middle of a change.
 	_build("車")
@@ -234,9 +281,33 @@ func _restart() -> void:
 	_build("炮")
 	_check_rest("炮", "After a restart")
 	check(rack.cooldown == 0.0, "Fresh cooldown")
+	# In the first frames every other machine is drawn once below the ground.
+	for frames in 5:
+		await _wait(1)
+		check(_shown().size() == (2 if frames < 3 else 1), "Drawn in advance")
+	_check_rest("炮", "Drawn in advance")
 	pilot.free()
 	check(not rack.swap("車"), "No pilot, no change")
 	await process_frame
+	world.free()
+
+
+## On the title there is no cooldown. Quick presses do not wait for each other.
+func _title() -> void:
+	_build("車")
+	rack.rest = 0.0
+	rack.pace = 0.5
+	for gap in [0, 1, 2, 6, 11, 17]:
+		for press in 7:
+			check(rack.cycle(1), "Every press counts")
+			await _wait(gap)
+		await _wait(ceili(TIME * 60.0) + 1)
+		_check_rest(rack.glyph, "Quick presses %d" % gap)
+	check(rack.cycle(1), "One press")
+	await _wait(ceili(TIME * 60.0) + 1)
+	check(rack._moving.size() == 1, "Slower on the title")
+	await _wait(ceili(TIME * 60.0) + 1)
+	_check_rest(rack.glyph, "One press")
 	world.free()
 
 
@@ -256,12 +327,14 @@ func _test() -> void:
 	for action in ["move_left", "move_right", "move_up", "move_down"]:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
-	check(TIME < 0.35, "Short transformation")
-	_strokes()
+	check(TIME <= 0.46, "Short transformation")
+	_folded()
+	await _characters()
 	await _rules()
 	await _sequences()
 	await _evolve()
 	await _restart()
+	await _title()
 	await _tiles()
 	print("SWAP ", checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)

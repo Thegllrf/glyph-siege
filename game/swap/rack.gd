@@ -1,37 +1,72 @@
 extends Node
 ## Changes the pilot between the mechs. They are built once and only shown and hidden later.
+## The change itself counts at once, what follows is only seen: the old machine folds into the
+## ground, its strokes fly into the next character and the next machine unfolds below them.
 
 signal changed(glyph: String)
 
 const GLYPHS := ["車", "馬", "炮", "象"]
 const COOLDOWN := 1.5
-const FOLD := 0.13
-const UNFOLD := 0.19
-const Strokes := preload("res://swap/strokes.gd")
+const FALL := 0.16 # Seconds in which a machine folds up.
+const WAIT := 0.07 # Until the next one starts to come out.
+const RISE := 0.38
+const SHOCK := 0.28
+const WARM := 0.25 # Seconds at the start in which the light is drawn, empty, to build the pipelines.
+const Body := preload("res://swap/body.gd")
+const Flight := preload("res://swap/flight.gd")
+const Stage := preload("res://fx/stage.gd")
 
 var glyph := ""
 var chassis: Node3D
+var stage: Stage
 ## Seconds until the next change is possible.
 var cooldown := 0.0
+var rest := COOLDOWN ## Seconds between two changes. None on the title.
+var pace := 1.0 ## The title shows it slower.
+var ground := 0.045 ## Height of the hatch, in metres. Every warning is above it.
 
 var _mechs := {}
-var _leaving: Mech
-var _age := FOLD + UNFOLD
+var _moving: Array[Body] = []
+var _flight := Flight.new()
+var _gate := MeshInstance3D.new()
+var _hatch := ShaderMaterial.new()
+var _rim := ShaderMaterial.new()
+var _pace := 1.0
+var _rings: Array[Node3D] = [] # The lights around the pilot. They make room for the hatch.
+var _open := 0.0
+var _shock := 1.0
+var _warm := WARM
+var _unseen: Array[Body] = [] # These have never been drawn. The first one is, below the ground.
 
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	process_priority = 1 # The mech places its own moving parts first.
+	process_priority = 1 # After the pilot has tilted the machines.
 
 
 func setup(pilot: Node3D, factory: Script, start: String) -> void:
 	for text in GLYPHS:
 		var unit: Node3D = factory.make(text)
 		pilot.add_child(unit)
-		_mechs[text] = Mech.new(text, unit)
+		_mechs[text] = Body.new(text, unit)
 		_mechs[text].show(text == start)
 	glyph = start
 	chassis = _mechs[start].unit
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * 6.0
+	_hatch.shader = preload("res://swap/hatch.gdshader")
+	_rim.shader = preload("res://swap/gate.gdshader")
+	_rim.render_priority = -5
+	_hatch.next_pass = _rim
+	plane.material = _hatch
+	_gate.mesh = plane
+	_gate.position.y = ground
+	_gate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pilot.add_child(_gate)
+	pilot.add_child(_flight)
+	stage = Stage.of(self)
+	_flight.spray(Stage.JADE, Vector3.ZERO, 0.0, WARM, 0, Vector3.UP)
+	_unseen.assign(_mechs.values().filter(func(mech: Body) -> bool: return mech.unit != chassis))
 
 
 ## Replaces the mech in use by the one that the main scene has already built.
@@ -40,7 +75,7 @@ func adopt(built: Node3D) -> void:
 		return
 	chassis.free()
 	chassis = built
-	_mechs[glyph] = Mech.new(glyph, built)
+	_mechs[glyph] = Body.new(glyph, built)
 
 
 func swap(next: String) -> bool:
@@ -48,14 +83,27 @@ func swap(next: String) -> bool:
 		return false
 	if not is_inside_tree() or get_tree().paused:
 		return false
-	var from: Mech = _mechs[glyph]
-	var to: Mech = _mechs[next]
+	if _unseen and _unseen[0].moving:
+		_hide_first()
+	_unseen.clear()
+	var from: Body = _mechs[glyph]
+	var to: Body = _mechs[next]
+	_pace = maxf(1.0, pace) if _moving else pace # Nobody waits for the end of the last one.
+	if not from.moving:
+		_start(from)
+	if not to.moving:
+		to.show(true)
+		to.amount = 0.0
+		for stroke in to.strokes:
+			stroke.hide()
+		to.drive.deployment = from.drive.deployment
+		_start(to)
+	to.wait = WAIT if to.amount == 0.0 else 0.0
 	to.mount.rotation.x = from.mount.rotation.x
-	# A mech that is still folding keeps folding, only its successor changes.
-	if not _leaving:
-		_leaving = from
-		_age = 0.0
-	cooldown = COOLDOWN
+	to.step(0.0)
+	_flight.begin(_moving, to)
+	_find_rings()
+	cooldown = rest
 	glyph = next
 	chassis = to.unit
 	changed.emit(glyph)
@@ -67,8 +115,40 @@ func cycle(step: int) -> bool:
 
 
 func empower() -> void:
-	for mech: Mech in _mechs.values():
+	for mech: Body in _mechs.values():
 		mech.unit.call(&"empower")
+
+
+# One machine a frame, so that the first change does not wait for the graphics card.
+func _show_first() -> void:
+	if _unseen[0].moving:
+		_hide_first()
+	if _unseen:
+		_unseen[0].amount = 0.0
+		_unseen[0].start()
+		_unseen[0].step(0.0)
+		_unseen[0].show(true)
+
+
+func _hide_first() -> void:
+	_unseen[0].finish()
+	_unseen[0].show(false)
+	_unseen.remove_at(0)
+
+
+func _find_rings() -> void:
+	_rings.clear()
+	for child in _gate.get_parent().get_children():
+		for part in [child] + ([] if child.name.begins_with("Glyph") else child.get_children()):
+			var flat: PlaneMesh = part.mesh as PlaneMesh if part is MeshInstance3D else null
+			if flat and flat.orientation == PlaneMesh.FACE_Y and part != _gate:
+				_rings.append(part)
+
+
+func _start(mech: Body) -> void:
+	mech.start()
+	mech.step(0.0)
+	_moving.append(mech)
 
 
 func _physics_process(delta: float) -> void:
@@ -76,119 +156,53 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _age >= FOLD + UNFOLD or not is_instance_valid(chassis):
+	if not is_instance_valid(chassis):
 		return
-	_age += delta
-	var mech: Mech = _mechs[glyph]
-	if _leaving:
-		if _age < FOLD:
-			_leaving.mount.rotation.x = mech.mount.rotation.x
-			_leaving.pose(1.0 - _age / FOLD)
-			return
-		mech.take_over(_leaving)
-		_leaving = null
-	if _age < FOLD + UNFOLD:
-		mech.pose((_age - FOLD) / UNFOLD)
-	else:
-		mech.settle()
+	_warm -= delta
+	if _unseen:
+		_show_first()
+	var time := delta * _pace
+	_shock = minf(1.0, _shock + time / SHOCK)
+	if _moving:
+		_change(delta, time)
+	_gate.visible = not _moving.is_empty() or _shock < 1.0 or _warm > 0.0
+	_flight.visible = _gate.visible
+	if not _gate.visible:
+		return
+	_hatch.set_shader_parameter(&"open", _open)
+	_rim.set_shader_parameter(&"open", _open)
+	_rim.set_shader_parameter(&"shock", _shock)
 
 
-class Mech:
-	const LAG := 0.45
-	const PACKED := 0.42
-	var unit: Node3D
-	var mount: Node3D
-	var armor: MeshInstance3D
-	var hub: Vector3
-	var strokes: Array[MeshInstance3D] = []
-	var places: Array[Vector3] = [] ## Where the strokes rest.
-	var limbs: Array[Node3D] = []
-	var hinges: Array[Vector3] = [] ## Where the limbs rest.
-	var loose := false ## The strokes are cut copies that only the change shows.
-
-	func _init(text: String, model: Node3D) -> void:
-		unit = model
-		mount = unit.get_node("Chassis")
-		armor = mount.get_node("Armor")
-		hub = armor.get_node("Iris").position
-		hub.z = 0.0
-		strokes = Strokes.own(armor)
-		loose = strokes.is_empty()
-		for part in armor.get_children():
-			if part is Node3D and part.name != "Iris" and not part in strokes:
-				limbs.append(part)
-				hinges.append(part.position)
-		if loose:
-			_cut(text)
-		for stroke in strokes:
-			places.append(stroke.position if loose else unit.drive.places.get(stroke, stroke.position))
-
-	func _cut(text: String) -> void:
-		var skins := {}
-		for s in armor.mesh.get_surface_count():
-			skins[armor.mesh.surface_get_material(s)] = armor.get_active_material(s)
-		for mesh: ArrayMesh in Strokes.cut(text, armor.mesh):
-			var stroke := MeshInstance3D.new()
-			stroke.mesh = mesh
-			for s in mesh.get_surface_count():
-				stroke.set_surface_override_material(s, skins[mesh.surface_get_material(s)])
-			stroke.hide()
-			armor.add_child(stroke)
-			strokes.append(stroke)
-
-	func show(on: bool) -> void:
-		unit.visible = on
-		unit.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
-
-	func take_over(old: Mech) -> void:
-		old.settle()
-		old.show(false)
-		show(true)
-		mount.set(&"phase", old.mount.get(&"phase"))
-		unit.drive.deployment = old.unit.drive.deployment
-		unit.call(&"recoil", Vector3.ZERO) # Only the flash of the reactor.
-
-	## 0: every stroke is folded into the reactor, 1: complete. Follows the writing order.
-	func pose(amount: float) -> void:
-		_fold(true)
-		_draw_armor(false)
-		var last := strokes.size() - 1
-		for i in strokes.size():
-			var open := smoothstep(0.0, 1.0, amount * (1.0 + LAG) - LAG * i / last)
-			var pivot := strokes[i].mesh.get_aabb().get_center()
-			var turn := Basis(Vector3.BACK, (1.0 - open) * PI * 0.6).scaled(Vector3.ONE * lerpf(PACKED, 1.0, open))
-			strokes[i].transform = _level(strokes[i], open) * Transform3D(turn, hub.lerp(places[i] + pivot, open) - turn * pivot)
-			strokes[i].show()
-		var spread := smoothstep(0.0, 1.0, amount)
-		for i in limbs.size():
-			limbs[i].scale = Vector3.ONE * lerpf(PACKED, 1.0, spread)
-			# The drive of a one-piece model moves its limbs every frame.
-			limbs[i].position = hub.lerp(limbs[i].position if loose else hinges[i], spread)
-		# The reactors of the mechs are not at the same place. Meet in the middle.
-		unit.position = -(armor.position + hub * armor.scale) * (1.0 - spread)
-
-	# The dots of 馬 stand on its legs and do not lean with the plate.
-	func _level(stroke: MeshInstance3D, open: float) -> Transform3D:
-		return Transform3D.IDENTITY if loose else Transform3D.IDENTITY.interpolate_with(unit.drive.level_of(stroke), open)
-
-	# Hides the armour without its moving parts. Not with "layers": in Godot 4.5.2 a change
-	# of the layers next to an OmniLight3D crashes the renderer.
-	func _draw_armor(on: bool) -> void:
-		RenderingServer.instance_set_visible(armor.get_instance(), on)
-
-	# The rig of a machine with its own strokes leaves them alone during the change.
-	func _fold(on: bool) -> void:
-		if not loose:
-			unit.drive.folding = on
-
-	func settle() -> void:
-		_fold(false)
-		_draw_armor(true)
-		for i in strokes.size():
-			strokes[i].transform = _level(strokes[i], 1.0) * Transform3D(Basis.IDENTITY, places[i])
-			strokes[i].visible = not loose
-		for i in limbs.size():
-			limbs[i].scale = Vector3.ONE
-			if not loose:
-				limbs[i].position = hinges[i]
-		unit.position = Vector3.ZERO
+func _change(delta: float, time: float) -> void:
+	var now: Body = _mechs[glyph]
+	var out := false
+	for mech in _moving:
+		if mech == now:
+			mech.wait -= time
+			if mech.wait < 0.0 and mech.amount < 1.0:
+				var before := mech.amount
+				mech.amount = minf(1.0, mech.amount + time / RISE)
+				if before < Body.LIMBS.y and mech.amount >= Body.LIMBS.y: # It stands.
+					_flight.spray(Stage.GOLD, _gate.global_position + Vector3.UP * 0.1, 6.5, 0.45, 12, Vector3.UP)
+				if mech.amount == 1.0: # The last part has locked.
+					_shock = 0.0
+					mech.drive.kick = maxf(mech.drive.kick, 0.8)
+		else:
+			mech.mount.rotation.x = now.mount.rotation.x
+			mech.amount = maxf(0.0, mech.amount - time / FALL)
+		mech.drive.packed = mech.amount < 0.8
+		mech.step(delta)
+		out = out or mech.amount < 0.3
+	_open = move_toward(_open, float(out), time / 0.07)
+	for ring in _rings:
+		ring.scale = Vector3.ONE * maxf(0.001, 1.0 - _open)
+	var flying := _flight.step(time)
+	for mech: Body in _moving.duplicate():
+		if mech != now and mech.amount == 0.0 and not _flight.uses(mech):
+			mech.finish()
+			mech.show(false)
+			_moving.erase(mech)
+	if now.amount == 1.0 and not flying:
+		now.finish()
+		_moving.erase(now)
