@@ -100,13 +100,5 @@
     ],
     "utc": "2026-12-26T07:54:31.567982+00:00",
     "worker": "claude-cannon"
-  },
-  "S17-XRAY-3": {
-    "branch": "feat/see-through",
-    "paths": [
-      "game/scene/stone.gdshader"
-    ],
-    "utc": "2026-12-26T08:00:38.144152+00:00",
-    "worker": "claude-chariot"
   }
 }
