@@ -29,20 +29,6 @@
     "utc": "2026-12-26T02:43:07.368711+00:00",
     "worker": "codex-lead"
   },
-  "R2-CORE": {
-    "branch": "feat/unit-roles",
-    "paths": [
-      "README.md",
-      "field.png",
-      "game/core",
-      "game/export_presets.cfg",
-      "game/project.godot",
-      "game/wave",
-      "preview.png"
-    ],
-    "utc": "2026-12-26T02:43:09.426712+00:00",
-    "worker": "codex-lead"
-  },
   "R2-GUNS": {
     "branch": "feat/unit-roles",
     "paths": [
