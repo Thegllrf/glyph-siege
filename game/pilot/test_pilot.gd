@@ -51,7 +51,7 @@ func _test() -> void:
 	pilot.set_evolved()
 	_check(root.get_camera_3d() == pilot.get_node("Camera"), "active camera")
 	pilot.free()
-	await _check_through()
+	_check_through()
 	print("Pilot checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
 
@@ -75,6 +75,5 @@ func _check_through() -> void:
 				var skin := part.get_active_material(i) as BaseMaterial3D
 				_check(skin == null or skin.transparency or skin.stencil_flags == BaseMaterial3D.STENCIL_FLAG_WRITE, "%s shines through its own %s" % [glyph, part.name])
 		_check(strokes == {"車": 7, "馬": 10, "炮": 9, "象": 12}[glyph], "%s has %d strokes" % [glyph, strokes])
-		await process_frame
 		mech.free()
 	arena.free()
