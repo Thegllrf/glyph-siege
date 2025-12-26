@@ -13,6 +13,11 @@ enum { RING, SCORCH, QUAKE } # of decal
 enum { JADE, GOLD, EMBER } # Colours of sparks
 
 var now := 0.0
+var mouth := Vector3.ZERO # Where the muzzle of `gunner` is now. Its flashes stay there, whatever the machine does.
+var gunner: Node3D: # The mech that fired last, with muzzle().
+	set(value):
+		gunner = value
+		_follow()
 var swings := 0 # Cuts of 車 so far, for the change of sides and the crossed waves.
 var _rush := {}
 var _streaks: Pool
@@ -37,6 +42,7 @@ static func of(host: Node) -> Node3D:
 
 
 func _init() -> void:
+	process_priority = 1 # After the mechs have moved.
 	top_level = true # The numbers in the transforms must reach the shaders unchanged.
 	add_to_group(GROUP)
 	_decals = _pool(_quad(2.0), preload("res://shot/blast.gdshader"), 24, -2)
@@ -64,6 +70,7 @@ func streak(kind: int, from: Vector3, to: Vector3, half: float, life: float, pow
 	_streaks.put(Vector3(half, now + delay, life), Vector3(kind, power, lane), to - from, from)
 
 
+## `at` of the two muzzle flashes is measured from `mouth`.
 func flare(role: int, at: Vector3, half: float, life: float, aim: Vector3, power := 0.0, delay := 0.0, side := 0.0) -> void:
 	_flares.put(Vector3(half, now + delay, life), Vector3(role, power, randf() if side == 0.0 else side), aim, at)
 
@@ -105,8 +112,15 @@ func visible_pools() -> int:
 	return _pools.reduce(func(sum: int, pool: Pool) -> int: return sum + int(pool.visible), 0)
 
 
+func _follow() -> void:
+	if is_instance_valid(gunner) and gunner.is_inside_tree():
+		mouth = gunner.muzzle()
+	_flares.skin.set_shader_parameter(&"mouth", mouth)
+
+
 func _process(delta: float) -> void:
 	now += delta
+	_follow()
 	for pool in _pools:
 		pool.visible = now < pool.until or now < WARM
 		if pool.visible:
