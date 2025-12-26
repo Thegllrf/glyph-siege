@@ -1,5 +1,5 @@
 extends Node
-## Short, synthesized cues backed by pre-baked PCM buffers. No streams are allocated during combat.
+## Plays the effects of audio/synth.gd. All of them are loaded at the start, nothing is allocated during combat.
 
 const Synth := preload("res://audio/synth.gd")
 const Music := preload("res://audio/music.gd")
@@ -9,20 +9,35 @@ const MAX_PITCH := 2.0
 const COMBO_MAX_STREAK := 12
 ## Cues that a crowd repeats, with the seconds that must pass before the same one sounds again.
 ## Each repeat is also WEAR dB softer, down to MAX_WEAR, and gets REST dB back in a second.
+## They have CROWD_VOICES of their own, so that they never cut off anything else.
 const CROWD := {
-	"shatter": 0.08, "ram_clang": 0.12, "ram_charge": 0.5, "wing_shot": 0.06,
-	"bow_draw": 0.3, "bow_shot": 0.15, "gun_shot": 0.25, "gun_whistle": 0.3, "gun_impact": 0.25,
+	"shatter": 0.08, "ram_clang": 0.12, "wing_shot": 0.06, "iron": 0.07, "burst": 0.1, "token": 0.07,
+	"bow_draw": 0.3, "bow_shot": 0.15, "gun_shot": 0.25, "gun_impact": 0.25,
 }
+const CROWD_VOICES := 12
 const WEAR := 2.0
 const MAX_WEAR := 9.0
 const REST := 8.0
+## Warnings, and for how many seconds everything else is DIP dB softer.
+const WARNINGS := {"core_low": 1.2, "ram_charge": 0.8, "gun_whistle": 0.55, "edict_charge": 0.66}
+const DIP := 5.0
+const DIP_IN := 100.0 # dB per second
+const DIP_OUT := 25.0
+const AGAIN := 0.3 # The same warning, in seconds.
+const SAME := 0.03 # Any other single event.
+const DRIFT := 0.03 # How far the pitch of a single event may be off, a crowd twice as much.
 
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
 var score := Music.new()
 var _time := 0.0
-var _heard := {} # Crowd cue -> [time it was last played, how many dB softer the next one is].
+var _heard := {} # Cue -> [time it was last played, how many dB softer the next one is, its last take].
+var _parts := {} # Voice -> [cue, volume without the dip].
+var _crowd := 0
+var _newest: AudioStreamPlayer
+var _alarm := -INF # Until then a warning sounds.
+var _dip := 0.0
 var _dice := RandomNumberGenerator.new()
 var muted := false:
 	set(value):
@@ -42,6 +57,7 @@ static func combo_pitch(streak: int) -> float:
 
 func _init() -> void:
 	add_child(score)
+	add_child(preload("res://audio/ears.gd").new())
 
 
 func music(intensity: int) -> void:
@@ -71,7 +87,11 @@ func _ready() -> void:
 	# Never enqueue playback when the process has no audio output.
 	if _is_headless_dummy():
 		return
-	for i in VOICE_COUNT:
+	_add_voices()
+
+
+func _add_voices() -> void:
+	for i in VOICE_COUNT + CROWD_VOICES:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		voices.append(player)
@@ -79,6 +99,17 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	var target := DIP if _time < _alarm else 0.0
+	if _dip != target:
+		_dip = move_toward(_dip, target, delta * (DIP_IN if target else DIP_OUT))
+		for voice in voices:
+			if voice.playing:
+				voice.volume_db = _volume(voice)
+
+
+func _volume(voice: AudioStreamPlayer) -> float:
+	var part: Array = _parts[voice]
+	return part[1] - (0.0 if WARNINGS.has(part[0]) else _dip)
 
 
 func has_cue(id: String) -> bool:
@@ -95,33 +126,65 @@ func _trigger_voice(voice: AudioStreamPlayer) -> void:
 func cue(id: String, pitch := 1.0) -> void:
 	if muted or voices.is_empty() or not clips.has(id):
 		return
-	var free := _free_voice()
-	var softer := 0.0
-	if CROWD.has(id):
-		var last: Array = _heard.get(id, [-INF, 0.0])
-		var past: float = _time - last[0]
-		if past < CROWD[id] or voices[free].playing:
-			return
-		softer = maxf(0.0, last[1] - REST * past)
-		_heard[id] = [_time, minf(MAX_WEAR, softer + WEAR)]
-		pitch *= _dice.randf_range(0.93, 1.07)
+	var crowd := CROWD.has(id)
+	var last: Array = _heard.get(id, [-INF, 0.0, -1])
+	var past: float = _time - last[0]
+	if past < CROWD.get(id, AGAIN if WARNINGS.has(id) else SAME):
+		return
+	var voice := _free_voice(crowd)
+	if crowd and voice.playing:
+		return
+	var softer := maxf(0.0, last[1] - REST * past) if crowd else 0.0
 	var entry: Array = clips[id]
-	var voice := voices[free]
-	index = (free + 1) % voices.size()
-	voice.stream = entry[0]
-	voice.volume_db = entry[1] - softer
-	voice.pitch_scale = clampf(pitch, MIN_PITCH, MAX_PITCH)
+	var take := _other(entry[0].size(), last[2])
+	_heard[id] = [_time, minf(MAX_WEAR, softer + WEAR), take]
+	_parts[voice] = [id, entry[1] - softer]
+	_newest = voice
+	if WARNINGS.has(id):
+		_alarm = maxf(_alarm, _time + WARNINGS[id])
+	var drift := DRIFT * (2.0 if crowd else 1.0)
+	voice.stream = entry[0][take]
+	voice.volume_db = _volume(voice)
+	voice.pitch_scale = clampf(pitch * _dice.randf_range(1.0 - drift, 1.0 + drift), MIN_PITCH, MAX_PITCH)
 	_trigger_voice(voice)
 
 
-## The next voice that is silent. If all are busy, the one after the last used:
-## a single event takes it over, a crowd cue stays out.
-func _free_voice() -> int:
-	for i in voices.size():
-		var next := (index + i) % voices.size()
-		if not voices[next].playing:
-			return next
-	return index
+## What has just begun as `id` is really `better`. For a listener that knows more than the caller.
+func instead(id: String, better: String) -> void:
+	if id == better or not _newest or _parts[_newest][0] != id or _heard[id][0] != _time:
+		return
+	_newest.stop()
+	cue(better)
+
+
+## Never the same take twice in a row.
+func _other(takes: int, last: int) -> int:
+	if takes == 1:
+		return 0
+	var take := _dice.randi_range(0, takes - 1 if last < 0 else takes - 2)
+	return take + 1 if last >= 0 and take >= last else take
+
+
+## The next silent voice of this group. If all are busy, the one after the last used that does not warn.
+func _free_voice(crowd: bool) -> AudioStreamPlayer:
+	var events := mini(VOICE_COUNT, voices.size())
+	var count := voices.size() - events if crowd else events
+	var first := events if crowd else 0
+	var from := _crowd if crowd else index
+	var found := -1
+	for i in count:
+		var next := (from + i) % count
+		if not voices[first + next].playing:
+			found = next
+			break
+		if found < 0 and not WARNINGS.has(_parts[voices[first + next]][0]):
+			found = next
+	found = maxi(found, 0)
+	if crowd:
+		_crowd = (found + 1) % count
+	else:
+		index = (found + 1) % count
+	return voices[first + found]
 
 
 func cue_combo(id: String, streak: int) -> void:
