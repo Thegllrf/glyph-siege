@@ -352,7 +352,7 @@ func _next_round() -> void:
 	siege.begin()
 	Options.begin_round(selected,run.held+1)
 	arena.mood(run.held+1,6.0)
-	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held]])
+	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held] if run.held < NEWS.size() else siege.Tiers.news(run.held+1)])
 	sfx.cue("round_start")
 	sfx.music(1 + mini(2,run.held/3))
 
