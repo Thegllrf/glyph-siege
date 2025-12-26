@@ -52,20 +52,6 @@
     "utc": "2026-12-26T14:02:49.737552+00:00",
     "worker": "claude-dragon"
   },
-  "S29-ENEMIES": {
-    "branch": "feat/foes-art",
-    "paths": [
-      "blender/xuan/army.py",
-      "blender/xuan/foes.py",
-      "blender/xuan/ranks.py",
-      "blender/xuan/ranks_look.gd",
-      "game/foes",
-      "game/gunner",
-      "game/wave/drone.gd"
-    ],
-    "utc": "2026-12-26T14:03:49.381502+00:00",
-    "worker": "claude-finale"
-  },
   "S29-RARE": {
     "branch": "feat/rare-art",
     "paths": [
