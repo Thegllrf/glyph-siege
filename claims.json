@@ -60,5 +60,15 @@
     ],
     "utc": "2026-12-26T15:39:32.744793+00:00",
     "worker": "claude-store"
+  },
+  "S34-CHICK": {
+    "branch": "feat/rare-chick",
+    "paths": [
+      "blender/xuan/rare.py",
+      "docs/OUTLINE.md",
+      "game/specials"
+    ],
+    "utc": "2026-12-26T16:02:34.172011+00:00",
+    "worker": "claude-ranks"
   }
 }
