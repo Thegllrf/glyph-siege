@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+stencil_mode read, compare_not_equal, 1; // Never over the character of the player, see core/arena.gd.
 // Everything that flies along a shot: the sword wave of 車 and the cut that throws it, the darts and the
 // spear of 馬, the smoke behind the shell of 炮. See stage.gd for the numbers in the transform.
 #include "res://fx/common.gdshaderinc"
