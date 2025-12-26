@@ -1,5 +1,5 @@
 // Plays an export for the browser in Chrome and prints what the game measures.
-// node tools/web_probe.mjs <folder of the export> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--keep] [words for web_probe.gd]
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--keep] [words for web_probe.gd]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -63,6 +63,23 @@ function watch(cold) {
 	};
 }
 
+// Adds what this run has seen to the list for game/warm/programs.js.
+function record(file, seen) {
+	const lines = new Map();
+	const all = new Map();
+	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
+		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
+		for (const { vertex, fragment, varyings, mode, times } of list.programs) {
+			const program = { vertex: rows(vertex), fragment: rows(fragment), varyings, mode };
+			const key = JSON.stringify(program);
+			all.set(key, { ...program, times: Math.max(times, all.get(key)?.times ?? 0) });
+		}
+	}
+	const text = JSON.stringify({ attributes: seen.attributes, lines: [...lines.keys()], programs: [...all.values()] });
+	fs.writeFileSync(file, text);
+	console.log(`${all.size} programs, ${(text.length / 1048576).toFixed(1)} MB in ${file}`);
+}
+
 const here = path.dirname(new URL(import.meta.url).pathname);
 const [folder, ...rest] = process.argv.slice(2);
 const flag = (name, other) => (rest.find((w) => w.startsWith(`--${name}`)) ?? `=${other}`).split('=')[1] ?? true;
@@ -73,13 +90,12 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applic
 const server = http.createServer((ask, answer) => {
 	const name = decodeURIComponent(new URL(ask.url, 'http://x').pathname);
 	if (name === '/probe.html') {
-		// The page of the export, with the script that plays put into the file system of the engine first.
-		let page = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
-		const args = JSON.stringify(rest.includes('--plain') ? [] : ['-s', '/probe.gd', '--', ...words]);
-		page = page.replace(/"args":\[[^\]]*\]/, `"args":${args}`).replace('engine.startGame({', "engine.preloadFile('probe.gd', '/probe.gd');\n (window.warmed ?? Promise.resolve()).then(() => engine.startGame({").replace('}, displayFailureNotice);', '}, displayFailureNotice));');
-		if (!rest.includes('--unwarmed')) page = page.replace('const GODOT_CONFIG', `const since = performance.now();
-window.warmed = warmPrograms(document.getElementById('canvas'), 'index.programs.json', (done, total) => { if (done === total) console.log((warmPrograms.failed ?? 0) + ' failed, at ' + (since / 1000).toFixed(1) + ' to ' + (performance.now() / 1000).toFixed(1) + ' s: ' + total + ' programs warm'); });
-const GODOT_CONFIG`).replace('<head>', '<head><script src="index.programs.js"></script>');
+		// The page that is handed out, with a script that plays put into the file system of the engine.
+		const page = fs.readFileSync(path.join(folder, 'index.html'), 'utf8')
+			.replace("await engine.preloadFile(buffer, 'index.pck')", "$&\nawait engine.preloadFile('/probe.gd', '/probe.gd')")
+			.replace("args: ['--main-pack', 'index.pck']", `args: ${JSON.stringify(['--main-pack', 'index.pck', '-s', '/probe.gd', '--', ...words])}`)
+			.replace("show('ready')\n", "$&\nconsole.log(`at ${(performance.now() / 1000).toFixed(1)} s: page ready, programs failed: ${window.warmPrograms?.failed ?? 0}`); setTimeout(() => start(false), 200)\n")
+			.replace('if (!FILES.warm)', rest.includes('--unwarmed') ? 'if (true)' : '$&');
 		answer.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
 		return;
 	}
@@ -152,8 +168,7 @@ if (flag('profile', '')) {
 }
 if (flag('record', '')) {
 	const { result } = await send('Runtime.evaluate', { expression: 'window.shaders.list()', returnByValue: true });
-	fs.writeFileSync(flag('record', ''), result.value);
-	console.log(`${(result.value.length / 1048576).toFixed(1)} MB of shaders in ${flag('record', '')}`);
+	record(flag('record', ''), JSON.parse(result.value));
 }
 if (flag('shot', '')) {
 	const { data } = await send('Page.captureScreenshot', { format: 'png' });
