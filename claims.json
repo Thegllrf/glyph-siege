@@ -40,14 +40,6 @@
     "utc": "2026-12-26T03:45:57.634734+00:00",
     "worker": "claude-glyph"
   },
-  "S6-KEEP": {
-    "branch": "feat/taiji-core",
-    "paths": [
-      "game/keep"
-    ],
-    "utc": "2026-12-26T03:41:33.789367+00:00",
-    "worker": "claude-keep"
-  },
   "S6-LEVEL": {
     "branch": "feat/battle-levels",
     "paths": [
