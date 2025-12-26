@@ -4,6 +4,9 @@ extends Control
 signal chosen(index: int)
 signal skipped()
 
+## Gets a card and says what it changes, "1.00 → 1.20". Asked once, when the cards are dealt.
+var preview := Callable()
+
 const FRAME := Vector2(1600,900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -12,6 +15,7 @@ const HAIR := Color("655b43")
 const INK := Color("0d1718")
 const CINNABAR := Color("a53c28")
 const ALARM := Color("ff785e")
+const GAIN := Color("82e6ba")
 const STEPS := ["交易","升级","部署","强化"]
 ## A level gained in the middle of a round. It has no neighbours in the strip.
 const LEVEL := 3
@@ -74,6 +78,8 @@ func _open(step: int, round_number: int, cards: Array, seconds: float) -> void:
 	_step = step
 	_round = round_number
 	_cards = cards.duplicate(true)
+	for card: Dictionary in _cards:
+		card.change = preview.call(card) if preview.is_valid() else ""
 	_total = maxf(seconds,0.01)
 	_left = seconds
 	_guard = GUARD
@@ -297,9 +303,11 @@ func _card(i: int) -> void:
 	_ring(Vector2(x,y+176),i,brass if hot else brass.lerp(base,.45))
 	_label(card.glyph,x,y+176+53,146,(Color("ffe5b9") if hot else BRASS) if usable else dim,170,true,true)
 	_label(card.title,x,y+376,41,PAPER if usable else Color("8f9992"),302,true,true)
-	draw_line(Vector2(x-60,y+398),Vector2(x+60,y+398),brass.lerp(base,.4),1.5)
-	_label(card.detail,x,y+438,23,FADED if usable else dim,302,true)
-	_label(card.status,x,y+490,22,brass if usable else dim if card.enabled else Color("e89272"),302,true)
+	draw_line(Vector2(x-60,y+396),Vector2(x+60,y+396),brass.lerp(base,.4),1.5)
+	_label(card.detail,x,y+431 if card.change else y+438,23,FADED if usable else dim,302,true)
+	if card.change:
+		_label(card.change,x,y+468,26,dim if not usable else GAIN if "→" in card.change else FADED,302,true)
+	_label(card.status,x,y+506 if card.change else y+490,20 if card.change else 22,brass if usable else dim if card.enabled else Color("e89272"),302,true)
 	var box := Rect2(r.position.x+26,y+534,r.size.x-52,62)
 	var fill := BRASS
 	var ink := INK
