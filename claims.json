@@ -14,5 +14,13 @@
     ],
     "utc": "2026-12-26T02:49:51.516129+00:00",
     "worker": "agy-c3"
+  },
+  "CI-WINDOWS": {
+    "branch": "feat/windows-check",
+    "paths": [
+      ".github/workflows"
+    ],
+    "utc": "2026-12-26T03:07:51.591612+00:00",
+    "worker": "claude-ci"
   }
 }
