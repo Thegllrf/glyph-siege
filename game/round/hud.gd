@@ -147,7 +147,7 @@ func _playing() -> void:
 	if run.shield:
 		_text("护盾", 248, 66, 20, CYAN)
 	_panel(Rect2(673, 24, 254, 91), INK, EDGE)
-	_text("生存倒计时", 800, 53, 19, MUTED, true)
+	_text("彩蛋演练" if run.duration == 30 else "生存倒计时", 800, 53, 19, MUTED, true)
 	_text(_clock(remaining), 800, 97, 44, RED if remaining <= 10 else WHITE, true)
 	var length: float = 220 * float(remaining) / run.duration
 	draw_rect(Rect2(690, 111, 220, 4), EDGE)
@@ -155,12 +155,20 @@ func _playing() -> void:
 	_panel(Rect2(1322, 30, 240, 85), INK, EDGE)
 	_text("击破", 1345, 80, 23, MUTED)
 	_text("%03d" % run.kills, 1484, 87, 43, WHITE, true)
+	_panel(Rect2(1114, 30, 190, 85), INK, EDGE)
+	_text("金币", 1132, 80, 22, MUTED)
+	_text(str(run.coins), 1243, 87, 40, GOLD, true)
 	_panel(Rect2(38, 790, 377, 79), INK, EDGE)
 	draw_rect(Rect2(48, 809, 4, 41), accent)
 	var tier := int(run.upgraded)
-	_text(weapon.title[tier], 71, 825, 24, accent)
+	var title_text: String = weapon.title[tier]
+	if run.duration == 30 and run.chassis == "弓":
+		title_text = "快速连射"
+	_text(title_text, 71, 825, 24, accent)
 	_text(weapon.detail[tier], 71, 853, 20, WHITE)
-	if not run.upgraded:
+	if run.duration == 30:
+		_text("目标  %d / 3" % run.kills, 315, 824, 19, MUTED, true)
+	elif not run.upgraded:
 		var progress := "击破 %d/%d 或存活 %d 秒" % [run.kills, run.EVOLVE_KILLS, run.EVOLVE_SECONDS]
 		_text(progress, 307, 824, 18, MUTED, true)
 	elif not run.chosen.is_empty():
@@ -171,6 +179,13 @@ func _playing() -> void:
 	if run.evolution_time > 0.0:
 		_panel(Rect2(563, 714, 474, 68), INK, accent)
 		_text(weapon.notice, 800, 759, 30, accent, true)
+	if not run.notice.is_empty():
+		var message: String = run.notice
+		if message.length() > 22:
+			message = message.left(21) + "…"
+		var width := clampf(get_theme_default_font().get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 68, 274, 690)
+		_panel(Rect2(800 - width / 2, 803, width, 57), INK, GOLD)
+		_text(message, 800, 841, 26, GOLD, true)
 
 
 func _upgrade_title(index: int) -> String:
@@ -202,13 +217,16 @@ func _results() -> void:
 	_panel(Rect2(427, 211, 746, 466), INK, EDGE, 30.0)
 	draw_rect(Rect2(710, 209, 180, 5), tint)
 	_text("战   斗   报   告", 800, 278, 22, MUTED, true)
-	_text("生存成功" if run.won else "机体损毁", 800, 361, 60, tint, true)
+	var result := "生存成功" if run.won else "机体损毁"
+	if run.duration == 30 and run.hp > 0:
+		result = "演练完成" if run.won else "演练未完成"
+	_text(result, 800, 361, 60, tint, true)
 	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed)), str(run.kills), run.current_glyph]
-	for i in 3:
-		var x := 580 + i * 220
-		_text(["生存时间", "击破数", "最终机体"][i], x, 439, 21, MUTED, true)
-		_text(stats[i], x, 491, 37, WHITE, true)
+	var stats := [_clock(floori(run.elapsed)), str(run.kills), run.current_glyph, str(run.coins)]
+	for i in 4:
+		var x := 560 + i * 160
+		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "最终机体", "本局金币"][i], x, 439, 21, MUTED, true)
+		_text(stats[i], x, 491, 37, GOLD if i == 3 else WHITE, true)
 	_panel(RETRY_BOX, Color("a3fff7") if _replay.is_hovered() else CYAN, CYAN)
 	_panel(MENU_BOX, ACTIVE if _menu.is_hovered() else CARD, CYAN if _menu.is_hovered() else EDGE)
 	_text("再次出击   ENTER", 655, 589, 26, INK, true)
