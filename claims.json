@@ -34,13 +34,5 @@
     ],
     "utc": "2026-12-26T03:50:45.536907+00:00",
     "worker": "claude-siege"
-  },
-  "SW-WAVE": {
-    "branch": "feat/wave-pacing",
-    "paths": [
-      "game/wave"
-    ],
-    "utc": "2026-12-26T03:25:11.166512+00:00",
-    "worker": "claude-wave"
   }
 }
