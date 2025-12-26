@@ -354,8 +354,9 @@ func _happen(event: Dictionary) -> void:
 			var other: Dictionary = _machines[1 - side][event.target]
 			_free_machine(other)
 			other.held = float(event.amount)
-			other.mark = _solid(HELD[event.kind], 0.95, Color.WHITE, 0.8)
-			other.mark.position = Vector3(0, other.high + 0.95, 0.4)
+			# On the bow of the chassis: the character itself stays free.
+			other.mark = _solid(HELD[event.kind], 0.8, Color.WHITE, 0.8)
+			other.mark.position = Vector3(0, 0.4, 0.8)
 			other.mark.rotation.x = LEAN
 			other.node.add_child(other.mark)
 			cue.emit("ram_clang")
