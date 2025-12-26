@@ -40,7 +40,6 @@ var _mount := Node3D.new()
 var _body := Node3D.new()
 var _skin := ShaderMaterial.new()
 var _mark: MeshInstance3D
-var _gauge: MeshInstance3D
 var _strokes: Array[MeshInstance3D] = []
 var _plates: Array[MeshInstance3D] = []
 var _rubble: Array[Debris] = []
@@ -70,10 +69,6 @@ func _init() -> void:
 	_mark = _overlay(ground, preload("res://giant/mark.gdshader"), self)
 	_mark.top_level = true
 	_mark.hide()
-	var strip := QuadMesh.new()
-	strip.size = Vector2(2.3, 0.17)
-	_gauge = _overlay(strip, preload("res://giant/gauge.gdshader"), _body)
-	_gauge.position.y = 4.95
 
 
 func _overlay(mesh: Mesh, shader: Shader, host: Node3D) -> MeshInstance3D:
@@ -101,7 +96,6 @@ func take_hit(amount: int) -> void:
 		return
 	hp = maxi(0, hp - amount)
 	_flash = 1.0
-	_gauge.material_override.set_shader_parameter("level", float(hp) / max_hp)
 	if hp == 0:
 		_collapse()
 		return
@@ -139,7 +133,6 @@ func _stand_down() -> void:
 	if is_in_group(&"mobs"):
 		remove_from_group(&"mobs")
 	_mark.hide()
-	_gauge.hide()
 
 
 func _physics_process(delta: float) -> void:
