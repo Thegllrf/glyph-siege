@@ -225,9 +225,12 @@ def legs(m, o):
 
 
 def arms(m, o):
-    """The left front pillar stands on the board, the right one is lifted and shows its sole."""
+    """The left front pillar stands on the board, the right one is lifted and shows its sole.
+
+    Both are long enough to reach the board when they hang straight down from the shoulder.
+    """
     plan = (('L', -1, (-2.30, 1.10, -.78), (-3.12, -.42, -1.02), (-3.34, FLOOR + .57, .42), (0, -1, 0)),
-            ('R', 1, (2.30, 1.20, -.78), (3.26, .42, -1.24), (3.22, -.34, .56), (.04, -.52, .86)))
+            ('R', 1, (2.30, 1.20, -.78), (3.26, .42, -1.24), (3.24, -.74, 1.36), (.02, -.50, .87)))
     for side, e, shoulder, elbow, wrist, sole in plan:
         arm, fore, rail = 'Arm' + side, 'Fore' + side, 'Rail' + side
         s = np.array(shoulder)
