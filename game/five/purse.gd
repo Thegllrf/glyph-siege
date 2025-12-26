@@ -6,11 +6,11 @@ signal charged()
 
 const Wheel := preload("res://five/wheel.gd")
 const COIN := 5
-const COIN_WORTH := 14
+const COIN_WORTH := 12
 const TOKEN_KILLS := [0.6, 2.4] # Times `drop_every`, for enemies with an element: first round and tenth.
 ## Kills for one great strike, and how many more in every round.
-const BREATH := 100
-const BREATH_STEP := 25
+const BREATH := 110
+const BREATH_STEP := 30
 
 var wheel := Wheel.new()
 var touch := preload("res://five/touch.gd").new()

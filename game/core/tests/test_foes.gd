@@ -53,15 +53,17 @@ func _test() -> void:
 	check(app.weapon.element == "金", "The weapon follows the leading element")
 	var foe := foe_at("木", here + Vector3(4, 0, 0))
 	check(foe.element == "木" and foe._hp == 2, "An element enemy in round 3")
-	app.weapon.damage = 1.54 # 2.0 with the counter.
+	foe._hp = 5
+	app.weapon.damage = 4.0 # At least 5 with the counter.
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(not foe.alive, "The countering element saves a hit")
 	check(siege.pops._marks[0].visible, "and shows it")
 	app.forge.wheel.sell(0, true)
 	app.forge.wheel.gain(3, 10)
 	check(app.weapon.element == "火", "Other tokens, another element")
-	app.weapon.damage = 1.0
+	app.weapon.damage = 4.0
 	foe = foe_at("木", here + Vector3(4, 0, 0))
+	foe._hp = 5
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(foe.alive and foe._hp == 1, "Another element does not")
 	foe.take_hit(9)

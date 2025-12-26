@@ -75,10 +75,14 @@ func wave(center: Vector3, radius: float) -> void:
 	var elements: Array = [fate.lead, fate.second].filter(func(index: int) -> bool: return index >= 0)
 	if fate.kind == Wheel.WHOLE:
 		elements = range(5)
+	if elements:
+		for i in 10: # Two rings of seals in the colours of the elements.
+			var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 0.5 * (i / 5)) / 5.0) * radius * (0.35 if i < 5 else 0.7)
+			var tint: Color = Elements.COLORS[elements[i % elements.size()]].srgb_to_linear()
+			_stage().flare(Stage.COUNTER, center + out + HEIGHT, 1.9, 0.9, Vector3(tint.r, tint.g, tint.b), 0.0, 0.05 * i)
 	for i in elements.size():
 		var index: int = elements[i]
 		_stage().pulse(center + Vector3.UP * 1.2, Elements.COLORS[index], 5.0, radius * 1.6, 0.4, 0.08 * i)
-		_stage().decal(Stage.RING, center, radius * (0.6 + 0.1 * i), 0.5, 1.0, 0.08 * i)
 		if index == 3:
 			_burn(center, radius)
 			continue
