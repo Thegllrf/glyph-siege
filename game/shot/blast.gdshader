@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
-// On the ground: the pressure ring of an explosion, which stops at its real radius, and the scorch.
+// On the ground: the pressure ring of an explosion and the wave of 象, which both stop at their real
+// radius, and the scorch.
 // Drawn before all warnings of the enemies, so it never covers them.
 #include "res://fx/common.gdshaderinc"
 
@@ -38,6 +39,33 @@ vec4 ring(vec2 p, float t) {
 	return over(glow(c, fade), vec4(INK * dust, dust));
 }
 
+// The stamp of 象: a clean jade front that leaves the eight trigrams in the ground.
+vec4 quake(vec2 p, float t) {
+	float r = length(p) + 0.0001;
+	vec2 way = p / r;
+	float seed = info.w * 20.0;
+	float front = 0.90 * (1.0 - pow(1.0 - t, 3.2));
+	float behind = front - r;
+	float fade = 1.0 - smoothstep(0.35, 1.0, t);
+	float rough = noise(way * 7.0 + seed) * 0.6 + noise(way * 19.0 - seed) * 0.4;
+	float edge = smoothstep(-0.010, 0.004, behind) * (1.0 - smoothstep(0.012, 0.035 + 0.12 * rough * rough, behind));
+	vec3 c = (JADE + PALE * 0.5 * (1.0 - t)) * edge;
+	float turn = (atan(p.y, p.x) / 6.28318 + 1.0) * 8.0;
+	float along = (fract(turn) - 0.5) * r * 0.785;
+	float marks = 0.0;
+	for (int k = 0; k < 3; k++) {
+		float broken = step(0.5, hash(vec2(mod(floor(turn), 8.0) + 3.0, float(k) + floor(seed))));
+		marks += line(r - 0.50 - 0.085 * float(k), 0.026) * step(abs(along), 0.105) * mix(1.0, step(0.022, abs(along)), broken);
+	}
+	c += (GOLD + PALE * 0.25 * (1.0 - t)) * marks * smoothstep(0.0, 0.06, behind);
+	float crack = smoothstep(0.72, 0.80, noise(way * 13.0 + seed)) * smoothstep(0.10, 0.22, r) * smoothstep(0.0, 0.05, behind);
+	c += JADE * crack * 0.8 * (1.0 - smoothstep(0.2, 0.8, t)) * (0.5 + rough);
+	float late = 0.90 * (1.0 - pow(1.0 - clamp(t * 1.3 - 0.3, 0.0, 1.0), 3.2)) - r;
+	c += GOLD * info.z * step(0.24, t) * smoothstep(-0.01, 0.004, late) * (1.0 - smoothstep(0.004, 0.02 + 0.06 * rough * rough, late));
+	float dust = smoothstep(0.0, 0.06, behind) * exp(-behind * 3.5) * rough * fade * 0.6;
+	return over(glow(c, fade), vec4(INK * dust, dust));
+}
+
 // A splash of ink with glowing cracks that cool down.
 vec4 scorch(vec2 p, float t) {
 	float r = length(p) + 0.0001;
@@ -53,7 +81,7 @@ vec4 scorch(vec2 p, float t) {
 
 void fragment() {
 	float t = clamp(info.y, 0.0, 1.0);
-	vec4 c = info.x < 0.5 ? ring(face, t) : scorch(face, t);
+	vec4 c = info.x < 0.5 ? ring(face, t) : (info.x < 1.5 ? scorch(face, t) : quake(face, t));
 	ALBEDO = c.rgb;
 	ALPHA = clamp(c.a, 0.0, 1.0);
 }

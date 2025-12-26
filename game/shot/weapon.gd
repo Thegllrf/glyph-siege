@@ -13,6 +13,12 @@ const BURST_RADIUS := 2.0
 ## Closer hits do not explode, so the cannon cannot clear a ring of enemies
 ## around a player who stands still.
 const MIN_BLAST := 2.75
+## 象 stamps: everything around it is hit, however many.
+const STAMP := 3.2
+const HARD_STAMP := 4.2
+const THROW := 1.5 # Metres that every third empowered stamp throws the survivors back.
+const PUSH := 0.6 # The other stamps.
+const THROW_TIME := 0.16
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Elements := preload("res://phases/elements.gd")
@@ -30,12 +36,14 @@ var element := "" # The tuned one of the 五行.
 var _glyph := "馬"
 var _upgraded := false
 var _shots := 0
+var _thrown: Array[Array] = [] # Enemy, speed, seconds left.
 
 
 func configure(glyph: String) -> void:
 	match glyph:
 		"車", "光": _glyph = "車"
 		"炮", "火": _glyph = "炮"
+		"象": _glyph = "象"
 		_: _glyph = "馬" # Includes 弓 and the original unconfigured loadout.
 	_upgraded = false
 	_shots = 0
@@ -48,6 +56,14 @@ func upgrade() -> void:
 	_shots = 0
 
 
+## How far away the nearest enemy may be for the next shot.
+func reach() -> float:
+	if _glyph != "象":
+		return RANGE
+	# Its hits have no limit that `pierce` could raise, so the ring grows instead.
+	return (HARD_STAMP if _upgraded else STAMP) * (1.0 + blast + 0.05 * pierce)
+
+
 ## muzzle: the tip of the blade or barrel, only for the picture. blade: the one that swings, -1 left, 1 right.
 func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 0) -> void:
 	var aim := Vector3(direction.x, 0.0, direction.z).normalized()
@@ -57,6 +73,9 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 	# Evolution may occur synchronously in take_hit. Resolve this entire shot
 	# with the loadout that fired it.
 	var powered := _upgraded
+	if _glyph == "象":
+		_stamp(origin, powered and _shots % 3 == 0)
+		return
 	var laser := _glyph == "車"
 	var cannon := _glyph == "炮"
 	var piercing := laser or (not cannon and powered and _shots % 3 == 0)
@@ -105,6 +124,39 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 			end = origin + aim * (point - origin).dot(aim) if laser else point
 			break
 	volley.fire(origin + MUZZLE, end + HIT_HEIGHT, muzzle, blade)
+
+
+func _stamp(center: Vector3, throws: bool) -> void:
+	center.y = 0.0
+	var radius := reach()
+	var volley := Volley.new(_glyph, _upgraded, throws)
+	add_child(volley)
+	discharged.emit(throws)
+	for mob in get_tree().get_nodes_in_group(&"mobs"):
+		if not mob is Node3D or mob.is_queued_for_deletion() or not mob.has_method(&"take_hit"):
+			continue
+		# A prior hit can remove several enemies synchronously.
+		if not mob.is_in_group(&"mobs") or _distance_sq(center, mob) > pow(radius + _girth(mob), 2.0):
+			continue
+		var point: Vector3 = mob.global_position
+		_strike(mob, volley)
+		volley.hit(point + HIT_HEIGHT)
+		impact.emit(point + HIT_HEIGHT, throws)
+		if mob.is_in_group(&"mobs") and not &"GIRTH" in mob:
+			var away := (point - center) * Vector3(1, 0, 1)
+			_thrown.append([mob, (away.normalized() if away else Vector3.RIGHT) * (THROW if throws else PUSH) / THROW_TIME, THROW_TIME])
+	volley.stamp(center, radius)
+	exploded.emit(radius)
+
+
+func _physics_process(delta: float) -> void:
+	for flight in _thrown:
+		var mob: Variant = flight[0]
+		if is_instance_valid(mob) and mob.is_in_group(&"mobs"):
+			var to: Vector3 = mob.position + flight[1] * minf(delta, flight[2])
+			mob.position = Vector3(clampf(to.x, -14.0, 14.0), to.y, clampf(to.z, -14.0, 14.0))
+		flight[2] -= delta
+	_thrown = _thrown.filter(func(flight: Array) -> bool: return flight[2] > 0.0)
 
 
 func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> void:

@@ -13,7 +13,7 @@ func _check(ok: bool, description: String) -> void:
 		failures += 1
 
 func _run() -> void:
-	for text in ["車", "馬", "炮", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡", "金", "木", "水", "土", "炎", "森"]:
+	for text in ["車", "馬", "炮", "象", "尸", "死", "弓", "引", "口", "刀", "光", "火", "甲", "奶奶", "熙", "区", "雨", "鸡", "金", "木", "水", "土", "炎", "森"]:
 		var unit := Factory.make(text)
 		var duplicate_unit := Factory.make(text)
 		root.add_child(unit)
@@ -38,9 +38,9 @@ func _run() -> void:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
-		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光"]), "Wrong unit class for " + text)
+		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "象", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
-		if text in ["車", "馬", "炮"]:
+		if text in ["車", "馬", "炮", "象"]:
 			if jade:
 				_check_rig(text, unit, armor, copy)
 			else:
@@ -134,6 +134,24 @@ func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## The front feet of 象 come down in turn, and the other one is up before the next stamp.
+func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
+	var up := drive.rails[1].global_position.y
+	for beat in 6:
+		var foot := 1 - beat % 2
+		unit.recoil(Vector3.RIGHT)
+		_check(drive.active == foot, "The feet do not take turns")
+		for i in 5:
+			drive._process(1.0 / 60.0)
+		_check(drive.rails[foot].global_position.y < up - 0.4, "Foot %d does not come down" % foot)
+		for i in 22:
+			drive._process(1.0 / 60.0)
+		_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+	drive._process(3.0)
+	drive._process(3.0)
+	_check(absf(drive.rails[1].global_position.y - up) < 0.1, "The right foot is not up at rest") # It sways a little.
+
+
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
@@ -157,6 +175,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	unit.call("recoil", Vector3.RIGHT)
 	if text == "車":
 		_check(armor.position.x > start.origin.x, "No step into the cut")
+	elif text == "象":
+		_check(armor.position.y < start.origin.y, "No weight in the stamp")
 	else:
 		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
 	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
@@ -166,6 +186,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_blades(unit, drive)
 	if text == "馬":
 		_check_lance(unit, drive)
+	if text == "象":
+		_check_feet(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
