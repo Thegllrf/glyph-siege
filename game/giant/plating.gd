@@ -1,8 +1,8 @@
 extends RefCounted
-## The pieces of the giant 死 and of the general 將, modelled in blender/xuan/lords.py. Each one is a rigid
+## The pieces of the giant 死, the general 將 (blender/xuan/lords.py) and 龍 (dragon.py). Each one is a rigid
 ## mesh around its own middle, so that it can come apart. It lies on its back (Y is its front) and is stood up by UPRIGHT.
 
-const FORGED := preload("res://giant/lords.glb")
+const FORGED := [preload("res://giant/lords.glb"), preload("res://dragon/dragon.glb")]
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 static var _parts := {}
 
@@ -11,16 +11,20 @@ static var _parts := {}
 ## have no role. Limbs (arm, leg, blade) also have the pivot around which they turn.
 static func parts(lord := "giant") -> Array[Dictionary]:
 	if _parts.is_empty():
-		var crate := FORGED.instantiate()
-		for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
-			var notes: Dictionary = piece.get_meta(&"extras")
-			var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
-			if notes.has("pivot"):
-				part.pivot = _spot(notes.pivot)
-			var owned: Array[Dictionary] = []
-			_parts.get_or_add(String(piece.name).get_slice("_", 0), owned).append(part)
-		crate.free()
+		for forged: PackedScene in FORGED:
+			_unpack(forged.instantiate())
 	return _parts[lord]
+
+
+static func _unpack(crate: Node) -> void:
+	for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+		var notes: Dictionary = piece.get_meta(&"extras")
+		var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
+		if notes.has("pivot"):
+			part.pivot = _spot(notes.pivot)
+		var owned: Array[Dictionary] = []
+		_parts.get_or_add(String(piece.name).get_slice("_", 0), owned).append(part)
+	crate.free()
 
 
 static func _spot(numbers: Array) -> Vector3:

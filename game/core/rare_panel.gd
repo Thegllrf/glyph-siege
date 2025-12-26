@@ -1,6 +1,6 @@
 extends Control
 ## Track the current rare even when the player moves to the opposite edge.
-const COLORS := {"奶奶":"FFD36A","熙":"FFAB74","区":"B4ED85","雨":"65D8FF","鸡":"FFDD80"}
+const COLORS := {"奶奶":"FFD36A","熙":"FF8FBC","区":"B4ED85","雨":"65D8FF","鸡":"FFDD80"}
 const LABELS := {"奶奶":"金币怪","熙":"精英外甲","区":"逃逸机体","雨":"精英外甲","鸡":"跳跃机体"}
 const INK := Color("0e1a1bf2")
 const TEXT := Color("f6ecd5")

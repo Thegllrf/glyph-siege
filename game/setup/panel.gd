@@ -45,6 +45,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(preload("res://credits/doors.gd").new())
 
 
 func open() -> void:

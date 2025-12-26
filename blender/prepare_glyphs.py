@@ -1,4 +1,4 @@
-"""Prepare the three supplied GLBs for editing in Blender, plus a separate hero variant.
+"""Prepare the three GLBs of strokes.mjs for editing in Blender, plus a separate hero variant.
 Launch a fresh Blender process with --background --factory-startup --python-exit-code 1 --python.
 No packages or external files beyond the supplied models are needed.
 """
