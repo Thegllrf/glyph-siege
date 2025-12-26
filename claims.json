@@ -15,14 +15,6 @@
     "utc": "2026-12-26T02:49:51.516129+00:00",
     "worker": "agy-c3"
   },
-  "R3-GLYPHS": {
-    "branch": "feat/rare-encounters",
-    "paths": [
-      "game/glyph"
-    ],
-    "utc": "2026-12-26T02:55:31.442208+00:00",
-    "worker": "waves-glyphs"
-  },
   "R3-INTEGRATE": {
     "branch": "feat/rare-encounters",
     "paths": [
