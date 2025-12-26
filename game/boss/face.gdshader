@@ -26,6 +26,6 @@ void fragment() {
 	vec2 way = p / max(r, .01);
 	float tongue = grain(way * 5.0 + vec2(r * 3.0 + clock * 1.6, 7.0)) * .6 + grain(way * 11.0 + vec2(3.0, r * 6.0 + clock * 3.1)) * .4;
 	float fire = smoothstep(.0, .30, r - 1.02 + .62 * rage * tongue) * rage;
-	ALBEDO = vec3(.016, .008, .012) + ember * (.035 * heat * r * r + .16 * line + fire * .55 + fire * fire * .5);
+	ALBEDO = vec3(.016, .008, .012) + ember * (.012 * heat * r * r + .05 * line + fire * .22 + fire * fire * .3);
 	ALPHA = step(r, .97) * .86;
 }

@@ -1,22 +1,25 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
-// One material for a whole part: COLOR is the metal, alpha 0 marks the glowing seam.
+// The paint of the army on 死 and 將. Their fires grow with `heat` and die down in the rubble.
 uniform float heat = 1.0;
-uniform vec3 ember : source_color = vec3(1.0, .022, .006);
-varying vec3 billet;
+uniform float flash = 0.0;
+uniform float clock = 0.0;
+uniform vec3 ember : source_color = vec3(1.0, .353, .094);
+varying vec3 spot;
+#include "res://foes/iron.gdshaderinc"
 
 void vertex() {
-	billet = VERTEX;
+	spot = VERTEX;
 }
 
-#include "res://foes/lacquer.gdshaderinc"
-
 void fragment() {
-	float metal = step(.5, COLOR.a);
-	float rim = pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
-	Metal m = lacquer(COLOR.rgb, billet, 3.1, rim);
-	ALBEDO = mix(ember * .25, m.albedo, metal);
-	METALLIC = m.metallic * metal;
+	Iron m = iron(spot, COLOR.rgb, UV, dot(NORMAL, VIEW));
+	ALBEDO = m.albedo;
+	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
-	EMISSION = mix(ember * heat, m.light, metal);
+	// The hottest lamps stay pale, the others take the colour of the stage.
+	// Above one the heat grows slowly: too much light would turn the strokes yellow, and gold is the player's.
+	vec3 fire = mix(ember, COLOR.rgb, smoothstep(.15, .45, COLOR.g)) * 1.7 * UV.y * min(heat, sqrt(heat)) * (.86 + .14 * sin(clock * 4. - spot.x * 2.2));
+	// A blow lights up the outline and the paint, so that the character stays readable under fire.
+	float edge = pow(1. - max(0., dot(NORMAL, VIEW)), 2.);
+	EMISSION = mix(m.light * min(1., heat), fire, m.lamp) + flash * (vec3(1., .36, .14) * (.03 + .45 * edge) + m.albedo * .5);
 }
