@@ -1,10 +1,1 @@
-{
-  "S21-QA-6": {
-    "branch": "fix/qa-eight",
-    "paths": [
-      "game/checks/chaos.gd"
-    ],
-    "utc": "2026-12-26T11:32:44.397323+00:00",
-    "worker": "claude-qa"
-  }
-}
+{}
