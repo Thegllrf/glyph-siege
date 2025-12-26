@@ -75,6 +75,18 @@
     "utc": "2026-12-26T04:48:39.499752+00:00",
     "worker": "claude-horse"
   },
+  "S8-INTEL": {
+    "branch": "feat/field-manual",
+    "paths": [
+      "game/bazaar/manual.gd",
+      "game/bazaar/manual.gd.uid",
+      "game/bazaar/panel.gd",
+      "game/bazaar/tests/test_manual.gd",
+      "game/bazaar/tests/test_manual.gd.uid"
+    ],
+    "utc": "2026-12-26T05:24:40.782119+00:00",
+    "worker": "codex-manual"
+  },
   "S8-MECH": {
     "branch": "feat/xuan-mech",
     "paths": [
