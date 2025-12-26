@@ -36,7 +36,7 @@ func _check(ok: bool, description: String) -> void:
 
 
 func _test() -> void:
-	# 1. Cue registry completeness (12 legacy + 7 new + 13 siege = 32)
+	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege = 33)
 	var ids := Synth.cue_ids()
 	_check(ids.size() == 33, "cue_ids returns all 33 cues")
 	for id in EXPECTED_LEGACY:
@@ -60,7 +60,7 @@ func _test() -> void:
 		actual_rng.append(randf())
 	_check(actual_rng == expected_rng, "build_bank does not disturb global randf()")
 
-	# 3. Validate all 32 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
+	# 3. Validate all 33 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
 	_check(bank_a.size() == 33 and bank_b.size() == 33, "both banks contain 33 cues")
 	for id in ids:
 		_check(bank_a.has(id) and bank_b.has(id), "bank contains cue: " + id)
