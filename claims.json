@@ -83,5 +83,14 @@
     ],
     "utc": "2026-12-26T17:21:46.326396+00:00",
     "worker": "claude-cloud"
+  },
+  "S40-ZAOZI-ENTRY": {
+    "branch": "feat/zaozi",
+    "paths": [
+      "game/core/main.gd",
+      "game/core/menu.gd"
+    ],
+    "utc": "2026-12-26T18:11:58.224752+00:00",
+    "worker": "claude-cloud"
   }
 }
