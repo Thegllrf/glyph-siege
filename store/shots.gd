@@ -5,14 +5,15 @@ extends "res://checks/play_round.gd"
 ##   $GODOT --path game --resolution 1920x1080 --fixed-fps 60 --disable-vsync -s "$PWD/store/shots.gd" -- --out=<folder> --run=clouds
 ## --run=clouds|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
 ## from (0.6 s apart), --seed=N and --chassis=馬 play another game.
-## If the mech falls before the last scene, the script says so and ends with an error: take another seed.
+## If the mech falls before the last scene, the script says so and ends with an error: take another seed. With --headless
+## in front of -s nothing is drawn or saved, which finds a good seed in a minute or two.
 
 ## name: [round, seconds into it, view, enemies]. From that second on the picture waits until so many enemies are close and
 ## inside the frame. "guest" waits for 死 or 將. Round 0 is the title, "shop" the break after that round.
 const RUNS := {
 	"clouds": {"tier": 0, "chassis": "車", "seed": 3, "scenes": {
 		"title": [0, 0, "", 0],
-		"early": [1, 8, "high", 7],
+		"early": [1, 8, "high", 6],
 		"crowd": [8, 12, "low", 16],
 		"giant": [5, 14, "low", "guest"],
 		"shop": [6, 0, "shop", 0],
@@ -45,6 +46,8 @@ var held := -1
 var ticks := 0 # Of this round.
 var most := 0 # Enemies in the frame so far.
 var title_wait := 150
+var number := 3 # Of the dice.
+var blind := DisplayServer.get_name() == "headless"
 
 
 func _initialize() -> void:
@@ -57,9 +60,12 @@ func _initialize() -> void:
 			"--burst": burst = int(arg.get_slice("=", 1))
 			"--only": only = arg.get_slice("=", 1).split(",")
 	var plan: Dictionary = RUNS[name]
-	chance.seed = plan.seed
-	seed(plan.seed)
+	number = plan.seed
 	super()
+	if chance.seed != number and "--seed=" in " ".join(OS.get_cmdline_user_args()):
+		number = int(chance.seed)
+	chance.seed = number
+	seed(number)
 	bot = "guard"
 	duration = 480
 	tier = plan.tier
@@ -89,7 +95,7 @@ func _process(delta: float) -> bool:
 		due -= 1
 		if due == 0:
 			_take()
-	elif scenes.has("title"):
+	if left == 0 and scenes.has("title"):
 		if app and app.is_node_ready():
 			title_wait -= 1
 			if title_wait == 0:
@@ -97,6 +103,8 @@ func _process(delta: float) -> bool:
 		return false
 	if label == "title" and left > 0:
 		return false
+	if app and app.is_node_ready() and not started:
+		seed(number) # The same game with and without the title before it.
 	super(delta)
 	if results:
 		printerr("FAIL the game ended in round %d, still missing: %s" % [run.held + 1, ", ".join(scenes.keys())])
@@ -141,7 +149,7 @@ func _watch() -> void:
 		if is_instance_valid(siege.giant) if plan[3] is String else _in_frame() >= plan[3]:
 			_shoot(key, 1)
 			return
-	RenderingServer.render_loop_enabled = wanted
+	RenderingServer.render_loop_enabled = wanted or blind
 
 
 ## Enemies that are close to the mech and not at the edge of the picture.
@@ -151,7 +159,7 @@ func _in_frame() -> int:
 	var count := 0
 	for mob: Node3D in get_nodes_in_group("mobs"):
 		var at := mob.global_position + Vector3.UP
-		if at.distance_to(pilot.global_position) < 9.0 and not camera.is_position_behind(at) and inner.has_point(camera.unproject_position(at)):
+		if at.distance_to(pilot.global_position) < (14.0 if pilot.wide else 9.0) and not camera.is_position_behind(at) and inner.has_point(camera.unproject_position(at)):
 			count += 1
 	most = maxi(most, count)
 	return count
@@ -168,10 +176,13 @@ func _shoot(key: String, wait: int) -> void:
 func _take() -> void:
 	var name := label if burst == 1 or label == "title" else "%s_%d" % [label, burst - left + 1]
 	due = GAP
+	left -= 1
+	taken += 1
+	if blind:
+		print(name, " round %d, %d enemies in the frame" % [held + 1, _in_frame() if pilot else 0])
+		return
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
 	picture.convert(Image.FORMAT_RGB8)
 	picture.save_png(out.path_join(name + ".png"))
 	print(name, " ", picture.get_size(), "" if label == "title" else " round %d, kills %d" % [held + 1, kills])
-	taken += 1
-	left -= 1
