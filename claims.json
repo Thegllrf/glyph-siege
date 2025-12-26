@@ -8,6 +8,14 @@
     "utc": "2026-12-26T02:46:20.661501+00:00",
     "worker": "claude-checks"
   },
+  "DESIGN-EGGS": {
+    "branch": "docs/outline-eggs",
+    "paths": [
+      "docs/OUTLINE.md"
+    ],
+    "utc": "2026-12-26T02:48:49.006186+00:00",
+    "worker": "codex-lead"
+  },
   "PR-FLOW": {
     "branch": "docs/swarm-pr",
     "paths": [
