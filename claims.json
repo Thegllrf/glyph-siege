@@ -1,13 +1,4 @@
 {
-  "S7-CI": {
-    "branch": "feat/long-game",
-    "paths": [
-      ".github/checks",
-      ".github/workflows/windows.yml"
-    ],
-    "utc": "2026-12-26T04:47:08.484092+00:00",
-    "worker": "claude-siege"
-  },
   "S8-CANNON": {
     "branch": "feat/xuan-cannon",
     "paths": [
