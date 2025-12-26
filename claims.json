@@ -87,6 +87,14 @@
     "utc": "2026-12-26T05:24:40.782119+00:00",
     "worker": "codex-manual"
   },
+  "S8-INTEL-CHART": {
+    "branch": "feat/field-manual",
+    "paths": [
+      "game/bazaar/chart"
+    ],
+    "utc": "2026-12-26T05:24:45.907784+00:00",
+    "worker": "codex-chart"
+  },
   "S8-INTEL-DATA": {
     "branch": "feat/field-manual",
     "paths": [
