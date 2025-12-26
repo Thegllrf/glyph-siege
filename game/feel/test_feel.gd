@@ -102,7 +102,7 @@ func _next() -> void:
 	var left: float = waves.outlook().left
 	var sum: float = app.run.elapsed + waves._ends - waves._elapsed
 	await _press(KEY_ENTER)
-	_check(absf(app.run.skipped - left + waves.GRACE) < 0.1, "the clock jumps, a second less than the wait: %.2f of %.2f" % [app.run.skipped, left])
+	_check(absf(app.run.skipped - left * waves.SKIP) < 0.1, "the clock jumps by a share of the wait: %.2f of %.2f" % [app.run.skipped, left])
 	_check(absf(waves._elapsed + app.run.skipped - app.run.elapsed) < 0.1, "both clocks agree")
 	_check(absf(app.run.elapsed + waves._ends - waves._elapsed - sum) < 0.1, "the round still ends at its time")
 	await _frames(40)
