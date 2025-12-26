@@ -11,5 +11,32 @@
     ],
     "utc": "2026-12-26T10:58:25.967795+00:00",
     "worker": "claude-cannon"
+  },
+  "S18-COMPAT-FX": {
+    "branch": "feat/compat-fx",
+    "paths": [
+      "game/boss/face.gdshader",
+      "game/boss/flame.gdshader",
+      "game/boss/fleck.gdshader",
+      "game/boss/lane.gdshader",
+      "game/boss/ring.gdshader",
+      "game/boss/shock.gdshader",
+      "game/edict/ring.gdshader",
+      "game/foes/guard.gdshader",
+      "game/foes/line.gdshader",
+      "game/fx/stroke.gdshader",
+      "game/giant/mark.gdshader",
+      "game/gunner/mark.gdshader",
+      "game/keep/dome.gdshader",
+      "game/keep/veil.gdshader",
+      "game/phases/coin.gdshader",
+      "game/phases/cycle.gdshader",
+      "game/pilot/seal.gdshader",
+      "game/pilot/through.gdshader",
+      "game/scene/renderer.gdshaderinc",
+      "game/scene/tests"
+    ],
+    "utc": "2026-12-26T10:59:13.310256+00:00",
+    "worker": "claude-compat"
   }
 }
