@@ -69,20 +69,6 @@
     "utc": "2026-12-26T14:05:25.551137+00:00",
     "worker": "claude-ranks"
   },
-  "S30-SWAP": {
-    "branch": "feat/swap-item",
-    "paths": [
-      "README.md",
-      "docs/OUTLINE.md",
-      "game/bazaar/intel",
-      "game/core/menu.gd",
-      "game/core/tests/preview.gd",
-      "game/core/tests/test_session.gd",
-      "game/items"
-    ],
-    "utc": "2026-12-26T14:29:25.452238+00:00",
-    "worker": "claude-elements"
-  },
   "S30-WEAPONS": {
     "branch": "feat/weapons",
     "paths": [
