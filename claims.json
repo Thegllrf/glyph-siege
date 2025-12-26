@@ -83,16 +83,6 @@
     "utc": "2026-12-26T07:27:25.136501+00:00",
     "worker": "claude-ranks"
   },
-  "S15-RIG": {
-    "branch": "feat/rig-level",
-    "paths": [
-      "game/glyph/factory.gd",
-      "game/glyph/tests",
-      "game/pilot"
-    ],
-    "utc": "2026-12-26T07:27:20.459752+00:00",
-    "worker": "claude-cannon"
-  },
   "S15-SWAP": {
     "branch": "feat/rig-level",
     "paths": [
