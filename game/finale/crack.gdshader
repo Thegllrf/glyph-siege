@@ -34,9 +34,9 @@ void fragment() {
 	float reach = 1.-smoothstep(front-2.5,front,r);
 	float wide = mix(.085,.012,clamp(r/11.,0.,1.));
 	float line = max(1.-smoothstep(wide*.5,wide,main),(1.-smoothstep(wide*.2,wide*.55,fine))*.8)*reach;
-	float cold = exp(-max(0.,age-.25)*1.9);
+	float cold = max(exp(-max(0.,age-.25)*1.9),.20*smoothstep(8.,2.,r)); // Embers stay near the core.
 	float heat = (exp(-main*5.)*.45+exp(-main*22.))*reach*cold*exp(-r*.16);
-	float soot = (1.-smoothstep(2.,front,r))*.62*smoothstep(0.,.9,age);
+	float soot = (1.-smoothstep(2.,front,r))*.62*smoothstep(0.,.9,age)*smoothstep(.8,4.,r);
 	vec3 ember = mix(vec3(1.,.10,.02),vec3(1.9,.62,.18),cold);
 	float dark = clamp(max(soot,line*.95),0.,1.);
 	float glow = clamp(heat+line*cold*1.2,0.,1.);
