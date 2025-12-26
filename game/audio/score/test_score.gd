@@ -9,6 +9,11 @@ const RATE := 44100
 const BAR := 0.5 # Seconds, in the piece of the test.
 const ORDER := ["calm", "battle", "storm"]
 
+const STUCK := 180.0 # Seconds of the wall.
+
+var _clock := AudioStreamPlayer.new()
+var _at := 0.0
+var _turns := 0
 var checks := 0
 var failures := 0
 
@@ -27,24 +32,47 @@ func _check(ok: bool, what: String) -> void:
 func _test() -> void:
 	Options.load_once()
 	_files()
+	_clock.stream = load(Pieces.path("b", "calm"))
+	_clock.stream.loop = true
+	_clock.volume_db = -80.0
+	root.add_child(_clock)
+	_clock.play()
 	await _changes()
 	await _takes()
 	await _quiet()
 	await _game()
 	await _playing()
+	_clock.free()
+	Stage.settle()
 	print("SCORE %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 
-## Waits in real time, because the mixer runs in real time. False if it takes too long.
+## Waits in the time of the player, not in that of the wall: the takes follow the mixer and the fades follow the frames, and on a busy
+## machine both fall behind, each by its own. False if both have passed `seconds` in vain, or if one of them stands still.
 func _until(done: Callable, seconds := 4.0) -> bool:
-	var limit := Time.get_ticks_msec() + int(seconds * 1000)
+	var mixed := _mixed()
+	var frames := 0
+	var stuck := Time.get_ticks_msec() + int(STUCK * 1000)
 	while not done.call():
-		if Time.get_ticks_msec() > limit:
+		if _mixed() - mixed > seconds and frames > seconds * 60.0:
+			return false
+		if Time.get_ticks_msec() > stuck:
+			push_error("the mixer or the game stands still")
 			return false
 		OS.delay_msec(2)
 		await process_frame
+		frames += 1
 	return true
+
+
+## Seconds that the mixer has played, told by a loop of its own that nobody hears.
+func _mixed() -> float:
+	var at := _clock.get_playback_position()
+	if at < _at:
+		_turns += 1
+	_at = at
+	return _turns * _clock.stream.get_length() + at
 
 
 ## Waits until the mixer has moved on so many times, seen by a deck that plays. The silent driver mixes only every 0.1 s,
