@@ -30,14 +30,5 @@
     ],
     "utc": "2026-12-26T02:55:37.167677+00:00",
     "worker": "codex-lead"
-  },
-  "R3-REWARD": {
-    "branch": "feat/rare-encounters",
-    "paths": [
-      "game/loot",
-      "game/round"
-    ],
-    "utc": "2026-12-26T02:55:35.412292+00:00",
-    "worker": "hud-round"
   }
 }
