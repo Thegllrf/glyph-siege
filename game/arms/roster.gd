@@ -5,9 +5,9 @@ const SLOTS := 2 ## Different ones that a mech carries at the same time.
 const LEVELS := 3
 ## `share` is the part of the mech's own damage that one hit does.
 const ARMS := {
-	"bolt": {"strikes": [1, 1, 4], "chain": [0, 3, 3], "radius": [1.7, 1.8, 1.9], "period": [3.2, 3.0, 2.8], "share": [1.5, 1.5, 1.5]},
-	"moon": {"blades": [1, 2, 4], "radius": [2.5, 2.8, 3.2], "share": [1.2, 1.2, 1.2]},
-	"arrow": {"arrows": [3, 5, 8], "reach": [12.0, 13.0, 14.0], "period": [2.6, 2.5, 2.4], "share": [1.2, 1.2, 1.2]},
+	"bolt": {"strikes": [1, 1, 4], "chain": [0, 3, 3], "radius": [1.7, 1.8, 1.9], "period": [3.0, 2.9, 2.8], "share": [1.8, 1.8, 1.8]},
+	"moon": {"blades": [1, 2, 4], "radius": [2.5, 2.8, 3.2], "share": [1.5, 1.5, 1.5]},
+	"arrow": {"arrows": [3, 5, 8], "reach": [12.0, 13.0, 14.0], "period": [2.5, 2.4, 2.3], "share": [1.5, 1.5, 1.5]},
 }
 ## First what it is for, then what a level changes.
 const USE := {"bolt": "自动劈向最密的一群", "moon": "绕着机甲转，近身就割", "arrow": "专射最硬的敌人"}

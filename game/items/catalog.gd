@@ -99,9 +99,9 @@ const ITEMS := {
 	"double": {"glyph": "替", "title": "替身", "tier": 3, "price": 165, "stats": {"life": 1, "dodge": 0.08}, "max": 1},
 	"type": {"glyph": "活", "title": "活字印", "tier": 3, "price": 190, "stats": {"mechs": 3}, "max": 1, "flavor": "拆开重排，又是一个字"},
 	# Second weapons: every purchase is a level. The price and the tier are those of the first one.
-	"bolt": {"glyph": "雷", "title": "引雷针", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
-	"moon": {"glyph": "月", "title": "月牙刃", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
-	"arrow": {"glyph": "箭", "title": "箭匣", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
+	"bolt": {"glyph": "雷", "title": "引雷针", "tier": 1, "price": 65, "stats": {"arm": 1}, "max": 3},
+	"moon": {"glyph": "月", "title": "月牙刃", "tier": 1, "price": 65, "stats": {"arm": 1}, "max": 3},
+	"arrow": {"glyph": "箭", "title": "箭匣", "tier": 1, "price": 65, "stats": {"arm": 1}, "max": 3},
 }
 
 
