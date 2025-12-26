@@ -6,6 +6,7 @@ signal cue(id: String)
 enum Step { FIGHT, LEVEL, SHOP }
 const Elements := preload("res://phases/elements.gd")
 const Wing := preload("res://ally/wing.gd")
+const Catalog := preload("res://items/catalog.gd")
 const Sheet := preload("res://core/drive/sheet.gd")
 const MAX_WINGS := 4
 ## These stats are given out once, when they are bought.
@@ -266,10 +267,13 @@ func look() -> void:
 
 func _show() -> void:
 	_run.balance = _forge.wallet
+	var owned: Array = bag.owned()
+	for item: Dictionary in owned:
+		item.lines = Catalog.lines(item.id) # The effect of one, for the hint under the mouse.
 	bazaar.present({
 		"round": _run.held + int(step == Step.FIGHT), "rounds": _run.Schedule.count(),
 		"wallet": _forge.wallet, "stock": _forge.stock.duplicate(), "prices": _forge.prices(),
-		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": bag.owned(),
+		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": owned,
 		"sheet": Sheet.rows(bag, _run, _forge), "message": _message, "shopping": step == Step.SHOP,
 	})
 

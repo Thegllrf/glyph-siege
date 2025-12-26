@@ -294,3 +294,11 @@ func _separate() -> void:
 			push *= (1.60 - sqrt(dist_sq)) * 2.8
 			a.steering += push
 			b.steering -= push
+
+func begin_round(number: int, _seconds: float) -> void:
+	_elapsed = [0.0, 60.0, 120.0][mini(2, number / 4)]
+	_next_beat = _elapsed
+	max_alive = 120
+
+func add_foe(foe: Node3D) -> void:
+	add_child(foe)

@@ -784,7 +784,9 @@ func _bag() -> void:
 	var tone := FADED
 	if _tile_under >= 0 and _tile_under < owned.size():
 		var item: Dictionary = owned[_tile_under]
-		note = "%s · %s · %d 件" % [item.title, TIERS[clampi(item.tier, 0, 3)].name, item.count]
+		note = "%s ×%d" % [item.title, item.count]
+		for line: Dictionary in item.get("lines", []):
+			note += "  " + line.text
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
 	_label(note, 1232, 633, 21, tone, 400, 1.0)
 	# Empty drawers, as many as still fit.
