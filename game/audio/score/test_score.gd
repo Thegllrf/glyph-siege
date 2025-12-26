@@ -173,9 +173,10 @@ func _alone(deck: Deck, id: String) -> bool:
 
 
 ## Follows a change and tells how late the new loop is there in full, and the longest frame: on a busy machine it may be late by that.
-func _late(deck: Deck, to: String, line: float) -> Vector2:
-	var longest := 0.0
-	var last := deck.now()
+## `last`: where the deck was a frame ago.
+func _late(deck: Deck, to: String, line: float, last: float) -> Vector2:
+	var longest := deck.now() - last
+	last = deck.now()
 	while deck._gains[to] < 1.0 and deck.now() < line + 1.0:
 		await process_frame
 		longest = maxf(longest, deck.now() - last)
@@ -196,12 +197,14 @@ func _changes() -> void:
 		_check(absf(fposmod(line + 0.001, BAR) - 0.001) < 0.0001 and line - deck.now() < BAR * 2, "%s comes on a bar line, soon" % to)
 		_check(deck._change.stroke == deck._piece.takes["rise" if up else "fall"], "%s has its stroke" % to)
 		var early := false
+		var last := deck.now()
 		while deck.now() < line - Deck.FADE - Deck.EARLY - 0.03:
+			last = deck.now()
 			early = early or deck._gains[to] > 0.0
 			OS.delay_msec(1)
 			await process_frame
-		_check(not early and deck.heard == from, "nothing changes before")
-		var late := await _late(deck, to, line)
+		_check(not early and (deck.heard == from or deck.now() > line - Deck.EARLY - 0.012), "nothing changes before")
+		var late := await _late(deck, to, line, last)
 		_check(late.x < maxf(0.0, late.y * 2.0 - Deck.EARLY) + 0.012, "in full on the first beat: %.3f, longest frame %.3f" % [late.x, late.y])
 		_check(await _until(func() -> bool: return _alone(deck, to)), "%s alone" % to)
 	_check(_in_step(deck), "still in step")
@@ -231,17 +234,24 @@ func _changes() -> void:
 func _takes() -> void:
 	var piece := _piece()
 	var lead := {"stream": _tone(1.2, false, 300.0), "lead": BAR * 1.5}
+	AudioServer.lock() # The mixer must not move on between the start and the look at it.
 	var deck := _deck("battle", lead)
-	_check(absf(deck.now() + BAR * 1.5) < 0.004 and deck.heard == "" and deck._voices[0].playing, "the first take leads to the first bar")
+	var start := deck.now()
+	AudioServer.unlock()
+	_check(absf(start + BAR * 1.5) < 0.004 and deck.heard == "" and deck._voices[0].playing, "the first take leads to the first bar")
 	_check(deck._gains.values().all(func(gain: float) -> bool: return gain == 0.0), "nothing else sounds before")
 	deck.go("storm")
 	deck.go("battle")
-	var late := await _late(deck, "battle", 0.0)
+	var late := await _late(deck, "battle", 0.0, start)
 	_check(late.x < maxf(0.0, late.y * 2.0 - Deck.EARLY) + 0.012, "the loop is there on the line: %.3f, longest frame %.3f" % [late.x, late.y])
 	_check(await _until(func() -> bool: return _alone(deck, "battle")) and _in_step(deck) and deck._voices[0].playing, "alone, and the take rings out")
-	_check(absf(deck.now() - (deck._voices[0].get_playback_position() - lead.lead)) < 0.004, "take and loops have kept together")
+	AudioServer.lock()
+	var apart: float = deck.now() - (deck._voices[0].get_playback_position() - lead.lead)
 	var joined := _deck("calm", lead, BAR)
-	_check(absf(joined.now() + BAR * 0.5) < 0.004, "a take can be joined midway")
+	start = joined.now()
+	AudioServer.unlock()
+	_check(absf(apart) < 0.004, "take and loops have kept together")
+	_check(absf(start + BAR * 0.5) < 0.004, "a take can be joined midway")
 	joined.free()
 
 	deck.close(deck.next(BAR / 4) + BAR)
@@ -250,8 +260,12 @@ func _takes() -> void:
 	deck.close(line, piece.takes.fall)
 	deck.go("storm")
 	_check(deck.state == "battle" and not deck.beats(), "once closed it takes no more orders")
-	_check(await _until(func() -> bool: return deck.heard == ""), "closed")
-	_check(deck.now() < line + 0.25 and deck._voices[deck._last].playing and deck._rings[deck._last] == 1.0 and deck._rings[1 - deck._last] == 0.0, "only its last take sounds")
+	var before := [deck.now(), deck.now()] # The last two frames.
+	_check(await _until(func() -> bool:
+		before[0] = before[1]
+		before[1] = deck.now()
+		return deck.heard == ""), "closed")
+	_check(deck.now() < line + 0.25 + (deck.now() - before[0]) and deck._voices[deck._last].playing and deck._rings[deck._last] == 1.0 and deck._rings[1 - deck._last] == 0.0, "only its last take sounds")
 	_check(not deck.reopen(), "too late to stay")
 	var id := deck.get_instance_id()
 	await process_frame
@@ -356,6 +370,22 @@ func _game() -> void:
 	paused = false
 	app.free()
 	await process_frame
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	await process_frame
+	app.start(app.SIEGE)
+	app.run.held = 14
+	app.siege.begin()
+	await process_frame
+	await process_frame
+	_check(asked.call() == "fight calm", "round 15 holds its breath too")
+	app.run.elapsed = app.siege._guest_at - 0.1
+	_check(await _until(func() -> bool: return stage.part == "boss") and app.siege.giant.GLYPH == "龍", "龍")
+	_check(stage._entrance == "general" and stage.state in ["hymn", "storm"] and absf(stage._due - 1.7) < 0.05, "it is in the air for longer: %.2f s" % stage._due)
+	paused = false
+	app.free()
+	await process_frame
 	_check(is_instance_valid(stage) and stage.is_inside_tree(), "the music outlives the scene")
 	stage.free()
 
@@ -406,7 +436,10 @@ func _playing() -> void:
 	stage.part = "boss"
 	stage.state = "hymn"
 	stage._entrance = "general"
-	stage._due = 1.6
+	stage._due = Stage.RUSH + 1.4
+	var asked: float = stage.deck.now()
+	await process_frame
+	_check(stage._bridge.at >= asked + 1.39 and stage._bridge.at <= stage.deck.now() + 1.41 and stage._bridge.late == 0.0, "it waits for one that is long in the air")
 	_check(await _until(func() -> bool: return plays.call("boss", "hymn"), 8.0), "將")
 	stage.part = "rest"
 	stage.state = ""

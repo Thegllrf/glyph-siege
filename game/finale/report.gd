@@ -100,11 +100,11 @@ static func _numbers(hud: Control, y: float) -> void:
 static func _beaten(hud: Control, beaten: Dictionary, y: float) -> void:
 	hud._text("击倒敌将", LEFT, y + 7, 20, hud.MUTED)
 	var x := LEFT + 132
-	for glyph: String in ["死", "將"]:
+	for glyph: String in ["死", "將", "龍"]:
 		var count: int = beaten.get(glyph, 0)
 		if count == 0:
 			continue
-		_seal(hud, Vector2(x, y), 25.0, glyph, hud.RED if glyph == "死" else hud.GOLD)
+		_seal(hud, Vector2(x, y), 25.0, glyph, hud.GOLD if glyph == "將" else hud.RED)
 		if count > 1:
 			hud._text("×%d" % count, x + 32, y + 8, 21, hud.WHITE)
 		x += 72 if count == 1 else 112
