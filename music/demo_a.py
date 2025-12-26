@@ -192,12 +192,14 @@ def main(folder, stems):
             s[name] = s[name] * dip[:, None]
         return s
 
-    song.mix({"low": -19.5, "mid": -20, "high": -27, "gong": -26, "cymbal": -30, "pipa": -21, "zheng": -24, "dizi": -23.5,
-              "suona": -18.5, "bows": -23, "brass": -23.5},
+    song.mix({"low": -21.5, "mid": -20, "high": -25.5, "gong": -26, "cymbal": -27.5, "pipa": -20, "zheng": -23, "dizi": -23,
+              "suona": -18.5, "bows": -22, "brass": -22},
              {"low": glue, "mid": lambda x: kit.eq(glue(x), "bell", 300, 0.8, -2), "bows": lambda x: kit.eq(x, "bell", 300, 0.7, -2),
               "zheng": lambda x: kit.eq(x, "high", 110), "suona": lambda x: kit.squeeze(x, -20, 2, 0.01, 0.15),
-              "pipa": lambda x: kit.squeeze(x, -20, 2, 0.01, 0.12), "brass": lambda x: kit.eq(x, "bell", 1100, 0.8, -2)}, after)
-    song.export(folder, stems=stems, layers={"calm": ["zheng", "dizi", "gong"], "battle": ["low", "mid", "high", "pipa", "bows"],
+              "pipa": lambda x: kit.squeeze(x, -20, 2, 0.01, 0.12), "brass": lambda x: kit.eq(x, "bell", 1100, 0.8, -2)}, after,
+             arc=((0, -1), (3.9, 0), (4, -2), (11.9, -1), (12, -5), (15.6, 0), (16, 1), (24, 1.5)))
+    song.export(folder, stems=stems, wide=1.25, tone=(("lowshelf", 70, 0.7, -2), ("bell", 260, 0.8, -1.5), ("highshelf", 4500, 0.7, 4)),
+                layers={"calm": ["zheng", "dizi", "gong"], "battle": ["low", "mid", "high", "pipa", "bows"],
                                              "storm": ["cymbal", "brass"], "boss": ["suona"]})
 
 

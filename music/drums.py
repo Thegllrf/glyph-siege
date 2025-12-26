@@ -30,11 +30,11 @@ def skin(f, force=1.0, t60=0.9, drop=0.5, glide=0.045, hard=0.5, knock=0.5, leng
     return out / (np.abs(out).max() + 1e-9) * force
 
 
-def big(force=1.0, f=54.0):
+def big(force=1.0, f=60.0):
     """大鼓: a skin of 1.5 m, felt more than heard, with weight on the beat."""
-    out = skin(f, force, t60=1.5, drop=0.65, glide=0.05, hard=0.5, knock=0.9)
+    out = skin(f, force, t60=1.15, drop=0.65, glide=0.05, hard=0.5, knock=0.9)
     t = np.arange(len(out)) / SR
-    out += 0.3 * force * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.4 * np.exp(-t / 0.03))) / SR) * np.exp(-t / 0.35)
+    out += 0.3 * force * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.4 * np.exp(-t / 0.03))) / SR) * np.exp(-t / 0.22)
     return eq(eq(kit.drive(out, 1.5), "bell", 170, 0.8, 4), "bell", 2400, 0.7, 4)
 
 
