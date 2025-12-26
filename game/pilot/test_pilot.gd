@@ -50,5 +50,31 @@ func _test() -> void:
 	_check(shots.size() == 2, "out of range")
 	pilot.set_evolved()
 	_check(root.get_camera_3d() == pilot.get_node("Camera"), "active camera")
+	pilot.free()
+	await _check_through()
 	print("Pilot checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## The strokes of every mech shine through what covers them, but not through its own parts. Enemies stay as they are.
+func _check_through() -> void:
+	var arena := preload("res://core/arena.gd").new()
+	root.add_child(arena)
+	var pilot := Node3D.new()
+	pilot.name = "Pilot"
+	arena.add_child(pilot)
+	for glyph in ["車", "馬", "炮", "象"]:
+		var mech := preload("res://glyph/factory.gd").make(glyph)
+		pilot.add_child(mech)
+		var strokes := 0
+		for part: MeshInstance3D in mech.find_children("*", "MeshInstance3D", true, false):
+			var stroke := part.name.begins_with("Stroke")
+			strokes += int(stroke)
+			_check((part.material_overlay != null) == stroke, "%s: only strokes shine through, not %s" % [glyph, part.name])
+			for i in part.mesh.get_surface_count():
+				var skin := part.get_active_material(i) as BaseMaterial3D
+				_check(skin == null or skin.transparency or skin.stencil_flags == BaseMaterial3D.STENCIL_FLAG_WRITE, "%s shines through its own %s" % [glyph, part.name])
+		_check(strokes == {"車": 7, "馬": 10, "炮": 9, "象": 12}[glyph], "%s has %d strokes" % [glyph, strokes])
+		await process_frame
+		mech.free()
+	arena.free()
