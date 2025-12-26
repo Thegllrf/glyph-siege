@@ -25,5 +25,13 @@
     ],
     "utc": "2026-12-26T02:43:09.426712+00:00",
     "worker": "codex-lead"
+  },
+  "R2-MODELS": {
+    "branch": "feat/unit-roles",
+    "paths": [
+      "game/glyph"
+    ],
+    "utc": "2026-12-26T02:43:11.339484+00:00",
+    "worker": "waves-glyphs"
   }
 }
