@@ -1,8 +1,12 @@
 config_version=5
 
 [application]
-config/name="Glyph Foundry"
-run/main_scene="res://showcase/stage.tscn"
+config/name="汉字机甲"
+config/icon="res://core/emblem.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.013,0.05,0.09,1)
+config/version="0.2.0"
+run/main_scene="res://core/main.tscn"
 config/features=PackedStringArray("4.5","Forward Plus")
 
 [display]
@@ -12,7 +16,27 @@ window/size/window_width_override=1000
 window/size/window_height_override=563
 window/stretch/mode="viewport"
 
+[input]
+
+move_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":65), Object(InputEventKey,"keycode":4194319)]
+}
+move_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"keycode":4194321)]
+}
+move_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventKey,"keycode":4194320)]
+}
+move_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventKey,"keycode":4194322)]
+}
+
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.008,0.018,0.035,1)
