@@ -17,6 +17,7 @@ const GONE := 1.50
 const HOVER := 4.6
 const FLOOR := 0.07
 
+var damage := DAMAGE # Grows with the enemies.
 var charges := 0
 var _running := false
 var _struck := false
@@ -116,7 +117,7 @@ func _strike() -> void:
 		# One death can remove other enemies before their turn.
 		if _left(mob):
 			continue
-		mob.call(&"take_hit", GIANT_DAMAGE if &"GIRTH" in mob else DAMAGE)
+		mob.call(&"take_hit", GIANT_DAMAGE if &"GIRTH" in mob else damage)
 		if _left(mob):
 			kills += 1
 	landed.emit(kills)

@@ -46,6 +46,7 @@ var _message := ""
 var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
+var _guest: Node3D
 var _recoil := false
 var _pilot: Node3D
 var _run: CanvasLayer
@@ -153,23 +154,36 @@ func _shelled(hit: bool) -> void:
 
 func _send_giant() -> void:
 	var final: bool = _run.held + 1 == BOSS_ROUND
-	giant = (Boss if final else Giant).new()
-	giant.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
-	add_child(giant)
+	if not is_instance_valid(_guest):
+		_raise_guest()
+	giant = _guest
+	_guest = null
 	if final:
 		giant.pilot = _pilot
 		giant.summon.connect(escort.summon)
-		giant.swept.connect(func() -> void: _waves.player_hit.emit(1)) # Only the mech was in its way.
+		giant.swept.connect(_giant_swept)
 		giant.cue.connect(cue.emit)
 		giant.enraged.connect(func(stage: int) -> void: _run.announce(RAGE[mini(stage, 2)]))
 	# From the side away from the player, not from behind the low camera and not under the panels.
-	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -1.0)
+	giant.global_position = Vector3(-11.0 if _pilot.global_position.x > 0 else 11.0, 0, 1.0 if final else -1.0)
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
 	giant.destroyed.connect(_giant_down.bind(final))
 	giant.deploy(keep)
 	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
 	cue.emit("core_low")
+
+## Built during the break before its round, because that takes a tenth of a second.
+func _raise_guest() -> void:
+	var final: bool = _run.held + 1 == BOSS_ROUND
+	_guest = (Boss if final else Giant).new()
+	_guest.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
+	add_child(_guest)
+
+## A blow that reached the mech but not the core.
+func _giant_swept() -> void:
+	if giant.strikes(_pilot.global_position):
+		_waves.player_hit.emit(1)
 
 func _giant_strike() -> void:
 	cue.emit("giant_strike")
@@ -215,6 +229,7 @@ func begin() -> void:
 	var seconds: float = _run.Schedule.SECONDS[number - 1]
 	_waves.begin_round(number, seconds)
 	escort.begin(number, seconds)
+	edict.damage = edict.DAMAGE + number / 2
 	_run.hp = mini(_run.max_hp, _run.hp + (REPAIR if number > 1 else 0) + int(bag.stat("mend")))
 	_run.shields = maxi(_run.shields, int(bag.stat("shield")))
 	keep.repair(int(bag.stat("core_mend")))
@@ -228,6 +243,8 @@ func intermission() -> void:
 	if is_instance_valid(giant):
 		giant.retire()
 	giant = null
+	if _run.held + 1 in [GIANT_ROUND, BOSS_ROUND]:
+		_raise_guest()
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))
 	stall.open(_run.held)
