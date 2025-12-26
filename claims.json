@@ -58,16 +58,6 @@
     "utc": "2026-12-26T14:05:25.551137+00:00",
     "worker": "claude-ranks"
   },
-  "S30-WEAPONS-2": {
-    "branch": "feat/weapons",
-    "paths": [
-      "README.md",
-      "docs/OUTLINE.md",
-      "game/items"
-    ],
-    "utc": "2026-12-26T14:58:56.656897+00:00",
-    "worker": "claude-weapons"
-  },
   "S31-FEEL": {
     "branch": "feat/feel",
     "paths": [
