@@ -15,7 +15,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from foes import *  # noqa: E402,F403
 
-BLOOD = '4E0B06', '92301A', '1E0403'        # darker than the crowd, the light comes from the cracks
+BLOOD = '7A1408', 'C8421E', '300805'
+HOT = 'FF8432'        # the core of a stroke
 
 
 def lord(name):
@@ -28,29 +29,56 @@ def scaled(k):
     return np.diag((k, k, k, 1.))
 
 
+def beside(line, far):
+    """The same line, moved to its left by `far` at each point."""
+    p, last = np.array(line, float), len(line) - 1
+    out = []
+    for i in range(last + 1):
+        a, b = unit(p[max(i, 1)] - p[max(i, 1) - 1]), unit(p[min(i, last - 1) + 1] - p[min(i, last - 1)])
+        left = unit(a + b)[::-1]*(-1, 1)
+        out.append(p[i] + left/(left @ (a[::-1]*(-1, 1)))*far[i])
+    return np.array(out)
+
+
+def fire(m, line, halves, back, front):
+    """An open channel of embers with a hot core: what is seen of a stroke from far away."""
+    m.bar(line, halves, back, front, .02, EMBER, EMBER, EMBER, 0., .7)
+    m.bar(line, halves*.28, back, front + .03, .01, HOT, HOT, HOT, 0., 1.)
+
+
 def beam(m, line, wide, k, base):
-    """A stroke of the crowd at k times its thickness, cracked every metre or so."""
-    p = np.array(line, float)
-    n = max(1, round(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()/.85))
+    """A stroke: iron bed, two enamel rails and the fire between them, crossed by an iron rib every metre or so."""
+    p, h = np.array(line, float), np.array(wide, float)/2
+    total = np.linalg.norm(np.diff(p, axis=0), axis=1).sum()
+    n, gap = max(1, round(total/.85)), .035/total
     rng = np.random.default_rng(int(abs(p.sum())*100))
-    kept, m.frame = m.frame, m.frame @ scaled(k)
-    m.stroke(p/k, np.array(wide)/k, [(i + rng.uniform(-.16, .16))/n for i in range(1, n)], base/k)
-    m.frame = kept
+    marks = [0, *((i + rng.uniform(-.16, .16))/n for i in range(1, n)), 1]
+    m.bar(p, h + .05, base - .03*k, base + .05*k, .04, LACQUER, (EDGE, LACQUER), LACQUER)
+    q, w = piece(p, h, .05/total, 1 - .05/total)
+    fire(m, q, w*.60, base, base + .085*k)
+    for a, b in zip(marks, marks[1:]):
+        q, w = piece(p, h, a + gap*(a > 0), b - gap*(b < 1))
+        for e in (-1, 1):
+            m.bar(beside(q, e*w*.80), w*.20, base + .03, base + .145*k, .03, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
+    for c in marks[1:-1]:
+        q, w = piece(p, h, c - gap*.8, c + gap*.8)
+        m.bar(q, w*.92, base + .03, base + .125*k, .02, LACQUER, (EDGE, LACQUER), LACQUER)
 
 
 def cover(m, line, wide, base):
-    """An outer plate bolted over a stroke."""
+    """An outer plate bolted over a stroke: a frame, so that the fire is seen through it."""
     a, b = np.array(line, float)
     way = unit(b - a)
     side = np.array((-way[1], way[0]))
-    m.bar([a, b], [wide*.54]*2, base - .16, base + .02, .04, IRON, (EDGE, IRON), LACQUER)
-    # Two rails with the fire between them: the line of the character runs on over the plate.
+    m.bar([a, b], [wide*.53]*2, base - .10, base - .02, .02, LACQUER, (EDGE, LACQUER), LACQUER)
+    fire(m, [a, b], np.array([wide*.24]*2), base - .03, base + .02)
     for e in (-1, 1):
-        off = side*e*wide*.30
-        m.bar([a + way*.05 + off, b - way*.05 + off], [wide*.19]*2, base, base + .11, .04, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
+        off = side*e*wide*.40
+        m.bar([a + off, b + off], [wide*.13]*2, base - .04, base + .10, .04, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
         for q in (a + way*.16, b - way*.16):
-            rivet(m, (*(q + off), base + .10), .04)
-    m.bar([a, b], [wide*.055]*2, base, base + .05, .01, m.light, m.light, m.light, 0., 1.)
+            rivet(m, (*(q + off), base + .09), .04)
+    for q in (a, b):
+        m.bar([q - side*wide*.53, q + side*wide*.53], [.045]*2, base - .08, base + .13, .02, IRON, (EDGE, LACQUER), LACQUER)
 
 
 def rivet(m, at, r=.045):
@@ -110,7 +138,6 @@ def pauldron(m, e, at, size=1., lames=2):
         y, k = -.52*(i + 1), 1 - .12*i
         o = [(-.46*k, y - .22), (.36*k, y - .32), (.60*k, y - .02), (.52*k, y + .30), (-.48*k, y + .30)]
         m.plate(mirror(o, e), -.36, .16 - .05*i, .05, IRON, (EDGE, IRON))
-        m.bar([(-.42*k, y + .27), (.50*k, y + .27)][::1 if e > 0 else 1], [.03, .03], .0, .165 - .05*i, .01, m.light, m.light, m.light, 0., 1.)
         for x in (-.34, .0, .34):
             rivet(m, (e*x*k, y - .16, .16 - .05*i))
     o = [(-.58, -.34), (.44, -.46), (.76, -.04), (.58, .46), (.02, .64), (-.56, .46)]
@@ -130,14 +157,15 @@ def fist(m, e, shoulder, elbow, wrist, size=1.):
     m.limb(shoulder, elbow, (.24*s, .30*s, .24*s), (.24*s, .28*s, .22*s), (IRON, LACQUER))
     piston(m, shoulder + (e*.20*s, -.1, .22*s), elbow + (e*.24*s, .1, .20*s), .07*s)
     tube(m, [elbow - (0, 0, .30*s), elbow + (0, 0, .30*s)], [.30*s]*2, (EDGE, IRON), 8, (0, 1, 0))
-    tube(m, [elbow + (0, 0, .30*s), elbow + (0, 0, .32*s)], [.17*s]*2, m.light, 8, (0, 1, 0), metal=0., glow=1.)
+    tube(m, [elbow + (0, 0, .30*s), elbow + (0, 0, .32*s)], [.17*s]*2, m.light, 8, (0, 1, 0), metal=0., glow=.6)
     way = unit(wrist - elbow)
     a = elbow + way*.12
     m.limb(a, wrist, (.30*s, .50*s, .36*s), (.28*s, .44*s, .34*s), (EDGE, IRON))
     for t in (.52, .68, .84):       # hoops with a crack of fire
         c = a*(1 - t) + wrist*t
         tube(m, [c - way*.05, c + way*.05], [(.60 - .16*t)*s]*2, (EDGE, LACQUER), 8, way=way)
-        tube(m, [c + way*.05, c + way*.08], [(.55 - .16*t)*s]*2, m.light, 8, way=way, metal=0., glow=1.)
+        if t == .68:
+            tube(m, [c + way*.05, c + way*.08], [(.55 - .16*t)*s]*2, m.light, 8, way=way, metal=0., glow=.6)
     end = wrist + way*.50*s
     m.limb(wrist, end, (.34*s, .44*s, .36*s), (.34*s, .42*s, .32*s), (IRON, LACQUER))
     side = unit(np.cross(way, (0, 0, 1)))
@@ -157,8 +185,6 @@ def pillar(m, e, hip, knee, foot, size=1.):
     m.frame = kept @ move(*(knee + (0, .02, .32*s)))
     m.plate([(-.20*s, -.24*s), (.20*s, -.24*s), (.30*s, .10*s), (0, .42*s), (-.30*s, .10*s)], -.10, .10, .05, IRON, (EDGE, IRON))
     m.frame = kept
-    c = knee*.45 + foot*.55
-    m.bar([(c[0] - .14*s, c[1]), (c[0] + .14*s, c[1])], [.035*s]*2, c[2] + .2*s, c[2] + .42*s, .01, m.light, m.light, m.light, 0., 1.)
     m.limb(foot + (0, .13*s, -.36*s), foot + (0, .13*s, .34*s), (.30*s, .44*s, .36*s), (.13*s, .16*s, .11*s), (EDGE, IRON), (0, 1, 0))
     for a in (-26, 0, 26):
         d = turn('y', a)[:3, :3] @ (0, 0, 1)
@@ -272,41 +298,38 @@ def general():
     tube(m, [(0, 6.52, -.16), (0, 7.05, -.20)], [.13, .07], (EDGE, IRON), 6)
     m.spike((0, 7.0, -.20), (0, 7.75, -.22), .13, m.light, 0., 1.)
     for e in (-1, 1):
-        m.part((e*2.95, 4.95, -.1), stage=0, role='guard', side=e)
-        pauldron(m, e, (e*2.98, 5.0, -.02), 1.22, 3)
-        m.part((e*3.4, 3.3, 0), stage=0, role='arm' if e < 0 else 'blade', side=e, pivot=[e*2.95, 4.60, -.15])
+        m.part((e*3.30, 4.95, -.1), stage=0, role='guard', side=e)
+        pauldron(m, e, (e*3.36, 5.0, -.02), 1.22, 3)
+        m.part((e*3.75, 3.3, 0), stage=0, role='arm' if e < 0 else 'blade', side=e, pivot=[e*3.30, 4.60, -.15])
         if e < 0:
-            fist(m, e, (2.95, 4.55, -.20), (3.52, 3.40, -.10), (3.50, 2.30, .20), 1.1)
-            chain(m, hang((-3.86, 2.5, .30), (-3.94, 1.0, .34), 7, 0), .22)
+            fist(m, e, (3.30, 4.55, -.20), (3.88, 3.40, -.10), (3.86, 2.30, .20), 1.1)
+            chain(m, hang((-4.22, 2.5, .30), (-4.30, 1.0, .34), 7, 0), .22)
         else:       # the halberd
-            fist(m, e, (2.95, 4.55, -.20), (3.50, 3.40, -.10), (3.62, 2.60, .20), 1.05)
-            tube(m, [(3.86, .30, .56), (3.86, 5.30, .46)], [.085, .085], (EDGE, IRON), 6)
+            fist(m, e, (3.30, 4.55, -.20), (3.86, 3.40, -.10), (3.98, 2.60, .20), 1.05)
+            tube(m, [(4.22, .30, .56), (4.22, 5.30, .46)], [.085, .085], (EDGE, IRON), 6)
             for y in (.45, 1.9, 3.4, 4.9):
-                tube(m, [(3.86, y, .55), (3.86, y + .14, .55)], [.13]*2, (EDGE, LACQUER), 6)
-            m.plate([(3.66, 5.10), (4.10, 5.10), (4.52, 5.62), (4.66, 6.24), (4.40, 7.10), (4.22, 6.40), (3.92, 5.92), (3.42, 5.70)], .38, .58, .07, IRON, (EDGE, EDGE))
-            m.bar([(4.14, 5.16), (4.50, 5.66), (4.62, 6.22), (4.41, 6.98)], [.035, .05, .05, .01], .44, .60, .01, m.light, m.light, m.light, 0., 1.)
-        m.part((e*2.3, .95, 0), stage=0, role='leg', side=e, pivot=[e*1.90, 1.70, -.2])
-        pillar(m, e, (1.90, 1.70, -.26), (2.52, 1.36, -.08), (2.46, 0, .0), 1.12)
+                tube(m, [(4.22, y, .55), (4.22, y + .14, .55)], [.13]*2, (EDGE, LACQUER), 6)
+            m.plate([(4.02, 5.10), (4.46, 5.10), (4.88, 5.62), (5.02, 6.24), (4.76, 7.10), (4.58, 6.40), (4.28, 5.92), (3.78, 5.70)], .38, .58, .07, IRON, (EDGE, EDGE))
+            m.bar([(4.50, 5.16), (4.86, 5.66), (4.98, 6.22), (4.77, 6.98)], [.035, .05, .05, .01], .44, .60, .01, m.light, m.light, m.light, 0., 1.)
+        m.part((e*2.65, .95, 0), stage=0, role='leg', side=e, pivot=[e*2.30, 1.70, -.2])
+        pillar(m, e, (2.30, 1.70, -.26), (2.96, 1.36, -.08), (2.92, 0, .0), 1.12)
         for i in range(2):      # the skirt
-            o = [(2.05 + .1*i, 1.42 - .4*i), (2.86 + .1*i, 1.36 - .4*i), (2.92 + .1*i, 1.92 - .4*i), (2.02 + .1*i, 1.96 - .4*i)]
+            o = [(x + .1*i, y - .4*i) for x, y in ((2.62, 1.42), (3.30, 1.36), (3.36, 1.92), (2.60, 1.96))]
             m.plate(mirror(o, e), -.30, .46 - .06*i, .05, IRON, (EDGE, IRON))
-            for x in (2.2, 2.5, 2.8):
+            for x in (2.72, 2.96, 3.20):
                 rivet(m, (e*(x + .1*i), 1.54 - .4*i, .46 - .06*i))
     # The rim of a chess piece as a great cog. It turns, so it stands alone.
     m.part((0, 0, 0), stage=0, role='ring')
-    annulus(m, RING - .26, RING + .16, -.24, .06, 40, .05)
-    annulus(m, RING - .02, RING + .05, -.02, .075, 40, .005, m.light, m.light, m.light, 0., 1.)
+    annulus(m, RING - .20, RING + .16, -.24, .06, 40, .05, LACQUER, (IRON, LACQUER))
     for i in range(8):
         m.frame = turn('z', 45*i) @ move(0, RING, 0)
-        m.plate([(-.34, -.32), (.34, -.32), (.42, .10), (.24, .34), (-.24, .34), (-.42, .10)], -.30, .24, .07, IRON, (EDGE, IRON))
-        m.plate([(-.16, -.16), (.16, -.16), (.20, .06), (.0, .18), (-.20, .06)], .18, .30, .03, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
+        m.plate([(-.34, -.32), (.34, -.32), (.42, .10), (.24, .34), (-.24, .34), (-.42, .10)], -.30, .16, .07, LACQUER, (EDGE, IRON))
         m.spike((0, .24, -.04), (0, .74, -.04), .19)
         for x in (-.28, .28):
-            rivet(m, (x, -.20, .23), .05)
+            rivet(m, (x, -.20, .15), .05)
         m.frame = turn('z', 45*i + 22.5) @ move(0, RING, 0)
         for x in (-.56, -.28, 0., .28, .56):
             m.plate([(x - .07, .10), (x + .07, .10), (x + .05, .32), (x - .05, .32)], -.18, .0, .02, IRON, (EDGE, LACQUER))
-        grille(m, 0, -.42, .34, .10, 2, -.06)
     m.frame = np.eye(4)
     return m
 
