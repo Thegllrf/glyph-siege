@@ -27,6 +27,14 @@
     "utc": "2026-12-26T16:33:57.862854+00:00",
     "worker": "claude-ready"
   },
+  "S37-WEB-PAGE-2": {
+    "branch": "feat/web-page",
+    "paths": [
+      "game/setup/options.gd"
+    ],
+    "utc": "2026-12-26T16:49:35.432603+00:00",
+    "worker": "claude-ready"
+  },
   "S37-WEB-SPEED": {
     "branch": "feat/web-speed",
     "paths": [
