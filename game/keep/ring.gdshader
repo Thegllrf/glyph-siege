@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, depth_draw_never;
 // Flat ring with the eight trigrams. The lit trigrams count the remaining health.
+#include "res://scene/renderer.gdshaderinc"
 
 const vec3 EMBER = vec3(1.0, .17, .035);
 const vec3 HIT = vec3(1.0, .19, .11);
@@ -39,13 +40,15 @@ void fragment() {
 	float band = (1.-smoothstep(2.70-aa,2.70+aa,r));
 	float alive = step(.0001,life);
 
-	vec3 glow = mix(tint,EMBER,min(1.,wound*2.));
+	vec3 glow = mix(light_of(tint),EMBER,min(1.,wound*2.));
 	float wave = exp(-abs(r-mix(1.6,2.9,rise))*9.)*(1.-smoothstep(.0,1.,rise));
 	ALBEDO = mix(vec3(.012,.016,.019),vec3(.36,.20,.07),min(1.,rails+ticks+studs+bars*.7))*mix(.3,1.,alive);
 	METALLIC = .5;
 	ROUGHNESS = .5;
 	EMISSION = vec3(.10,.055,.017)*(rails+ticks+studs)*alive;
 	EMISSION += glow*bars*(.05+.72*share)*(1.-.4*wound*(.5+.5*sin(elapsed*7.)))*alive;
-	EMISSION += (mix(tint,HIT,.8)*strike*.7*(bars+rails)+tint*wave*1.3)*alive;
+	EMISSION += (mix(light_of(tint),HIT,.8)*strike*.7*(bars+rails)+light_of(tint)*wave*1.3)*alive;
 	ALPHA = band*mix(.62,1.,min(1.,rails+ticks+studs+bars));
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

@@ -90,12 +90,17 @@ const WAVE_LIFE := 2.4
 const FAR := 9.0
 const EDGE := Color("6fe8d2")
 const EDGE_POWER := 9.0
+## The light per renderer. The colours are matched in renderer.gdshaderinc, all the rest is the same in both.
+## Compatibility adds the key light with its shadow on top of the finished picture, so it needs less of it.
+## It also ignores the cull mask of the edge light, which would hit the whole board.
+const FULL := {key = 1.0, edge = 1.0}
+const PLAIN := {key = .7, edge = .0}
 
 var environment: Environment
 var key_light: DirectionalLight3D
 var rim_light: DirectionalLight3D
 var edge_light: DirectionalLight3D # Only for the mech of the player.
-var strength := 1.0 # Of both lights.
+var _look: Dictionary = PLAIN if RenderingServer.get_current_rendering_method() == "gl_compatibility" else FULL
 var now := {}
 var clock := 0.0
 var drift := 0.0
@@ -187,13 +192,14 @@ func _apply(turning: bool) -> void:
 		_paint(skin[0], skin[1], turning)
 	var flash := _lightning()
 	if key_light:
-		key_light.light_energy = (now.key_power + flash * .22) * strength
+		key_light.light_energy = (now.key_power + flash * .22) * _look.key
 		if turning:
 			key_light.light_color = now.key
 			rim_light.light_color = now.rim
-			rim_light.light_energy = now.rim_power * strength
+			rim_light.light_energy = now.rim_power
 			edge_light.light_color = (now.rim as Color).lerp(EDGE, .6)
-			edge_light.light_energy = EDGE_POWER * strength
+			edge_light.light_energy = EDGE_POWER * _look.edge
+			edge_light.visible = _look.edge > 0
 			# The rim comes from the side of the sun or the moon, whichever is up.
 			var night := smoothstep(-.02, .06, (now.moon as Vector3).y)
 			rim_light.rotation = Vector3(-.50, PI - lerpf(-.62, .62, night), 0)

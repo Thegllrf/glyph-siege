@@ -1,5 +1,6 @@
 shader_type spatial;
 // COLOR is the metal, alpha 0 marks the parts that glow.
+#include "res://scene/renderer.gdshaderinc"
 
 void fragment() {
 	vec3 tint = pow(COLOR.rgb, vec3(2.2));
@@ -9,4 +10,6 @@ void fragment() {
 	METALLIC = .4 * metal;
 	ROUGHNESS = .4;
 	EMISSION = tint * mix(1.9, .06, metal);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }
