@@ -28,15 +28,6 @@
     "utc": "2026-12-26T06:07:34.909488+00:00",
     "worker": "claude-elephant"
   },
-  "S11-HANDOFF": {
-    "branch": "docs/handoff-4",
-    "paths": [
-      "docs/HANDOFF.md",
-      "docs/plans"
-    ],
-    "utc": "2026-12-26T06:09:18.011033+00:00",
-    "worker": "claude-siege"
-  },
   "S11-STAMP": {
     "branch": "feat/stamp",
     "paths": [
