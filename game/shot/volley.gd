@@ -173,7 +173,7 @@ func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, raised: b
 	var way := (end - start).dot(axis)
 	var bow := maxf(0.0, (way * slope + start.y - end.y) / 4.0) if raised else 0.0
 	var out := (axis + Vector3.UP * slope).normalized()
-	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, out)
+	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, out + Vector3.UP * facing)
 	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, out * 1.6)
 	if way > 0.5: # Otherwise the long barrel reaches beyond the target.
 		stage.flare(Stage.SHELL, start, 1.05 if _boost else 0.85, FUSE + 0.01, end - start, bow, 0.0, 1.0 + facing)
