@@ -19,6 +19,7 @@ var strikes := 0:
 	set(value):
 		strikes = value
 		_refresh()
+var _told := [false, false, false, false, false] # The first token of an element explains itself.
 var _fallen := [0.5, 0.5, 0.5, 0.5, 0.5, 0.0] # Shares of the next drop.
 
 
@@ -64,6 +65,9 @@ func _collect(index: int, amount: int) -> void:
 	if index == COIN:
 		credit(amount * COIN_WORTH)
 	else:
+		if not _told[index]:
+			_told[index] = true
+			_run.announce("%s令  ·  %s" % [ELEMENTS[index], Wheel.gift(index)])
 		wheel.gain(index, amount)
 
 

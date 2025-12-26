@@ -126,7 +126,7 @@ func _mend() -> void:
 func _freeze(mob: Node3D) -> void:
 	if _standing(mob):
 		_frozen[mob] = [mob.position, COLD]
-		_mark(2, _ground(mob))
+		_mark(2, _ground(mob), COLD)
 
 
 func _burn(at: Vector3, radius: float, feeds := false, throws := false) -> void:
@@ -194,11 +194,11 @@ func _ground(body: Node3D) -> Vector3:
 	return body.global_position * Vector3(1, 0, 1)
 
 
-func _mark(index: int, at: Vector3) -> void:
+func _mark(index: int, at: Vector3, life := 0.4) -> void:
 	var stage := _stage()
 	var room: float = stage.room(&"touch")
 	var tint: Color = Elements.COLORS[index].srgb_to_linear()
-	stage.flare(Stage.COUNTER, at + HEIGHT, 1.1 * room, 0.4, Vector3(tint.r, tint.g, tint.b))
+	stage.flare(Stage.COUNTER, at + HEIGHT, 1.1 * room, life, Vector3(tint.r, tint.g, tint.b))
 
 
 func _stage() -> Stage:
