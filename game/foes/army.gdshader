@@ -20,7 +20,7 @@ instance uniform vec4 act = vec4(0.);
 instance uniform vec3 gait = vec3(1., 0., 0.);
 // Machines nearer to the lens than the mech glow less, or the front row hides the fight behind it.
 // The mech stands 13 m away in the low camera. In the high one nothing comes this close.
-uniform float front = .65;
+uniform float front = .72;
 varying vec3 spot;
 varying vec2 margin;	// Distance to the edge of the plate, and that of its middle.
 varying flat float dim;
@@ -100,7 +100,7 @@ void vertex() {
 	if (loose > 0.) p += drift(p, TIME + gait.z, loose, pace, gait.y) * flutter * size;
 	dim = 1. - front * (1. - smoothstep(9.6, 12.6, -(VIEW_MATRIX * vec4(board, 1.)).z));
 	ash = smoothstep(.1, .5, fall);
-	lit = (1. + act.x * .8 + act.y * .5 + birth * 1.5) * (1. - ash);
+	lit = (1. + act.x * .8 + act.y * .5 + 4. * birth * max(0., .3 - birth)) * (1. - ash) * (1. - .75 * smoothstep(.2, .5, birth));
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 }
@@ -114,7 +114,7 @@ void fragment() {
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	SPECULAR = .5 * dim;
-	EMISSION = m.light * dim * lit + act.z * (vec3(1., .30, .12) * .28 + m.albedo * .5);
+	EMISSION = m.light * dim * lit + act.z * (vec3(1., .45, .22) * .07 + m.albedo * .6);
 	ALBEDO = shown(ALBEDO);
 	EMISSION = shown(EMISSION);
 }
