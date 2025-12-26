@@ -57,6 +57,15 @@
     "utc": "2026-12-26T08:26:46.314254+00:00",
     "worker": "claude-elephant"
   },
+  "S15-ELEPHANT-DOCS": {
+    "branch": "feat/elephant-2",
+    "paths": [
+      "blender/xuan/STYLE.md",
+      "docs/ART.md"
+    ],
+    "utc": "2026-12-26T08:39:09.324570+00:00",
+    "worker": "claude-elephant"
+  },
   "S17-SCORE": {
     "branch": "try/score",
     "paths": [
