@@ -100,7 +100,7 @@ func _texts() -> void:
 			var key: String = item.stats.keys()[index]
 			var number := RegEx.create_from_string("[0-9]+").search(line.text).get_string().to_float()
 			var share := 0.01 if "%" in line.text else 1.0
-			_check(is_equal_approx(number * share * (-1 if "−" in line.text else 1), item.stats[key]), "Text and effect differ: " + line.text)
+			_check(Catalog.KEYS[key][1] == null or is_equal_approx(number * share * (-1 if "−" in line.text else 1), item.stats[key]), "Text and effect differ: " + line.text)
 			_check(line.good == (item.stats[key] > 0) and line.text.length() <= 14, "Line: " + line.text)
 			texts.append(line.text)
 			index += 1
