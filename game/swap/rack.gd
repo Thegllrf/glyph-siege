@@ -157,7 +157,7 @@ class Mech:
 			var open := smoothstep(0.0, 1.0, amount * (1.0 + LAG) - LAG * i / last)
 			var pivot := strokes[i].mesh.get_aabb().get_center()
 			var turn := Basis(Vector3.BACK, (1.0 - open) * PI * 0.6).scaled(Vector3.ONE * lerpf(PACKED, 1.0, open))
-			strokes[i].transform = Transform3D(turn, hub.lerp(places[i] + pivot, open) - turn * pivot)
+			strokes[i].transform = _level(strokes[i], open) * Transform3D(turn, hub.lerp(places[i] + pivot, open) - turn * pivot)
 			strokes[i].show()
 		var spread := smoothstep(0.0, 1.0, amount)
 		for i in limbs.size():
@@ -166,6 +166,10 @@ class Mech:
 			limbs[i].position = hub.lerp(limbs[i].position if loose else hinges[i], spread)
 		# The reactors of the mechs are not at the same place. Meet in the middle.
 		unit.position = -(armor.position + hub * armor.scale) * (1.0 - spread)
+
+	# The dots of 馬 stand on its legs and do not lean with the plate.
+	func _level(stroke: MeshInstance3D, open: float) -> Transform3D:
+		return Transform3D.IDENTITY if loose else Transform3D.IDENTITY.interpolate_with(unit.drive.level_of(stroke), open)
 
 	# Hides the armour without its moving parts. Not with "layers": in Godot 4.5.2 a change
 	# of the layers next to an OmniLight3D crashes the renderer.
@@ -181,7 +185,7 @@ class Mech:
 		_fold(false)
 		_draw_armor(true)
 		for i in strokes.size():
-			strokes[i].transform = Transform3D(Basis.IDENTITY, places[i])
+			strokes[i].transform = _level(strokes[i], 1.0) * Transform3D(Basis.IDENTITY, places[i])
 			strokes[i].visible = not loose
 		for i in limbs.size():
 			limbs[i].scale = Vector3.ONE
