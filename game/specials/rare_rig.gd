@@ -146,8 +146,8 @@ func _granny(delta: float) -> void:
 	var force := clampf(speed / 2.5, 0.0, 1.0)
 	var sit := clampf(_down / 0.32, 0.0, 1.0)
 	sit = sit * sit * (1.0 + 0.35 * sin(minf(_down, 0.7) * 14.0) * (1.0 - clampf(_down / 0.7, 0.0, 1.0))) if _down > 0.0 else 0.0
-	_step("FootL", _beat, 0.62, 0.10)
-	_step("FootR", _beat + PI, 0.62, 0.10)
+	_step("FootL", _beat, 0.42, 0.12)
+	_step("FootR", _beat + PI, 0.42, 0.12)
 	var bounce := absf(sin(_beat)) * 0.055 * force + sin(_age * 2.6) * 0.012 * (1.0 - force)
 	_body.position = Vector3(sin(_beat) * 0.035 * force, bounce - 0.30 * sit, -0.12 * sit)
 	_body.rotation = Vector3(0.05 * force + 0.10 * _hit - 0.16 * sit, 0.0, sin(_beat) * 0.045 * force - _way.x * 0.022)
@@ -157,6 +157,10 @@ func _granny(delta: float) -> void:
 	var head := _part("Head")
 	head.position = _homes.Head + Vector3.UP * (0.10 * _hit + 0.02 * sin(_beat + 0.8) * force)
 	head.rotation = Vector3(0.06 + 0.10 * near - 0.12 * sit, clampf(to.x * 0.14, -0.55, 0.55) + sin(_age * 13.0) * 0.16 * near, -_body.rotation.z * 0.8 + sin(_age * 1.9) * 0.03)
+	# The shawl of armour shrugs with every step.
+	for side: String in ["ShawlL", "ShawlR"]:
+		var e := -1.0 if side == "ShawlL" else 1.0
+		_part(side).rotation.z = e * (0.035 * sin(_beat + e * 0.9) * force + 0.12 * _hit - 0.10 * sit)
 	var weight := _dangle(-_way.x * 2.2 + sin(_beat * 0.5) * 9.0 * force, delta)
 	_part("Purse").rotation = Vector3(0.10 * sin(_beat) * force, 0.0, weight)
 	var tap := sin(_beat * 0.5)
