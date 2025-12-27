@@ -68,7 +68,7 @@
 
 ## 生成和检查
 
-四台机体改由 `blender/bone/` 生成，规范见 `docs/BONE.md`；这里剩下的脚本只生成副武器、加装件和稀有人物。
+四台机体改由 `blender/bone/` 生成，规范见 `docs/BONE.md`；这里只剩 `rare.py`（鸡）和它用的 `kit.py`。
 
 ```sh
 godot --path game --resolution 1600x900 -s ../blender/xuan/shots.gd -- <文件夹> [車|馬|炮]

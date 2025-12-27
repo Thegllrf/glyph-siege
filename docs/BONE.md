@@ -43,6 +43,8 @@
 
 命格不改漆色，只改金线和光：`paint.gd` 的 `tint()`。眼和心的亮度有上限，保住色相；朝天的面高光压得更低。改了着色器要重录 `game/warm/index.programs.json`，见 HANDOFF.md。
 
+**着色器里不用 `instance uniform`**：浏览器全场只有 64 个位子，多了就报错、动作和光全乱。单台机体要自己亮，给它自己的材质（`own_act`）；膝盖由 `plating.gd` 编号，写进材质的表 `knees`；一排相同的零件用 MultiMesh 的 `custom data`；小兵走 `foes/crowd.gd`。`test_colours.gd` 会拦住新的占用。
+
 ## 五、小兵：关节和步态
 
 例子是 `machines.py` 的 `corpse()`，着色器是 `game/bone/army.gdshader`。
@@ -52,7 +54,7 @@
    **轮子用 `m.joint(名, 轮心, wheel=半径)`**：绕 X 轴转，走多远滚多远，后退倒转，站住就停；砲的两个轮子应换成这个，别再用 `sin`。第一个必须是 `'body'`、挂在 `None` 下，它就是字，走路时只略微转向（`glance`）；再有一个挂在 `None` 下的就是底盘，会完全转向行进方向。
 3. `m.add(零件, 关节名, foot=…, fine=…)` 代替 `s.merge(零件)`。脚用 `foot=m.stance(胯高)`：胯处 0、地面 1，走路时脚踩在棋盘上；`foot` 为负是会飘的零件（火苗、布条）。关节名可以是函数 `lambda p: …`，一块零件的角就能挂在两个关节上。`fine=True` 的零件远看时省掉，笔画不要设。
 4. 笔画的 `phase` 写成 `笔画序号 + 0 / .25 / .5 / .75`（序号 0 到 9，超过就从 0 再数）：出场时一笔一笔飞进来，倒下时一笔一笔散开，都不用另做。非笔画用 `PART`。
-5. `build`、`share`、`save` 照旧，文件自动叫 `foe_<名>.glb`；`all.sh` 放进 `game/bone/` 以后，`foes/army.gd` 按模型里的字自动换掉旧机体，颜色由那里的 `LOOKS` 按五行决定。看动作：`show.gd` 的模型名写 `foe_<名>`，多一个镜头 `acts`（走、侧走、背走、蓄力、出手、受伤、出场、倒下）。
+5. `build`、`share`、`save` 照旧，文件自动叫 `foe_<名>.glb`；`all.sh` 放进 `game/bone/` 以后，`foes/army.gd` 按模型里的字自动收录，颜色由那里的 `LOOKS` 按五行决定。看动作：`show.gd` 的模型名写 `foe_<名>`，多一个镜头 `acts`（走、侧走、背走、蓄力、出手、受伤、出场、倒下）。
 
 ## 六、头目：护板、掉甲、残骸
 
