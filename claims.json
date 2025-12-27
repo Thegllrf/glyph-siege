@@ -54,19 +54,6 @@
     "utc": "2026-12-27T01:46:18.187934+00:00",
     "worker": "claude-finale"
   },
-  "S42-AIM-HOOKS": {
-    "branch": "feat/aim",
-    "paths": [
-      "README.md",
-      "docs/OUTLINE.md",
-      "game/glyph/factory.gd",
-      "game/round/hud.gd",
-      "game/setup",
-      "tools/aim.py"
-    ],
-    "utc": "2026-12-27T00:40:18.033857+00:00",
-    "worker": "claude-aim"
-  },
   "S42-AIM-PILOT": {
     "branch": "feat/aim",
     "paths": [
