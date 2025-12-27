@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://hgdpek7k6luy"
-path="res://.godot/imported/lords.glb-dd1d0c0652de6dc18a61ce25124ecae0.scn"
+uid="uid://bdtb5dmuy6i4"
+path="res://.godot/imported/foe_fire.glb-83ff291f1b8b11fbc712739fc83d50da.scn"
 
 [deps]
 
-source_file="res://giant/lords.glb"
-dest_files=["res://.godot/imported/lords.glb-dd1d0c0652de6dc18a61ce25124ecae0.scn"]
+source_file="res://bone/foe_fire.glb"
+dest_files=["res://.godot/imported/foe_fire.glb-83ff291f1b8b11fbc712739fc83d50da.scn"]
 
 [params]
 
