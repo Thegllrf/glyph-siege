@@ -9,7 +9,7 @@ const SOURCES := {
 	"引": preload("res://glyph/models/draw.glb"),
 }
 const CHESS := {
-	"車": preload("res://glyph/models/chariot.glb"),
+	"車": preload("res://art2b/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
@@ -45,8 +45,8 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.85}
-const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
+const WRITTEN := {"車": 2.36, "馬": 4.6, "炮": 4.25, "象": 4.85}
+const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
@@ -86,6 +86,8 @@ static func make(text: String) -> Node3D:
 	if chess:
 		var model := (CHESS[text] as PackedScene).instantiate()
 		var chassis := model.get_node("Chassis")
+		if text == "車":
+			preload("res://art2b/skins.gd").dress(model, "chariot")
 		body = chassis.get_node("Armor")
 		for part in chassis.find_children("*", "Node3D"):
 			part.owner = null
@@ -148,7 +150,7 @@ class ChessRig extends Node3D:
 			return drive.active
 
 	func install(armor: MeshInstance3D, text: String) -> void:
-		drive = Rig.new() if armor.has_node("Stroke_1") else Drive.new()
+		drive = load("res://art2b/rig.gd").new() if text == "車" else Rig.new() if armor.has_node("Stroke_1") else Drive.new()
 		drive.name = "Drive"
 		drive.install(armor, text)
 		armor.add_child(drive)

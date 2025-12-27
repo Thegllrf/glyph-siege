@@ -50,7 +50,9 @@ func _ready() -> void:
 	environment.glow_intensity = .84
 	environment.glow_bloom = .025
 	environment.fog_enabled = true
-	environment.fog_density = .0046
+	environment.fog_density = .0085
+	environment.fog_height = 1.2
+	environment.fog_height_density = .035
 	# The visible sky is a mesh of the horizon. This one is only reflected.
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
@@ -124,7 +126,7 @@ func _reveal(part: MeshInstance3D) -> void:
 			metal.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 			metal.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 			metal.stencil_reference = 1 if part.name.begins_with("Stroke") else 2
-	if part.name.begins_with("Stroke"):
+	if part.name.begins_with("Stroke") and part.get_active_material(0) is BaseMaterial3D:
 		var through := ShaderMaterial.new()
 		through.shader = THROUGH
 		through.render_priority = 1
@@ -170,6 +172,7 @@ func _board() -> void:
 	slab.size = Vector2(28.86,28.86)
 	var stone := _panel(_court,slab,Vector3.DOWN*.02,Fields.ground(field))
 	evening.dress(stone.material_override)
+	stone.material_override.set_shader_parameter(&"tile",preload("res://art2b/tile.png"))
 	Fields.rim(field,_court,evening)
 	for x in [-1,1]:
 		var title := Label3D.new()

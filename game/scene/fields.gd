@@ -18,11 +18,11 @@ static func hours(field: int) -> Dictionary:
 			return preload("res://scene/snow/hours.gd").HOURS
 		FOUNDRY:
 			return preload("res://scene/foundry/hours.gd").HOURS
-	return Evening.HOURS
+	return preload("res://art2b/hours.gd").HOURS
 
 
 static func ground(field: int) -> Shader:
-	return load(["res://core/ground.gdshader", "res://scene/snow/ground.gdshader", "res://scene/foundry/ground.gdshader"][field])
+	return load(["res://art2b/deck.gdshader", "res://scene/snow/ground.gdshader", "res://scene/foundry/ground.gdshader"][field])
 
 
 static func rim(field: int, court: Node3D, evening: Evening) -> void:

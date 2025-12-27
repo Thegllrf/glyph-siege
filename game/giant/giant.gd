@@ -53,11 +53,13 @@ func _init() -> void:
 	_mount.rotation.x = deg_to_rad(-9.0)
 	add_child(_mount)
 	_mount.add_child(_body)
-	_skin.shader = preload("res://giant/plating.gdshader")
+	_skin = preload("res://art2b/skins.gd").metal("death").duplicate()
 	for part in Plating.parts():
 		var piece := MeshInstance3D.new()
 		piece.mesh = part.mesh
-		piece.material_override = _skin
+		piece.set_surface_override_material(0, _skin)
+		if piece.mesh.get_surface_count() > 1:
+			piece.set_surface_override_material(1, preload("res://art2b/skins.gd").marks())
 		piece.basis = Plating.UPRIGHT
 		piece.position = part.at
 		piece.set_meta(&"stage", part.stage)
@@ -234,7 +236,7 @@ func _pose(delta: float) -> void:
 	_body.basis = (Basis(Vector3.UP.cross(_heading), lean) * Basis(Vector3.UP, turn) * Basis(Vector3.BACK, roll)).scaled(Vector3.ONE * grown)
 	# Keep the lower foot on the board while the body rocks.
 	_body.position = Vector3(shake, lift + absf(sin(roll)) * 1.9, 0)
-	Plating.march(_limbs, _stride, _gait, raise)
+	Plating.march(_limbs, _stride, _gait, raise * .55, -raise * .5)
 	_skin.set_shader_parameter("heat", 1.0 + heat * 0.8 + _flash * 1.2)
 	_skin.set_shader_parameter("clock", _clock)
 	_mark.material_override.set_shader_parameter("progress",

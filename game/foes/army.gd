@@ -32,7 +32,7 @@ static func figure(text: String) -> Node3D:
 	var body := MeshInstance3D.new()
 	body.name = "Armor"
 	body.mesh = mesh(text)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if text == "尸" and not Crowd.alone else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(body)
 	return mount
 
@@ -49,7 +49,25 @@ static func _all() -> Dictionary:
 			made.custom_aabb = made.get_aabb().grow(ROOM)
 			_meshes[String(part.name)] = made
 		crate.free()
+		_meshes["尸"] = _wreck()
 	return _meshes
+
+
+## The sample of direction B.
+static func _wreck() -> ArrayMesh:
+	const Skins := preload("res://art2b/skins.gd")
+	var crate := preload("res://art2b/corpse.glb").instantiate()
+	var made: ArrayMesh = crate.find_children("*", "MeshInstance3D", true, false)[0].mesh
+	var skin := Skins.metal("corpse", preload("res://art2b/foe.gdshader"))
+	skin.set_shader_parameter(&"ground", 0.92)
+	if Crowd.alone:
+		skin.set_shader_parameter(&"crowd", Crowd.sheet())
+	made.surface_set_material(0, skin)
+	made.set_meta(&"character", Vector2(1.9, 1.85))
+	made.set_meta(&"ground", 0.92)
+	made.custom_aabb = made.get_aabb().grow(ROOM)
+	crate.free()
+	return made
 
 
 ## The fine parts come last in the mesh, so the view from far away is its beginning.
