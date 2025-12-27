@@ -48,6 +48,7 @@ footer a { color: var(--faded); }
 .touch #cover { touch-action: pan-y; padding: 14px max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
 .touch .keys { grid-template-columns: repeat(3, auto); font-size: 15px; }
 .touch button { min-height: 48px; }
+.hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 30px; margin-top: 8px; font-size: 15px; color: var(--brass); }
 #turn { display: none; position: fixed; inset: 0; z-index: 2; background: #070f10; flex-direction: column; align-items: center; justify-content: center; gap: 26px; font-size: 21px; }
 #turn i { width: 62px; height: 110px; border: 3px solid var(--brass); border-radius: 11px; animation: turn 2.6s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
@@ -87,6 +88,7 @@ footer a { color: var(--faded); }
 		<div class="keys" id="touches" hidden>
 			<span><kbd>左侧</kbd>拖动移动</span><span><kbd>自动</kbd>瞄准开火</span><span><kbd>滅</kbd>大招</span>
 		</div>
+		<div class="hints"><span id="home" hidden>想要全屏：点分享，再点添加到主屏幕。那边的进度从头算</span><span id="muted" hidden>没有声音：关掉静音模式</span></div>
 		<div class="keys" id="keys">
 			<span><kbd>W A S D</kbd>移动</span><span><kbd>空格</kbd>大招</span><span><kbd>F</kbd>切换视角</span>
 			<span><kbd>Tab</kbd>看道具</span><span><kbd>Esc</kbd>暂停</span><span><kbd>M</kbd>静音</span>
@@ -111,7 +113,9 @@ let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1,
+/** Its Safari has a full screen only for videos, and its mute switch also silences pages. */
+const iphone = /iPhone|iPod/.test(navigator.userAgent)
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
 	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, move: null, land: null, fail: null}
 
 function show(box) {
@@ -330,6 +334,8 @@ async function load() {
 		notice(touch ? '游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。' : '游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
 		return
 	}
+	// The page on the home screen has a store of its own. Nobody is led away from what is here.
+	find('home').hidden = !(iphone && navigator.standalone === false && battle.fresh)
 	show('ready')
 	find('start').focus()
 }
@@ -381,9 +387,22 @@ function start(full) {
 	if (running) return
 	running = true
 	if (full || touch) fill(true)
+	last()
 	for (const context of contexts) context.resume()
 	find('cover').hidden = true
 	canvas.focus()
+}
+
+/**
+ * Safari deletes what a page has stored when nobody comes back for a week, and with it records, ink and the game that waits.
+ * So the browser is asked to keep it. Nobody waits for the answer, which only the line of ?info shows.
+ */
+let lasting = '?'
+function last() {
+	try {
+		if (!navigator.storage?.persist) lasting = 'no'
+		else navigator.storage.persist().then((yes) => { lasting = yes ? 'yes' : 'no' }, () => { lasting = 'no' })
+	} catch { lasting = 'no' }
 }
 
 /* ---- Around the running game ---- */
@@ -426,7 +445,7 @@ window.addEventListener('keydown', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('webglcontextlost', () => {
 	if (touch && !document.hidden) keep(FELL, 1)
-	notice('画面中断了，这一局没有保存。难度、纪录和墨都还在。', '重新加载', () => location.reload())
+	notice('画面中断了。' + (window.battle.fate || '难度、纪录和墨都还在。'), '重新加载', () => location.reload())
 })
 
 /* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */
@@ -491,6 +510,7 @@ if (touch) {
 	find('touches').hidden = false
 	find('keys').hidden = true
 	find('full').hidden = true
+	find('muted').hidden = !iphone
 	// Three pixels for one are too many for the card of a phone, and nobody sees them.
 	const ratio = Math.min(kept(FELL) || kept(OPEN) ? 1 : 2, window.devicePixelRatio)
 	Object.defineProperty(window, 'devicePixelRatio', {get: () => ratio})
@@ -518,7 +538,7 @@ function inform() {
 	setInterval(() => {
 		const now = performance.now()
 		const size = [canvas.width, canvas.height].map((side) => Math.round(side * battle.scale)).join('x')
-		find('info').textContent = `${Math.round(pictures * 1000 / (now - since))} fps · 3D ${size} / ${canvas.width}x${canvas.height} · ${innerWidth}x${innerHeight} · lean ${battle.lean}, ended ${kept(FELL)} · ${system} · ${FILES.folder.slice(-4)} · ${fault || 'no error'}`
+		find('info').textContent = `${Math.round(pictures * 1000 / (now - since))} fps · 3D ${size} / ${canvas.width}x${canvas.height} · ${innerWidth}x${innerHeight} · lean ${battle.lean}, ended ${kept(FELL)} · kept ${lasting} · ${system} · ${FILES.folder.slice(-4)} · ${fault || 'no error'}`
 		pictures = 0
 		since = now
 	}, 1000)

@@ -6,6 +6,8 @@ const Words := preload("res://zaozi/words.gd")
 const Board := preload("res://zaozi/board.gd")
 const Fight := preload("res://zaozi/fight.gd")
 const Rivals := preload("res://zaozi/rivals.gd")
+const Slot := preload("res://last/slot.gd")
+signal changed() # Something was done in the shop.
 enum { SHOP, BENCH, GRID }
 const OFFERS := 5
 const SEATS := 6
@@ -16,6 +18,8 @@ const ROUNDS := WINS + LOSSES - 1
 const INCOME := [12, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15]
 const CHEAP_ROLLS := 3 # In a round for one coin each. After that they cost two.
 
+## The run that waits, with the deeds of zaozi.gd. The number goes up when a value gets another meaning.
+static var slot := Slot.new("zaozi_run.json", 1, fits)
 var number := 1 # Of the round.
 var wins := 0
 var losses := 0
@@ -116,12 +120,14 @@ func reroll() -> bool:
 	coins -= roll_price()
 	rolls += 1
 	_stock()
+	changed.emit()
 	return true
 
 
 func lock(slot: int) -> void:
 	if offers[slot].piece:
 		offers[slot].locked = not offers[slot].locked
+		changed.emit()
 
 
 func look(place: Vector2i) -> String:
@@ -176,6 +182,7 @@ func move(from: Vector2i, to: Vector2i, inner := false) -> bool:
 	if there:
 		_put(spare, there)
 	_put(to, after)
+	changed.emit()
 	return true
 
 
@@ -197,6 +204,7 @@ func sell(from: Vector2i, inner := false) -> bool:
 		return false
 	coins += refund(held)
 	_put(from, look(from)[0] if look(from) != held else "")
+	changed.emit()
 	return true
 
 
@@ -213,3 +221,38 @@ func fight() -> Dictionary:
 func next() -> void:
 	number += 1
 	_begin_round()
+
+
+## All of it in plain values, to go on later. Only between two fights.
+func pack() -> Dictionary:
+	return {"number": number, "wins": wins, "losses": losses, "coins": coins, "rolls": rolls, "offers": offers.duplicate(true),
+		"bench": bench.duplicate(), "cells": board.cells.duplicate(), "rival": rival.text, "dice": [dice.seed, dice.state]}
+
+
+static func unpack(state: Dictionary) -> RefCounted:
+	var run: RefCounted = new(0)
+	for part in ["number", "wins", "losses", "coins", "rolls"]:
+		run.set(part, state[part])
+	run.offers.assign(state.offers.duplicate(true))
+	run.bench = state.bench.duplicate()
+	run.board.cells = state.cells.duplicate()
+	run.rival = Rivals.meet(state.rival)
+	run.dice.seed = state.dice[0]
+	run.dice.state = state.dice[1]
+	return run
+
+
+## "第 3 回合 2 胜 0 败" for the title, empty if no run waits.
+static func told() -> String:
+	var state := slot.look()
+	return "第 %d 回合 %d 胜 %d 败" % [state.number, state.wins, state.losses] if state else ""
+
+
+## Whether this version of the game knows everything in it.
+static func fits(state: Dictionary) -> bool:
+	if not state.has_all(["number", "wins", "losses", "coins", "rolls", "offers", "bench", "cells", "rival", "dice", "deeds"]):
+		return false
+	if state.offers.size() != OFFERS or state.bench.size() != SEATS or state.cells.size() != Board.CELLS or Board.from_text(state.rival) == null:
+		return false
+	var pieces: String = "".join(state.bench) + "".join(state.cells) + "".join(state.offers.map(func(offer: Dictionary) -> String: return offer.piece))
+	return Words.PIECES.has_all(pieces.split("", false)) and state.wins < WINS and state.losses < LOSSES

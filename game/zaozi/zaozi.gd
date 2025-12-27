@@ -16,6 +16,7 @@ const Effects := preload("res://core/sfx.gd")
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
 const Touch := preload("res://touch/touch.gd")
+const Web := preload("res://web/bridge.gd")
 const TITLE := "res://core/main.tscn"
 const MAIN := "res://core/main.gd"
 
@@ -65,16 +66,41 @@ func _ready() -> void:
 	ask.answered.connect(_answer)
 	finish.again.connect(begin)
 	finish.leave.connect(_leave)
-	begin()
+	if Run.slot.look():
+		_go_on()
+	else:
+		begin()
 
 
 ## A new run. A seed is only for tests and pictures.
 func begin(start := 0) -> void:
+	Run.slot.drop()
 	game = Run.new(start if start else randi())
 	deeds.clear()
+	_enter()
+
+
+## The run that waits, in the shop in which it was left.
+func _go_on() -> void:
+	var state := Run.slot.look()
+	game = Run.unpack(state)
+	deeds = state.deeds.duplicate()
+	_enter()
+
+
+func _enter() -> void:
+	if not game.changed.is_connected(_keep):
+		game.changed.connect(_keep)
 	_show(shop)
 	shop.open(game)
 	_play("fight", "calm")
+	_keep()
+
+
+func _keep() -> void:
+	if Run.Slot.open():
+		Run.slot.keep(game.pack().merged({"deeds": deeds.duplicate()}))
+		Web.tell("重新加载以后，可以从第 %d 回合前的字铺继续。" % game.number)
 
 
 func _show(page: Control) -> void:
@@ -98,6 +124,8 @@ func _fight() -> void:
 
 func _after() -> void:
 	if game.is_over():
+		Run.slot.drop() # Before anything is paid.
+		Web.tell()
 		var won := game.wins >= Run.WINS
 		finish.ink = Tally.sum(Tally.spelling(game.wins, won))
 		Tally.Book.earn(finish.ink)
@@ -106,15 +134,15 @@ func _after() -> void:
 		_play("win" if won else "defeat", "calm" if won else "")
 		return
 	game.next()
-	_show(shop)
-	shop.open(game)
-	_play("fight", "calm")
+	_enter()
 
 
-func _answer(yes: bool) -> void:
+func _answer(what: String) -> void:
 	duel.stopped = false
-	if yes:
+	if what == "go":
 		_leave()
+	elif what == "new":
+		begin()
 
 
 ## The music looks at the main scene for what to play, and this scene has nothing of what it looks for.
