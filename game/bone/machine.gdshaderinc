@@ -1,5 +1,6 @@
 // The vertex stage of a single machine: what lies below a knee is bent here, everything else moves as a node.
 instance uniform vec4 own_knee = vec4(0.);	// Where the knee is (y, z), and how far it bends.
+instance uniform vec4 own_act = vec4(0.);	// How far it winds up, strikes and is hurt: its light flares.
 
 void vertex() {
 	if (COLOR.a < .5) {
@@ -9,6 +10,6 @@ void vertex() {
 		NORMAL.yz = bend * NORMAL.yz;
 	}
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
-	state = vec4(0., 0., 0., 1.);
+	state = vec4(own_act.xyz, 1.);
 	near = 1.;
 }

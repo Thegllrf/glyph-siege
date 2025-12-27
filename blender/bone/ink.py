@@ -421,7 +421,7 @@ def tier(ridge=.05, high=.50):
     """Two layers of armour: a wide shell with a polished edge, a lacquer plate on it, a lit slot behind.
     A polished edge is a narrow bevel of its own, hard on both sides."""
     half = [(.60, .34, CUT, 1), (.65, .27, FLANK, 1), (.67, .10, LIGHT, 1), (.73, .12, SECOND, 1), (.95, -.02, CUT, 1), (1., -.09, FLANK, 1), (.94, -.32, FLANK, 1), (.78, -.62, STEEL, 1),
-            (.62, -.64, LIGHT, 1), (.56, -.72, STEEL, 1), (.26, -1., STEEL, 1)]
+            (.62, -.64, LIGHT, 1), (.56, -.72, FLANK, 1), (.26, -1., FLANK, 1)]
     pts = [(ridge, high, LACQUER, 1)] + half
     pts += [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER, half[i][3]) for i in range(len(half) - 1, -1, -1)]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [bool(p[3]) for p in pts], [i for i, p in enumerate(pts) if p[1] > .2]
@@ -439,13 +439,13 @@ def ease(keys, t):
 
 
 def lean_tier():
-    pts = [(.05, .46, LACQUER), (.70, .22, CUT), (.88, .02, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.88, .02, CUT), (-.70, .22, LACQUER)]
+    pts = [(.05, .46, LACQUER), (.70, .22, CUT), (.88, .02, FLANK), (.84, -.50, LIGHT), (.60, -.62, FLANK), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.88, .02, CUT), (-.70, .22, LACQUER)]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
 
 
 def low_tier(side=1):
     """As lean_tier, but the ridge lies near one edge: one broad face and one narrow one."""
-    pts = [(-.52, .44, LACQUER), (.74, .16, CUT), (.90, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.74, .26, LACQUER)]
+    pts = [(-.52, .44, LACQUER), (.74, .16, CUT), (.90, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, FLANK), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.74, .26, LACQUER)]
     if side < 0:
         flipped = [(-u, v) for u, v, _ in pts]
         order = [0] + list(range(len(pts) - 1, 0, -1))
