@@ -25,14 +25,6 @@
     "utc": "2026-12-27T02:25:45.909313+00:00",
     "worker": "claude-feel"
   },
-  "S43-PHONE-ZAOZI": {
-    "branch": "feat/phone-zaozi",
-    "paths": [
-      "game/zaozi"
-    ],
-    "utc": "2026-12-27T02:12:31.721027+00:00",
-    "worker": "claude-feel"
-  },
   "S46-WARM-ROUNDS": {
     "branch": "feat/warm-rounds",
     "paths": [
