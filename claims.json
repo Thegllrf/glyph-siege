@@ -16,14 +16,6 @@
     "utc": "2026-12-27T00:27:10.957050+00:00",
     "worker": "claude-feel"
   },
-  "S43-PHONE-AWAY-2": {
-    "branch": "feat/phone-fresh",
-    "paths": [
-      "game/strokes/page.gd"
-    ],
-    "utc": "2026-12-27T03:30:10.065004+00:00",
-    "worker": "claude-feel"
-  },
   "S46-WARM-DOC": {
     "branch": "feat/warm-rounds",
     "paths": [
