@@ -37,6 +37,14 @@
     "utc": "2026-12-27T00:23:50.230720+00:00",
     "worker": "claude-meta"
   },
+  "S41-META-CHAOS": {
+    "branch": "feat/strokes",
+    "paths": [
+      "game/checks/chaos.gd"
+    ],
+    "utc": "2026-12-27T00:43:52.267224+00:00",
+    "worker": "claude-meta"
+  },
   "S41-META-MENU": {
     "branch": "feat/strokes",
     "paths": [
