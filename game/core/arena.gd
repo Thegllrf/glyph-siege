@@ -20,14 +20,17 @@ const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
 const HERO := 1.695 # Height of the machine on the title page above the deck.
 const LEAN := .20
+## Each machine on the title: how far to the right, turned by how much, its size. Nothing of it may hide behind the buttons.
+const POSES := {"車": Vector3(.34, .16, .96), "馬": Vector3(.20, .06, 1.14), "炮": Vector3(.62, .62, .88), "象": Vector3(.50, .36, 1.0)}
 const EDGE := 16 # Render layer of the player's mech. Only the edge light looks at it alone.
 
 var environment := Environment.new()
 var hero: Node3D
 var field := -1 # The battlefield, one per difficulty, see scene/fields.gd.
 var _rack: Rack
-var _aside := Vector2.ZERO # Of the machine on the title: how far to the right, and turned by how much.
-var _goal := Vector2.ZERO
+var _aside := Vector3.ZERO # Of the machine on the title, see POSES.
+var _goal := Vector3.ZERO
+var _deck: Node3D # The machines stand on it.
 var time := 0.0
 var menu_set := Node3D.new()
 var evening := Evening.new()
@@ -67,7 +70,7 @@ func _ready() -> void:
 	for side in 3:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
-		light.light_specular = .46 if side == 0 else .9
+		light.light_specular = .46 if side == 0 else .1 # The lacquer mirrors a studio of its own. More, and a gold face turns white.
 		light.shadow_enabled = side == 0 and not OS.has_feature("web") # A third of all shaders and draw calls.
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		light.directional_shadow_max_distance = 48
@@ -80,7 +83,7 @@ func _ready() -> void:
 			# From behind and above, for the outline of the dark body on the dark board.
 			light.rotation = Vector3(-.62,PI-.35,0)
 			light.light_cull_mask = EDGE
-			light.light_specular = 3.0
+			light.light_specular = 1.0
 			evening.edge_light = light
 	child_entered_tree.connect(_expect)
 	evening.name = "Evening"
@@ -188,7 +191,7 @@ func _board() -> void:
 
 func showroom() -> void:
 	_court.hide()
-	environment.tonemap_exposure = .68
+	environment.tonemap_exposure = 1.0
 	var method := RenderingServer.get_current_rendering_method()
 	if method == "forward_plus":
 		environment.ssao_enabled = true
@@ -381,19 +384,19 @@ func _embers() -> void:
 
 
 func preview(glyph: String, factory: Script) -> void:
-	_goal = Vector2(.42,.36) if glyph == "象" else Vector2.ZERO # Its trunk stays clear of the buttons.
+	_goal = POSES[glyph]
 	if _rack:
 		_rack.swap(glyph)
 		return
-	var deck := Node3D.new() # The machines stand on it.
-	deck.position.y = -HERO / hero.scale.y
-	hero.add_child(deck)
+	_deck = Node3D.new()
+	_deck.position.y = -HERO / hero.scale.y
+	hero.add_child(_deck)
 	_rack = Rack.new()
 	_rack.rest = 0.
 	_rack.pace = .5
 	_rack.ground = .06
-	deck.add_child(_rack)
-	_rack.setup(deck,factory,glyph)
+	_deck.add_child(_rack)
+	_rack.setup(_deck,factory,glyph)
 	_rack.chassis.get_node("Chassis").rotation.x = LEAN # The others take it over.
 	_aside = _goal
 
@@ -423,4 +426,6 @@ func _process(delta: float) -> void:
 		_aside = _aside.lerp(_goal,1.-exp(-7.*delta))
 		hero.position = DECK_CENTER + Vector3(_aside.x,HERO,0)
 		hero.rotation.y = _aside.y-.37+.17*sin(time*.64)
+		if _deck:
+			_deck.scale = Vector3.ONE * _aside.z
 		_dial.rotation.y = time*.041

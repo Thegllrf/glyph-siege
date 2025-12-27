@@ -78,6 +78,7 @@ func _go() -> void:
 	_radar()
 	await _lights()
 	await _trail()
+	await _lacquer()
 	print("Feel: %d checks, %d failures" % [checks, failures])
 	app.queue_free()
 	await process_frame
@@ -206,6 +207,29 @@ func _lights() -> void:
 	for i in 60:
 		edge.follow(0.5, 0.2, 1.0 / 60.0)
 	_check(edge._mech == 0.0 and edge._core == 1.0, "the core at a fifth")
+
+
+## The lacquer of the mech: a flash after a blow, scratches for what is lost, light after a repair.
+func _lacquer() -> void:
+	var skin: ShaderMaterial = app.chassis.drive.paints[1]
+	_clear() # Nobody may strike the last bit of strength.
+	await _frames(60)
+	var rest: float = skin.get_shader_parameter(&"power")
+	_check(skin.get_shader_parameter(&"wear") == 0.0 and skin.get_shader_parameter(&"flash") == 0.0, "whole lacquer is clean")
+	app.run.hurt_feedback.emit(false)
+	await process_frame
+	_check(skin.get_shader_parameter(&"flash") > 0.3, "a blow flashes on the lacquer")
+	for i in 90:
+		_clear()
+		app.run.hp = 1
+		await process_frame
+	_check(skin.get_shader_parameter(&"flash") == 0.0 and skin.get_shader_parameter(&"wear") > 0.5, "lost strength wears the lacquer")
+	app.run.hp = app.run.max_hp
+	await process_frame
+	await process_frame
+	_check(skin.get_shader_parameter(&"power") > rest * 1.5, "a repair shines")
+	await _frames(90)
+	_check(is_equal_approx(skin.get_shader_parameter(&"power"), rest) and skin.get_shader_parameter(&"wear") == 0.0, "then it is as new")
 
 
 func _trail() -> void:

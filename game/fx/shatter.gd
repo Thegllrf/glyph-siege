@@ -1,11 +1,16 @@
 extends Node3D
-## Enemies die as writing: the character breaks into its strokes, which fly apart and burn away.
+## Enemies die as writing: the strokes are the machine, so it breaks into them. The long ones snap in two. The plates of
+## lacquer fly the way of the blow with glowing ends, strike the board and burn away.
 ## Add one to the arena at the start of a game. It also prepares the materials of all other effects.
 
 const Stage := preload("res://fx/stage.gd")
-const LIFE := 0.6
-const SIZE := 0.68 # Half the height of a normal enemy.
-const HEIGHT := 0.95
+const Army := preload("res://foes/army.gd")
+const LIFE := 0.95
+const SIZE := 0.68 # Half the height of an enemy that is not in foes/army.gd.
+const WIDTH := 0.31 # Of a plate, for a character of that size.
+const SNAP := 2.3 # A stroke longer than so many widths breaks in the middle.
+const ELEMENTS := ["metal", "wood", "water", "fire", "earth"] # As in common.gdshaderinc. The plain enemy sprays embers.
+const RARE := ["奶奶", "熙", "区", "雨", "鸡"]
 ## Strokes as start and end in a square from -1 to 1. Folds are two strokes.
 const STROKES := {
 	"尸": [-0.6, 0.9, 0.7, 0.9, 0.7, 0.9, 0.7, 0.2, -0.6, 0.2, 0.7, 0.2, -0.6, 0.9, -0.9, -1.0],
@@ -40,14 +45,34 @@ func _ready() -> void:
 
 
 ## at: the enemy on the ground. strength: 1 for a normal enemy, about 1.6 for an elite, 3 for a giant.
-func burst(at: Vector3, glyph: String, color: Color, strength: float) -> void:
+func burst(at: Vector3, glyph: String, strength: float) -> void:
 	var strokes: Array = STROKES.get(glyph, ANY)
-	var size := SIZE * sqrt(strength)
-	var centre := Vector3(at.x, HEIGHT * sqrt(strength), at.z)
+	var half := Vector2.ONE * SIZE * sqrt(strength)
+	if Army.has(glyph): # It breaks where it stood.
+		half = Army.mesh(glyph).get_meta(&"character") * (0.5 if strength < 2.0 else 0.5 * sqrt(strength))
+	var look: String = "rare" if glyph in RARE else Army.LOOKS.get(glyph, "cinnabar")
+	var away := Vector3.BACK.rotated(Vector3.UP, _stage.dice.randf() * TAU)
+	if is_instance_valid(_stage.gunner) and _stage.gunner.is_inside_tree():
+		away = at - _stage.gunner.global_position
+	var width := WIDTH * sqrt(half.y / SIZE) * (0.8 if strokes.size() > 28 else 1.0)
+	var centre := Vector3(at.x, half.y, at.z)
 	for i in range(0, strokes.size(), 4):
-		var from := Vector2(strokes[i], strokes[i + 1]) * size
-		var way := Vector2(strokes[i + 2], strokes[i + 3]) * size - from
-		var middle := from + way * 0.5
-		_stage.stroke(centre, Vector3(middle.x, middle.y, way.angle()),
-			Vector2(way.length() + 0.1, 0.23 * sqrt(size / SIZE)), color, LIFE * _stage.dice.randf_range(0.82, 1.0))
-	_stage.spray(Stage.EMBER, centre, 7.0, 0.34, 7, Vector3.UP * 0.6)
+		var from := Vector2(strokes[i], strokes[i + 1]) * half
+		var to := Vector2(strokes[i + 2], strokes[i + 3]) * half
+		if from.distance_to(to) > SNAP * width:
+			var snap := from.lerp(to, _stage.dice.randf_range(0.38, 0.62))
+			_plate(centre, from, snap, width, look, away)
+			_plate(centre, to, snap, width, look, away)
+		else:
+			_plate(centre, from, to, width, look, away)
+	var before: int = _stage.dye
+	_stage.dye = 1 + ELEMENTS.find(look)
+	_stage.spray(Stage.EMBER, centre, 8.0, 0.38, 8, away.normalized() * 0.9 + Vector3.UP * 0.6)
+	_stage.dye = before
+
+
+## `to` is the broken end.
+func _plate(centre: Vector3, from: Vector2, to: Vector2, width: float, look: String, away: Vector3) -> void:
+	var middle := (from + to) * 0.5
+	_stage.stroke(centre, Vector3(middle.x, middle.y, (to - from).angle()), Vector2(from.distance_to(to) + 0.05, width), look,
+		LIFE * _stage.dice.randf_range(0.8, 1.0), away)

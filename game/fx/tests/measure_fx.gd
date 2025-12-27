@@ -122,4 +122,4 @@ func _fight(delta: float) -> void:
 		weapon.shoot(Vector3.ZERO, Vector3(cos(angle), 0, sin(angle)))
 	while shatter and clock >= due_death:
 		due_death += 1.0 / DEATHS
-		shatter.burst(spots[randi() % ENEMIES], GLYPHS[randi() % GLYPHS.size()], Color("e0381a"), 1.0)
+		shatter.burst(spots[randi() % ENEMIES], GLYPHS[randi() % GLYPHS.size()], 1.0)
