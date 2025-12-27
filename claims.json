@@ -8,14 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S47-KEEP-RUN-6": {
-    "branch": "feat/keep-run",
-    "paths": [
-      "game/fx/stage.gd"
-    ],
-    "utc": "2026-12-27T04:52:06.005749+00:00",
-    "worker": "claude-meta"
-  },
   "S47-KEEP-RUN-7": {
     "branch": "feat/keep-run",
     "paths": [
