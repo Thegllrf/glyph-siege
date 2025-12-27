@@ -76,8 +76,11 @@ func _table() -> void:
 				var shown: float = gift[key] * (100.0 if Catalog.KEYS[key][1] == "%" else 1.0)
 				check(is_equal_approx(shown, roundf(shown)), stroke.id + " says exactly what it gives")
 	check(Strokes.spent(0) == 0 and Strokes.spent(2) == 32 and Strokes.spent(5) == 184, "prices add up")
-	check(Strokes.sum("竖", 5) == {"max_hp": 3.0, "mend": 2.0} and Strokes.sum("竖", 0).is_empty(), "gifts add up")
-	check(Strokes.text({"damage": 0.04}) == "伤害 +4%" and Strokes.text(Strokes.sum("竖", 5), true) == "耐久 +3，修复 +2", "texts")
+	check(Strokes.sum("竖", 5) == {"max_hp": 3.0, "dodge": 0.02} and Strokes.sum("竖", 0).is_empty(), "gifts add up")
+	# All of it is about a fifth more in attack: with more, the hardest difficulty would be a walk.
+	var attack: float = (1.0 + Strokes.sum("长撇", 5).damage) * (1.0 + Strokes.sum("提", 5).rate) * (1.0 + Strokes.sum("点", 5).crit)
+	check(attack > 1.15 and attack < 1.25, "all strokes together attack %.2f times as strong" % attack)
+	check(Strokes.text({"damage": 0.04}) == "伤害 +4%" and Strokes.text(Strokes.sum("竖", 5), true) == "耐久 +3，闪避 +2%", "texts")
 
 
 func _learning() -> void:
