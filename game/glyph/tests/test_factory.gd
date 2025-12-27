@@ -35,14 +35,14 @@ func _run() -> void:
 		if jade:
 			var grounded := armor.has_node("Cart") # Leans about its hinge, not about its centre.
 			_check(grounded or armor.position.length() < 0.1, "Uncentered visual")
-			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
+			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character " + text)
 			if grounded:
 				_check(absf(_lowest(unit)) < 0.02, "Feet of %s are at %.3f" % [text, _lowest(unit)])
 			else:
 				_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
 		elif ranked:
 			_check(armor.transform == Transform3D.IDENTITY, "Uncentered visual")
-			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
+			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character " + text)
 		else:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
