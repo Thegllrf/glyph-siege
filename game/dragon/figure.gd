@@ -1,20 +1,31 @@
 extends Node3D
-## The front of the dragon: the breastplate with its character, the head that looks for its prey, and the claws.
-## Named "Chassis", so the pilot tilts it towards the camera. The body behind it is chain.gd.
+## The dragon that is its character, blender/bone/dragon.py: 立 is the head that looks for its prey, 月 the jaw with
+## the furnace, the right half the coil of the body with its fins. Behind it follows the tail, chain.gd.
+## Named "Chassis", so the pilot tilts it towards the camera.
 
 const Plating := preload("res://giant/plating.gd")
+const Paint := preload("res://bone/paint.gd")
 const Shard := preload("res://boss/shard.gd")
 const Chain := preload("res://dragon/chain.gd")
 const FLOAT := 0.2
 const EDGE := 14.0
 ## Its size in the high view, where the head would leave the picture otherwise.
-const ABOVE := 0.85
+const ABOVE := 0.9
+## The head turns no further, or the character would fall apart.
+const TURN := 0.22
+## The fire of the breath leaves between the two bars of 月.
+const MOUTH := Vector3(-1.48, 1.9, 1.5)
+## More gold and more fire than the small ones have, and more light on top, or it is lost on the dark board.
+const DRESS := {&"face": Color("b4170c"), &"candy": Color("680d08"), &"fill": 0.64, &"cut": Color("f2a440"), &"second": Color("7d1408"), &"heart": Color("ff8a2c"), &"power": 2.2, &"coat": 0.7, &"reach": 3.0}
 const PILLAR := 12.0
 ## The first part of the fall, in which the links blow up one by one.
 const WRITHE := 1.6
 ## Colour and strength of the inner light per stage, then for the fall.
 const EMBER := [Color(1.0, 0.30, 0.08), Color(1.0, 0.36, 0.09), Color(1.0, 0.44, 0.12), Color(1.0, 0.60, 0.25)]
-const GLOW := [1.0, 1.25, 1.5]
+const GLOW := [0.9, 1.1, 1.3]
+## How worn the lacquer is and how bright the seams in it are, per stage.
+const WEAR := [0.35, 0.5, 0.65]
+const SEAM := [1.0, 1.8, 2.8]
 
 var stage := 0
 var chain := Chain.new()
@@ -22,18 +33,18 @@ var shards: Array[Shard] = []
 ## Falling parts keep clear of this place.
 var hub := Vector3.INF
 var strokes: Array[MeshInstance3D] = []
+## Armour over the strokes. It comes off with every stage.
 var plates: Array[MeshInstance3D] = []
-var trunk: Array[MeshInstance3D] = []
-var _skull := {}  # Head, jaw and whiskers -> what Plating knows about them.
-var _arms := {}
+var _limbs := {}  # Piece that moves -> what Plating knows about it.
 var _body := Node3D.new()
-var _skin := ShaderMaterial.new()
+var _skin: ShaderMaterial = Paint.skin("cinnabar")
 var _light := OmniLight3D.new()
 var _sparks := CPUParticles3D.new()
 var _blast := CPUParticles3D.new()
 var _pillar := MeshInstance3D.new()
 var _fire := ShaderMaterial.new()
 var _mouth := Vector3.ZERO
+var _gape := 0.0
 var _cut := 0
 var _clock := 0.0
 var _flash := 0.0
@@ -48,7 +59,6 @@ func _init() -> void:
 	name = "Chassis"
 	rotation.x = deg_to_rad(-9.0)
 	add_child(_body)
-	_skin.shader = preload("res://giant/plating.gdshader")
 	for part in Plating.parts("dragon"):
 		var piece := MeshInstance3D.new()
 		piece.mesh = part.mesh
@@ -56,21 +66,20 @@ func _init() -> void:
 		piece.basis = Plating.UPRIGHT
 		piece.position = part.at
 		piece.layers = 2
-		piece.set_meta(&"home", part.at)
 		piece.set_meta(&"stage", part.stage)
 		_body.add_child(piece)
-		if part.role in ["head", "jaw", "whisker"]:
-			_skull[piece] = part
-		elif part.role == "arm":
-			_arms[piece] = part
-		(plates if part.stage else trunk if part.role else strokes).append(piece)
-		if not part.role: # It lies on the breastplate, whose shadow is enough.
-			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part.role:
+			_limbs[piece] = part
+		(plates if part.stage else strokes).append(piece)
+	for skin: ShaderMaterial in [_skin, chain.skin]:
+		for key: StringName in DRESS:
+			skin.set_shader_parameter(key, DRESS[key])
+	chain.skin.set_shader_parameter(&"reach", 1.4) # It hangs lower.
+	_age()
 	_light.light_cull_mask = 1
 	_light.omni_range = 6.5
-	_light.position = Vector3(0, 1.8, 1.6)
+	_light.position = Vector3(-1.0, 1.8, 1.6)
 	_body.add_child(_light)
-	chain.dress(_skin)
 	add_child(chain)
 	_emit(_sparks, 40, 1.2, 2.4, Vector2(0.4, 1.6), 60.0)
 	_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -131,9 +140,16 @@ func mouth() -> Vector3:
 	return _mouth
 
 
-## The next stage: plates of the front and the armour of half the links come off.
+func _age() -> void:
+	for skin: ShaderMaterial in [_skin, chain.skin]:
+		skin.set_shader_parameter(&"wear", WEAR[stage])
+		skin.set_shader_parameter(&"seam", SEAM[stage])
+
+
+## The next stage: armour of the front and the armour of half the links come off.
 func shed() -> void:
 	stage += 1
+	_age()
 	_sparks.emitting = true
 	for plate in plates.duplicate():
 		if plate.get_meta(&"stage") == stage:
@@ -165,31 +181,38 @@ func pose(delta: float, drift: Vector3, rise: float, jaw: float, heat: float, lo
 	_slump = lerpf(_slump, maxf(0.0, -heat), ease)
 	_body.basis = Basis(Vector3.BACK, -0.24 * _slump) * _body.basis * Basis.from_scale(Vector3.ONE * _size)
 	var away := look - global_position
-	_yaw = lerp_angle(_yaw, clampf(atan2(away.x, maxf(away.z, 0.1)), -0.95, 0.95), ease * 0.6)
-	var gape := 0.10 + 0.05 * sin(_clock * 2.3) + 0.55 * jaw
-	for piece: MeshInstance3D in _skull:
-		var part: Dictionary = _skull[piece]
-		var turn := Basis(Vector3.UP, _yaw + 0.10 * sin(_clock * 0.9)) * Basis(Vector3.RIGHT, 0.10 - 0.62 * jaw + 0.5 * _slump + 0.06 * sin(_clock * 1.4))
-		if part.role == "jaw":
-			turn *= Basis(Vector3.RIGHT, gape)
-		elif part.role == "whisker":
-			turn *= Basis(Vector3.UP, part.side * 0.16 * sin(_clock * 2.1)) * Basis(Vector3.RIGHT, 0.14 * sin(_clock * 2.7 + part.side))
-		piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot))
-		if part.role == "head":
-			_mouth = _body.global_transform * (part.pivot + turn * Vector3(0, -0.40, 2.35))
-	for piece: MeshInstance3D in _arms:
-		var part: Dictionary = _arms[piece]
-		Plating.bend(piece, part, 0.18 * sin(_clock * 1.9 + part.side) - 1.1 * jaw * 0.5)
-	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.5 * heat) + _flash * 0.8, 1.2 + 0.6 * stage + 2.4 * maxf(0.0, heat))
+	_yaw = lerp_angle(_yaw, clampf(atan2(away.x, maxf(away.z, 0.1)) * 0.4, -TURN, TURN), ease * 0.6)
+	_gape = lerpf(_gape, jaw, 1.0 - exp(-12.0 * delta))
+	var turn := Basis(Vector3.UP, _yaw + 0.05 * sin(_clock * 0.9)) * Basis(Vector3.RIGHT, 0.02 - 0.10 * _gape + 0.22 * _slump + 0.03 * sin(_clock * 1.4))
+	for piece: MeshInstance3D in _limbs:
+		_move(piece, _limbs[piece], turn)
+	_mouth = _body.global_transform * MOUTH
+	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.3 * heat) + _flash * 0.8, 1.2 + 0.6 * stage + 2.4 * maxf(0.0, heat))
+
+
+## The head throws itself back when it roars, the claws spread, the bars of 月 part and the fins stand up.
+func _move(piece: MeshInstance3D, part: Dictionary, skull: Basis) -> void:
+	match part.role:
+		"head":
+			piece.transform = Transform3D(skull * Plating.UPRIGHT, part.pivot + skull * (part.at - part.pivot) + Vector3.UP * 0.22 * _gape)
+		"claw":
+			var beat := sin(_clock * 1.7 + part.side)
+			Plating.bend(piece, part, 0.05 * beat - 0.34 * _gape, Vector3(part.side * 0.10 * _gape, 0, 0))
+		"bar":
+			piece.position = part.at + Vector3(0, part.side * (0.24 * _gape + 0.02 * sin(_clock * 2.3)), -0.12 * _gape)
+		"core":
+			piece.basis = Plating.UPRIGHT.scaled(Vector3.ONE * (1.0 + 0.22 * _gape + 0.02 * sin(_clock * 5.0)))
+			piece.set_instance_shader_parameter(&"own_act", Vector4(0.4 * _gape, 0, 0, 0))
+		"fin":
+			var turn := Basis(Vector3.BACK, 0.05 * sin(_clock * 2.2 - part.side * 0.9) + 0.07 * _gape) * Basis(Vector3.UP, 0.10 * sin(_clock * 2.2 - part.side * 0.9) - 0.25 * _gape)
+			piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot))
 
 
 func _burn(ember: Color, heat: float, light: float) -> void:
 	for skin: ShaderMaterial in [_skin, chain.skin]:
-		skin.set_shader_parameter("ember", ember)
-	_skin.set_shader_parameter("heat", maxf(0.04, heat))
-	chain.skin.set_shader_parameter("heat", maxf(0.04, heat))
-	_skin.set_shader_parameter("flash", _flash)
-	_skin.set_shader_parameter("clock", _clock)
+		skin.set_shader_parameter(&"light", ember)
+		skin.set_shader_parameter(&"heat", maxf(0.04, heat))
+	_skin.set_shader_parameter(&"flash", _flash * 0.5)
 	_light.light_color = ember.lerp(Color(1.0, 0.6, 0.3), 0.35)
 	_light.light_energy = light
 
@@ -197,7 +220,7 @@ func _burn(ember: Color, heat: float, light: float) -> void:
 ## The first part of the fall, `t` from 0 to 1: it rears up while its body blows up from the tail to the neck.
 func writhe(delta: float, t: float) -> void:
 	pose(delta, Vector3(6.0 * sin(_clock * 7.0), 0, 0), 1.6 * smoothstep(0.0, 1.0, t), 1.0, 1.5 * t, global_position + Vector3(9.0 * sin(_clock * 5.0), 0, 5))
-	_burn(EMBER[2].lerp(EMBER[3], t * 0.5), 1.6 + 1.2 * t * t, 3.0 + 8.0 * t * t)
+	_burn(EMBER[2].lerp(EMBER[3], t * 0.5), 1.4 + 0.8 * t * t, 3.0 + 8.0 * t * t)
 	var gone := floori(clampf((t - 0.08) / 0.84, 0.0, 1.0) * Chain.COUNT)
 	while _cut < gone:
 		_cut += 1
@@ -220,7 +243,7 @@ func burst() -> void:
 	_blast.one_shot = true
 	_blast.explosiveness = 0.96
 	_blast.restart()
-	for piece in strokes + trunk + plates:
+	for piece in strokes + plates:
 		_throw(piece, _dice.randf_range(0.0, 0.10), 1.85 + _dice.randf_range(0.0, 0.2), _dice.randf_range(3.0, 7.0), 2.6)
 	plates.clear()
 
@@ -237,7 +260,7 @@ func cool(delta: float, since: float) -> void:
 	_pillar.scale = Vector3(1, 0, 1) * (0.9 + 2.6 * sqrt(since)) + Vector3.UP
 	_fire.set_shader_parameter("clock", _clock)
 	_fire.set_shader_parameter("strength", 0.7 * (1.0 - smoothstep(0.1, 0.7, since)))
-	_burn(EMBER[3].lerp(EMBER[0], smoothstep(0.0, 1.0, since)), maxf(0.05, 7.0 * exp(-2.0 * since)), 14.0 * exp(-3.5 * since))
+	_burn(EMBER[3].lerp(EMBER[0], smoothstep(0.0, 1.0, since)), maxf(0.05, 3.0 * exp(-2.0 * since)), 14.0 * exp(-3.5 * since))
 
 
 func advance(delta: float) -> void:
@@ -250,6 +273,7 @@ func advance(delta: float) -> void:
 
 
 func _throw(piece: MeshInstance3D, after: float, sink: float, up: float, far: float) -> void:
+	_limbs.erase(piece)
 	piece.top_level = true
 	var from := piece.global_position - global_position
 	var away := Vector3(from.x, 0, _dice.randf_range(-1.0, 1.0)) * _dice.randf_range(0.5, 1.0)
