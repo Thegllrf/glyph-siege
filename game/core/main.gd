@@ -151,6 +151,7 @@ func start(seconds: int) -> void:
 	weapon.crowd = seconds == SIEGE
 	pilot.fire_interval = _interval(selected)
 	pilot.reach = weapon.reach
+	pilot.guide = weapon.guide
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
 	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == SIEGE and overhead))

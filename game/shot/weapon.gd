@@ -21,6 +21,10 @@ const THROW := 1.5 # Metres that every third empowered stamp throws the survivor
 const PUSH := 0.6 # The other stamps.
 const THROW_TIME := 0.16
 const LEAN := 1.2 # Aimed by hand, 象 stamps so far in front of itself, in metres.
+## Aimed by hand, a shot that would hit nobody turns to the enemy beside its way, up to this angle, and the
+## shell of 炮 comes down so many metres farther. No hand is as quick as the automatic.
+static var magnet := deg_to_rad(12.0)
+const PULL := 1.5
 const Aim := preload("res://aim/aim.gd")
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
@@ -70,17 +74,61 @@ func reach() -> float:
 	return (HARD_STAMP if _upgraded else STAMP) * (1.0 + blast + 0.05 * pierce)
 
 
+## Aimed by hand: where the shot really goes when the player points there.
+func guide(origin: Vector3, way: Vector3) -> Vector3:
+	if _glyph == "象":
+		return way
+	if _glyph == "炮" and Aim.far > 0.0:
+		return ((_spot(origin, way) - origin) * Vector3(1, 0, 1)).normalized()
+	var best := way
+	var least := cos(magnet)
+	var side := way.cross(Vector3.UP)
+	for mob in get_tree().get_nodes_in_group(&"mobs"):
+		if not mob is Node3D or mob.is_queued_for_deletion():
+			continue
+		var offset: Vector3 = (mob.global_position - origin) * Vector3(1, 0, 1)
+		var along := offset.dot(way)
+		if along <= 0.0 or along > RANGE:
+			continue
+		if absf(offset.dot(side)) <= maxf(_lane(), _girth(mob)):
+			return way
+		if along > least * offset.length():
+			least = along / offset.length()
+			best = offset.normalized()
+	return best
+
+
 ## What a shot aimed by hand hits, for aim/reach.gd: a lane of this length and half width, or a ring.
 func mark(origin: Vector3, way: Vector3) -> Dictionary:
 	match _glyph:
 		"象": return {"length": 0.0, "wide": 0.0, "radius": reach(), "center": origin + way * LEAN}
-		"炮" when Aim.far > 0.0: return {"length": _throw(), "wide": 0.0, "radius": _burst_radius(_upgraded), "center": origin + way * _throw()}
-	return {"length": RANGE, "wide": WIDE_BEAM if _upgraded and _glyph == "車" else HALF_WIDTH, "radius": 0.0, "center": origin}
+		"炮" when Aim.far > 0.0: return {"length": origin.distance_to(_spot(origin, way)), "wide": 0.0, "radius": _burst_radius(_upgraded), "center": _spot(origin, way)}
+	return {"length": RANGE, "wide": _lane(), "radius": 0.0, "center": origin}
 
 
-## How far the shell of 炮 flies by hand. It cannot come down closer than it can explode.
-func _throw() -> float:
-	return clampf(Aim.far, MIN_BLAST, RANGE)
+## Half the width of what the shots of 車 and 馬 hit.
+func _lane() -> float:
+	return WIDE_BEAM if _upgraded and _glyph == "車" else HALF_WIDTH
+
+
+## Where the shell of 炮 aimed by hand bursts. It cannot come down closer than it can explode.
+func _spot(origin: Vector3, way: Vector3) -> Vector3:
+	var spot := origin + way * clampf(Aim.far, MIN_BLAST, RANGE)
+	var radius := _burst_radius(_upgraded)
+	var nearest: Node3D
+	var least := radius + PULL
+	for mob in get_tree().get_nodes_in_group(&"mobs"):
+		if mob is Node3D and not mob.is_queued_for_deletion():
+			var gap := sqrt(_distance_sq(spot, mob)) - _girth(mob)
+			if gap <= radius:
+				return spot
+			if gap < least:
+				least = gap
+				nearest = mob
+	if not nearest:
+		return spot
+	var offset := (nearest.global_position - origin) * Vector3(1, 0, 1)
+	return origin + offset.normalized() * clampf(offset.length(), MIN_BLAST, RANGE)
 
 
 func _burst_radius(powered: bool) -> float:
@@ -162,7 +210,7 @@ func _lob(origin: Vector3, aim: Vector3, powered: bool, muzzle: Vector3, blade: 
 	var volley := _volley(_glyph, powered, false)
 	discharged.emit(false)
 	origin.y = 0.0
-	var place := origin + aim * _throw()
+	var place := _spot(origin, aim)
 	_blast(place, 0, powered, volley, 1)
 	volley.fire(origin + MUZZLE, place + HIT_HEIGHT, muzzle, blade)
 
