@@ -109,7 +109,9 @@ func _select_chassis(glyph: String) -> void:
 		return
 	if not Packs.has(glyph):
 		Packs.want(glyph)
+		Packs.wish = glyph
 		return
+	Packs.wish = ""
 	if packs:
 		packs.release()
 	selected = glyph
