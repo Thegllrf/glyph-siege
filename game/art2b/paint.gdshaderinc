@@ -7,6 +7,7 @@ uniform float heat = 1.;
 uniform float flash = 0.;
 uniform float plates = .34;	// Height of one plate of the skin, in metres. Many small plates make a big machine.
 uniform float mud = .55;	// How high the dust of the board has climbed, in metres.
+uniform float pale = 0.;	// Ash on everything that looks up, so that a crowd is not one dark carpet.
 uniform int only = 0;	// For the check: 1 only the strokes, 2 only what is no stroke.
 varying float extra;
 varying vec3 spot;
@@ -109,6 +110,7 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 	r.albedo = mix(r.albedo, vec3(.088, .078, .066), soil);
 	shine *= 1. - max(dirt, soil);
 	rough = mix(rough, .92, max(dirt * .7, soil));
+	r.albedo = mix(r.albedo, vec3(.37, .285, .225) * mix(.75, 1.15, mid.r), pale * smoothstep(.35, .95, upward) * mix(.55, 1., big.r) * skin);
 	r.albedo *= mix(.55, 1., m.r) * (1. - lit);
 	r.rough = rough;
 	// Seams are cut in, chips are as deep as the paint is thick. Gone in the distance, where they would flicker.

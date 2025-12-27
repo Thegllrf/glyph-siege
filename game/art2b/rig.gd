@@ -41,9 +41,9 @@ func install(armor: MeshInstance3D, text: String) -> void:
 	for x: float in [-1.24, 1.24]:
 		_lamp(Vector3(x, 1.116, .26), Vector3(x * .12, -.16, 1), 7.5, 1.25, .16)
 	var fire := OmniLight3D.new()
-	fire.position = Vector3(0, 1.8, .55)
-	fire.light_color = Color("7fe6ff")
-	fire.light_energy = 1.3
+	fire.position = Vector3(0, 1.75, .95)
+	fire.light_color = Color("e2f1ea")
+	fire.light_energy = 1.25
 	fire.omni_range = 2.8
 	hull.add_child(fire)
 	dust = Dust.cloud(26, 1.15, Vector3(2.1, .10, .5), .55, 1.9)
@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 		rails[i].position = sockets[i] + Vector3(.16 * open * signf(sockets[i].x), 0, 0)
 	iris.rotate_object_local(FACE, delta * (.8 + 2.5 * open + 8.0 * kick))
 	for wheel in wheels:
-		wheel.rotation.x = rolled / (.45 if wheel.name == "WheelB" else .936)
+		wheel.rotation.x = rolled / (.45 if wheel.name == "WheelB" else .855)
 
 
 func _feel(delta: float) -> void:

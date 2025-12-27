@@ -170,7 +170,7 @@ func _front(name: String, make: Callable, height: float, width: float) -> Image:
 	return im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, h))
 
 func _small() -> void:
-	await _front("_small_1", func() -> void: _chariot(Vector3.ZERO).get_node("Chassis").rotation.x = 0, 3.3, 7.4)
+	await _front("_small_1", func() -> void: _chariot(Vector3.ZERO).get_node("Chassis").rotation.x = 0, 3.65, 7.4)
 	await _front("_small_2", func() -> void: _wreck(Vector3.ZERO, 0, 0, 0), 2.15, 2.9)
 	await _front("_small_3", func() -> void: _giant(Vector3.ZERO), 7.0, 8.4)
 
@@ -215,11 +215,11 @@ func _hero() -> void:
 	hot.position = Vector3(1.62, .12, .55)
 	cast.append(hot)
 	await _wait(170)
-	_aim(Vector3(-.10, .55, 7.2), Vector3(.62, 1.90, 0), 42)
+	_aim(Vector3(-.10, .55, 7.2), Vector3(.55, 2.02, 0), 44)
 	await _shot("hero")
 
 func _boss() -> void:
-	_chariot(Vector3(-4.6, 0, 1.6), .80)
+	_chariot(Vector3(-4.3, 0, 2.0), .12)
 	_giant(Vector3(2.9, 0, -.6), -.38)
 	for spot: Vector3 in [Vector3(-1.5, 0, -.6), Vector3(-.5, 0, 2.6), Vector3(6.3, 0, 2.7), Vector3(8.0, 0, .6), Vector3(5.7, 0, -2.6), Vector3(1.0, 0, -3.4), Vector3(-2.6, 0, -4.4), Vector3(-.2, 0, -5.2), Vector3(7.0, 0, -3.0), Vector3(-5.6, 0, -6.4), Vector3(4.8, 0, -6.4), Vector3(-8.4, 0, -4.6), Vector3(1.8, 0, -8.4), Vector3(9.4, 0, -6.6)]:
 		_wreck(spot, atan2(-4.6 - spot.x, 1.6 - spot.z) * .5, spot.x * 1.9)

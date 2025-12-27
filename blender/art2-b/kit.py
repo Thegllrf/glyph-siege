@@ -19,10 +19,10 @@ from mathutils import Matrix, Vector
 
 PAINT = dict(
     # the player's army
-    bone=('B8AC90', 0), blue=('566C76', 0), deep=('2C383F', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
-    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('1D2227', .66), plasma=('0E9BE4', 1), lamp=('FFE4B4', 1),
+    bone=('CBBFA2', 0), blue=('6C838E', 0), deep=('3B4951', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
+    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('1D2227', .66), tread=('57534A', .66), plasma=('0E9BE4', 1), lamp=('FFE4B4', 1), glass=('A8702E', 1),
     # the enemy's
-    rust=('74412D', 0), ember=('3C261D', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
+    rust=('74412D', 0), gore=('84352A', 0), scale=('8E6C5A', 0), ember=('3C261D', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
 )
 
 
@@ -304,12 +304,27 @@ def lens(at, way, r, paint, n=16, rise=.42):
     return turned(at, at + way*r*rise, [(0, r), (.50, r*.86), (.86, r*.50), (1, r*.10)], paint, n, bevel=0, fine=True)
 
 
+def lathe(at, way, prof, paint, n=16, **kw):
+    """A closed tube around an axis; prof is a loop of (along, radius), so it can be hollow."""
+    at, (a, s, t) = vec(at), basis(way)
+    k = len(prof)
+    verts = [at + a*h + r*(cos(tau*(i+.5)/n)*s + sin(tau*(i+.5)/n)*t) for h, r in prof for i in range(n)]
+    faces = [(j*n + i, j*n + (i+1) % n, ((j+1) % k)*n + (i+1) % n, ((j+1) % k)*n + i) for j in range(k) for i in range(n)]
+    p = Piece(verts, faces, paint, **{'bevel': 0, 'seg': 1, 'fine': True, **kw})
+    p.role = 'joint'
+    return p
+
+
 def light(at, way, r, glow='lamp', can='dark', n=16):
-    """A searchlight: a can, a rim, the glass."""
+    """A searchlight: a barrel one looks into, a bright cone inside, amber glass at the bottom and the bulb before it."""
     at, way = vec(at), unit(way)
-    return [turned(at - way*r*1.1, at, [(0, r*.55), (.35, r*.95), (1, r*1.12)], can, n, bevel=.02),
-            turned(at - way*.02, at + way*r*.22, [(0, r*1.12), (1, r*1.2)], can, n, bevel=.015, fine=True),
-            lens(at + way*r*.12, way, r*.98, glow, n, .30)]
+    _, s, t = basis(way)
+    bars = [rod(at + way*r*.60 - d*r*1.04, at + way*r*.60 + d*r*1.04, r*.055, can, 4, bevel=0, fine=True) for d in (s, t)]
+    return [turned(at - way*r*1.2, at - way*r*.1, [(0, r*.50), (.35, r*.92), (1, r*1.06)], can, n, bevel=.02),
+            lathe(at, way, [(-r*.2, r*1.06), (r*.52, r*1.16), (r*.68, r*1.16), (r*.68, r*1.0), (-r*.12, r*.74), (-r*.2, r*.74)], can, n),
+            lathe(at, way, [(-r*.10, r*.60), (r*.42, r*.95), (r*.42, r*.91), (-r*.06, r*.56)], 'steel', n),
+            lens(at - way*r*.08, way, r*.70, 'glass', n, .45),
+            lens(at + way*r*.16, way, r*.30, glow, 10, .80), *bars]
 
 
 # ------------------------------------------------------------------ from pieces to arrays

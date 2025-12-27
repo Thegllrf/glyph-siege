@@ -1,7 +1,7 @@
 """車. No hull: the seven strokes are the machine.
-7 丨 is the keel, a blade of armour four storeys high with the ram bow. 2, 3 are the side walls and the upper deck,
-4 and 5 the decks: an open tunnel, the board shows through it. 6 is the axle beam. 1 is the weapon: a beam on a
-turntable on top of the keel, with a cleaver at each end; it slews when it strikes.
+7 丨 is the spine: one blade of armour that runs in front of everything, from the visor at its top end down to the
+long ram. 2, 3 are the heavy walls and the roof of 曰, 4 and 5 thin decks far behind their front: the board shows
+through. 6 is the axle beam. 1 is the weapon: a beam on a turntable behind the spine, with a cleaver at each end.
 Blender ... --python blender/art2-b/chariot.py -- <folder> [block|draft]"""
 import sys
 from pathlib import Path
@@ -10,65 +10,76 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 
 SCALE = .45
-TOP, BOX3, DECK4, DECK5, AXLE = 6.12, 4.95, 3.98, 3.00, 1.74       # heights of the five horizontals
+TOP, BOX3, DECK4, DECK5, AXLE = 6.25, 5.04, 3.98, 2.95, 1.74       # heights of the five horizontals
 nose = lambda y: -.30 + (5.66 - y)*.27        # the front of the keel at a height
-MAST = -1.35                                  # the turntable's axis, z
+MAST = -1.75                                  # the turntable's axis, z
 zy = lambda pts: [(-z, y) for z, y in pts]
 
 
 def keel(m):
     m.node('Stroke_7')
     s = SIDE()
-    body = zy([(2.75, .80), (2.0, .36), (-3.4, .55), (-5.1, 1.75), (-4.85, 2.75), (-2.5, 5.66), (-.45, 5.66), (nose(2.4) - .12, 2.4), (1.4, 1.9), (2.75, 1.45)])
-    m.add(slab(body, s, -.36, .36, 'deep', bevel=.02))
-    upper = zy([(nose(2.62) - .46, 2.62), (nose(5.5) - .46, 5.50), (-2.38, 5.50), (-4.55, 2.80), (-4.55, 2.62)])
-    lower = zy([(1.9, 1.62), (1.15, 1.92), (.62, 2.54), (-4.70, 2.54), (-4.93, 1.82), (-3.30, .72), (1.9, .54)])
+    body = zy([(2.75, .80), (2.0, .50), (-3.4, .55), (-5.1, 1.75), (-4.85, 2.75), (-2.85, 5.70), (-.60, 5.70), (nose(2.4) - .12, 2.4), (1.4, 1.9), (2.75, 1.10)])
+    m.add(slab(body, s, -.34, .34, 'deep', bevel=.02))
+    upper = zy([(nose(2.62) - .46, 2.62), (nose(5.5) - .46, 5.50), (-2.72, 5.50), (-4.55, 2.80), (-4.55, 2.62)])
+    lower = zy([(1.0, 1.62), (.95, 1.92), (.62, 2.54), (-4.70, 2.54), (-4.93, 1.82), (-3.30, .72), (1.0, .60)])
     for e in (-1, 1):
-        m.add(panels(upper, [((-9, 4.42), (9, 4.42))], s, e*.34, e*.54, ['blue', 'blue'], cham=.10, margin=.02, gap=.07, bevel=.02))
-        m.add(panels(lower, [((-.35, 0), (-.05, 3))], s, e*.34, e*.52, 'blue', cham=.10, margin=.02, gap=.07, bevel=.02))
-        m.add(mark((e*.555, 3.42, -2.35), (0, 0, -e*1.6), (0, 1.6, 0), (0, 0, 1, 1), 'bone', 0))
-    # the front edge is the stroke: full width, two lengths and the brow of the ram
-    for a, b in ((5.62, 4.56), (3.38, 2.30)):
-        m.add(girder([(0, a, nose(a) - .40), (0, b, nose(b) - .38)], 1.06, .92, 'bone', c=.22, back=.05, bevel=.03))
-    m.add(box((0, DECK4, nose(DECK4) - .52), (.92, 1.20, .5), 'dark', bevel=.02))
-    m.add(loft([[(-.60, .38, .75), (.60, .38, .75), (.60, 2.34, .75), (-.60, 2.34, .75)],
-                [(-.60, .30, 1.75), (.60, .30, 1.75), (.60, 2.02, 1.75), (-.60, 2.02, 1.75)],
-                [(-.44, .40, 2.62), (.44, .40, 2.62), (.44, 1.60, 2.62), (-.44, 1.60, 2.62)]], 'bone', bevel=.04))
-    m.add(loft([[(-.50, .36, 2.56), (.50, .36, 2.56), (.50, 1.66, 2.56), (-.50, 1.66, 2.56)],
-                [(-.44, .42, 3.05), (.44, .42, 3.05), (.44, 1.48, 3.05), (-.44, 1.48, 3.05)],
-                [(-.10, .74, 3.85), (.10, .74, 3.85), (.10, 1.10, 3.85), (-.10, 1.10, 3.85)]], 'steel', bevel=.03))
-    for e in (-1, 1):       # the cheeks of the ram: a word, a hazard band, bolts
-        m.add(mark((e*.615, 1.30, 1.12), (0, 0, -e*.92), (0, .92, 0), (1, 1, 1, 1), 'black', .012))
-        m.add(mark((e*.602, 1.18, 2.02), (0, -.14*0, -e*.44), (0, 1.20, 0), (0, 2, .7, 1), 'hazard', .012))
-        m.add(bolts([(e*.60, y, z) for z in (.84, 1.68) for y in (.52, .86, 1.72, 2.02) if y < 2.0 or z < 1], (e, 0, 0), .045))
-    m.add(ladder((.60, .75, -3.2), (.60, 2.3, -3.2), (0, 0, 1), .26, .22, .02, 'dark'))
+        m.add(panels(upper, [((-9, 4.42), (9, 4.42))], s, e*.32, e*.50, ['blue', 'blue'], cham=.10, margin=.02, gap=.07, bevel=.02))
+        m.add(panels(lower, [((-.35, 0), (-.05, 3))], s, e*.32, e*.48, 'blue', cham=.10, margin=.02, gap=.07, bevel=.02))
+        m.add(mark((e*.515, 3.42, -2.55), (0, 0, -e*1.6), (0, 1.6, 0), (0, 0, 1, 1), 'bone', 0))
+    # the front is the stroke: one width, one plane, from the visor down to the ram
+    front = lambda y: nose(y) + .32
+    for a, b, d in ((6.74, 5.64, .46), (5.60, 4.60, .96), (4.56, 3.40, .96), (3.36, 2.20, .96)):
+        m.add(girder([(0, a, front(a) - d/2), (0, b, front(b) - d/2)], 1.12, d, 'bone', c=.20, back=.05, bevel=.03))
+    # its top end stands clear above the upper beam; the crew looks out of a slit in it
+    a, b = 8.05, 6.78
+    m.add(loft([[(-.56, b, front(b) - .80), (.56, b, front(b) - .80), (.56, b, front(b) - .12), (.44, b, front(b)), (-.44, b, front(b)), (-.56, b, front(b) - .12)],
+                [(-.56, a - .62, front(a) - .96), (.56, a - .62, front(a) - .96), (.56, a - .62, front(a) - .02), (.44, a - .62, front(a) + .10), (-.44, a - .62, front(a) + .10), (-.56, a - .62, front(a) - .02)],
+                [(-.46, a, front(a) - 1.02), (.46, a, front(a) - 1.02), (.46, a - .30, front(a) - .20), (.36, a - .34, front(a) - .10), (-.36, a - .34, front(a) - .10), (-.46, a - .30, front(a) - .20)]], 'bone', bevel=.03))
+    y = 7.16
+    for w, h, z, paint, fine in ((.84, .19, .015, 'black', False), (.72, .065, .035, 'plasma', True)):
+        m.add(box((0, y, front(y) + z - .03), (w, h, .06), paint, bevel=0, fine=fine))
+    for e in (-1, 1):
+        m.add(bolts([(e*.43, q, front(q) - .085) for q in (5.80, 6.10, 6.40, 5.30, 4.85, 3.12, 2.75)], (e*.67, .2, .74), .04))
+    m.add(rod((.28, a - .2, front(a) - .90), (.28, a + .55, front(a) - 1.10), .026, 'dark', 5, bevel=0, fine=True))
+    # the ram, longer than it is high: a prow with a ridge, two collars and a beak of steel
+    sec = lambda z, g=0.: [(q[0]*(np.interp(z, ZS, WS) + g), np.interp(z, ZS, q[1]) + g*q[2], z) for q in
+                           ((-1, Y0, -1), (1, Y0, -1), (1, YM, .3), (.42, Y1, 1), (-.42, Y1, 1), (-1, YM, .3))]
+    ZS = (.55, 1.75, 3.10, 4.30, 5.55)
+    WS, Y0, YM, Y1 = (.46, .46, .38, .27, .06), (.50, .44, .48, .58, .82), (1.95, 1.84, 1.26, 1.00, .90), (2.42, 2.34, 1.66, 1.28, .98)
+    m.add(loft([sec(z) for z in (.55, 1.75, 2.95)], 'bone', bevel=.03))
+    m.add(loft([sec(z, -.05) for z in (2.8, 3.4)], 'dark', bevel=0))
+    m.add(loft([sec(z) for z in (3.06, 4.16)], 'bone', bevel=.03))
+    for z in (1.98, 2.98):
+        m.add(loft([sec(z, .07), sec(z + .20, .07)], 'blue', bevel=.025))
+    m.add(loft([sec(4.06, .07), sec(4.40, .06), sec(5.55, 0)], 'steel', bevel=.02))
+    for z in (2.36, 2.66, 3.36, 3.68):      # teeth on the ridge
+        q = np.interp(z, ZS, Y1)
+        m.add(loft([[(-.09, q - .1, z - .16), (.09, q - .1, z - .16), (.09, q - .14, z + .14), (-.09, q - .14, z + .14)],
+                    [(-.03, q + .16, z - .13), (.03, q + .16, z - .13), (.03, q + .13, z - .05), (-.03, q + .13, z - .05)]], 'steel', bevel=0))
+    for e in (-1, 1):
+        w = np.interp(3.62, ZS, WS)
+        m.add(mark((e*(w + .004), .84, 3.62), (.10*.75, 0, -e*.75), (0, .56, 0), (0, 2, 1.2, 1), 'hazard', .012))
+        m.add(mark((e*(np.interp(1.36, ZS, WS) + .004), 1.22, 1.36), (0, 0, -e*.86), (0, .86, 0), (1, 1, 1, 1), 'black', .012))
+        m.add(bolts([(e*(np.interp(z, ZS, WS) + .07), y, z) for z in (2.08, 3.08) for y in (.62, .92, 1.18)], (e, 0, 0), .04))
+        m.add(bolts([(e*np.interp(z, ZS, WS), .66, z) for z in (2.36, 2.62, 2.86)], (e, 0, 0), .035))
+    m.add(ladder((.56, .75, -3.2), (.56, 2.3, -3.2), (0, 0, 1), .26, .22, .02, 'dark'))
 
 
 def tower(m):
-    """What stands on the turntable: stroke 1, and the top of stroke 7 as the bridge."""
+    """What stands on the turntable: stroke 1. It turns behind the spine."""
     m.node('Stroke_1', (0, TOP, MAST))
     way = [(-2.70, TOP, MAST + .85), (-1.55, TOP, MAST + .20), (0, TOP, MAST), (1.55, TOP, MAST + .20), (2.70, TOP, MAST + .85)]
-    high = vec([.74, .86, .92, .86, .74])
+    high = vec([.76, .88, .94, .88, .76])
     m.add(girder(way, high*.84, [1.2, 1.5, 1.7, 1.5, 1.2], 'deep', c=.16, back=.2, bevel=.03))
     for a, b in ((0, .305), (.315, .685), (.695, 1)):
         m.add(girder(way, high, [.62]*5, 'bone', c=.34, back=.02, span=(a, b), on=[1.2, 1.5, 1.7, 1.5, 1.2], bevel=.03))
-    m.add(studs(way, high, [.70, .85, .95, .85, .70], [(0, .305), (.315, .685), (.695, 1)], .035, .40, 'dark', .10))
-    for a, b in ((.03, .345), (.655, .97)):
+    m.add(studs(way, high, [.70, .85, .95, .85, .70], [(0, .305), (.695, 1)], .035, .40, 'dark', .10))
+    for a, b in ((.03, .345), (.36, .64), (.655, .97)):
         m.add(girder(way, high*.95, [.72]*5, 'blue', c=.06, back=.38, span=(a, b), z=-.56, bevel=.02))
-    # the bridge: a conning tower, swept back
-    b0, b1 = TOP + .40, MAST
-    m.add(loft([[(-.53, b0, b1 - 2.1), (.53, b0, b1 - 2.1), (.53, b0, b1 + 1.02), (-.53, b0, b1 + 1.02)],
-                [(-.53, b0 + .52, b1 - 2.2), (.53, b0 + .52, b1 - 2.2), (.53, b0 + .52, b1 + .78), (-.53, b0 + .52, b1 + .78)],
-                [(-.36, b0 + 1.02, b1 - 2.0), (.36, b0 + 1.02, b1 - 2.0), (.36, b0 + 1.02, b1 + .22), (-.36, b0 + 1.02, b1 + .22)]], 'bone', bevel=.03))
-    m.add(box((0, b0 + .44, b1 + .82), (.80, .13, .14), 'dark', bevel=.02))
-    m.add(box((0, b0 + .44, b1 + .88), (.66, .055, .06), 'plasma', bevel=0, fine=True))
     for e in (-1, 1):
-        for k in range(5):
-            m.add(box((e*.515, b0 + .36, b1 + .35 - k*.30), (.05, .11, .16), 'lamp', bevel=0, fine=True))
         t = TOP + .42
-        m.add(rail([(e*.62, t, MAST - .72), (e*1.5, t - .04, MAST - .56), (e*2.5, t - .08, MAST - .02)], (0, .30, 0)))
-    m.add(rod((.16, b0 + 1.0, b1 - 1.1), (.16, b0 + 2.0, b1 - 1.35), .028, 'dark', 5, bevel=0, fine=True))
-    m.add(box((.16, b0 + 2.0, b1 - 1.35), (.08, .08, .08), 'lamp', bevel=0, fine=True))
+        m.add(rail([(e*.80, t, MAST - .72), (e*1.5, t - .04, MAST - .56), (e*2.5, t - .08, MAST - .02)], (0, .30, 0)))
 
 
 def blades(m):
@@ -92,41 +103,41 @@ def blades(m):
 
 
 def cage(m):
-    """曰: two walls and three decks."""
-    x = 1.62
-    low, high = 2.70, 5.25
-    wall = zy([(nose(low) - .20, low), (nose(high) - .20, high), (-1.65, high), (-4.05, 3.25), (-4.05, low)])
+    """曰: two heavy walls and the roof make the box; the decks inside are thin and lie deep."""
+    x = 1.74
+    low, high = 2.62, 5.38
+    wall = zy([(nose(low) - .20, low), (nose(high) - .20, high), (-1.85, high), (-4.05, 3.25), (-4.05, low)])
     for n, e in ((2, -1), (3, 1)):
         m.node(f'Stroke_{n}')
         at = SIDE(e*x)
         m.add(slab(wall, at, -.20, .20, 'deep', bevel=.02))
-        skin = zy([(nose(low) - .86, low + .03), (nose(high) - .86, high - .03), (-1.66, high - .03), (-4.02, 3.25), (-4.02, low + .03)])
+        skin = zy([(nose(low) - .92, low + .03), (nose(high) - .92, high - .03), (-1.86, high - .03), (-4.02, 3.25), (-4.02, low + .03)])
         m.add(panels(skin, [((1.75, 0), (2.05, 6))], at, e*.18, e*.42, 'blue', cham=.13, margin=.02, gap=.07, bevel=.02))
-        m.add(girder([(e*x, high, nose(high) - .52), (e*x, low, nose(low) - .52)], .70, .66, 'bone', c=.28, back=.05, bevel=.03))
+        m.add(girder([(e*x, high, nose(high) - .44), (e*x, low, nose(low) - .44)], .98, .96, 'bone', c=.22, back=.05, bevel=.03))
         for k in range(3, 8):       # portholes: men stand behind them
             if k != 5:
-                m.add(box((e*(x + .425), 4.22, -.10 - k*.34), (.05, .10, .13), 'lamp', bevel=0, fine=True))
+                m.add(box((e*(x + .425), 4.22, -.25 - k*.34), (.05, .10, .13), 'lamp', bevel=0, fine=True))
         for k in (0, 1):            # exhausts in the slope at the back
-            c = vec((e*x, 4.55 - k*.66, -2.50 - k*.79))
+            c = vec((e*x, 4.60 - k*.66, -2.62 - k*.76))
             m.add(turned(c - (0, .1, -.1), c + (0, .26, -.26), [(0, .20), (1, .22)], 'dark', 12, bevel=.025))
             m.add(turned(c + (0, .25, -.25), c + (0, .27, -.27), [(0, .16), (1, .16)], 'plasma', 12, bevel=0, fine=True))
-        m.add(mark((e*(x + .435), 3.72, -2.55), (0, 0, -e*1.15), (0, 1.15, 0), (0, 0, 1, 1), 'bone', 0))
+        m.add(mark((e*(x + .435), 3.72, -2.65), (0, 0, -e*1.15), (0, 1.15, 0), (0, 0, 1, 1), 'bone', 0))
     m.node('Stroke_3')
-    deck(m, BOX3, .60, .95)
+    deck(m, BOX3, .72, .10, .80)
     for e in (-1, 1):
-        m.add(rail([(e*1.3, high, -1.75), (e*.62, high, -1.75)], (0, .28, 0)))
-        m.add(light((e*.98, BOX3 + .50, nose(BOX3 + .5) - .35), (e*.10, -.12, 1), .17))
+        m.add(rail([(e*1.4, high, -1.95), (e*.62, high, -1.95)], (0, .28, 0)))
+        m.add(light((e*1.02, BOX3 + .52, nose(BOX3 + .5) - .30), (e*.10, -.12, 1), .17))
     m.node('Stroke_4')
-    deck(m, DECK4, .50, .80)
+    deck(m, DECK4, .38, .44, .60)
     m.node('Stroke_5')
-    deck(m, DECK5, .60, 1.2)
+    deck(m, DECK5, .48, .34, .70)
 
 
-def deck(m, y, h, d, x=1.36):
-    z = nose(y) - .28
-    m.add(girder([(-x, y, z - d/2), (x, y, z - d/2)], h*.80, d, 'black', c=.1, back=.1))
+def deck(m, y, h, back, d, x=1.42):
+    """One bar of 曰, back behind the front of the walls."""
+    z = nose(y) - back - d/2
     for e in (-1, 1):
-        m.add(girder([(e*.50, y, z - .24), (e*x, y, z - .24)], h, .56, 'bone', c=.32, back=.02, bevel=.02))
+        m.add(girder([(e*.40, y, z), (e*x, y, z)], h, d, 'bone', c=.26, back=.15, bevel=.02))
 
 
 def axle(m):
@@ -135,7 +146,7 @@ def axle(m):
     way = [(-3.50, y, -.72), (-1.9, y, .16), (0, y, .42), (1.9, y, .16), (3.50, y, -.72)]
     high = vec([.92, 1.06, 1.10, 1.06, .92])
     m.add(girder(way, high*.86, [1.5, 2.0, 2.3, 2.0, 1.5], 'deep', c=.14, back=.2, bevel=.03))
-    for a, b in ((0, .205), (.215, .43), (.57, .785), (.795, 1)):
+    for a, b in ((0, .205), (.215, .495), (.505, .785), (.795, 1)):
         m.add(girder(way, high, [.70]*5, 'hazard' if a in (0, .795) else 'bone', c=.32, back=.02, span=(a, b), on=[1.5, 2.0, 2.3, 2.0, 1.5], bevel=.03))
     m.add(studs(way, high, [.85, 1.10, 1.25, 1.10, .85], [(.215, .43), (.57, .785)], .04, .42, 'dark', .10))
     for a, b in ((.02, .43), (.57, .98)):
@@ -152,31 +163,31 @@ def axle(m):
 
 
 def wheels(m):
-    r, hub = 2.08, vec((4.28, 2.08, -.90))
+    r, hub = 1.90, vec((4.02, 1.90, -.90))
     m.node('WheelR', hub)
     x = lambda d: hub + (d, 0, 0)
     ring = lambda n: (lambda q, d: [vec((hub[0] + d, hub[1] + q*cos(tau*i/n), hub[2] + q*sin(tau*i/n))) for i in range(n)])
-    hoop(m, ring(36), [(1.62, -.66), (1.86, -.66), (1.93, -.58), (1.93, .58), (1.86, .66), (1.62, .66)], 'rubber')
-    hoop(m, ring(36), [(1.50, -.52), (1.66, -.56), (1.66, .56), (1.50, .52)], 'dark')
-    n = 30                              # the tread: flat shoes with narrow gaps, as on a crawler
+    hoop(m, ring(36), [(1.46, -.45), (1.69, -.45), (1.75, -.39), (1.75, .39), (1.69, .45), (1.46, .45)], 'rubber')
+    hoop(m, ring(36), [(1.34, -.36), (1.50, -.40), (1.50, .40), (1.34, .36)], 'dark')
+    n = 28                              # the tread: flat shoes with narrow gaps, as on a crawler
     for i in range(n):
         t = Matrix.Rotation(tau*(i + .5)/n, 4, 'X')
         put = lambda q: hub + np.array(t.to_3x3() @ Vector(q))
-        m.add(box(put((0, 1.965, 0)), (1.30, .11, .33), 'dark' if i % 5 == 0 else 'rubber', (.97, .84), t, bevel=.02, seg=1))
+        m.add(box(put((0, 1.785, 0)), (.88, .10, .32), 'dark' if i % 4 == 0 else 'tread', (.97, .84), t, bevel=.02, seg=1))
         for e in (-1, 1):               # a horn on each shoulder
-            m.add(box(put((e*.63, 1.90, 0)), (.13, .22, .20), 'dark', (.6, .7), t, bevel=0))
-    # the armour of the wheel: a shallow cone, ribs, a row of bolts, a ring of worn white
-    m.add(turned(x(.12), x(.34), [(0, 1.51), (.70, 1.51), (1, 1.36)], 'deep', 32, bevel=.02))
-    m.add(turned(x(-.62), x(.10), [(0, .30), (.8, .34), (1, .56)], 'dark', 16, bevel=.03))
-    m.add(turned(x(.32), x(.58), [(0, 1.30), (.15, 1.30), (1, .66)], 'blue', 32, bevel=.02))
-    hoop(m, ring(32), [(1.26, .30), (1.42, .30), (1.42, .41), (1.26, .41)], 'bone')
+            m.add(box(put((e*.425, 1.72, 0)), (.11, .19, .18), 'dark', (.6, .7), t, bevel=0))
+    # the armour of the wheel: a shallow cone, ribs, a broad ring of worn white
+    m.add(turned(x(.08), x(.28), [(0, 1.36), (.70, 1.36), (1, 1.30)], 'deep', 32, bevel=.02))
+    m.add(turned(x(-.48), x(.08), [(0, .28), (.8, .32), (1, .52)], 'dark', 16, bevel=.03))
+    m.add(turned(x(.26), x(.48), [(0, 1.10), (.15, 1.10), (1, .60)], 'blue', 32, bevel=.02))
+    hoop(m, ring(32), [(1.06, .24), (1.40, .24), (1.38, .38), (1.08, .40)], 'bone')
     for i in range(6):
         t = Matrix.Rotation(tau*i/6, 4, 'X')
-        m.add(box(hub + np.array(t.to_3x3() @ Vector((.47, .92, 0))), (.16, .78, .24), 'deep', (.6, .6), t, bevel=.025))
-    m.add(bolts([hub + (.40, 1.34*cos(tau*i/24), 1.34*sin(tau*i/24)) for i in range(24)], (1, 0, 0), .035))
-    m.add(turned(x(.50), x(.78), [(0, .60), (.5, .60), (1, .44)], 'dark', 20, bevel=.03, seg=2))
-    m.add(turned(x(.76), x(.90), [(0, .30), (.6, .30), (1, .20)], 'bone', 12, bevel=.02))
-    m.add(bolts([hub + (.72, .46*cos(tau*i/10), .46*sin(tau*i/10)) for i in range(10)], (1, 0, 0), .05))
+        m.add(box(hub + np.array(t.to_3x3() @ Vector((.38, .82, 0))), (.15, .62, .22), 'bone', (.6, .6), t, bevel=.025))
+    m.add(bolts([hub + (.37, 1.23*cos(tau*i/18), 1.23*sin(tau*i/18)) for i in range(18)], (1, 0, 0), .035, 'dark'))
+    m.add(turned(x(.40), x(.66), [(0, .54), (.5, .54), (1, .40)], 'dark', 20, bevel=.03, seg=2))
+    m.add(turned(x(.64), x(.78), [(0, .28), (.6, .28), (1, .18)], 'bone', 12, bevel=.02))
+    m.add(bolts([hub + (.60, .42*cos(tau*i/10), .42*sin(tau*i/10)) for i in range(10)], (1, 0, 0), .045))
     m.mirror('WheelL', 'WheelR')
     hub = vec((0, 1.0, -5.15))          # the roller that carries the tail
     m.node('WheelB', hub)
@@ -200,17 +211,18 @@ def hoop(m, ring, prof, paint):
 
 def core(m):
     """The furnace sits where the keel crosses the middle deck."""
-    at = vec((0, DECK4, nose(DECK4) - .16))
+    at = vec((0, DECK4, nose(DECK4) + .32))
     w = unit((0, .26, 1))
     m.node('Core')
-    m.add(turned(at - w*.10, at + w*.24, [(0, .62), (.7, .62), (1, .52)], 'steel', 24, bevel=.02, seg=2))
-    m.add(lens(at + w*.20, w, .46, 'plasma', 24, .40))
-    m.add(lens(at + w*.34, w, .20, 'lamp', 16, .40))
-    m.node('Iris', at + w*.36)
+    m.add(turned(at - w*.10, at + w*.03, [(0, .52), (.7, .52), (1, .50)], 'dark', 24, bevel=.01, seg=1))
+    m.add(lathe(at, w, [(-.02, .50), (.16, .50), (.20, .46), (.20, .40), (-.02, .33)], 'steel', 24))
+    m.add(lens(at + w*.02, w, .36, 'plasma', 24, .36))
+    m.add(lens(at + w*.13, w, .15, 'lamp', 16, .50))
+    m.node('Iris', at + w*.16)
     for i in range(6):
         a = tau*i/6
         d = vec((cos(a), sin(a)*.97, -sin(a)*.25))
-        m.add(rod(at + w*.41 + d*.25, at + w*.26 + d*.50, .036, 'dark', 6, bevel=0, fine=True))
+        m.add(rod(at + w*.19 + d*.19, at + w*.12 + d*.40, .030, 'dark', 6, bevel=0, fine=True))
     m.node('Armor')
     m.add(turned((0, 5.58, MAST), (0, 5.74, MAST), [(0, .82), (.5, .82), (1, .76)], 'steel', 28, bevel=.03))
 

@@ -4,7 +4,7 @@ const MACHINE := preload("res://art2b/machine.gdshader")
 const MARKS := preload("res://art2b/marks.gdshader")
 const LOOK := {
 	"chariot": {wear = .60, rusty = .0, grit = 1.5, plates = .95, mud = .34},
-	"corpse": {wear = .66, rusty = 1.0, grit = 1.6, plates = .80},
+	"corpse": {wear = .60, rusty = .82, grit = 1.6, plates = .80, pale = .62},
 	"death": {wear = .62, rusty = 1.0, grit = .85, plates = 1.7, mud = .8},
 }
 static var _done := {}
