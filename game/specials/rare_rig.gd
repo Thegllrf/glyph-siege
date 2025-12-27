@@ -483,9 +483,9 @@ func _chick(delta: float) -> void:
 		_flakes[i].scale = Vector3.ONE * (0.75 if slow else 0.5) * clampf((FALL - _down) * 4.0, 0.01, 1.0)
 	var body := _part("Body")
 	var puff := clampf(shake + 0.8 * _hit + 0.5 * maxf(0.0, land) + 0.9 * fall, 0.0, 1.0)
-	body.set_instance_shader_parameter(&"fluff", puff)
+	Crowd.tell(body, &"fluff", puff)
 	var tuft := _part("Tuft")
-	tuft.set_instance_shader_parameter(&"fluff", puff * 0.6)
+	Crowd.tell(tuft, &"fluff", puff * 0.6)
 	tuft.rotation = Vector3(0.30 * fly - 0.45 * peck + 0.35 * back, 0.0, 0.26 * sin(_beat * 0.9) + 0.7 * sin(_age * 31.0) * shake)
 	tuft.scale = Vector3(1.0, 1.0 - 0.35 * maxf(0.0, land) + 0.25 * fly, 1.0)
 	var to := gaze - global_position

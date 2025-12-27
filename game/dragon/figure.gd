@@ -38,6 +38,7 @@ var plates: Array[MeshInstance3D] = []
 var _limbs := {}  # Piece that moves -> what Plating knows about it.
 var _body := Node3D.new()
 var _skin: ShaderMaterial = Paint.skin("cinnabar")
+var _core: ShaderMaterial = Paint.skin("cinnabar") # Flares by itself when the mouth opens.
 var _light := OmniLight3D.new()
 var _sparks := CPUParticles3D.new()
 var _blast := CPUParticles3D.new()
@@ -62,7 +63,7 @@ func _init() -> void:
 	for part in Plating.parts("dragon"):
 		var piece := MeshInstance3D.new()
 		piece.mesh = part.mesh
-		piece.material_override = _skin
+		piece.material_override = _core if part.role == "core" else _skin
 		piece.basis = Plating.UPRIGHT
 		piece.position = part.at
 		piece.layers = 2
@@ -71,7 +72,7 @@ func _init() -> void:
 		if part.role:
 			_limbs[piece] = part
 		(plates if part.stage else strokes).append(piece)
-	for skin: ShaderMaterial in [_skin, chain.skin]:
+	for skin: ShaderMaterial in [_skin, _core, chain.skin]:
 		for key: StringName in DRESS:
 			skin.set_shader_parameter(key, DRESS[key])
 	chain.skin.set_shader_parameter(&"reach", 1.4) # It hangs lower.
@@ -141,7 +142,7 @@ func mouth() -> Vector3:
 
 
 func _age() -> void:
-	for skin: ShaderMaterial in [_skin, chain.skin]:
+	for skin: ShaderMaterial in [_skin, _core, chain.skin]:
 		skin.set_shader_parameter(&"wear", WEAR[stage])
 		skin.set_shader_parameter(&"seam", SEAM[stage])
 
@@ -202,17 +203,18 @@ func _move(piece: MeshInstance3D, part: Dictionary, skull: Basis) -> void:
 			piece.position = part.at + Vector3(0, part.side * (0.24 * _gape + 0.02 * sin(_clock * 2.3)), -0.12 * _gape)
 		"core":
 			piece.basis = Plating.UPRIGHT.scaled(Vector3.ONE * (1.0 + 0.22 * _gape + 0.02 * sin(_clock * 5.0)))
-			piece.set_instance_shader_parameter(&"own_act", Vector4(0.4 * _gape, 0, 0, 0))
+			_core.set_shader_parameter(&"own_act", Vector4(0.4 * _gape, 0, 0, 0))
 		"fin":
 			var turn := Basis(Vector3.BACK, 0.05 * sin(_clock * 2.2 - part.side * 0.9) + 0.07 * _gape) * Basis(Vector3.UP, 0.10 * sin(_clock * 2.2 - part.side * 0.9) - 0.25 * _gape)
 			piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot))
 
 
 func _burn(ember: Color, heat: float, light: float) -> void:
-	for skin: ShaderMaterial in [_skin, chain.skin]:
+	for skin: ShaderMaterial in [_skin, _core, chain.skin]:
 		skin.set_shader_parameter(&"light", ember)
 		skin.set_shader_parameter(&"heat", maxf(0.04, heat))
-	_skin.set_shader_parameter(&"flash", _flash * 0.5)
+	for skin: ShaderMaterial in [_skin, _core]:
+		skin.set_shader_parameter(&"flash", _flash * 0.5)
 	_light.light_color = ember.lerp(Color(1.0, 0.6, 0.3), 0.35)
 	_light.light_energy = light
 

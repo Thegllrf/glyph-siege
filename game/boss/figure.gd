@@ -310,7 +310,8 @@ func _throw(piece: MeshInstance3D, after: float, sink: float, up: float, far: fl
 
 func _drop(piece: MeshInstance3D, after: float, sink: float, spot: Vector3, settled: Basis, up: float, tumble: Vector3) -> void:
 	piece.top_level = true
-	piece.set_instance_shader_parameter(&"own_knee", Vector4.ZERO)
+	if _limbs.has(piece):
+		Plating.fold(piece, _limbs[piece], 0.0)
 	# The place it will cover, relative to its origin, which is not its middle for a limb.
 	var box := Transform3D(settled) * piece.get_aabb()
 	var middle := box.get_center()

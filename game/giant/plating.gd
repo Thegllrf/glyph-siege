@@ -3,6 +3,7 @@ extends RefCounted
 ## mesh around its own middle, so that it can come apart. It lies on its back (Y is its front) and is stood up by UPRIGHT.
 
 const FORGED := [preload("res://bone/giant.glb"), preload("res://bone/general.glb"), preload("res://bone/dragon.glb")]
+const KNEES := 12 # Rows in bone/machine.gdshaderinc.
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 static var _parts := {}
 
@@ -18,6 +19,7 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 
 ## They are made upright and laid down here.
 static func _unpack(crate: Node) -> void:
+	var knees := 0
 	for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
 		var notes: Dictionary = piece.get_meta(&"extras")
 		var tool := SurfaceTool.new()
@@ -28,6 +30,9 @@ static func _unpack(crate: Node) -> void:
 			part.pivot = _spot(notes.pivot)
 		if notes.has("knee"): # Where the piece bends itself, in its own lying space.
 			part.knee = UPRIGHT.inverse() * (_spot(notes.knee) - part.at)
+			part.row = knees
+			part.mesh = _numbered(piece.mesh, knees)
+			knees += 1
 		if notes.has("hull"): # How it lies when it has come off, and the points it can rest on.
 			part.rest = UPRIGHT.inverse() * _spot(notes.rest)
 			part.hull = PackedVector3Array()
@@ -35,7 +40,21 @@ static func _unpack(crate: Node) -> void:
 				part.hull.append(UPRIGHT.inverse() * _spot(notes.hull.slice(i, i + 3)))
 		var owned: Array[Dictionary] = []
 		_parts.get_or_add(String(piece.name).get_slice("_", 0), owned).append(part)
+	assert(knees <= KNEES)
 	crate.free()
+
+
+## Writes into the colour of all below the knee which row of the table bends it.
+static func _numbered(mesh: ArrayMesh, row: int) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in paint.size():
+		if paint[i].a < 0.5:
+			paint[i].a = row / 32.0
+	arrays[Mesh.ARRAY_COLOR] = paint
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
 
 
 static func _spot(numbers: Array) -> Vector3:
@@ -48,10 +67,16 @@ static func bend(piece: MeshInstance3D, part: Dictionary, angle: float, shift :=
 	piece.transform = Transform3D(turn * UPRIGHT, part.pivot + turn * (part.at - part.pivot) + shift)
 
 
-## The shader turns all below the knee or the elbow. Above zero it goes back.
+## The shader turns all below the knee or the elbow. Above zero it goes back. All pieces of a machine share one
+## material, so its knees are rows of one table there.
 static func fold(piece: MeshInstance3D, part: Dictionary, angle: float) -> void:
 	if part.has("knee"):
-		piece.set_instance_shader_parameter(&"own_knee", Vector4(part.knee.y, part.knee.z, angle, 0))
+		var skin: ShaderMaterial = piece.material_override
+		var kept: Variant = skin.get_shader_parameter(&"knees")
+		var knees: PackedVector4Array = kept if kept else PackedVector4Array()
+		knees.resize(KNEES)
+		knees[part.row] = Vector4(part.knee.y, part.knee.z, angle, 0)
+		skin.set_shader_parameter(&"knees", knees)
 
 
 ## Arms and legs of a walk: a foot is lifted while the body rocks to the other side. `raise` is the angle of the arms,

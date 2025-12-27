@@ -26,10 +26,8 @@ var marked := PackedFloat32Array()
 var center := Vector3.ZERO
 var skin: ShaderMaterial = preload("res://bone/paint.gd").skin("cinnabar")
 var _ups: Array[Vector3] = []
-## Links and scales with the usual glow in one draw each, and those that glow or flash by themselves.
+## Links and scales, in one draw each. What each one glows and flashes by itself is its custom data.
 var _rows: Array[MultiMesh] = []
-var _links: Array[MeshInstance3D] = []
-var _scales: Array[MeshInstance3D] = []
 var _shades: MultiMesh
 var _haunch: MeshInstance3D
 var _tail: MeshInstance3D
@@ -53,10 +51,6 @@ func _init() -> void:
 	_ups.fill(Vector3.UP)
 	for kind: String in ["link", "scale"]:
 		_rows.append(_row(Plating.parts(kind)[0].mesh, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
-	# bone/part.gdshader takes a glow of its own from the instance, which a MultiMesh does not have.
-	for i in COUNT:
-		_links.append(_piece("link"))
-		_scales.append(_piece("scale"))
 	_haunch = _piece("haunch")
 	_tail = _piece("tail")
 	# Plain barrels throw the shadow: thousands of small faces would cost twice as much there as in the picture.
@@ -73,10 +67,12 @@ func _row(mesh: Mesh, shadow: GeometryInstance3D.ShadowCastingSetting) -> MultiM
 	var row := MultiMesh.new()
 	row.transform_format = MultiMesh.TRANSFORM_3D
 	row.use_colors = true # Without them the compatibility renderer multiplies the paint by zero.
+	row.use_custom_data = true
 	row.mesh = mesh
 	row.instance_count = COUNT
 	for i in COUNT:
 		row.set_instance_color(i, Color.WHITE)
+		row.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	row.custom_aabb = AABB(Vector3(-40, -2, -60), Vector3(80, 40, 100))
 	var view := MultiMeshInstance3D.new()
 	view.multimesh = row
@@ -189,7 +185,7 @@ func cut(gone: int) -> Array[MeshInstance3D]:
 	var pieces: Array[MeshInstance3D] = []
 	while _left > COUNT - gone:
 		_left -= 1
-		pieces.append(_loose(_links[_left].mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
+		pieces.append(_loose(_rows[0].mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
 	_shades.visible_instance_count = _left
 	_tail.hide()
 	_haunch.visible = _left > HIPS
@@ -218,16 +214,12 @@ func _draw(wound: float) -> void:
 	var beat := 0.5 + 0.5 * sin(_clock * 9.0)
 	for i in COUNT:
 		var pose := pose_of(i, wound)
-		var own := Vector4(heat[i] - 1.0 + marked[i] * (0.6 + 1.4 * beat), 0, flash[i] * 0.6 + marked[i] * (0.08 + 0.37 * beat), 0)
+		var own := Color(heat[i] - 1.0 + marked[i] * (0.6 + 1.4 * beat), 0, flash[i] * 0.6 + marked[i] * (0.08 + 0.37 * beat), 0)
 		var there := pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO)
 		for k in 2:
-			var piece: MeshInstance3D = _links[i] if k == 0 else _scales[i]
 			var left := i < _left and not (k == 1 and _bare.has(i))
-			piece.visible = left and own != Vector4.ZERO
-			if piece.visible:
-				piece.global_transform = there
-				piece.set_instance_shader_parameter(&"own_act", own)
-			_rows[k].set_instance_transform(i, there if left and not piece.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), there.origin))
+			_rows[k].set_instance_transform(i, there if left else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), there.origin))
+			_rows[k].set_instance_custom_data(i, own)
 		_shades.set_instance_transform(i, pose * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 		if i == HIPS:
 			_haunch.global_transform = pose * Transform3D(Basis(Vector3.RIGHT, 0.22 * sin(_clock * 2.4)) * Plating.UPRIGHT, Vector3.ZERO)
