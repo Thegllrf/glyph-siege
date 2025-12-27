@@ -295,6 +295,10 @@ func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 
 
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
+func _power(drive: Factory.Rig) -> float:
+	return drive.paints[0].get_shader_parameter(&"heat") if drive.paints else drive.emitters[0].emission_energy_multiplier
+
+
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
 	var idle := copy.get_node("Drive") as Factory.Rig
@@ -306,13 +310,15 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		triangles += part.mesh.surface_get_array_index_len(0) / 3
 	_check(skins.size() <= 6, "Too many materials in " + text)
 	_check(triangles <= 60000, "%d triangles in %s" % [triangles, text])
-	_check(drive.emitters.size() > 0 and drive.emitters[0] != idle.emitters[0], "Reactor power leaked")
+	var lacquer := Factory.LACQUER.has(text)
+	var lights: Array = drive.paints if lacquer else drive.emitters
+	_check(lights.size() > 0 and lights[0] != (idle.paints if lacquer else idle.emitters)[0], "Reactor power leaked")
 	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
-	_check(drive.plates.size() > 0, "Nothing opens in " + text)
+	_check(drive.plates.size() > 0 or lacquer and Factory.LACQUER[text].size() > 0, "Nothing opens in " + text)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 0.0, "%s starts open" % plate.name)
 	var start := armor.transform
-	var base_power := drive.emitters[0].emission_energy_multiplier
+	var base_power := _power(drive)
 	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
 	unit.call("recoil", Vector3.RIGHT)
 	if text == "車":
@@ -321,7 +327,7 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check(armor.position.y < start.origin.y, "No weight in the stamp")
 	else:
 		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
+	_check(_power(drive) > base_power, "Missing flash")
 	drive._process(2.0)
 	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
 	if text == "車":
@@ -336,8 +342,13 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
 		drive._process(1.0 / 60.0)
-	_check(armor.rotation.z < -0.08, "No lean into the movement")
-	_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
+	var up := armor.global_basis.y.normalized()
+	if lacquer: # It stands on the board, not on the plane of the view, and 馬 rocks in its leaps.
+		_check(up.x > 0.01, "No lean into the movement")
+		_check(absf(up.z) < 0.05, "Leans to the wrong side")
+	else:
+		_check(armor.rotation.z < -0.08, "No lean into the movement")
+		_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
 	_check(not drive.limbs.has("Head") or drive.cart or drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
 	for i in 120:
 		drive._process(1.0 / 60.0)
@@ -347,8 +358,13 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	drive._process(0.70)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 1.0, "%s stays closed" % plate.name)
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "No sustained boost")
-	_check(not idle.charged and idle.plates[0].get_blend_shape_value(0) == 0.0, "Motion leaked between units")
+	_check(_power(drive) > base_power, "No sustained boost")
+	if lacquer: # Its strokes come apart at the joints.
+		for i in Factory.LACQUER[text].size():
+			var apart: Vector3 = Factory.LACQUER[text][i]
+			var name_ := "Stroke_%d" % (i + 1)
+			_check(apart == Vector3.ZERO or armor.get_node(name_).position.distance_to(copy.get_node(name_).position) > 0.5 * apart.length(), "%s of %s stays shut" % [name_, text])
+	_check(not idle.charged and (idle.plates.is_empty() or idle.plates[0].get_blend_shape_value(0) == 0.0), "Motion leaked between units")
 	unit.call("empower")
 	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
 	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
@@ -453,11 +469,11 @@ func _check_cart(text: String) -> void:
 		drive._process(1.0)
 		_check(cart.global_position.distance_to(place) < 0.001, "The cart of %s slides by %.3f" % [text, cart.global_position.distance_to(place)])
 		_check(cart.global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "The cart of %s is not level" % text)
-		_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
-		if text == "馬":
-			for number in [7, 10]:
-				_check(armor.get_node("Stroke_%d" % number).global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "Dot %d leans" % number)
-			_check(armor.get_node("Stroke_6").global_basis.y.normalized().dot(Vector3.UP) < 0.995, "Stroke 6 does not lean")
+		if Factory.LACQUER.has(text): # The strokes are the machine and stand on the board, whatever the view does.
+			for number in 10:
+				_check(armor.get_node("Stroke_%d" % (number + 1)).global_basis.y.normalized().dot(Vector3.UP) > (0.97 if text == "馬" and number == 6 else 0.997), "Stroke %d of %s leans" % [number + 1, text])
+		else:
+			_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
 		if text == "車":
 			_check_blades(unit, drive)
 			continue
