@@ -60,6 +60,11 @@ func _run() -> void:
 	_check(app.arena._rack.bodies().keys() == ["車"], "the title begins with one mech")
 	Packs._move("馬", 0.43)
 	_check(Packs.words("馬") == "下载中 43%", "the card says how far it is")
+	Packs.lazy = ["炮"]
+	_check(Packs.words("炮") == "点选下载", "a phone fetches a mech when it is chosen")
+	Packs.want("炮")
+	_check(Packs.words("炮").begins_with("下载中") and Packs.lazy.is_empty(), "and then says how far it is")
+	page.wanted.clear()
 	app._select_chassis("馬")
 	_check(app.selected == "車" and page.wanted == ["馬"], "a missing mech cannot be chosen, but it comes next")
 	Packs._land("馬")
