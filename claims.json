@@ -16,6 +16,15 @@
     "utc": "2026-12-27T00:27:10.957050+00:00",
     "worker": "claude-feel"
   },
+  "S43-WEB-LOST": {
+    "branch": "fix/web-lost",
+    "paths": [
+      "tools/test_web_engine.py",
+      "tools/web_engine.py"
+    ],
+    "utc": "2026-12-27T03:23:16.529161+00:00",
+    "worker": "claude-feel"
+  },
   "S46-WARM-RECORD": {
     "branch": "feat/warm-rounds",
     "paths": [
