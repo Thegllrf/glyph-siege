@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "lead": "0", "from": "1", "to": "10"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "lead": "0", "from": "1", "to": "10"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -56,6 +56,7 @@ func _drive(seconds: float) -> void:
 
 
 func _reach(number: int) -> void:
+	app.run.endless = number > 10
 	while app.run.held < number - 1:
 		app.run._physics_process(99)
 		while app.siege.step == app.siege.Step.LEVEL:
@@ -91,6 +92,9 @@ func _measure(what: String, seconds: float) -> void:
 func _play() -> void:
 	seed(int(opt.seed))
 	print("at %.1f s: engine ready" % (Time.get_ticks_msec() / 1000.0))
+	var options: GDScript = load("res://setup/options.gd")
+	options.load_once()
+	options.tier = int(opt.tier)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
@@ -148,6 +152,15 @@ func _switch(part: String) -> Array[Callable]:
 			for child in app.arena.get_children():
 				if child is VisualInstance3D or (child is Node3D and child not in [app.pilot, app.waves, app.weapon, app.siege]):
 					hide.call(child)
+		"horizon":
+			for child in app.arena.get_children():
+				if child.get_script() == load("res://core/drive/horizon.gd"):
+					hide.call(child)
+		"board":
+			hide.call(app.arena.get_node("Chessboard"))
+		"lights": # Only the key light stays.
+			for light: Light3D in app.arena.find_children("*", "DirectionalLight3D", false, false).slice(1):
+				hide.call(light)
 		"shadows":
 			for light: Light3D in app.find_children("*", "Light3D", true, false):
 				if light.shadow_enabled:
@@ -186,6 +199,10 @@ func _tour() -> void:
 			_reach(number)
 		if opt.tour == "2" and number not in [1, 5, 10]:
 			continue
+		# Another inner resolution can mean other shaders.
+		var relief: GDScript = load("res://core/drive/relief.gd")
+		relief.step = number % 4
+		relief.apply(root)
 		await _drive(3.0)
 		_everyone()
 		match number:
@@ -206,6 +223,10 @@ func _tour() -> void:
 		app.pilot.switch_view()
 		_everyone()
 		app._action("edict")
+		if number % 5 == 0:
+			if not is_instance_valid(app.siege.giant):
+				app.siege._send_giant()
+			await _drive(9.0)
 		await _drive(4.0)
 		for mob in get_nodes_in_group("mobs"):
 			if mob.has_method("take_hit"):
