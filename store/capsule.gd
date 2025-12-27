@@ -99,7 +99,11 @@ func _render(plan: String, kind: String) -> void:
 		picture.blit_rect(other, Rect2i(from, 0, from, picture.get_height()), Vector2i(from, 0))
 	picture.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)
 	picture.convert(Image.FORMAT_RGBA8 if kind in CLEAR else Image.FORMAT_RGB8)
-	picture.save_png(folder.path_join("%s_%s_%dx%d.png" % [plan, kind, size.x, size.y]))
+	var path := folder.path_join("%s_%s_%dx%d" % [plan, kind, size.x, size.y])
+	if kind == "app_icon": # Steam wants this one as a JPG.
+		picture.save_jpg(path + ".jpg", 0.95)
+	else:
+		picture.save_png(path + ".png")
 	print(plan, " ", kind)
 	if kind == "small" and opt.fit == "1":
 		picture.resize(120, 45, Image.INTERPOLATE_LANCZOS)
