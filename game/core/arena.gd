@@ -45,7 +45,10 @@ func _ready() -> void:
 			_ready_parts.append(load("res://" + path))
 	environment.background_mode = Environment.BG_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.14
+	environment.adjustment_saturation = 1.16
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
 	environment.glow_bloom = .025

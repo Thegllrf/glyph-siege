@@ -54,34 +54,34 @@ def tower(m):
     # the bridge: a conning tower, swept back
     b0, b1 = TOP + .40, MAST
     m.add(loft([[(-.53, b0, b1 - 2.1), (.53, b0, b1 - 2.1), (.53, b0, b1 + 1.02), (-.53, b0, b1 + 1.02)],
-                [(-.53, b0 + .34, b1 - 2.2), (.53, b0 + .34, b1 - 2.2), (.53, b0 + .34, b1 + .74), (-.53, b0 + .34, b1 + .74)],
-                [(-.30, b0 + .74, b1 - 2.0), (.30, b0 + .74, b1 - 2.0), (.30, b0 + .74, b1 - .30), (-.30, b0 + .74, b1 - .30)]], 'bone', bevel=.03))
-    m.add(loft([[(-.40, b0 + .30, b1 + .62), (.40, b0 + .30, b1 + .62), (.40, b0 + .30, b1 + .85), (-.40, b0 + .30, b1 + .85)],
-                [(-.36, b0 + .42, b1 + .50), (.36, b0 + .42, b1 + .50), (.36, b0 + .42, b1 + .66), (-.36, b0 + .42, b1 + .66)]], 'dark', bevel=.02))
-    m.add(box((0, b0 + .345, b1 + .82), (.66, .045, .06), 'lamp', bevel=0, fine=True))
+                [(-.53, b0 + .52, b1 - 2.2), (.53, b0 + .52, b1 - 2.2), (.53, b0 + .52, b1 + .78), (-.53, b0 + .52, b1 + .78)],
+                [(-.36, b0 + 1.02, b1 - 2.0), (.36, b0 + 1.02, b1 - 2.0), (.36, b0 + 1.02, b1 + .22), (-.36, b0 + 1.02, b1 + .22)]], 'bone', bevel=.03))
+    m.add(box((0, b0 + .44, b1 + .82), (.80, .13, .14), 'dark', bevel=.02))
+    m.add(box((0, b0 + .44, b1 + .88), (.66, .055, .06), 'plasma', bevel=0, fine=True))
     for e in (-1, 1):
         for k in range(5):
-            m.add(box((e*.515, b0 + .30, b1 + .45 - k*.30), (.05, .11, .16), 'lamp', bevel=0, fine=True))
+            m.add(box((e*.515, b0 + .36, b1 + .35 - k*.30), (.05, .11, .16), 'lamp', bevel=0, fine=True))
         t = TOP + .42
         m.add(rail([(e*.62, t, MAST - .72), (e*1.5, t - .04, MAST - .56), (e*2.5, t - .08, MAST - .02)], (0, .30, 0)))
-    m.add(rod((.16, b0 + .85, b1 - 1.1), (.16, b0 + 2.0, b1 - 1.35), .028, 'dark', 5, bevel=0, fine=True))
+    m.add(rod((.16, b0 + 1.0, b1 - 1.1), (.16, b0 + 2.0, b1 - 1.35), .028, 'dark', 5, bevel=0, fine=True))
     m.add(box((.16, b0 + 2.0, b1 - 1.35), (.08, .08, .08), 'lamp', bevel=0, fine=True))
 
 
 def blades(m):
-    hub = vec((2.86, TOP, MAST + .92))
+    hub = vec((2.90, TOP, MAST + .92))
     m.node('RailR', hub, 'Stroke_1')
-    way = unit((1.0, .08, 1.08))
-    out = unit(np.cross(way, (0, 1, 0)))
-    out = out if out[0] > 0 else -out                   # its cutting edge looks outwards
-    s = 1 if np.cross(way, out)[1] > 0 else -1
-    at = frame(hub, way, out*s)
+    # Raised like horns. The flat looks forward and up, so that both cameras see a blade and no edge.
+    way = unit((1.0, .24, .42))
+    edge = unit(np.cross(way, unit((-.25, .62, .78))))
+    edge = edge if edge[1] < 0 else -edge
+    s = 1 if np.cross(way, edge)[2] > 0 else -1
+    at = frame(hub, way, edge*s)
     q = lambda pts: [(a, b*s) for a, b in pts]
-    m.add(turned(hub - (0, .58, 0), hub + (0, .58, 0), [(0, .40), (.10, .52), (.90, .52), (1, .40)], 'dark', 18, bevel=.02, seg=2))
-    m.add(slab(q([(.30, -.36), (1.15, -.42), (1.15, .42), (.30, .36)]), at, -.27, .27, 'hazard', .08, both=True, bevel=.02))
-    m.add(slab(q([(1.05, -.40), (3.05, -.52), (4.15, .10), (3.45, .88), (1.45, .84), (1.05, .40)]), at, -.16, .16, 'steel', .13, both=True, bevel=.025, run=.12))
-    m.add(slab(q([(1.22, -.52), (2.95, -.62), (3.25, -.20), (2.9, .10), (1.22, .14)]), at, -.25, .25, 'blue', .08, both=True, bevel=.02))
-    m.add(slab(q([(1.5, .825), (3.44, .865), (4.10, .13), (4.24, .11), (3.50, .97), (1.46, .93)]), at, -.035, .035, 'plasma', bevel=0, fine=True))
+    m.add(turned(hub - (0, .58, 0), hub + (0, .58, 0), [(0, .40), (.10, .52), (.90, .52), (1, .40)], 'dark', 18, bevel=.03, seg=2))
+    m.add(slab(q([(.30, -.40), (1.25, -.50), (1.25, .46), (.30, .36)]), at, -.27, .27, 'hazard', .08, both=True, bevel=.02))
+    m.add(slab(q([(1.10, -.52), (3.1, -.86), (4.75, -.95), (4.35, -.10), (3.55, .72), (1.9, .98), (1.10, .62)]), at, -.15, .15, 'steel', .13, both=True, bevel=.012, run=.12))
+    m.add(slab(q([(1.22, -.62), (3.05, -.95), (3.35, -.62), (3.0, -.30), (1.22, -.02)]), at, -.25, .25, 'blue', .08, both=True, bevel=.02))
+    m.add(slab(q([(1.50, .76), (1.92, .92), (3.50, .66), (4.29, -.12), (4.68, -.90), (4.80, -.99), (4.40, -.08), (3.57, .755), (1.90, 1.03), (1.44, .87)]), at, -.03, .03, 'plasma', bevel=0, fine=True))
     m.mirror('RailL', 'RailR')
 
 
@@ -188,13 +188,14 @@ def core(m):
     w = unit((0, .26, 1))
     m.node('Core')
     m.add(turned(at - w*.10, at + w*.24, [(0, .62), (.7, .62), (1, .52)], 'steel', 24, bevel=.02, seg=2))
-    m.add(turned(at + w*.10, at + w*.255, [(0, .43), (1, .41)], 'plasma', 24, bevel=0, fine=True))
-    m.node('Iris', at + w*.26)
-    for i in range(3):
-        a = tau*i/3
+    m.add(lens(at + w*.20, w, .46, 'plasma', 24, .40))
+    m.add(lens(at + w*.34, w, .20, 'lamp', 16, .40))
+    m.node('Iris', at + w*.36)
+    for i in range(6):
+        a = tau*i/6
         d = vec((cos(a), sin(a)*.97, -sin(a)*.25))
-        m.add(rod(at + w*.27 + d*.06, at + w*.27 + d*.50, .045, 'dark', 6, bevel=0, fine=True))
-    m.add(turned(at + w*.22, at + w*.33, [(0, .15), (1, .11)], 'dark', 12, bevel=0, fine=True))
+        m.add(rod(at + w*.41 + d*.25, at + w*.26 + d*.50, .036, 'dark', 6, bevel=0, fine=True))
+    
     m.node('Armor')
     m.add(turned((0, 5.58, MAST), (0, 5.74, MAST), [(0, .82), (.5, .82), (1, .76)], 'steel', 28, bevel=.03))
 

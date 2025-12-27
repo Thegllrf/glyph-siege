@@ -48,7 +48,7 @@ void fragment() {
 	vec2 joint = (.5 - q) * cell * .5;
 	float seam = 1. - smoothstep(.012, .030, min(joint.x, joint.y));
 	float cast = hash(floor(uv * 2.) + 7.);
-	vec3 slab = mix(vec3(.050, .058, .064), vec3(.086, .092, .094), wide.r * .45 + mid.r * .20 + cast * .35);
+	vec3 slab = mix(vec3(.034, .050, .062), vec3(.062, .080, .092), wide.r * .45 + mid.r * .20 + cast * .35);
 	slab *= mix(.94, 1.04, fine.r);
 	slab *= mix(1., .62, smoothstep(.80, .97, mid.g * .6 + wide.r * .4));	// Pits.
 	float oil = smoothstep(.66, .86, texture(tile, p * .061 + .63).r * .8 + mid.r * .2);

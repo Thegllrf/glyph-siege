@@ -5,6 +5,7 @@ const Skins := preload("res://art2b/skins.gd")
 const Factory := preload("res://glyph/factory.gd")
 const Giant := preload("res://giant/giant.gd")
 const Army := preload("res://foes/army.gd")
+const Dust := preload("res://art2b/dust.gd")
 var folder: String
 var app
 var cam := Camera3D.new()
@@ -142,6 +143,18 @@ func _high() -> void:
 
 func _front(name: String, make: Callable, height: float, width: float) -> Image:
 	make.call()
+	# Behind it the board, as in the high view.
+	var wall := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(60, 40)
+	var tone := StandardMaterial3D.new()
+	tone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tone.albedo_color = Color("3c4042")
+	quad.material = tone
+	wall.mesh = quad
+	wall.position.z = -8
+	root.add_child(wall)
+	cast.append(wall)
 	await _wait(6)
 	var far := 40.0
 	_aim(Vector3(0, height * .5, far), Vector3(0, height * .5, 0), rad_to_deg(2 * atan(height * .56 / far)))
@@ -170,3 +183,38 @@ func _check() -> void:
 		_aim(Vector3(-.4, 3.0, 15.0), Vector3(-.4, 2.9, 0), 44)
 		await _shot("_check_%d" % k)
 		await _clear()
+
+func _dust(at: Vector3, count: int, size: float, spread: Vector3, rise := .5) -> void:
+	var cloud := Dust.cloud(count, size, spread, rise)
+	root.add_child(cloud)
+	cloud.position = at
+	cast.append(cloud)
+
+func _roll(mech: Node3D) -> void:
+	for cloud in mech.find_children("*", "GPUParticles3D", true, false):
+		cloud.amount_ratio = 1.0
+	for drive in mech.find_children("Drive", "", true, false):
+		drive.dust.amount_ratio = 1.0
+
+func _hero() -> void:
+	var mech := _chariot(Vector3(0, 0, 0), -.66)
+	_giant(Vector3(9.5, 0, -15), -.45)
+	for i in 6:
+		_wreck(Vector3(3.6 + (i % 3) * 2.1, 0, -6.5 - (i / 3) * 2.6), -.5, i * 1.7)
+	_dust(Vector3(0, .1, -1.6), 26, 2.2, Vector3(4, .1, 1.2), .6)
+	await _wait(150)
+	_aim(Vector3(-.35, .95, 7.7), Vector3(.10, 1.78, 0), 37)
+	await _shot("hero")
+
+func _boss() -> void:
+	_chariot(Vector3(-4.6, 0, 1.6), .80)
+	_giant(Vector3(2.9, 0, -.6), -.38)
+	for spot: Vector3 in [Vector3(-1.5, 0, -.6), Vector3(.2, 0, 1.7), Vector3(2.5, 0, 2.6), Vector3(4.9, 0, 2.2), Vector3(6.6, 0, .4), Vector3(-2.6, 0, -4.4), Vector3(-.2, 0, -5.2), Vector3(7.0, 0, -3.0), Vector3(-5.6, 0, -6.4), Vector3(4.8, 0, -6.4), Vector3(-8.4, 0, -4.6), Vector3(1.8, 0, -8.4), Vector3(9.4, 0, -6.6)]:
+		_wreck(spot, atan2(-4.6 - spot.x, 1.6 - spot.z) * .5, spot.x * 1.9)
+	_dust(Vector3(2.5, .1, .4), 34, 2.6, Vector3(5, .1, 1.6), .6)
+	await _wait(150)
+	_aim(Vector3(-1.0, .85, 11.4), Vector3(-.55, 3.05, 0), 50)
+	await _shot("boss")
+
+func _blockout() -> void:
+	pass

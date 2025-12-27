@@ -19,10 +19,10 @@ from mathutils import Matrix, Vector
 
 PAINT = dict(
     # the player's army
-    bone=('B9AD92', 0), blue=('53666F', 0), deep=('2C383F', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
-    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('26282B', .66), plasma=('35D6F5', 1), lamp=('FFE9BE', 1),
+    bone=('B8AC90', 0), blue=('566C76', 0), deep=('2C383F', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
+    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('26282B', .66), plasma=('1CB4E8', 1), lamp=('FFE4B4', 1),
     # the enemy's
-    rust=('8E3A1C', 0), ember=('5A2613', 0), iron=('3F3833', 0), soot=('29231F', 0), raw=('6E6058', .33), molten=('FF5208', 1), white=('FFB45A', 1),
+    rust=('8F4A26', 0), ember=('4C2A1A', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
 )
 
 
@@ -291,12 +291,18 @@ def ladder(a, b, across, w=.2, step=.2, r=.018, paint='dark'):
            [rod(a + (b-a)*(i+.5)/n - s, a + (b-a)*(i+.5)/n + s, r*.8, paint, 4, bevel=0, fine=True) for i in range(n)]
 
 
+def lens(at, way, r, paint, n=16, rise=.42):
+    """Glass or fire that bulges: the shader makes it hot where it looks at the eye."""
+    at, way = vec(at), unit(way)
+    return turned(at, at + way*r*rise, [(0, r), (.50, r*.86), (.86, r*.50), (1, r*.10)], paint, n, bevel=0, fine=True)
+
+
 def light(at, way, r, glow='lamp', can='dark', n=16):
     """A searchlight: a can, a rim, the glass."""
     at, way = vec(at), unit(way)
     return [turned(at - way*r*1.1, at, [(0, r*.55), (.35, r*.95), (1, r*1.12)], can, n, bevel=.02),
             turned(at - way*.02, at + way*r*.22, [(0, r*1.12), (1, r*1.2)], can, n, bevel=.015, fine=True),
-            turned(at + way*r*.18, at + way*r*.26, [(0, r*.92), (1, r*.80)], glow, n, bevel=0, fine=True)]
+            lens(at + way*r*.12, way, r*.98, glow, n, .30)]
 
 
 # ------------------------------------------------------------------ from pieces to arrays

@@ -71,6 +71,15 @@ func _init() -> void:
 			_plates.append(piece)
 		else:
 			_strokes.append(piece)
+	var dust := preload("res://art2b/dust.gd").cloud(16, 2.1, Vector3(2.4, .15, .9), .5, 2.6)
+	dust.position = Vector3(-.4, .2, .5)
+	add_child(dust)
+	var eye := OmniLight3D.new()
+	eye.light_color = Color("ff8a3c")
+	eye.light_energy = 2.2
+	eye.omni_range = 4.5
+	eye.position = Vector3(0, 5.7, 2.4)
+	_body.add_child(eye)
 	var ground := PlaneMesh.new()
 	ground.size = Vector2.ONE * MARK_RADIUS * 2.0
 	_mark = _overlay(ground, preload("res://giant/mark.gdshader"), self)

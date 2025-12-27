@@ -5,6 +5,8 @@ extends "res://glyph/factory.gd".Drive
 const AXLE := Vector3(0, .78, -.2)
 const REARING := .30 ## In radians, in the high view.
 const Beam := preload("res://art2b/beam.gdshader")
+const Dust := preload("res://art2b/dust.gd")
+var dust: GPUParticles3D
 var beam: Node3D
 var wheels: Array[Node3D] = []
 var tips: Array[Vector3] = []
@@ -43,6 +45,10 @@ func install(armor: MeshInstance3D, text: String) -> void:
 	fire.light_energy = 1.6
 	fire.omni_range = 2.6
 	hull.add_child(fire)
+	dust = Dust.cloud(26, 1.15, Vector3(2.1, .10, .5), .55, 1.9)
+	dust.amount_ratio = 0.0
+	dust.position = Vector3(0, .15, -.7)
+	hull.add_child(dust)
 	_process(0.0)
 
 
@@ -119,6 +125,7 @@ func _feel(delta: float) -> void:
 	if not now.length() < 2.0:
 		return
 	flow = flow.lerp(now, 1.0 - exp(-7.0 * delta))
+	dust.amount_ratio = clampf(flow.length(), 0.0, 1.0)
 	if absf(flow.y) > .15:
 		gear = signf(flow.y)
 	rolled += gear * minf(1.0, flow.length()) * 7.2 * delta

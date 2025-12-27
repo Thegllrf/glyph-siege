@@ -3,9 +3,9 @@ extends RefCounted
 const MACHINE := preload("res://art2b/machine.gdshader")
 const MARKS := preload("res://art2b/marks.gdshader")
 const LOOK := {
-	"chariot": {wear = .50, rusty = .0, grit = 1.5},
-	"corpse": {wear = .66, rusty = 1.0, grit = 1.6},
-	"death": {wear = .62, rusty = 1.0, grit = .85, mud = .8},
+	"chariot": {wear = .50, rusty = .0, grit = 1.5, plates = .52},
+	"corpse": {wear = .66, rusty = 1.0, grit = 1.6, plates = .44},
+	"death": {wear = .62, rusty = 1.0, grit = .85, plates = .95, mud = .8},
 }
 static var _done := {}
 
