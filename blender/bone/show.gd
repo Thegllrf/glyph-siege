@@ -1,9 +1,11 @@
 extends SceneTree
 # Any model of blender/bone/out on the real board, without an import:
 # window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
-# Shots: hero side back high low crowd check. `high` and `low` are the two cameras of the game.
+# Shots: hero front side back high low crowd check. `high` and `low` are the two cameras of the game.
 # A model foe_... belongs to the crowd and is shown walking. It has one more shot, `acts`: walk, warn, strike, hit, birth, fall.
 # `hours`: from the front and from behind at every hour. `looks` shows it in every lacquer of bone/paint.gd, at night (looks) and in the evening (looks_low), with 車 among them.
+# `grown`: one of our four with the parts of growth/ on it, and in the colour of each element.
+# `stages`: a boss with all its covers, after the first damage and after the second.
 var folder: String
 var model: String
 var look: String
@@ -172,6 +174,41 @@ func hours() -> void:
 		_add(Vector3(tall * .62, 0, 8), 150)
 		_look(Vector3(0, tall * 1.1, 8 + tall * 2.6), Vector3(0, tall * .5, 8), 36)
 		await _shot("hour%d" % hour)
+
+## Straight from the front, near.
+func front() -> void:
+	_add(Vector3(0, 0, 8))
+	_look(Vector3(0, tall * .75, 8 + tall * 1.9), Vector3(0, tall * .55, 8), 36)
+	await _shot("front")
+
+## A boss as it is, after its first covers and after the last ones.
+func stages() -> void:
+	for stage in 3:
+		var made := _add(Vector3((stage - 1) * tall * 1.35, 0, 7), 8)
+		for part in made.find_children("*", "MeshInstance3D", true, false):
+			var notes: Dictionary = part.get_meta(&"extras", {})
+			part.visible = int(notes.get("stage", 0)) == 0 or int(notes.stage) > stage
+	_look(Vector3(0, tall * .9, 7 + tall * 3.3), Vector3(0, tall * .48, 7), 36)
+	await _shot("stages")
+
+## A machine of ours with all that grows on it: nothing, one step, three steps, from the front and from behind; then the elements.
+func grown() -> void:
+	var growth: Node = app.growth
+	var kind: GDScript = load("res://five/wheel.gd")
+	var text: String = {"chariot": "車", "horse": "馬", "cannon": "炮", "elephant": "象"}[model]
+	var bodies: Dictionary = growth._mechs
+	var unit: Node3D = bodies[text].unit
+	unit.reparent(root, false)
+	unit.visible = true
+	unit.process_mode = Node.PROCESS_MODE_DISABLED
+	for case: Array in [[1, [0, 0, 0, 0, 0], 20], [3, [0, 0, 0, 0, 0], 20], [3, [0, 0, 0, 0, 0], 150], [0, [40, 0, 0, 0, 0], 20], [0, [0, 40, 0, 0, 0], 20], [0, [0, 0, 40, 0, 0], 20], [0, [0, 0, 0, 40, 0], 20], [0, [0, 0, 0, 0, 40], 20], [3, [8, 8, 8, 8, 8], 20]]:
+		var steps := {}
+		for group: String in growth.Looks.GROUPS:
+			steps[group] = case[0]
+		growth.wear(steps, kind.read(case[1]))
+		unit.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(case[2])), Vector3(0, 0, 8))
+		_look(Vector3(0, tall * .9, 8 + tall * 2.9), Vector3(0, tall * .55, 8), 36)
+		await _shot("grown%d_%s_%d" % [case[0], "".join(case[1].map(func(n: int) -> String: return str(int(n > 0)))), case[2]])
 
 func looks() -> void:
 	var mine := [model, look, tall]

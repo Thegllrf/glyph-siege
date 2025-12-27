@@ -300,6 +300,7 @@ class Rig extends Drive:
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
 	const THRUST := {"馬": 0.35, "炮": 0.55}
+	const MIDDLE := {"車": 1.7, "馬": 1.7, "炮": 1.7, "象": 1.7} # Shots leave from here in a change: a machine in lacquer has its origin at its feet.
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
@@ -450,7 +451,8 @@ class Rig extends Drive:
 	func muzzle(side: int) -> Vector3:
 		if packed:
 			var mount := hull.get_parent_node_3d()
-			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * mount.position.y + direction * 0.4
+			var middle: float = MIDDLE.get(model, 0.0) if paints else mount.position.y
+			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * middle + direction * 0.4
 		var i: int = WEAPON.get(model, active if side < 0 else side)
 		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
 
