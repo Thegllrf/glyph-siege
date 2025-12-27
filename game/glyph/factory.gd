@@ -12,13 +12,14 @@ const SOURCES := {
 const CHESS := {
 	"車": preload("res://bone/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
-	"炮": preload("res://glyph/models/cannon.glb"),
+	"炮": preload("res://bone/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
 }
 ## The machines in lacquer, docs/BONE.md: the strokes are the machine, so nothing leans with the view. For each stroke
 ## the way it moves when the joints open, at a blow and for good when the machine has grown. Empty: they stay shut.
 const LACQUER := {
 	"車": [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)],
+	"炮": [Vector3(-0.14, 0.03, 0), Vector3(0.05, 0.10, -0.02), Vector3(-0.05, 0, 0.12), Vector3(0.05, 0, 0.14), Vector3(-0.03, 0.14, -0.04), Vector3(0.14, 0.05, -0.02), Vector3(0, 0.02, -0.06), Vector3(0, -0.04, -0.06), Vector3(0.03, 0, 0.10)],
 }
 const HEIGHT := {
 	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
@@ -51,7 +52,7 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.85}
+const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.40, "象": 4.85}
 const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
