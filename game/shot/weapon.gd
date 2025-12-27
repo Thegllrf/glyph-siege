@@ -22,9 +22,11 @@ const PUSH := 0.6 # The other stamps.
 const THROW_TIME := 0.16
 const LEAN := 1.2 # Aimed by hand, 象 stamps so far in front of itself, in metres.
 ## Aimed by hand, a shot that would hit nobody turns to the enemy beside its way, up to this angle, and the
-## shell of 炮 comes down so many metres farther. No hand is as quick as the automatic.
-static var magnet := deg_to_rad(12.0)
+## shell of 炮 reaches for the one who stands at most so many metres outside its ring. No hand is as quick as
+## the automatic.
+const MAGNET := deg_to_rad(12.0)
 const PULL := 1.5
+const BITE := 0.3 # So far inside the ring that one is then.
 const Aim := preload("res://aim/aim.gd")
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
@@ -81,7 +83,7 @@ func guide(origin: Vector3, way: Vector3) -> Vector3:
 	if _glyph == "炮" and Aim.far > 0.0:
 		return ((_spot(origin, way) - origin) * Vector3(1, 0, 1)).normalized()
 	var best := way
-	var least := cos(magnet)
+	var least := cos(MAGNET)
 	var side := way.cross(Vector3.UP)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.is_queued_for_deletion():
@@ -127,7 +129,8 @@ func _spot(origin: Vector3, way: Vector3) -> Vector3:
 				nearest = mob
 	if not nearest:
 		return spot
-	var offset := (nearest.global_position - origin) * Vector3(1, 0, 1)
+	spot += ((nearest.global_position - spot) * Vector3(1, 0, 1)).normalized() * (least - radius + BITE)
+	var offset := (spot - origin) * Vector3(1, 0, 1)
 	return origin + offset.normalized() * clampf(offset.length(), MIN_BLAST, RANGE)
 
 

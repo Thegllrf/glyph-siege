@@ -111,7 +111,9 @@ func _shells() -> void:
 	Aim.far = 0.5
 	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(2.75, 0, 0), "not closer than it can explode")
 	Aim.far = 16.0
-	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(13, 0, 0), "a shell that would hit nobody comes down on the enemy beside")
+	var moved: Dictionary = weapon.mark(Vector3.ZERO, Vector3.RIGHT)
+	var inside: float = moved.radius - moved.center.distance_to(Vector3(13, 0, 0))
+	check(moved.center.x < 16.0 and inside > 0.2 and inside < 0.4, "a shell that would hit nobody reaches just far enough for the enemy beside: %s, %.2f" % [moved, inside])
 	Aim.far = 0.0
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	check(_hits(foes) == [1, 1, 1, 0], "without a distance it bursts at the first, as on a stick")
