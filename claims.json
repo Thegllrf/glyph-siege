@@ -45,6 +45,16 @@
     "utc": "2026-12-27T00:43:52.267224+00:00",
     "worker": "claude-meta"
   },
+  "S41-META-DOCS": {
+    "branch": "feat/strokes",
+    "paths": [
+      "docs/HANDOFF.md",
+      "docs/STEAM.md",
+      "game/save/README.md"
+    ],
+    "utc": "2026-12-27T00:46:54.110119+00:00",
+    "worker": "claude-meta"
+  },
   "S41-META-MENU": {
     "branch": "feat/strokes",
     "paths": [
