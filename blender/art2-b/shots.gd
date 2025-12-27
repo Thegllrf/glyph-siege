@@ -170,8 +170,8 @@ func _front(name: String, make: Callable, height: float, width: float) -> Image:
 	return im.get_region(Rect2i((im.get_width() - w) / 2, 0, w, h))
 
 func _small() -> void:
-	await _front("_small_1", func() -> void: _chariot(Vector3.ZERO).get_node("Chassis").rotation.x = 0, 3.3, 5.2)
-	await _front("_small_2", func() -> void: _wreck(Vector3.ZERO, 0, 0, 0), 1.95, 2.3)
+	await _front("_small_1", func() -> void: _chariot(Vector3.ZERO).get_node("Chassis").rotation.x = 0, 3.3, 7.4)
+	await _front("_small_2", func() -> void: _wreck(Vector3.ZERO, 0, 0, 0), 2.15, 2.9)
 	await _front("_small_3", func() -> void: _giant(Vector3.ZERO), 7.0, 8.4)
 
 func _check() -> void:
