@@ -10,21 +10,20 @@ const Page := preload("res://touch/page.gd")
 const Settings := preload("res://touch/settings.gd")
 const Credits := preload("res://credits/page.gd")
 const Copybook := preload("res://touch/copybook.gd")
+const Names := preload("res://touch/names.gd")
 ## The last one lies on top.
-const PAGES := [preload("res://touch/shop.gd"), preload("res://touch/levels.gd"), preload("res://touch/report.gd"), preload("res://touch/title.gd"), Settings, Copybook]
+const PAGES := [preload("res://touch/shop.gd"), preload("res://touch/levels.gd"), preload("res://touch/report.gd"), preload("res://touch/title.gd"), Settings, Copybook, Names]
 const REPLACED := [preload("res://core/menu.gd"), preload("res://prep/panel.gd"), preload("res://bazaar/panel.gd"),
-	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd"), preload("res://strokes/slip.gd")]
+	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd"), preload("res://strokes/slip.gd"), Credits]
 
 static var on := false # Tests switch it.
 static var notch := Vector4.ZERO # Tests put one here.
 static var _page: JavaScriptObject
-var sides := preload("res://touch/sides.gd").new()
 var pad: Control
 var pages: Array[Control] = []
 var _app: Node
 var _credits: Control
-var _below := CanvasLayer.new() # Below every page of the game, and above.
-var _above := CanvasLayer.new()
+var _above := CanvasLayer.new() # Above every page of the game.
 
 
 ## Asks the page around the game. See game/web/page.html.
@@ -52,18 +51,15 @@ func _ready() -> void:
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
 	Relief.apply(get_viewport())
 	get_tree().node_added.connect(_added)
-	_below.layer = 19
-	add_child(_below)
-	_below.add_child(sides)
 	_above.layer = 21
 	add_child(_above)
 	for page: Script in PAGES:
 		pages.append(page.new(_app))
 		_above.add_child(pages[-1])
-	# The names of the makers keep their own page. It comes along, because the settings are out of sight.
 	_credits = _app.menu.setup.find_children("*", "Control", true, false).filter(func(node: Control) -> bool: return node.get_script() == Credits)[0]
 	_credits.reparent(_above, false)
 	pages[PAGES.find(Settings)].credits = _credits
+	pages[PAGES.find(Names)].take(_credits)
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
 	_process(0.0)
@@ -84,7 +80,7 @@ func _added(node: Node) -> void:
 ## The pages for the computer are drawn on 1600 x 900 and would be stretched. They stay in the middle in their own
 ## shape, and those with a page for the phone are pushed out of the picture: they still have to do the work.
 func _fit(control: Control) -> void:
-	if not is_instance_valid(control) or control is Pad or control is Page or control == sides or not control.is_inside_tree() or control.get_parent() is Control:
+	if not is_instance_valid(control) or control is Pad or control is Page or not control.is_inside_tree() or control.get_parent() is Control:
 		return
 	if control.anchor_right != 1.0 or control.anchor_bottom != 1.0 or control.anchor_left != 0.0:
 		return
@@ -97,7 +93,6 @@ func _fit(control: Control) -> void:
 
 
 func _process(_delta: float) -> void:
-	sides.visible = _credits.visible
 	if pad == null and _app.run:
 		pad = Pad.new(_app)
 		_app.overlay.add_child(pad)
