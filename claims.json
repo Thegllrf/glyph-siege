@@ -16,15 +16,6 @@
     "utc": "2026-12-27T00:27:10.957050+00:00",
     "worker": "claude-feel"
   },
-  "S43-PHONE-BOARD": {
-    "branch": "feat/phone-board",
-    "paths": [
-      "game/scene/mason.gd",
-      "game/scene/rim.gd"
-    ],
-    "utc": "2026-12-27T02:54:05.339501+00:00",
-    "worker": "claude-feel"
-  },
   "S43-PHONE-BOARD-TEST": {
     "branch": "feat/phone-board",
     "paths": [
