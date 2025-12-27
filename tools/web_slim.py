@@ -9,7 +9,7 @@ import shutil
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-MODELS = ["glyph/models/chariot", "glyph/models/horse", "glyph/models/cannon", "glyph/models/elephant", "growth/gear"]
+MODELS = ["bone/chariot", "bone/horse", "bone/cannon", "bone/elephant", "growth/gear"]
 # Not part of the game that is played.
 UNUSED = ["showcase", "bench", "checks", "growth/gear_Obsidian_*"]
 BARE = {"meshes/generate_lods": "false", "meshes/create_shadow_meshes": "false"}

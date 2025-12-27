@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://daj7mfb244nu1"
-path="res://.godot/imported/cannon.glb-40442ae0754f6c2bf74d22fe0d1dbd7e.scn"
+uid="uid://d375skldhbwvn"
+path="res://.godot/imported/cannon.glb-57e66fc48bd1b465de98bd52276b9136.scn"
 
 [deps]
 
-source_file="res://glyph/models/cannon.glb"
-dest_files=["res://.godot/imported/cannon.glb-40442ae0754f6c2bf74d22fe0d1dbd7e.scn"]
+source_file="res://bone/cannon.glb"
+dest_files=["res://.godot/imported/cannon.glb-57e66fc48bd1b465de98bd52276b9136.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=1

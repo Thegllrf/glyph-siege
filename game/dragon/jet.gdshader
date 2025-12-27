@@ -34,7 +34,7 @@ void vertex() {
 	vec3 middle = mix(mix(mouth, low, t), mix(low, end, t), t);
 	vec3 run = normalize(mix(low - mouth, end - low, t) + forward * .001);
 	vec3 side = normalize(cross(vec3(0., 1., 0.), run));
-	float wide = mix(.16, 1.65, t);
+	float wide = mix(.38, 1.65, t);
 	VERTEX = middle + (side * VERTEX.x + cross(run, side) * VERTEX.z) * wide;
 	NORMAL = side * NORMAL.x + cross(run, side) * NORMAL.z;
 }
