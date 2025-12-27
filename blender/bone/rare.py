@@ -126,8 +126,8 @@ def cloud():
                 s.merge(fold([(1.70, .18, .05), (1.30, .13, .12), (.68, .60, .22)], w*.86, .36, keys=((0, .46), (.34, 1.), (1, .01)), thick=((0, .8), (.4, 1), (1, .1)), phase=.0))
     # 5 to 8: four drops of light float beside her, she throws them.
     for i, (x, y) in enumerate(((-.72, 1.74), (.72, 1.74), (-.74, 1.00), (.74, 1.00))):
-        s = m.node('Dot%d' % i, (x, y, .10), lamp=i + 1, **lean)
-        s.merge(fold([(x - .16, y + .30, .06), (x - .02, y + .04, .12), (x + .14, y - .23, .10)], .170, .22, keys=DROP, thick=((0, .1), (.6, 1), (1, .5)), tips=(0, .3), swap={LACQUER: CORE, STEEL: SECOND, LIGHT: SECOND, FLANK: SECOND}, section=lean_tier(), crisp=False))
+        s = m.node('Dot%d' % i, (x, y, .10), lamp=i + 1, look='滴', **lean)
+        s.merge(fold([(x - .16, y + .30, .06), (x - .02, y + .04, .12), (x + .14, y - .23, .10)], .170, .22, keys=DROP, thick=((0, .1), (.6, 1), (1, .5)), tips=(0, .3), swap={LACQUER: LIGHT, LIGHT: SECOND, FLANK: SECOND}, section=lean_tier(), crisp=False))
     m.node('Drop', (0, 0, 0), hide=1, **lean).merge(gem((0, 0, 0), .42, .12, CORE, 8, PART))
     # Behind the mask: a dark hood, two locks that frame it, and a long tail of hair.
     x, y, z = FACE
@@ -198,8 +198,8 @@ def herald():
     # 灬: four burners. The shell is the dot, the fire under it licks at the ground.
     for i, (a, b, c) in enumerate((((556, 338), (532, 384), (494, 428)), ((628, 342), (627, 384), (624, 426)), ((722, 342), (726, 384), (738, 426)), ((802, 336), (826, 380), (866, 426)))):
         a, b, c = q(*a, .06), q(*b, .16), q(*c, .08)
-        s = m.node('Dot%d' % i, a, lamp=i + 1, **lean)
-        s.merge(fold([a, b, c], .195, .42, keys=((0, .22), (.62, 1.06), (1, .60)), thick=((0, .5), (.6, 1), (1, .7)), tips=(.3, .2), swap={LACQUER: CORE, FLANK: LACQUER}, section=lean_tier()))
+        s = m.node('Dot%d' % i, a, lamp=i + 1, look='灯', **lean)
+        s.merge(fold([a, b, c], .195, .42, keys=((0, .22), (.62, 1.06), (1, .60)), thick=((0, .5), (.6, 1), (1, .7)), tips=(.3, .2), swap={LACQUER: LIGHT, LIGHT: LACQUER, FLANK: LACQUER}, section=lean_tier()))
         f = m.node('Flame%d' % i, c + (0, .06, 0), lamp=i + 1, **lean)
         f.merge(fold([c + (0, .06, 0), c + (0, -.12, .02), c + ((c - a)[0]*.25, -.36, 0)], .12, .18, keys=((0, .9), (.35, 1.), (1, .02)), thick=((0, 1), (1, .1)), swap={LACQUER: CORE, CUT: LIGHT, FLANK: LIGHT, STEEL: LIGHT}, section=lean_tier(), fine=1, sink=0, crisp=False, phase=PART))
     # The mask of the sun between the shoulders, with a crest.
