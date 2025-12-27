@@ -27,9 +27,10 @@ func _process(delta: float) -> void:
 func _layout() -> void:
 	_room = Room.of(self)
 	var low := _room.end.y
-	side = 148.0
+	side = minf(148.0, (_room.size.x - 664.0) / 5) # The goods need the rest.
 	corner = Vector2(_room.position.x + 8, 98)
-	bench = Rect2(corner.x, low - 118, 118, 118)
+	var seat := minf(118.0, (side * 5 - 4) / 6)
+	bench = Rect2(corner.x, low - seat, seat, seat)
 	var x := corner.x + side * Board.WIDTH + 36
 	var wide := _room.end.x - x
 	gap = 12.0
@@ -77,10 +78,12 @@ func _draw() -> void:
 
 func _draw_head() -> void:
 	words(Rect2(corner.x, 14, 190, 68), "第 %d 回合" % run.number, 36, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	for row: Array in [["胜", 214, Run.WINS, run.wins, GOLD], ["败", 522, Run.LOSSES, run.losses, BAD]]:
-		words(Rect2(corner.x + row[1], 14, 40, 68), row[0], 32, DIM)
+	var step := 24.0 * side / 148.0
+	for row: Array in [["胜", 0.29, Run.WINS, run.wins, GOLD], ["败", 0.72, Run.LOSSES, run.losses, BAD]]:
+		var x: float = corner.x + row[1] * side * Board.WIDTH
+		words(Rect2(x, 14, 40, 68), row[0], 32, DIM)
 		for i: int in row[2]:
-			draw_circle(Vector2(corner.x + row[1] + 54 + i * 24, 48), 9, row[4] if i < row[3] else Color(row[4], 0.16), true, -1, true)
+			draw_circle(Vector2(x + 50 + i * step, 48), step * 0.37, row[4] if i < row[3] else Color(row[4], 0.16), true, -1, true)
 	words(Rect2(card.position.x, 10, 260, Room.KEY), "%d 文" % run.coins, 60, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 
 
@@ -204,6 +207,6 @@ func _draw_rival() -> void:
 	var at := foe.position
 	small_board(Board.from_text(run.rival.text), at + Vector2(8, 8), 27)
 	var wide := foe.size.x - 166
-	words(Rect2(at + Vector2(158, 14), Vector2(wide, 46)), "对手 " + run.rival.name, 34, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	words(Rect2(at + Vector2(158, 14), Vector2(wide, 46)), ("对手 " if wide > 260 else "") + run.rival.name, 34, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var text := "主行「%s」，用「%s」字打它多三成" if wide > 460 else "主行%s，怕%s"
 	words(Rect2(at + Vector2(158, 62), Vector2(wide, 44)), text % [run.rival.main, foe_of(run.rival.main)], 30, DIM)
