@@ -36,6 +36,16 @@
     "utc": "2026-12-27T00:15:29.795405+00:00",
     "worker": "claude-ready"
   },
+  "S40-LEAN": {
+    "branch": "feat/lean-scripts",
+    "paths": [
+      "game/core/drive/radar.gd",
+      "game/foes/trooper.gd",
+      "game/wave"
+    ],
+    "utc": "2026-12-27T00:26:08.799088+00:00",
+    "worker": "claude-finale"
+  },
   "S41-META": {
     "branch": "feat/strokes",
     "paths": [
