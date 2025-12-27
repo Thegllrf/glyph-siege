@@ -15,6 +15,11 @@ const CHESS := {
 	"炮": preload("res://glyph/models/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
 }
+## The machines in lacquer, docs/BONE.md: the strokes are the machine, so nothing leans with the view. For each stroke
+## the way it moves when the joints open, at a blow and for good when the machine has grown. Empty: they stay shut.
+const LACQUER := {
+	"車": [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)],
+}
 const HEIGHT := {
 	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
 	"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "甲": 1.75,
@@ -219,7 +224,7 @@ class Drive extends Node:
 
 	# Per-instance energy envelope, shared hard surfaces and geometry.
 	func _power_up() -> void:
-		if model == "車":
+		if LACQUER.has(model):
 			paints = Paint.dress(hull.get_parent_node_3d(), "jade")
 			Paint.lamp(iris, Vector3(0, 0.3, 0.2), Color("5dffe0"), 2.0, 2.4)
 			return
@@ -336,6 +341,7 @@ class Rig extends Drive:
 	var wheels: Array[MeshInstance3D] = []
 	var tracks := {} # Each one with the length of its links.
 	var places := {} # The strokes of 馬 that belong to the body, and where they rest.
+	var homes := {} # Where the strokes of a machine in lacquer rest.
 	var travel := 0.0 # In the units of the model.
 	var gear := 1.0
 	var steer := 0.0
@@ -477,12 +483,13 @@ class Rig extends Drive:
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
-		if paints: # Its strokes are the machine: nothing leans with the view.
-			hull.quaternion = (frame.inverse() * Basis(Vector3.UP, steer) * Basis.from_euler(Vector3(0.05 * flow.y - 0.05 * force, 0.0, -0.09 * flow.x))).get_rotation_quaternion()
 		if bones:
 			_pound(delta, open, force)
 			rock = _rock(force)
 			hull.rotation += Vector3(-rock.y, 0.0, rock.x - 0.5 * REAR * rear)
+		if paints: # It stands as its cart does.
+			var lean := _sway() if bones else Basis.from_euler(Vector3(0.05 * flow.y - 0.05 * force, 0.0, -0.09 * flow.x))
+			hull.quaternion = (frame.inverse() * Basis(Vector3.UP, steer) * lean).get_rotation_quaternion()
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		if cart:
 			_roll(delta)
@@ -513,14 +520,15 @@ class Rig extends Drive:
 				paint.set_shader_parameter(&"heat", power / 1.4)
 				paint.set_shader_parameter(&"strike", force)
 
-	# The strokes come apart at their joints and the light between them shows: at every blow, and for good when it has grown.
+	# The strokes come apart at their joints and the light between them shows.
 	func _split(wide: float) -> void:
-		if places.is_empty():
-			for i in 7:
-				places[limbs["Stroke_%d" % (i + 1)]] = limbs["Stroke_%d" % (i + 1)].position
-		var ways: Array[Vector3] = [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)]
-		for stroke: MeshInstance3D in places:
-			stroke.position = places[stroke] + ways[int(String(stroke.name).get_slice("_", 1)) - 1] * wide
+		var ways: Array = LACQUER[model]
+		for i in ways.size():
+			var stroke: Node3D = limbs["Stroke_%d" % (i + 1)]
+			if not homes.has(stroke):
+				homes[stroke] = stroke.position
+			# Those that gallop have been put in their place already.
+			stroke.position = (stroke.position if places.has(stroke) else homes[stroke]) + ways[i] * wide
 
 	# The movement of the unit on the ground, from -1 to 1, and how sharply it changes.
 	func _feel(delta: float) -> void:
@@ -620,7 +628,7 @@ class Rig extends Drive:
 		elif model == "象": # Heavy: it sinks after each step and under each blow, and never leaves the ground.
 			var speed := minf(1.0, flow.length())
 			dip = Vector3.DOWN * (0.28 * force + 0.11 * speed * (0.5 + 0.5 * sin(2.0 * stride)))
-			sway = Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
+			sway = _sway()
 			dip += (rump - Basis(FLANK, -REAR * rear) * rump) # It rises over its hind legs.
 			push = Basis(Vector3.UP, steer) * dip * hull.scale.x
 		var leaning := Basis(hull.quaternion)
@@ -727,6 +735,9 @@ class Rig extends Drive:
 		for i in 2:
 			var flap := 0.06 * sin(age * 1.7 + i) + 0.10 * speed * sin(stride + i) + 0.30 * force + 0.25 * turning
 			fins[i].rotation = Vector3(0.0, (2 * i - 1) * flap, 0.0)
+
+	func _sway() -> Basis:
+		return Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
 
 	# How the body of 象 rolls and pitches: over the feet that stand, up before the blow, down with it.
 	func _rock(force: float) -> Vector2:
