@@ -63,6 +63,7 @@ func _gap(foe: Node3D, point: Vector3) -> float:
 
 func _test() -> void:
 	root.add_child(core)
+	_mounts()
 	_surface()
 	_distance()
 	_shot()
@@ -83,6 +84,43 @@ func _test() -> void:
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0, "no orphan nodes")
 	print("Foe type checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## The mount of the machine finds its unit whether it hangs in it or one step below, and wheels roll as far as it goes.
+func _mounts() -> void:
+	const Trooper := preload("res://foes/trooper.gd")
+	const Gunner := preload("res://gunner/gunner.gd")
+	for kind: Script in [Crossbow, Ram, Gunner]:
+		var foe: Node3D = kind.new()
+		root.add_child(foe)
+		_check(foe._mount._unit == foe and foe._mount.act.w == -1.0, "%s does not lead its machine" % kind.resource_path)
+		foe.free()
+	for deep: bool in [false, true]:
+		var unit := Crossbow.new()
+		root.add_child(unit)
+		var host: Node3D = unit
+		if deep:
+			host = Node3D.new()
+			unit.add_child(host)
+		var mount := Trooper.new()
+		var body := MeshInstance3D.new()
+		body.name = "Armor"
+		body.mesh = ArrayMesh.new()
+		body.mesh.set_meta(&"wheels", true)
+		mount.add_child(body)
+		host.add_child(mount)
+		_check(mount._unit == unit, "The mount does not find its unit")
+		mount._process(TICK)
+		mount._process(TICK)
+		_check(mount.path == 0.0, "The wheels turn although it stands")
+		for step: Vector3 in [Vector3.BACK, Vector3.BACK * 0.5, Vector3.RIGHT]:
+			unit.position += step
+			mount._process(TICK)
+		_check(absf(mount.path - 1.5) < 0.001, "The wheels rolled %.3f m on a way of 1.5 m" % mount.path)
+		unit.position += Vector3.FORWARD * 2.0
+		mount._process(TICK)
+		_check(absf(mount.path + 0.5) < 0.001, "The wheels do not turn back")
+		unit.free()
 
 
 func _surface() -> void:

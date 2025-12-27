@@ -1,8 +1,7 @@
 shader_type spatial;
 render_mode skip_vertex_transform;
 stencil_mode write, 2;
-// The crowd in lacquer. It moves as the old army does (foes/army.gdshader), but the strokes are the machine here:
-// nothing is carried in front of a body. blender/bone/ink.py (class Trooper) writes the joints, foes/army.gd hands
+// The crowd in lacquer. The strokes are the machine, nothing is carried in front of a body. blender/bone/ink.py (class Trooper) writes the joints, foes/army.gd hands
 // them over, foes/trooper.gd says what the machine is doing. A model stands on the board at y = 0.
 // CUSTOM0: the joint, and how far the corner belongs to a foot on the board; negative: how loose it is.
 #include "res://bone/lacquer.gdshaderinc"
@@ -11,7 +10,7 @@ const int ALWAYS = 5;	// The others are 0 most of the time.
 const int CHANNELS = 9;	// sin and cos of the step, bob, idle, roll that never stops, warn, strike, hit, fall
 uniform vec4 joint[JOINTS];	// Where it turns and the joint it hangs on, -1 for none.
 uniform float phase[JOINTS];	// Of the step.
-uniform int posed[JOINTS];	// 0: it only goes along.
+uniform int posed[JOINTS];	// 0: it only goes along. 2: a wheel.
 uniform vec3 turns[JOINTS * CHANNELS];	// Axis times angle.
 uniform vec3 slides[JOINTS * CHANNELS];
 uniform float tempo = 8.5;
@@ -19,15 +18,15 @@ uniform float stride = .15;
 uniform float step_height = .12;
 uniform float flutter = .1;
 uniform float glance = .5;	// How far the character turns to where it walks. It has to stay readable.
-uniform float front = .55;	// As in foes/army.gdshader.
+uniform float front = .55;	// How far it darkens when it comes between the lens and the mech.
 // How far it is winding up, striking, hurt and broken, 0 to 1 each. Broken counts up from -1 while the
-// machine is put together. Then how much it walks, where it heads, and a number of its own.
+// machine is put together. Then how much it walks, where it heads, a number of its own, and how far it went.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 uniform sampler2D crowd : filter_nearest;	// See foes/crowd.gd.
 uniform int slot = 0;
 #else
 instance uniform vec4 own_act = vec4(0.);
-instance uniform vec3 own_gait = vec3(1., 0., 0.);
+instance uniform vec4 own_gait = vec4(1., 0., 0., 0.);
 #endif
 
 vec3 spin(vec3 p, vec3 by) {
@@ -44,10 +43,10 @@ vec3 yawed(vec3 p, float a) {
 void vertex() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec4 act = texelFetch(crowd, ivec2(0, slot), 0);
-	vec3 gait = texelFetch(crowd, ivec2(1, slot), 0).xyz;
+	vec4 gait = texelFetch(crowd, ivec2(1, slot), 0);
 #else
 	vec4 act = own_act;
-	vec3 gait = own_gait;
+	vec4 gait = own_gait;
 #endif
 	int at = int(CUSTOM0.x + .5);
 	float beat = TIME * tempo + gait.z;
@@ -68,8 +67,9 @@ void vertex() {
 		if (posed[i] > 0) {
 			vec3 by = vec3(0.), slide = vec3(0.);
 			for (int k = 0; k < channels; k++) {
-				by += turns[i * CHANNELS + k] * channel[k];
-				slide += slides[i * CHANNELS + k] * channel[k];
+				float by_ = k == 4 && posed[i] == 2 ? gait.w : channel[k];
+				by += turns[i * CHANNELS + k] * by_;
+				slide += slides[i * CHANNELS + k] * by_;
 			}
 			if (above < 0) slide = yawed(slide, gait.y - yaw);	// It lunges to where it heads.
 			p = spin(p - joint[i].xyz, by) + joint[i].xyz + slide;

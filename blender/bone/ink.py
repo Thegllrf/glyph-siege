@@ -5,7 +5,7 @@ sits in the vertices: UV = (paint, light along the stroke 0..1), UV2 = (across t
 """
 import json
 import struct
-from math import cos, pi, sin, tau
+from math import cos, degrees, pi, sin, tau
 
 import bpy
 import numpy as np
@@ -293,14 +293,19 @@ class Trooper(Machine):
         self.gait = {'tempo': 8.5, 'stride': .15, 'step': .12, 'flutter': .10, 'glance': .5, **gait}
         self.character = [float(v) for v in character]
 
-    def joint(self, name, at, under='body', phase=0., **poses):
+    def joint(self, name, at, under='body', phase=0., wheel=0., **poses):
         """poses: channel = (turn in degrees x y z, shift x y z), added up, so each may be left out. The first joint is
-        'body', under None. A second one under None is a chassis that turns all the way to where it walks."""
+        'body', under None. A second one under None is a chassis that turns all the way to where it walks.
+        wheel: the radius of a wheel that turns about X at `at`. It rolls as far as the machine goes and stands when it stands."""
         assert not set(poses) - set(CHANNELS), poses
         assert self.names or (name == 'body' and under is None), 'the first joint is the body, under None'
         self.names.append(name)
         self.joints.append({'at': [float(v) for v in at], 'under': -1 if under is None else self.names.index(under), 'phase': float(phase),
                             'poses': {k: [float(x) for v in p for x in v] for k, p in poses.items()}})
+        if wheel:
+            assert 'roll' not in poses, 'a wheel rolls by itself'
+            self.joints[-1]['drive'] = True
+            self.joints[-1]['poses']['roll'] = [degrees(1/wheel), 0., 0., 0., 0., 0.]
         assert len(self.joints) <= 20
 
     def add(self, soup, joint='body', foot=0., fine=False, matrix=None):

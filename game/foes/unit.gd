@@ -39,10 +39,6 @@ func _build(text: String, shadow: float) -> void:
 	add_child(skirt)
 
 
-func _ready() -> void:
-	Hull.board(_mount, self)
-
-
 func deploy(speed: float, health: int) -> void:
 	_speed = speed
 	_hp = health

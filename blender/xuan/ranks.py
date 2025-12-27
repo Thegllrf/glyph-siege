@@ -1,4 +1,4 @@
-"""Tools for the cinnabar army, and its two old machines 口 and 甲. The others are in army.py.
+"""Tools for the cinnabar army, and its two old machines 口 and 甲. All small enemies are made in blender/bone now, arms.py still uses the tools.
 
     Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
         --python blender/xuan/ranks.py -- [output.glb]

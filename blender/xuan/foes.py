@@ -1,4 +1,4 @@
-"""What 弩 and 砲 shoot, and round bars for all who model. The machines themselves are in army.py.
+"""What 弩 and 砲 shoot, and round bars for all who model. The machines themselves are made in blender/bone, arms.py still uses the bars.
 
     Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
         --python blender/xuan/foes.py -- [output.glb]

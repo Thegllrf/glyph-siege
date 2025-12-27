@@ -94,10 +94,6 @@ func _init() -> void:
 	_pose(0.0)
 
 
-func _ready() -> void:
-	Mold.Hull.board(_mount, self)
-
-
 func deploy(speed: float, health: int) -> void:
 	_speed = speed
 	_hp = health

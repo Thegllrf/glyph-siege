@@ -1,8 +1,7 @@
 extends RefCounted
-## The cinnabar army: one mesh and one material per kind, so that a crowd of one kind draws at once.
-## blender/xuan/army.py models them and writes their joints, foes/army.gdshader moves them.
+## The small enemies: one mesh and one material per kind, so that a crowd of one kind draws at once.
+## blender/bone/ink.py (class Trooper) writes their joints, bone/army.gdshader moves them.
 
-const FORGED := preload("res://foes/army.glb")
 const Trooper := preload("res://foes/trooper.gd")
 const Crowd := preload("res://foes/crowd.gd")
 const Paint := preload("res://bone/paint.gd")
@@ -40,23 +39,24 @@ static func figure(text: String) -> Node3D:
 	return mount
 
 
+## Every model game/bone/foe_*.glb is a kind of its own, called by its character. docs/BONE.md.
 static func _all() -> Dictionary:
 	if _meshes.is_empty():
-		var crate := FORGED.instantiate()
-		for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
-			var notes: Dictionary = part.get_meta(&"extras")
-			var made := _with_far(part.mesh, notes["far"])
-			made.surface_set_material(0, _skin(notes))
-			_measure(made, notes)
-			_meshes[String(part.name)] = made
-		crate.free()
-		_lacquer()
+		for file in ResourceLoader.list_directory("res://bone"):
+			if not file.begins_with("foe_") or file.get_extension() != "glb":
+				continue
+			var crate: Node = load("res://bone/" + file).instantiate()
+			for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+				_meshes[String(part.name)] = forge(part)
+			crate.free()
 	return _meshes
 
 
 static func _measure(made: ArrayMesh, notes: Dictionary) -> void:
 	made.set_meta(&"character", Vector2(notes["character"][0], notes["character"][1]))
 	made.set_meta(&"ground", notes["ground"])
+	if '"drive"' in String(notes["joints"]):
+		made.set_meta(&"wheels", true)
 	made.custom_aabb = made.get_aabb().grow(ROOM)
 
 
@@ -69,14 +69,6 @@ static func _with_far(source: ArrayMesh, triangles: int) -> ArrayMesh:
 	var from_afar := {FAR: whole.slice(0, triangles * 3)} if triangles * 3 < whole.size() else {}
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], from_afar, custom)
 	return made
-
-
-static func _skin(notes: Dictionary) -> ShaderMaterial:
-	var skin := ShaderMaterial.new()
-	skin.shader = preload("res://foes/army.gdshader")
-	_pose(skin, notes)
-	skin.set_shader_parameter(&"ground", notes["ground"])
-	return skin
 
 
 ## Tells the shader the joints and the gait.
@@ -97,7 +89,7 @@ static func _pose(skin: ShaderMaterial, notes: Dictionary) -> void:
 		var joint: Dictionary = joints[i]
 		hinges[i] = Vector4(joint["at"][0], joint["at"][1], joint["at"][2], joint["under"])
 		phases[i] = joint["phase"]
-		posed[i] = int(not joint["poses"].is_empty())
+		posed[i] = 2 if joint.has("drive") else int(not joint["poses"].is_empty()) # 2: a wheel, its roll is the way it went.
 		for channel: String in joint["poses"]:
 			var pose: Array = joint["poses"][channel]
 			var at := i * CHANNELS.size() + CHANNELS.find(channel)
@@ -114,17 +106,6 @@ static func _pose(skin: ShaderMaterial, notes: Dictionary) -> void:
 	skin.set_shader_parameter(&"flutter", notes["flutter"])
 	if Crowd.alone:
 		skin.set_shader_parameter(&"crowd", Crowd.sheet())
-
-
-## The machines of 字骨变形, docs/BONE.md: every model game/bone/foe_*.glb takes the place of the old one of its name.
-static func _lacquer() -> void:
-	for file in ResourceLoader.list_directory("res://bone"):
-		if not file.begins_with("foe_") or file.get_extension() != "glb":
-			continue
-		var crate: Node = load("res://bone/" + file).instantiate()
-		for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
-			_meshes[String(part.name)] = forge(part)
-		crate.free()
 
 
 ## One of them, ready for a figure. `look` is a name of bone/paint.gd.
