@@ -19,9 +19,9 @@ const PILOT_ROOM := 1.5
 const KEEP_ROOM := 2.6
 const PEER_ROOM := 1.4
 const SLIDE := .13 # Per step, when something is in the way.
-# The gun turns around this place of the body, its mouth is so far in front of it.
-const SHOULDER := Vector3(.62, 1.74, -.18)
-const MOUTH := .76
+# The lance turns around this place behind the body, so it never crosses the character. Its mouth is so far in front of it.
+const SHOULDER := Vector3(.51, .79, -.32)
+const MOUTH := .55
 const RECOIL := .26
 const LOOK_AHEAD := .3 # Seconds before a shot in which it takes aim.
 const HIT_HEIGHT := Vector3.UP * .8
@@ -69,7 +69,7 @@ func _init() -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rig.add_child(ring)
 	_rig.add_child(_gun)
-	_flash.position = Vector3(0, .03, MOUTH)
+	_flash.position = Vector3(0, 0, MOUTH)
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.hide()
 	_gun.add_child(_flash)
@@ -97,8 +97,6 @@ func setup(pilot: Node3D, keep: Node3D) -> void:
 		return
 	_pilot = pilot
 	_keep = keep
-	if pilot.has_method(&"register_foe"):
-		pilot.register_foe(_rig) # Only tilts the body with the camera, like every other mech.
 	_home = _flat(pilot)
 	position = _goal(0.0)
 	_before = position
@@ -227,7 +225,7 @@ func _shoot() -> void:
 	shot.emit(_from, _to)
 
 
-# The body leans with the camera, the gun stays level.
+# The body rolls with its way, the lance stays level.
 func _shoulder() -> Vector3:
 	return _mount.transform * SHOULDER
 
@@ -264,7 +262,7 @@ func _draw_gun(delta: float) -> void:
 	_gun.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -.28 * back)
 	_gun.position = _shoulder() - _sight * RECOIL * back
 	_mount.rotation.y = .10 * back * signf(_sight.z + .01)
-	Crowd.tell(_gun, &"heat", back)
+	Crowd.tell(_gun, &"fired", back)
 	var burst := maxf(0.0, _kick * 2.0 - 1.0)
 	_flash.visible = burst > 0.0
 	_flash.scale = Vector3.ONE * (.35 + .65*burst)

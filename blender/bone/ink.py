@@ -95,6 +95,7 @@ class Soup:
     def __init__(self):
         self.v, self.f, self.m, self.uv, self.uv2, self.sharp = [], [], [], [], [], set()
         self.size = []      # of the plate each face belongs to: length, half width, 1 below a knee
+        self.hang = []      # each corner of a machine of the crowd: its joint, and its weight on the board (see Trooper)
 
     def add(self, verts, faces, mats, uv, uv2, sharp=()):
         base = len(self.v)
@@ -104,6 +105,7 @@ class Soup:
         self.uv += uv
         self.uv2 += uv2
         self.size += [(0., 0., 0.)]*len(faces)
+        self.hang += [[(0, 0.)]*len(f) for f in faces]
         self.sharp |= {frozenset((base + a, base + b)) for a, b in sharp}
         return self
 
@@ -120,6 +122,7 @@ class Soup:
         self.uv += [list(reversed(u)) if flip else u for u in other.uv]
         self.uv2 += [list(reversed(u)) if flip else u for u in other.uv2]
         self.size += other.size
+        self.hang += [list(reversed(h)) if flip else h for h in other.hang]
         self.sharp |= {frozenset(base + i for i in e) for e in other.sharp}
         return self
 
@@ -204,11 +207,11 @@ def sweep(keys, section, front=(0, 0, 1), count=24, skew=(0, 0), cuts=(), caps=(
     return soup
 
 
-def joint(centre, axis, radius, length, sides=36):
+def joint(centre, axis, radius, length, sides=36, steel=STEEL):
     """A steel drum with polished rims and a ring of light in the middle."""
     h, r = length/2, radius
     s = turn([(.02, h*1.0), (r*.30, h*1.0), (r*.36, h*.70), (r*.52, h*.70), (r*.58, h*1.02), (r*.9, h*1.02), (r, h*.8), (r, h*.14), (r*.90, h*.12), (r*.90, -h*.12), (r, -h*.14), (r, -h*.8), (r*.9, -h*1.02), (r*.58, -h*1.02), (r*.52, -h*.70), (r*.36, -h*.70), (r*.30, -h), (.02, -h)],
-             [STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, STEEL], [True]*18, sides, 10.)
+             [STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, steel, steel, LIGHT, steel, steel, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, STEEL], [True]*18, sides, 10.)
     z = unit(axis)
     x = unit(np.cross((0, 1, 0) if abs(z[1]) < .9 else (0, 0, 1), z))
     return Soup().merge(s, place(centre, x=x, y=np.cross(z, x), z=z))
@@ -274,8 +277,74 @@ class Machine:
         return {n: sum(len(f) - 2 for f in s.f) for n, s in self.soups.items()}
 
 
+CHANNELS = ('sin', 'cos', 'bob', 'idle', 'roll', 'warn', 'strike', 'hit', 'fall')
+
+
+class Trooper(Machine):
+    """One of the crowd: a single mesh that game/bone/army.gdshader moves. It stands on the board at y = 0 and looks
+    along +Z. `character` is the width and height of the character in metres.
+    tempo: radians of the step a second. stride, step: how far and how high a foot goes. flutter: of loose parts.
+    glance: how far the character turns to where it walks, in radians. More than .6 and it is hard to read."""
+
+    def __init__(self, name, character, **gait):
+        super().__init__()
+        self.name, self.names, self.joints = name, [], []
+        self.whole, self.minor = Soup(), Soup()
+        self.gait = {'tempo': 8.5, 'stride': .15, 'step': .12, 'flutter': .10, 'glance': .5, **gait}
+        self.character = [float(v) for v in character]
+
+    def joint(self, name, at, under='body', phase=0., **poses):
+        """poses: channel = (turn in degrees x y z, shift x y z), added up, so each may be left out. The first joint is
+        'body', under None. A second one under None is a chassis that turns all the way to where it walks."""
+        assert not set(poses) - set(CHANNELS), poses
+        assert self.names or (name == 'body' and under is None), 'the first joint is the body, under None'
+        self.names.append(name)
+        self.joints.append({'at': [float(v) for v in at], 'under': -1 if under is None else self.names.index(under), 'phase': float(phase),
+                            'poses': {k: [float(x) for v in p for x in v] for k, p in poses.items()}})
+        assert len(self.joints) <= 20
+
+    def add(self, soup, joint='body', foot=0., fine=False, matrix=None):
+        """joint: a name, or a function of the place: a piece may hang on two joints and bends between them.
+        foot: how far a corner stays on the board, 0 to 1, below zero how loose it is; a number or a function of the place.
+        fine: what is left out from far away. Strokes never are."""
+        made = Soup().merge(soup, matrix)
+        name = joint if callable(joint) else lambda p: joint
+        weight = foot if callable(foot) else lambda p: foot
+        spots = [np.array(p) for p in made.v]
+        hang = [(self.names.index(name(p)), float(weight(p))) for p in spots]
+        made.hang = [[hang[i] for i in f] for f in made.f]
+        (self.minor if fine else self.whole).merge(made)
+
+    def stance(self, hip, stiff=1.):
+        """The weight of a leg: 0 at the height of its hip, 1 on the board."""
+        return lambda p: float(np.clip((hip - p[1])/hip, 0, 1))**stiff
+
+    def finish(self):
+        if not self.soups:
+            far = sum(len(f) - 2 for f in self.whole.f)
+            low = min(p[1] for p in self.whole.v)
+            print('GLB %s far %d triangles, lowest point %.2f' % (self.name, far, low))
+            assert abs(low) < .06, 'It has to stand on the board at y = 0'
+            self.node(self.name, character=self.character, ground=0., far=far, joints=json.dumps(self.joints), **self.gait).merge(self.whole).merge(self.minor)
+
+
+def heap(points):
+    """How a piece lies when it has come off: the direction that points up then, across its flattest side, and the few points it can rest on."""
+    ways = [unit(w) for w in np.array(np.meshgrid((-1, 0, 1), (-1, 0, 1), (-1, 0, 1))).reshape(3, -1).T if any(w)]
+    golden = np.arange(400) + .5
+    high, turn_ = 1 - golden/400, golden*pi*(1 + 5**.5)     # half a sphere
+    some = np.stack((np.sin(np.arccos(high))*np.cos(turn_), np.sin(np.arccos(high))*np.sin(turn_), high), 1)
+    along = points @ some.T
+    up = some[np.argmin(along.max(0) - along.min(0))]
+    picks = {int(np.argmax(points @ w)) for w in ways + [up, -up]}
+    return dict(rest=[float(x) for x in up], hull=[float(x) for i in sorted(picks) for x in points[i]])
+
+
 def build(machine, samples=48, reach=1.6, dim=True):
     """Blender objects with weighted normals and occlusion in the vertex colours."""
+    crowd = isinstance(machine, Trooper)
+    if crowd:
+        machine.finish()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     skin = bpy.data.materials.new('Lacquer')
     made = {}
@@ -284,7 +353,7 @@ def build(machine, samples=48, reach=1.6, dim=True):
         origin = machine.at[name]
         if soup.v:
             mesh.from_pydata([tuple(np.array(p) - origin) for p in soup.v], [], soup.f)
-            for label, data in (('Paint', soup.uv), ('Along', soup.uv2)):
+            for label, data in (('Paint', soup.uv), ('Along', soup.uv2)) + ((('Joint', soup.hang),) if crowd else ()):
                 layer = mesh.uv_layers.new(name=label)
                 flat = np.array([c for f in data for c in f], 'f')
                 flat[:, 1] = 1 - flat[:, 1]     # glTF turns V over
@@ -298,7 +367,8 @@ def build(machine, samples=48, reach=1.6, dim=True):
         mesh.materials.append(skin)
         thing = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(thing)
-        for k, v in machine.notes[name].items():
+        notes = machine.notes[name]
+        for k, v in (notes | heap(np.array(soup.v) - origin) if 'stage' in notes and soup.v else notes).items():
             thing[k] = v
         made[name] = thing
         if soup.v:
@@ -317,8 +387,11 @@ def build(machine, samples=48, reach=1.6, dim=True):
         scene.world = bpy.data.worlds.new('World')
         scene.world.light_settings.distance = reach
         scene.render.bake.target = 'VERTEX_COLORS'
+        covers = [thing for name, thing in made.items() if machine.notes[name].get('stage')]
         for thing in made.values():
             if len(thing.data.vertices):
+                for cover in covers:        # They come off: what lies under them must not be black.
+                    cover.hide_render = thing not in covers
                 thing.data.color_attributes.active_color = thing.data.color_attributes['Shade']
                 bpy.ops.object.select_all(action='DESELECT')
                 thing.select_set(True)
@@ -338,6 +411,10 @@ def build(machine, samples=48, reach=1.6, dim=True):
 
 
 def save(machine, path, root=None, limit=60000):
+    """A machine of the crowd is written as foe_<name>.glb, so that the game finds it."""
+    if isinstance(machine, Trooper):
+        folder, name = str(path).rsplit('/', 1)
+        path = '%s/foe_%s' % (folder, name)
     if root:
         top = bpy.data.objects.new(root, None)
         bpy.context.scene.collection.objects.link(top)
@@ -360,7 +437,7 @@ def tier(ridge=.05, high=.50):
     """Two layers of armour: a wide shell with a polished edge, a lacquer plate on it, a lit slot behind.
     A polished edge is a narrow bevel of its own, hard on both sides."""
     half = [(.60, .34, CUT, 1), (.65, .27, FLANK, 1), (.67, .10, LIGHT, 1), (.73, .12, SECOND, 1), (.95, -.02, CUT, 1), (1., -.09, FLANK, 1), (.94, -.32, FLANK, 1), (.78, -.62, STEEL, 1),
-            (.62, -.64, LIGHT, 1), (.56, -.72, STEEL, 1), (.26, -1., STEEL, 1)]
+            (.62, -.64, LIGHT, 1), (.56, -.72, FLANK, 1), (.26, -1., FLANK, 1)]
     pts = [(ridge, high, LACQUER, 1)] + half
     pts += [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER, half[i][3]) for i in range(len(half) - 1, -1, -1)]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [bool(p[3]) for p in pts], [i for i, p in enumerate(pts) if p[1] > .2]
@@ -378,19 +455,31 @@ def ease(keys, t):
 
 
 def lean_tier():
-    pts = [(.05, .46, LACQUER), (.70, .22, CUT), (.88, .02, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.88, .02, CUT), (-.70, .22, LACQUER)]
+    pts = [(.05, .46, LACQUER), (.70, .22, CUT), (.88, .02, FLANK), (.84, -.50, LIGHT), (.60, -.62, FLANK), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.88, .02, CUT), (-.70, .22, LACQUER)]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
 
 
 def low_tier(side=1):
     """As lean_tier, but the ridge lies near one edge: one broad face and one narrow one."""
-    pts = [(-.52, .44, LACQUER), (.74, .16, CUT), (.90, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.74, .26, LACQUER)]
+    pts = [(-.52, .44, LACQUER), (.74, .16, CUT), (.90, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, FLANK), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.74, .26, LACQUER)]
     if side < 0:
         flipped = [(-u, v) for u, v, _ in pts]
         order = [0] + list(range(len(pts) - 1, 0, -1))
         paints = [p[2] for p in pts]
         return np.array([flipped[i] for i in order]), [paints[(i - 1) % len(pts)] for i in order], [True]*len(pts), [0, 1, 8]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
+
+
+def groove():
+    """The bare limb of a boss: a burning seam runs along its middle. Its covers hide it until they are shot off."""
+    half = [(.08, .14, FLANK), (.15, .44, CUT), (.23, .44, LACQUER), (.86, .22, CUT), (1., -.05, FLANK), (.90, -.44, LIGHT), (.76, -.58, FLANK), (.36, -1., FLANK)]
+    pts = half + [(-half[i][0], half[i][1], half[i - 1][2] if i else LIGHT) for i in range(len(half) - 1, -1, -1)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [i for i, p in enumerate(pts) if p[1] > .2]
+
+
+def raised(path, h, front=(0, 0, 1)):
+    """The line of a cover that lies `h` in front of a limb."""
+    return [tuple(np.array(p, float) + unit(front)*h) for p in path]
 
 
 def refine(section, w, d, fine=2, bow=.02):
