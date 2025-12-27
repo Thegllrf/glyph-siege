@@ -5,7 +5,8 @@ const Body := preload("res://swap/body.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Pilot := preload("res://pilot/pilot.gd")
 var failures := 0
-var element_lamps := {}
+const STROKES := {"金": 8, "木": 4, "水": 4, "火": 4, "土": 3, "炎": 8, "森": 12}
+var lacquers := {}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -84,14 +85,13 @@ func _run() -> void:
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
-	for i in Wuxing.ELEMENTS.size():
-		for j in range(i + 1, Wuxing.ELEMENTS.size()):
-			var a := Wuxing.ELEMENTS[i]
-			var b := Wuxing.ELEMENTS[j]
-			var diff := absf(element_lamps[a].h - element_lamps[b].h)
-			diff = minf(diff, 1.0 - diff) * 360.0
-			var floor_deg := 30.0 if (a == "火" and b == "土") or (a == "土" and b == "火") else 15.0
-			_check(diff >= floor_deg, "Lamps of %s and %s are too close in hue (%.1f deg)" % [a, b, diff])
+	# The five are told apart by their lacquer, and nobody takes them for ours.
+	var ours: Color = Factory.Paint.LOOKS["jade"]["face"]
+	for a: String in Wuxing.ELEMENTS:
+		_check(_apart(lacquers[a], ours) > 0.4, "%s looks like one of ours" % a)
+		for b: String in Wuxing.ELEMENTS:
+			_check(a == b or _apart(lacquers[a], lacquers[b]) > 0.2, "%s and %s have nearly the same lacquer" % [a, b])
+	_check(lacquers["炎"] == lacquers["火"] and lacquers["森"] == lacquers["木"], "The big ones wear the lacquer of their element")
 	for text in ["車", "馬", "炮"]:
 		_check_cart(text)
 	print("Glyph factory test failures: ", failures)
@@ -126,30 +126,30 @@ func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var large := text in ["炎", "森"]
 	_check(size.y > Factory.HEIGHT["死"] if large else size.y < Factory.HEIGHT["死"], "Wrong size class for " + text)
 	_check(size.x < (2.2 if large else 1.6), "Too wide for the spacing between enemies: " + text)
-	var triangles := 0
-	for s in armor.mesh.get_surface_count():
-		triangles += armor.mesh.surface_get_array_len(s) / 3
-	# What a full board may cost is in core/tests/test_load.gd.
-	_check(triangles > 300 and triangles < (5000 if large else 3000), "Unexpected triangle count %d for %s" % [triangles, text])
-	# The lamp is the highest thing that glows. Among the five colours it is closest to its own.
+	# docs/BONE.md: the strokes are the machine, and it stands on the board.
 	var arrays := armor.mesh.surface_get_arrays(0)
-	var lamp := Color.BLACK
-	var top := -INF
-	for i in arrays[Mesh.ARRAY_VERTEX].size():
-		if arrays[Mesh.ARRAY_TEX_UV][i].y > 0.9 and arrays[Mesh.ARRAY_VERTEX][i].y > top:
-			top = arrays[Mesh.ARRAY_VERTEX][i].y
-			lamp = arrays[Mesh.ARRAY_COLOR][i]
-	var closest := ""
-	var gap := 1.0
-	for element in Wuxing.ELEMENTS:
-		var distance := absf(lamp.linear_to_srgb().h - Wuxing.element_color(element).h)
-		distance = minf(distance, 1.0 - distance)
-		if distance < gap:
-			gap = distance
-			closest = element
-	if text in Wuxing.ELEMENTS:
-		element_lamps[text] = lamp.linear_to_srgb()
-	_check(closest == Wuxing.element_of(text), "%s carries the lamp of %s" % [text, closest])
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var triangles := corners.size() / 3
+	_check(triangles > 300 and triangles <= (3200 if large else 2200), "Unexpected triangle count %d for %s" % [triangles, text])
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in triangles:
+		var a := corners[i * 3]
+		var part := int(marks[a].y > 9.5)
+		if part == 0:
+			strokes[int(marks[a].y + 0.1)] = true
+		volume[part] += at[a].dot(at[corners[i * 3 + 1]].cross(at[corners[i * 3 + 2]]))
+	_check(strokes.size() == mini(10, STROKES[text]), "%s has %d strokes" % [text, strokes.size()]) # They are counted to ten, then from the start.
+	var share: float = absf(volume[0]) / (absf(volume[0]) + absf(volume[1]))
+	_check(share > 0.7, "Only %d%% of %s are strokes" % [share * 100.0, text])
+	_check(absf(armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
+	lacquers[text] = (armor.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter(&"face")
+
+
+func _apart(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
 ## The blades take turns, point into the aim in the frame of the shot and never jump in fast fire.
