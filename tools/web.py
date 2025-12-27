@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 
+import web_engine
 import web_split
 from web_slim import slim
 
@@ -62,6 +63,8 @@ def main() -> None:
         small = pathlib.Path(work, "game")
         slim(ROOT / "game", small, godot)
         godot(small, "--export-release", "Web", str(raw / "index.html"))
+        script = raw / "index.js"
+        script.write_text(web_engine.mend(script.read_text(encoding="utf-8")), encoding="utf-8")
         # The shaders that the page has translated before the game starts.
         shutil.copy(ROOT / "game/warm/programs.js", raw)
         later = web_split.split(raw / "index.pck", web_split.plan(ROOT / "game/packs/packs.gd"))
