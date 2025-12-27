@@ -1,3 +1,10 @@
 #!/bin/sh
 # all.sh <script.py> [characters]: builds, copies the models of this script into the game and imports them.
-cd "$(dirname "$0")" && touch out/.mark 2>/dev/null; ./build.sh "$@" | cut -c1-110 && find out -name '*.glb' -newer out/.mark -exec cp {} ../../game/bone/ \; && cd ../.. && ../../godot-slots.sh --headless --path game --import 2>&1 | grep -E "SCRIPT|rror:" | head
+cd "$(dirname "$0")" && mkdir -p out && touch out/.mark && ./build.sh "$@" | cut -c1-110
+for model in $(find out -name '*.glb' -newer out/.mark); do
+	name=$(basename "$model" .glb)
+	cp "$model" ../../game/bone/
+	# The crowd: no levels of detail of the engine, or the order of the triangles is lost.
+	case $name in foe_*) test -f "../../game/bone/$name.glb.import" || sed -e '/^uid=/d; /^path=/d; /^dest_files=/d' -e "s|res://foes/army.glb|res://bone/$name.glb|" ../../game/foes/army.glb.import > "../../game/bone/$name.glb.import" ;; esac
+done
+cd ../.. && ../../godot-slots.sh --headless --path game --import 2>&1 | grep -E "SCRIPT|rror:" | head

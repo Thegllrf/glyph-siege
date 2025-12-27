@@ -5,6 +5,9 @@ extends RefCounted
 const FORGED := preload("res://foes/army.glb")
 const Trooper := preload("res://foes/trooper.gd")
 const Crowd := preload("res://foes/crowd.gd")
+const Paint := preload("res://bone/paint.gd")
+## The lacquer of those with an element. All others wear cinnabar.
+const LOOKS := {"金": "metal", "木": "wood", "水": "water", "火": "fire", "土": "earth", "炎": "fire", "森": "wood"}
 const CHANNELS := ["sin", "cos", "bob", "idle", "roll", "warn", "strike", "hit", "fall"]
 const JOINTS := 20  # As in the shader.
 const ROOM := 1.2  # How far a pose reaches beyond the mesh at rest.
@@ -44,13 +47,17 @@ static func _all() -> Dictionary:
 			var notes: Dictionary = part.get_meta(&"extras")
 			var made := _with_far(part.mesh, notes["far"])
 			made.surface_set_material(0, _skin(notes))
-			made.set_meta(&"character", Vector2(notes["character"][0], notes["character"][1]))
-			made.set_meta(&"ground", notes["ground"])
-			made.custom_aabb = made.get_aabb().grow(ROOM)
+			_measure(made, notes)
 			_meshes[String(part.name)] = made
 		crate.free()
 		_lacquer()
 	return _meshes
+
+
+static func _measure(made: ArrayMesh, notes: Dictionary) -> void:
+	made.set_meta(&"character", Vector2(notes["character"][0], notes["character"][1]))
+	made.set_meta(&"ground", notes["ground"])
+	made.custom_aabb = made.get_aabb().grow(ROOM)
 
 
 ## The fine parts come last in the mesh, so the view from far away is its beginning.
@@ -59,11 +66,21 @@ static func _with_far(source: ArrayMesh, triangles: int) -> ArrayMesh:
 	var whole: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var custom := source.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {FAR: whole.slice(0, triangles * 3)}, custom)
+	var from_afar := {FAR: whole.slice(0, triangles * 3)} if triangles * 3 < whole.size() else {}
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], from_afar, custom)
 	return made
 
 
 static func _skin(notes: Dictionary) -> ShaderMaterial:
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://foes/army.gdshader")
+	_pose(skin, notes)
+	skin.set_shader_parameter(&"ground", notes["ground"])
+	return skin
+
+
+## Tells the shader the joints and the gait.
+static func _pose(skin: ShaderMaterial, notes: Dictionary) -> void:
 	var hinges := PackedVector4Array()
 	var phases := PackedFloat32Array()
 	var posed := PackedInt32Array()
@@ -86,35 +103,40 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 			var at := i * CHANNELS.size() + CHANNELS.find(channel)
 			turns[at] = Vector3(deg_to_rad(pose[0]), deg_to_rad(pose[1]), deg_to_rad(pose[2]))
 			slides[at] = Vector3(pose[3], pose[4], pose[5])
-	var skin := ShaderMaterial.new()
-	skin.shader = preload("res://foes/army.gdshader")
 	skin.set_shader_parameter(&"joint", hinges)
 	skin.set_shader_parameter(&"phase", phases)
 	skin.set_shader_parameter(&"posed", posed)
 	skin.set_shader_parameter(&"turns", turns)
 	skin.set_shader_parameter(&"slides", slides)
-	skin.set_shader_parameter(&"ground", notes["ground"])
 	skin.set_shader_parameter(&"tempo", notes["tempo"])
 	skin.set_shader_parameter(&"stride", notes["stride"])
 	skin.set_shader_parameter(&"step_height", notes["step"])
 	skin.set_shader_parameter(&"flutter", notes["flutter"])
 	if Crowd.alone:
 		skin.set_shader_parameter(&"crowd", Crowd.sheet())
-	return skin
 
 
-## The machines of 字骨變形 take the place of the old ones, one after the other.
+## The machines of 字骨变形, docs/BONE.md: every model game/bone/foe_*.glb takes the place of the old one of its name.
 static func _lacquer() -> void:
-	var crate := preload("res://bone/corpse.glb").instantiate()
-	for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
-		var skin: ShaderMaterial = preload("res://bone/paint.gd").skin("cinnabar")
-		skin.set_shader_parameter(&"legs", 1.0)
-		skin.set_shader_parameter(&"reach", 1.1)
-		skin.set_shader_parameter(&"scuff", 0.0)
-		var made: ArrayMesh = part.mesh
-		made.surface_set_material(0, skin)
-		made.set_meta(&"character", Vector2(1.4, 1.4))
-		made.set_meta(&"ground", 0.0)
-		made.custom_aabb = made.get_aabb().grow(ROOM)
-		_meshes[String(part.name)] = made
-	crate.free()
+	for file in ResourceLoader.list_directory("res://bone"):
+		if not file.begins_with("foe_") or file.get_extension() != "glb":
+			continue
+		var crate: Node = load("res://bone/" + file).instantiate()
+		for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+			_meshes[String(part.name)] = forge(part)
+		crate.free()
+
+
+## One of them, ready for a figure. `look` is a name of bone/paint.gd.
+static func forge(part: MeshInstance3D, look := "") -> ArrayMesh:
+	var notes: Dictionary = part.get_meta(&"extras")
+	var made := _with_far(part.mesh, notes["far"])
+	var skin: ShaderMaterial = Paint.skin(look if look else LOOKS.get(String(part.name), "cinnabar"))
+	skin.shader = preload("res://bone/army.gdshader")
+	_pose(skin, notes)
+	skin.set_shader_parameter(&"glance", notes["glance"])
+	skin.set_shader_parameter(&"reach", notes["character"][1] * 0.8)
+	skin.set_shader_parameter(&"scuff", 0.0)
+	made.surface_set_material(0, skin)
+	_measure(made, notes)
+	return made
