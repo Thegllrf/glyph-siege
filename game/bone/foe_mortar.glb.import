@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bsmvb2tqeoonj"
-path="res://.godot/imported/foes.glb-c86708dea4b905f53112a172f22378ba.scn"
+uid="uid://sr8agjgvrur8"
+path="res://.godot/imported/foe_mortar.glb-921583e1778b413d6a5c24a5fc0f0b14.scn"
 
 [deps]
 
-source_file="res://foes/foes.glb"
-dest_files=["res://.godot/imported/foes.glb-c86708dea4b905f53112a172f22378ba.scn"]
+source_file="res://bone/foe_mortar.glb"
+dest_files=["res://.godot/imported/foe_mortar.glb-921583e1778b413d6a5c24a5fc0f0b14.scn"]
 
 [params]
 
