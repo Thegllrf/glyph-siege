@@ -11,12 +11,14 @@ MENDS = [
     ("getAudioBuffer(){return this._duplicateAudioBuffer()}", "getAudioBuffer(){return this._audioBuffer}"),
     # The browser loops without a gap, and then never says "ended".
     ("_addEndedListener(){if(", '_addEndedListener(){this._source.loop=this.getSample().loopMode==="forward";if('),
+    # What an earlier source says late does not start the sound anew.
+    ("this._onended=_=>{if(self.isPaused){return}", "this._onended=event=>{if(self.isPaused||event.target!==self._source){return}"),
     # The place in the sound, which now goes on counting behind its end.
     ("/this.getSample().sampleRate+this.offset;break;",
      "/this.getSample().sampleRate+this.offset;if(this._source?.loop)this._playbackPosition%=this._source.buffer.duration;break;"),
     # After a pause both the sound and the count go on where they were.
     ("_unpause(){this._restart();this.isPaused=false;this.pauseTime=0}",
-     "_unpause(){this.offset+=this.pauseTime;if(this.getSample().loopMode===\"forward\")this.offset%=this.getSample()._audioBuffer.duration;"
+     "_unpause(){if(!this.isPaused)return;this.offset+=this.pauseTime;if(this.getSample().loopMode===\"forward\")this.offset%=this.getSample()._audioBuffer.duration;"
      "this.pauseTime=0;this._resetSourceStartTime();this._restart();this.isPaused=false}"),
 ]
 
