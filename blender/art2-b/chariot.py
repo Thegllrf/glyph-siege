@@ -103,6 +103,9 @@ def cage(m):
         skin = zy([(nose(low) - .86, low + .03), (nose(high) - .86, high - .03), (-1.66, high - .03), (-4.02, 3.25), (-4.02, low + .03)])
         m.add(panels(skin, [((1.75, 0), (2.05, 6))], at, e*.18, e*.42, 'blue', cham=.13, margin=.02, gap=.07, bevel=.02))
         m.add(girder([(e*x, high, nose(high) - .52), (e*x, low, nose(low) - .52)], .70, .66, 'bone', c=.28, back=.05, bevel=.03))
+        for k in range(3, 8):       # portholes: men stand behind them
+            if k != 5:
+                m.add(box((e*(x + .425), 4.22, -.10 - k*.34), (.05, .10, .13), 'lamp', bevel=0, fine=True))
         for k in (0, 1):            # exhausts in the slope at the back
             c = vec((e*x, 4.55 - k*.66, -2.50 - k*.79))
             m.add(turned(c - (0, .1, -.1), c + (0, .26, -.26), [(0, .20), (1, .22)], 'dark', 12, bevel=.025))
@@ -153,20 +156,27 @@ def wheels(m):
     m.node('WheelR', hub)
     x = lambda d: hub + (d, 0, 0)
     ring = lambda n: (lambda q, d: [vec((hub[0] + d, hub[1] + q*cos(tau*i/n), hub[2] + q*sin(tau*i/n))) for i in range(n)])
-    hoop(m, ring(36), [(1.60, -.66), (1.86, -.66), (1.93, -.56), (1.93, .56), (1.86, .66), (1.60, .66)], 'rubber')
-    hoop(m, ring(36), [(1.42, -.46), (1.62, -.50), (1.62, .50), (1.42, .46)], 'blue')
-    for i in range(22):                 # cleats, the whole width, as for a siege tower
-        a = tau*(i + .5)/22
-        t = Matrix.Rotation(a, 4, 'X')
-        m.add(box(hub + np.array(t.to_3x3() @ Vector((0, 1.98, 0))), (1.36, .15, .25), 'rubber', (.94, .60), t, bevel=.035, seg=1))
-    for i in range(5):
-        a = tau*i/5
-        t = Matrix.Rotation(a, 4, 'X')
-        m.add(box(hub + np.array(t.to_3x3() @ Vector((.10, 1.0, 0))), (.44, 1.0, .86), 'blue', (.8, .72), t, bevel=.03))
-        m.add(box(hub + np.array(t.to_3x3() @ Vector((.33, .98, 0))), (.10, .70, .46), 'bone', (1, .72), t, bevel=.03))
-    m.add(turned(x(-.80), x(.42), [(0, .46), (.2, .62), (.82, .62), (1, .50)], 'dark', 20, bevel=.02, seg=2))
-    m.add(turned(x(.40), x(.70), [(0, .40), (.6, .40), (1, .28)], 'bone', 12, bevel=.02))
-    m.add(bolts([hub + (.40, .50*cos(tau*i/10), .50*sin(tau*i/10)) for i in range(10)], (1, 0, 0), .05))
+    hoop(m, ring(36), [(1.62, -.66), (1.86, -.66), (1.93, -.58), (1.93, .58), (1.86, .66), (1.62, .66)], 'rubber')
+    hoop(m, ring(36), [(1.50, -.52), (1.66, -.56), (1.66, .56), (1.50, .52)], 'dark')
+    n = 30                              # the tread: flat shoes with narrow gaps, as on a crawler
+    for i in range(n):
+        t = Matrix.Rotation(tau*(i + .5)/n, 4, 'X')
+        put = lambda q: hub + np.array(t.to_3x3() @ Vector(q))
+        m.add(box(put((0, 1.965, 0)), (1.30, .11, .33), 'dark' if i % 5 == 0 else 'rubber', (.97, .84), t, bevel=.02, seg=1))
+        for e in (-1, 1):               # a horn on each shoulder
+            m.add(box(put((e*.63, 1.90, 0)), (.13, .22, .20), 'dark', (.6, .7), t, bevel=0))
+    # the armour of the wheel: a shallow cone, ribs, a row of bolts, a ring of worn white
+    m.add(turned(x(.12), x(.34), [(0, 1.51), (.70, 1.51), (1, 1.36)], 'deep', 32, bevel=.02))
+    m.add(turned(x(-.62), x(.10), [(0, .30), (.8, .34), (1, .56)], 'dark', 16, bevel=.03))
+    m.add(turned(x(.32), x(.58), [(0, 1.30), (.15, 1.30), (1, .66)], 'blue', 32, bevel=.02))
+    hoop(m, ring(32), [(1.26, .30), (1.42, .30), (1.42, .41), (1.26, .41)], 'bone')
+    for i in range(6):
+        t = Matrix.Rotation(tau*i/6, 4, 'X')
+        m.add(box(hub + np.array(t.to_3x3() @ Vector((.47, .92, 0))), (.16, .78, .24), 'deep', (.6, .6), t, bevel=.025))
+    m.add(bolts([hub + (.40, 1.34*cos(tau*i/24), 1.34*sin(tau*i/24)) for i in range(24)], (1, 0, 0), .035))
+    m.add(turned(x(.50), x(.78), [(0, .60), (.5, .60), (1, .44)], 'dark', 20, bevel=.03, seg=2))
+    m.add(turned(x(.76), x(.90), [(0, .30), (.6, .30), (1, .20)], 'bone', 12, bevel=.02))
+    m.add(bolts([hub + (.72, .46*cos(tau*i/10), .46*sin(tau*i/10)) for i in range(10)], (1, 0, 0), .05))
     m.mirror('WheelL', 'WheelR')
     hub = vec((0, 1.0, -5.15))          # the roller that carries the tail
     m.node('WheelB', hub)
@@ -201,7 +211,6 @@ def core(m):
         a = tau*i/6
         d = vec((cos(a), sin(a)*.97, -sin(a)*.25))
         m.add(rod(at + w*.41 + d*.25, at + w*.26 + d*.50, .036, 'dark', 6, bevel=0, fine=True))
-    
     m.node('Armor')
     m.add(turned((0, 5.58, MAST), (0, 5.74, MAST), [(0, .82), (.5, .82), (1, .76)], 'steel', 28, bevel=.03))
 

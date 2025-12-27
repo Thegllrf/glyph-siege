@@ -177,17 +177,17 @@ func _small() -> void:
 func _check() -> void:
 	for k in [1, 2]:
 		Skins.only(k)
-		_chariot(Vector3(-7.4, 0, 1.0), .62)
-		_chariot(Vector3(-2.7, 0, 1.6))
-		_wreck(Vector3(-5.0, 0, 5.6), .6)
-		_wreck(Vector3(-.2, 0, 5.6))
-		var g := _giant(Vector3(5.2, 0, -.6), 0.0)
+		_chariot(Vector3(-9.4, 0, 0), .75)
+		_chariot(Vector3(-4.3, 0, 0))
+		_wreck(Vector3(-.75, 0, .6))
+		_wreck(Vector3(1.75, 0, .6), .9)
+		var g := _giant(Vector3(6.6, 0, -.6), 0.0)
 		g._skin.set_shader_parameter(&"only", k)
 		for part in root.find_children("*", "MeshInstance3D", true, false):
 			if part.material_override is ShaderMaterial and part.material_override.shader == load("res://art2b/beam.gdshader"):
 				part.visible = false
 		await _wait(8)
-		_aim(Vector3(-1.0, 3.4, 16.5), Vector3(-1.0, 2.6, 0), 44)
+		_aim(Vector3(-.9, 3.2, 21.0), Vector3(-.9, 3.05, 0), 35)
 		await _shot("_check_%d" % k)
 		await _clear()
 
