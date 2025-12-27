@@ -15,23 +15,31 @@ const Tally := preload("res://strokes/tally.gd") # The ink of 永字八法.
 const Effects := preload("res://core/sfx.gd")
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
+const Touch := preload("res://touch/touch.gd")
 const TITLE := "res://core/main.tscn"
 const MAIN := "res://core/main.gd"
 
 var game: Run
-var shop := Shop.new()
-var duel := Duel.new()
+var shop: Shop = _page("shop")
+var duel: Duel = _page("duel")
 var field := Field.new()
-var codex := Codex.new()
-var finish := Finish.new()
-var ask := Ask.new()
+var codex: Codex = _page("codex")
+var finish: Finish = _page("finish")
+var ask: Ask = _page("ask")
 var sfx := Effects.new()
 var deeds := {} # Character -> everything that it did in this run.
 var _leaving := false
 
 
+## On a phone every page has a larger version.
+static func _page(id: String) -> Control:
+	return load("res://%s/%s.gd" % ["touch/zaozi" if Touch.on else "zaozi", id]).new()
+
+
 func _ready() -> void:
 	get_window().title = Names.FULL
+	if Touch.on:
+		Touch.widen(get_window())
 	Options.load_once()
 	Book.load_once()
 	sfx.muted = load(MAIN).muted
