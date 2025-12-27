@@ -546,7 +546,7 @@ def volume(machine):
                 q = abs(np.einsum('ij,ij->i', a, np.cross(b, c)).sum()/6)
                 sums[p.role] = sums.get(p.role, 0) + q
     total = sum(sums.values())
-    print('volume', {k: f'{100*q/total:.0f}%' for k, q in sums.items()})
+    print('volume', {k: f'{100*q/total:.1f}%' for k, q in sums.items()})
 
 
 def start():
