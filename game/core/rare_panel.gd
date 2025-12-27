@@ -55,7 +55,8 @@ func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return
-	var screen := camera.unproject_position(unit.global_position+Vector3.UP)
+	# On a phone this page is not as wide as the picture.
+	var screen := get_global_transform().affine_inverse() * camera.unproject_position(unit.global_position+Vector3.UP)
 	var center := Vector2(800,450)
 	var direction := screen - center
 	if camera.to_local(unit.global_position+Vector3.UP).z > 0.0:
