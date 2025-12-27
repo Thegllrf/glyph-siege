@@ -198,6 +198,8 @@ func _glow() -> Array[float]:
 			var skin := piece.get_active_material(i)
 			if skin is BaseMaterial3D and skin.emission_enabled:
 				glow.append(skin.emission_energy_multiplier)
+			elif skin is ShaderMaterial and skin.get_shader_parameter(&"heat") != null:
+				glow.append(skin.get_shader_parameter(&"heat"))
 	return glow
 
 

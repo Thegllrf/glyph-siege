@@ -223,69 +223,88 @@ def herald():
 # ------------------------------------------------------------ 奶奶
 
 def granny():
-    """The first 奶 is the old lady: 女 one side of her with an arm and two feet, 乃 the other. The second is her trolley."""
+    """A stout, bent old lady with her trolley. The first 奶 is she: 女 the skirt and the arm with the cane, 乃 the round
+    shoulders, the back, the hip and a leg in one heavy curve. The second is the trolley with her shopping."""
     m = Machine()
     lean = dict(lean=1)
-    k = .0058
-    calm = {CUT: FLANK}
-
-    def strokes(female, male, x0, feet, shoe={}):
-        q = lambda x, y, z=0.: np.array((x0 + (x - 1120)*.0063, (430 - y)*k + .02, z))
-        roof = (0, .3, 1)
-        s = female
-        s.merge(fold([q(1036, 44, -.02), q(1008, 158, .14), q(966, 282, .20)], .195, .44, keys=((0, .72), (.35, 1.04), (1, .70)), tips=(.2, .1), phase=.0, swap=calm, **HULL))
-        s.merge(fold([q(960, 262, .24), q(1022, 316, .22), q(1106, 376, .14 + feet)], .180, .42, keys=((0, .60), (.45, 1.), (1, .62 if feet else .30)), tips=(.1, .2), phase=.25, swap=calm, **HULL))
-        s.merge(fold([q(1084, 150, -.10), q(1052, 262, -.08), q(928, 414, .04 + feet)], .190, .42, keys=((0, .70), (.45, 1.02), (1, .66 if feet else .02)), tips=(.1, .2), phase=.0, swap=calm, **HULL))
-        s.merge(fold([q(926, 156, .22), q(1012, 153, .38), q(1106, 150, .24)], .170, .44, roof, ((0, .66), (.45, 1.04), (1, .72)), phase=.25, swap=calm, **HULL))
-        s = male
-        s.merge(fold([q(1160, 96, -.08), q(1150, 236, .04), q(1052, 416, .06 + feet)], .195, .46, keys=((0, .72), (.45, 1.04), (1, .60 if feet else .02)), tips=(.1, .2), phase=.5, swap=calm, **HULL))
-        s.merge(fold([q(1088, 82, .06), q(1180, 78, .16), q(1286, 82, .06)], .195, .50, roof, ((0, .62), (.5, 1.04), (1, .80)), phase=.25, swap=calm, **HULL))
-        s.merge(fold([q(1264, 96, .04), q(1252, 150, .10), q(1234, 224, .08)], .180, .50, keys=((0, .80), (.4, 1.), (1, .74)), tips=(.1, .2), phase=.25, swap=calm, **HULL))
-        s.merge(fold([q(1218, 212, .12), q(1262, 210, .16), q(1312, 212, .10)], .160, .46, roof, ((0, .62), (.5, 1.), (1, .72)), phase=.25, swap=calm, **HULL))
-        s.merge(fold([q(1294, 214, .04), q(1284, 300, .16), q(1258, 392, .10 + feet)], .215, .56, keys=((0, .66), (.45, 1.06), (1, .80)), tips=(.1, .1), phase=.0, swap=calm, **HULL))
-        s.merge(fold([q(1284, 402, .10 + feet), q(1236, 408, .14 + feet), q(1174, 366, .10 + feet)], .185, .48, keys=((0, .60), (.4, 1.), (1, .02)), thick=((0, .8), (.4, 1), (1, .1)), phase=.25, swap={**calm, **shoe}, **HULL))
-        return q
-
-    left, right = m.node('SideL', (-1.42, 1.64, .1), **lean), m.node('SideR', (-.80, 1.64, .1), **lean)
-    q = strokes(left, right, -1.24, .16, {LACQUER: SECOND})
-    left.merge(joint(q(1092, 154, -.12), (0, 0, 1), .16, .52, 14))
-    right.merge(joint(q(1270, 88, -.12), (0, 0, 1), .14, .44, 14))
-    left.merge(fold([q(950, 402, .04), q(926, 414, .30), q(884, 424, .52)], .17, .22, (0, 1, .3), ((0, .6), (.45, 1.), (1, .02)), swap={LACQUER: SECOND}, phase=PART, **HULL))
-    # The head: white hair in a bun, glasses like lamps, brows that know better.
-    x, y, z = q(1112, 0)[0], 2.66, .20
     a = dict(phase=PART, **HULL)
-    s = m.node('Head', (x, 2.24, .06), look='头', **lean)
-    s.merge(joint((x, 2.24, .04), (0, 1, 0), .15, .34, 14))
+    roof = (0, .3, 1)
+    body = dict(swap={LIGHT: FLANK}, **HULL)     # Deep plates: a slit of light would be as broad as a hand.
+    WAIST = ((0, .60), (.5, 1.), (1, .72))
+
+    def pen(x0, wide):
+        """From a point of the picture of the character to a place. The two halves stand further apart than in print."""
+        return lambda x, y, z=0.: np.array((x0 + (x - 1120)*wide, (430 - y)*.0058 + .02, z))
+
+    # 女: cloth, wider towards the hem.
+    q = pen(-1.38, .0063)
+    s = left = m.node('SideL', q(1010, 200, .1), **lean)
+    s.merge(fold([q(1042, 40, .22), q(996, 144, .30), q(950, 262, .30)], .255, .98, keys=((0, .58), (.5, 1.), (1, 1.)), thick=((0, .7), (.5, 1), (1, 1)), tips=(.2, .1), phase=.0, **body))
+    s.merge(fold([q(940, 252, .34), q(1008, 318, .42), q(1092, 384, .46)], .215, .56, keys=((0, .70), (.5, 1.), (1, 1.02)), tips=(.1, .45), phase=.5, **body))
+    s.merge(fold([q(1098, 138, -.06), q(1056, 268, -.02), q(930, 408, .12)], .215, .62, keys=((0, .60), (.5, .98), (1, 1.10)), tips=(.1, .45), phase=.0, **body))
+    s.merge(fold([q(902, 172, .46), q(1008, 148, .66), q(1116, 146, .44)], .215, .70, roof, WAIST, phase=.25, **body))
+    s.merge(fold([q(952, 402, .10), q(944, 412, .46), q(928, 396, .78)], .23, .26, (0, 1, .3), ((0, .7), (.5, 1.), (1, .30)), swap={LACQUER: SECOND}, **a))
+    # 乃: the top stroke is her shoulders, below it she bends back and out into the hip.
+    s = right = m.node('SideR', q(1250, 200, .1), **lean)
+    s.merge(fold([q(1190, 104, -.10), q(1180, 244, .06), q(1100, 412, .14)], .215, .62, keys=((0, .70), (.5, 1.), (1, .92)), tips=(.1, .4), phase=.5, **body))
+    s.merge(fold([q(1098, 118, .14), q(1158, 76, .32), q(1264, 74, .32), q(1340, 116, .10)], .285, 1.15, roof, ((0, .52), (.32, 1.), (.68, 1.06), (1, .70)), ((0, .6), (.32, 1), (.68, 1), (1, .7)), phase=.25, **body))
+    s.merge(fold([q(1306, 104, .0), q(1296, 160, -.08), q(1266, 226, -.10)], .215, 1.05, keys=((0, .80), (.5, 1.), (1, .74)), tips=(.1, .2), phase=.25, **body))
+    s.merge(fold([q(1246, 214, .02), q(1300, 208, .06), q(1356, 216, .0)], .190, .90, roof, WAIST, phase=.25, **body))
+    s.merge(fold([q(1334, 212, -.12), q(1366, 270, -.22), q(1362, 336, -.18), q(1300, 400, .04)], .330, 1.40, keys=((0, .58), (.33, 1.), (.66, 1.08), (1, .84)), thick=((0, .7), (.33, 1), (.66, 1), (1, .7)), tips=(.1, .1), phase=.0, **body))
+    s.merge(fold([q(1326, 402, .10), q(1262, 412, .30), q(1190, 362, .34)], .215, .62, keys=((0, .66), (.42, 1.06), (1, .02)), thick=((0, .8), (.4, 1), (1, .1)), phase=.25, swap={LACQUER: SECOND, LIGHT: FLANK}, **HULL))
+    # The head sits on the shoulders and in front of them: white hair in a bun, glasses like lamps, brows that know better.
+    k = 1.22
+    x, y, z = q(1206, 0)[0], 2.66, .78
+    at = lambda u, v, w: (x + u*k, y + v*k, z + w*k)
+    s = m.node('Head', (x, 2.30, .30), on='SideR', look='头', **lean)
     face = mask([-.42, -.37, -.29, -.18, -.105, -.06, .02, .06, .11, .17, .28, .35], (0, .16, .36, .60, .82, 1.), -.14, LACQUER, (0, 0, 0))
-    s.merge(face, place((x, y, z), x=(1.34, 0, 0), y=(0, .90, 0), z=(0, 0, 1.1)))
-    s.merge(ball((x, y + .12, z - .16), .43, CUT, 9, 16, (1.12, .94, .64), PART))
-    s.merge(ball((x, y + .56, z - .24), .22, CUT, 7, 12, (1.1, .86, 1.), PART))
-    s.merge(fold([(x - .40, y + .56, z - .20), (x, y + .54, z - .02), (x + .50, y + .66, z - .24)], .035, .06, **a))
+    s.merge(face, place((x, y, z), x=(1.44*k, 0, 0), y=(0, .84*k, 0), z=(0, 0, 1.1*k)))
+    s.merge(ball(at(0, .10, -.18), .43*k, CUT, 9, 16, (1.12, .92, .80), PART))
+    s.merge(ball(at(0, .52, -.30), .21*k, CUT, 7, 12, (1.1, .86, 1.), PART))
+    s.merge(fold([at(-.42, .50, -.26), at(0, .52, -.08), at(.50, .64, -.30)], .040, .07, swap={LACQUER: SECOND}, **a))
     for e in (-1, 1):
-        lens = place((x + .185*e, y + .03, z + .19), x=(1, 0, -.22*e), y=(0, 1, 0), z=unit((.22*e, -.05, 1)))
+        lens = place(at(.185*e, .03, .19), x=(k, 0, -.22*e*k), y=(0, k, 0), z=unit((.22*e, -.05, 1))*k)
         s.merge(turn([(.115, .03), (.150, .05), (.180, .02), (.180, -.05), (.115, -.05)], [LIGHT, CUT, STEEL, STEEL, STEEL], [True]*5, 18, PART), lens)
-        s.merge(turn([(.005, .035), (.06, .03), (.118, .0), (.118, -.04), (.005, -.04)], [CORE]*5, [False]*5, 14, PART), lens)
-        s.merge(fold([(x + .05*e, y + .15, z + .24), (x + .20*e, y + .235, z + .22), (x + .42*e, y + .30, z + .06)], .055, .09, keys=LEAF, swap={LACQUER: CUT, FLANK: CUT}, **a))
-    s.merge(fold([(x - .16, y - .235, z + .13), (x, y - .20, z + .17), (x + .16, y - .235, z + .13)], .030, .05, keys=LEAF, swap={LACQUER: SECOND}, **a))
-    # The cane in her fist, and the fist that pulls the trolley.
-    hand = q(908, 156, .20)
+        s.merge(turn([(.005, .035), (.118, .0), (.118, -.04), (.005, -.04)], [LIGHT]*4, [False]*4, 14, PART), lens)
+        s.merge(fold([at(.16*e, -.02, .245), at(.10*e, .012, .245), at(.05*e, .03, .24)], .030*k, .03, keys=((0, .5), (.4, 1), (1, .2)), swap={LACQUER: SHELL, FLANK: SHELL, CUT: SHELL}, **a))
+        s.merge(fold([at(.04*e, .125, .25), at(.20*e, .215, .23), at(.44*e, .31, .05)], .068*k, .11, keys=LEAF, swap={LACQUER: CUT, FLANK: CUT}, **a))
+    s.merge(fold([at(-.17, -.245, .13), at(0, -.20, .18), at(.17, -.245, .13)], .036*k, .06, keys=LEAF, swap={LACQUER: SECOND}, **a))
+    # The cane in her fist, thick as a club, and the fist that pulls the trolley.
+    hand = q(890, 172, .50)
     s = m.node('Cane', hand, on='SideL', **lean)
-    s.merge(ball(hand, .15, STEEL, 6, 10, (1, 1, 1), PART))
-    s.merge(fold([hand + (.02, .10, .06), hand + (-.02, -.76, .08), hand + (-.06, -1.58, .08)], .095, .13, keys=((0, 1.), (.8, .8), (1, 1.1)), swap={LACQUER: SECOND}, **a))
-    s.merge(fold([hand + (.06, .06, .06), hand + (.0, .40, .07), hand + (-.24, .50, .08), hand + (-.44, .26, .10)], .100, .13, keys=((0, .8), (.6, 1.1), (1, .02)), swap={LACQUER: SECOND}, **a))
-    s = m.node('Pull', q(1312, 200, .10), on='SideR', **lean)
-    s.merge(ball(q(1322, 190, .16), .14, STEEL, 6, 10, (1, 1, 1), PART))
-    # The trolley with its shopping.
-    s = m.node('Trolley', (1.30, .27, -.08), look='车', **lean)
-    q = strokes(s, s, 1.30, .0)
-    s.merge(joint((1.30, .27, -.16), (1, 0, 0), .075, 1.66, 10))
-    for side, x in (('L', .50), ('R', 2.10)):
-        w = m.node('Wheel' + side, (x, .27, -.16), on='Trolley', **lean)
-        w.merge(turn([(.12, -.09), (.24, -.10), (.27, -.07), (.27, .07), (.24, .10), (.12, .09)], [CUT, RUBBER, RUBBER, RUBBER, CUT, LIGHT], [True]*6, 24, PART), place((x, .27, -.16), x=(0, 0, 1), y=(0, 1, 0), z=(-1, 0, 0)))
-    s = m.node('Leek', (1.60, 1.8, -.34), on='Trolley', look='区', **lean)
-    s.merge(fold([(1.52, 1.50, -.34), (1.60, 2.10, -.32), (1.74, 2.62, -.30)], .10, .14, keys=FLAT, swap={LACQUER: CUT, FLANK: CUT}, **a))
-    for dx, dy, bend in ((-.42, .62, -.2), (.06, .86, .05), (.52, .56, .1)):
-        s.merge(fold([(1.72, 2.54, -.30), (1.76 + dx*.4, 2.62 + dy*.6, -.28 + bend*.5), (1.80 + dx, 2.60 + dy, -.34 + bend)], .105, .06, (0, .3, 1), LEAF, **a))
+    s.merge(ball(hand, .19, STEEL, 6, 10, (1, 1, 1), PART))
+    s.merge(fold([hand + (.02, .10, .04), hand + (-.02, -.76, .06), hand + (-.06, -1.46, .06)], .125, .17, keys=((0, .9), (.8, .8), (1, 1.2)), swap={LACQUER: SECOND}, **a))
+    s.merge(fold([hand + (.06, .06, .04), hand + (.0, .42, .05), hand + (-.22, .60, .06), hand + (-.46, .34, .08)], .135, .18, keys=((0, .8), (.6, 1.15), (1, .02)), swap={LACQUER: SECOND}, **a))
+    fist = q(1396, 208, .16)
+    m.node('Pull', fist, on='SideR', **lean).merge(ball(fist, .19, STEEL, 6, 10, (1, 1, 1), PART))
+    # The trolley: every stroke is as deep as the basket, so from the side it is a box on two big wheels.
+    q = pen(1.68, .0050)
+    AXLE = (1.80, .36, -.28)
+    s = m.node('Trolley', AXLE, look='车', **lean)
+    s.merge(fold([q(1040, 48, .10), q(1002, 150, .14), q(956, 262, .14)], .175, 1.20, keys=((0, .62), (.5, 1.), (1, .92)), tips=(.2, .1), phase=.0, **body))
+    s.merge(fold([q(948, 250, .18), q(1012, 316, .20), q(1096, 378, .20)], .160, .50, keys=((0, .70), (.5, 1.), (1, .70)), tips=(.1, .3), phase=.25, **body))
+    s.merge(fold([q(1098, 144, -.02), q(1060, 262, .0), q(938, 396, .04)], .160, .52, keys=((0, .64), (.5, 1.), (1, .70)), tips=(.1, .3), phase=.0, **body))
+    s.merge(fold([tuple(fist + (-.02, .02, -.02)), q(1000, 158, .34), q(1116, 146, .24)], .165, .60, roof, ((0, .50), (.5, 1.), (1, .72)), phase=.25, **body))
+    s.merge(fold([q(1186, 104, -.06), q(1176, 240, .0), q(1098, 396, .04)], .160, .56, keys=((0, .70), (.5, 1.), (1, .70)), tips=(.1, .3), phase=.5, **body))
+    s.merge(fold([q(1106, 84, .10), q(1214, 78, .16), q(1328, 86, .10)], .190, 1.30, roof, ((0, .62), (.5, 1.04), (1, .78)), phase=.25, **body))
+    s.merge(fold([q(1304, 96, .02), q(1294, 156, .02), q(1268, 224, .0)], .168, 1.10, keys=((0, .80), (.5, 1.), (1, .74)), tips=(.1, .2), phase=.25, **body))
+    s.merge(fold([q(1250, 214, .04), q(1300, 210, .08), q(1352, 214, .04)], .150, 1.00, roof, WAIST, phase=.25, **body))
+    s.merge(fold([q(1334, 216, .0), q(1336, 300, .04), q(1304, 388, .04)], .200, 1.20, keys=((0, .66), (.5, 1.06), (1, .80)), tips=(.1, .1), phase=.0, **body))
+    s.merge(fold([q(1326, 392, .06), q(1264, 398, .14), q(1196, 352, .16)], .165, .70, keys=((0, .64), (.42, 1.), (1, .02)), thick=((0, .8), (.4, 1), (1, .1)), phase=.25, **body))
+    s.merge(joint(AXLE, (1, 0, 0), .075, 2.0, 10))
+    for side, x in (('L', .74), ('R', 2.86)):
+        w = m.node('Wheel' + side, (x, *AXLE[1:]), on='Trolley', **lean)
+        w.merge(turn([(.02, -.05), (.10, -.10), (.15, -.06), (.25, -.05), (.27, -.10), (.33, -.10), (.36, -.06), (.36, .06), (.33, .10), (.27, .10), (.25, .05), (.15, .06), (.10, .10), (.02, .05)],
+                     [CUT, CUT, SECOND, CUT, RUBBER, RUBBER, RUBBER, RUBBER, RUBBER, CUT, SECOND, CUT, CUT, CUT], [True]*14, 16, PART), place((x, *AXLE[1:]), x=(0, 0, 1), y=(0, 1, 0), z=(-1, 0, 0)))
+    # A leek, a radish and a fish look out of it.
+    s = m.node('Leek', (2.02, 1.8, -.30), on='Trolley', look='区', **lean)
+    s.merge(fold([(1.96, 1.60, -.36), (2.02, 2.20, -.34), (2.14, 2.62, -.32)], .13, .18, keys=FLAT, swap={LACQUER: CUT, FLANK: CUT}, **a))
+    for dx, dy, bend in ((-.42, .60, -.2), (.06, .84, .05), (.52, .54, .1)):
+        s.merge(fold([(2.12, 2.54, -.32), (2.16 + dx*.4, 2.62 + dy*.6, -.30 + bend*.5), (2.20 + dx, 2.60 + dy, -.36 + bend)], .125, .08, (0, .3, 1), LEAF, **a))
+    s = m.node('Fish', (2.60, 1.8, -.30), on='Trolley', look='雨', **lean)
+    s.merge(fold([(2.52, 1.70, -.40), (2.62, 2.16, -.40), (2.78, 2.50, -.40)], .19, .30, keys=((0, 1.), (.4, .9), (1, .26)), **a))
+    for dx, dy in ((-.16, .40), (.38, .22)):
+        s.merge(fold([(2.76, 2.46, -.40), (2.78 + dx*.6, 2.48 + dy*.7, -.38), (2.78 + dx, 2.48 + dy, -.40)], .11, .09, keys=((0, .3), (.55, 1.), (1, .1)), swap={LACQUER: SECOND}, **a))
     return m
 
 

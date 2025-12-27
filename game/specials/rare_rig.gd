@@ -257,39 +257,41 @@ func _step(id: String, phase: float, reach: float, lift: float) -> void:
 	foot.position = _homes[id] + Vector3.UP * maxf(0.0, cos(phase)) * lift * force
 
 
-# She waddles: one half of her character steps, then the other. The cane taps, the trolley hops along behind.
+# She waddles, bent and heavy: the skirt swings one way, the hip with her shoulders and her head the other. The cane
+# thumps, the trolley rolls along at her other hand.
 func _granny(delta: float) -> void:
 	var speed := _way.length()
 	_beat += delta * (2.0 + speed * 4.6)
 	var force := clampf(speed / 2.5, 0.0, 1.0)
 	var sit := clampf(_down / 0.32, 0.0, 1.0)
 	sit = sit * sit * (1.0 + 0.35 * sin(minf(_down, 0.7) * 14.0) * (1.0 - clampf(_down / 0.7, 0.0, 1.0))) if _down > 0.0 else 0.0
-	_body.position.y = sin(_age * 2.6) * 0.012 * (1.0 - force) + 0.02
-	_body.rotation = Vector3(0.04 * force + 0.10 * _hit, 0.0, -_way.x * 0.02)
+	# She is deep: leaning towards the camera, the front of her hem would sink into the board.
+	_body.position.y = sin(_age * 2.6) * 0.012 * (1.0 - force) + 0.02 - 0.55 * sin(_chassis.rotation.x)
+	_body.rotation = Vector3(0.03 * force + 0.10 * _hit, 0.0, -_way.x * 0.015)
 	for side: String in ["SideL", "SideR"]:
 		var e := -1.0 if side == "SideL" else 1.0
 		var phase := _beat + (0.0 if e < 0.0 else PI)
 		var up := maxf(0.0, cos(phase)) * force
-		_part(side).position = _homes[side] + Vector3(e * 0.30 * sit, 0.20 * up - 0.34 * sit, 0.10 * sin(phase) * force)
-		_part(side).rotation = Vector3(-0.24 * sin(phase) * force, 0.0, e * (0.10 * up + 0.05 * _hit + 0.42 * sit)) # Beaten she does the splits.
-	# She looks where the player is, and when he is close she shakes her head at him.
+		_part(side).position = _homes[side] + Vector3(e * 0.12 * sit, 0.14 * up - 0.30 * sit, 0.10 * sin(phase) * force)
+		_part(side).rotation = Vector3(-0.16 * sin(phase) * force, 0.0, 0.05 * sin(_beat) * force + e * (0.04 * up + 0.04 * _hit + 0.30 * sit)) # Beaten she does the splits.
+	# She looks where the player is, and when he is close she shakes her head at him. Her head stays level while her shoulders roll.
 	var to := gaze - global_position
 	var near := 1.0 - smoothstep(3.0, 5.0, to.length())
 	var head := _part("Head")
-	head.position = _homes.Head + Vector3(0.05 * sin(_beat) * force, 0.10 * _hit + 0.05 * absf(sin(_beat)) * force - 0.34 * sit, 0.0)
-	head.rotation = Vector3(0.06 + 0.10 * near - 0.12 * sit, clampf(to.x * 0.14, -0.55, 0.55) + sin(_age * 13.0) * 0.16 * near, 0.08 * sin(_beat) * force + sin(_age * 1.9) * 0.03)
-	var tap := sin(_beat)
-	_part("Cane").rotation = Vector3(-0.24 * tap * force + 0.5 * sit, 0.0, 0.10 * _hit + 0.5 * sit)
-	_part("Cane").position.y = _homes.Cane.y - 0.12 * maxf(0.0, cos(_beat)) * force
-	_part("Pull").rotation.z = 0.2 * tap * force
+	head.position = _homes.Head + Vector3(0.0, 0.07 * _hit + 0.03 * absf(sin(_beat)) * force - 0.05 * sit, 0.10 * near)
+	head.rotation = Vector3(0.05 + 0.08 * near + 0.16 * sit, clampf(to.x * 0.12, -0.42, 0.42) + sin(_age * 13.0) * 0.14 * near, -0.7 * _part("SideR").rotation.z + 0.05 * sin(_beat - 0.6) * force + sin(_age * 1.9) * 0.03)
+	var thump := maxf(0.0, cos(_beat + 0.5))
+	_part("Cane").rotation = Vector3(-0.22 * sin(_beat) * force + 0.3 * sit, 0.0, -_part("SideL").rotation.z + 0.08 * _hit + 0.45 * sit)
+	_part("Cane").position = _homes.Cane + Vector3(0.0, 0.16 * thump * force, 0.0)
 	# The trolley is on wheels: it rocks, jumps over every joint of the board, and tips over at the end.
 	var weight := _dangle(-_way.x * 1.6 + sin(_beat * 0.5) * 7.0 * force, delta)
 	var cart := _part("Trolley")
-	cart.position = _homes.Trolley + Vector3(0.0, absf(sin(_beat * 0.75)) * 0.07 * force, 0.0)
-	cart.rotation = Vector3(0.06 * sin(_beat * 1.5) * force, clampf(_way.x * 0.05, -0.2, 0.2), 0.25 * weight - 1.45 * smoothstep(0.05, 0.42, _down))
-	_part("Leek").rotation = Vector3(0.12 * sin(_beat * 1.5 + 0.8) * force, 0.0, 0.10 * sin(_age * 2.1) - 0.5 * weight)
+	cart.position = _homes.Trolley + Vector3(0.0, absf(sin(_beat * 0.75)) * 0.06 * force, 0.0)
+	cart.rotation = Vector3(0.05 * sin(_beat * 1.5) * force, clampf(_way.x * 0.04, -0.14, 0.14), 0.10 * weight - 1.25 * smoothstep(0.05, 0.42, _down))
+	_part("Leek").rotation = Vector3(0.12 * sin(_beat * 1.5 + 0.8) * force, 0.0, 0.10 * sin(_age * 2.1) - 0.4 * weight)
+	_part("Fish").rotation = Vector3(0.0, 0.0, 0.05 * sin(_age * 2.7) + 0.22 * sin(_age * 26.0) * maxf(0.0, sin(_age * 1.6) - 0.7) / 0.3 - 0.3 * weight) # It is fresh.
 	for wheel: String in ["WheelL", "WheelR"]:
-		_part(wheel).rotation.x += speed * delta / 0.27
+		_part(wheel).rotation.x += speed * delta / 0.36
 
 
 # How far something is that starts at `from` and takes `long` seconds, from 0 to 1.
