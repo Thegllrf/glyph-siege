@@ -11,6 +11,7 @@ const REPORT := Rect2(250, 120, 1100, 660)
 var field: Node3D
 var result := {}
 var speed := 1.0
+var swell := 1.0 # How much larger the flying numbers are.
 var over := false
 var _rest := 0.0 # Seconds until the report, so that the last blow can be seen.
 var stopped := false # While something lies over the fight.
@@ -131,20 +132,27 @@ func _draw() -> void:
 		return
 	for s in 2:
 		_draw_health(s)
-	var seconds: float = field.clock / Fight.TICKS
-	frame(Rect2(730, 22, 140, 58), Color("0a1314e0"))
-	words(Rect2(730, 22, 140, 58), "%.1f 秒" % seconds, 27, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_draw_clock()
 	if not over and field.clock >= Fight.STORM - 30:
-		words(Rect2(400, 116, 800, 40), "阴阳失衡，双方核心越掉越快" if field.clock >= Fight.STORM else "阴阳快要失衡", 26, Color("d8a0ff"), HORIZONTAL_ALIGNMENT_CENTER, true)
+		_draw_warning("阴阳失衡，双方核心越掉越快" if field.clock >= Fight.STORM else "阴阳快要失衡")
 	for one in _numbers:
 		var way: float = one.age / LIFE
-		var px := 40 if one.big else 28
+		var px := int((40 if one.big else 28) * swell)
 		var at: Vector2 = one.at - Vector2(100, 40 + 60 * way)
 		draw_string_outline(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, 200, px, 8, Color(NIGHT, 1.0 - way * way))
 		draw_string(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, 200, px, Color(one.color, 1.0 - way * way))
 	if over and _rest == 0.0:
 		_draw_report()
 	draw_doors()
+
+
+func _draw_clock() -> void:
+	frame(Rect2(730, 22, 140, 58), Color("0a1314e0"))
+	words(Rect2(730, 22, 140, 58), "%.1f 秒" % (field.clock / Fight.TICKS), 27, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+
+
+func _draw_warning(text: String) -> void:
+	words(Rect2(400, 116, 800, 40), text, 26, Color("d8a0ff"), HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_health(s: int) -> void:
