@@ -57,6 +57,10 @@ func _check(ok: bool, description: String) -> void:
 
 
 func _test() -> void:
+	# 0. Both buses are there when the game starts. In the browser one that is added later silences everything.
+	for bus in ["Music", "Sound"]:
+		_check(AudioServer.get_bus_index(bus) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(bus)) == &"Master", "default_bus_layout.tres: " + bus)
+
 	# 1. The bank
 	var ids := Synth.cue_ids()
 	for id: String in NEEDED + HEARD:
