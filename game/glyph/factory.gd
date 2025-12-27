@@ -321,7 +321,7 @@ class Rig extends Drive:
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
 	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
 	const MANE := 0.30 # To the left the gun of 馬 goes over the mane: how high.
-	const ACROSS := Vector3(0.418, 0.0, 0.909) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
+	const ACROSS := Vector3(0.379, 0.0, 0.925) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
 	# The four dots are its legs, in the order in which the feet strike: hind, hind, fore, fore. When it is due in a leap, how
 	# far the leg is from upright where it stands, how far it swings, how far the knee folds: forward under the belly, or back.
 	const GALLOP := {"10": [0.0, 0.15, 0.60, -1.0], "9": [0.75, 0.06, 0.60, -1.0], "8": [2.9, 0.01, 0.66, 1.45], "7": [3.65, -0.64, 0.72, 1.45]}
