@@ -35,13 +35,5 @@
     ],
     "utc": "2026-12-27T02:11:29.076428+00:00",
     "worker": "claude-finale"
-  },
-  "S47-WEB-ELEVEN": {
-    "branch": "docs/web-eleven",
-    "paths": [
-      "docs/HANDOFF.md"
-    ],
-    "utc": "2026-12-27T02:41:37.283307+00:00",
-    "worker": "claude-ready"
   }
 }
