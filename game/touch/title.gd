@@ -6,13 +6,14 @@ const Options := preload("res://setup/options.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Packs := preload("res://packs/packs.gd")
 const Web := preload("res://web/bridge.gd")
+const Book := preload("res://strokes/book.gd")
 const Names := preload("res://core/names.gd")
 
 var _say := "" # Why a difficulty is closed.
 
 
 func _open() -> bool:
-	return _app.menu.visible and not _app.menu.setup.visible
+	return _app.menu.visible and not _app.menu.setup.visible and not _app.menu.strokes.page.visible
 
 
 func _paint() -> void:
@@ -58,14 +59,19 @@ func _title() -> void:
 	var more: Array = _more()
 	var wide: float = (842.0 - (more.size() - 1) * 14.0) / more.size()
 	for i in more.size():
-		_button(more[i][0], Rect2(x + i * (wide + 14), 618, wide, 116), more[i][1], false, true, 40)
+		var box := Rect2(x + i * (wide + 14), 618, wide, 116)
+		var ink := _button(more[i][0], box)
+		var small: String = more[i][2] if more[i].size() > 2 else ""
+		_text(more[i][1], box.get_center().x, box.position.y + (56 if small else 73), 40, ink, 0.5)
+		if small:
+			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if Book.can_any() else FADED, 0.5)
 	_text("左侧拇指移动，自动瞄准开火", x, 790, SMALL, FADED)
 	_text("v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
 
 
 ## What the title offers beside the ten rounds. The quick mode needs a keyboard.
 func _more() -> Array:
-	return [["zaozi", "造字"], ["drill", "彩蛋演练"]]
+	return [["zaozi", "造字"], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
 
 
 func _pause() -> void:
@@ -80,6 +86,8 @@ func _act(key: String) -> void:
 		_say = ""
 	if key == "setup":
 		_app.menu.setup.open()
+	elif key == "strokes":
+		_app.menu.strokes.page.open()
 	elif key == "level":
 		_level()
 	else:

@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path game --resolution 1688x780 -s res://touch/preview_touch.gd -- <folder> [notch]
 
 const Touch := preload("res://touch/touch.gd")
+const Book := preload("res://strokes/book.gd")
 var app: Node
 
 
@@ -23,6 +24,12 @@ func _run() -> void:
 	app.menu.setup.open()
 	await _shot("2-settings")
 	app.menu.setup.hide()
+	Book.folder = ""
+	Book.practised(9)
+	Book.earn(40)
+	app.menu.strokes.page.open()
+	await _shot("2-strokes")
+	app.menu.strokes.page.close()
 	app.start(480)
 	await _shot("3-fight", 300)
 	app.siege.bag.add("type")
@@ -64,6 +71,8 @@ func _run() -> void:
 	app.arrival.beaten = {"死": 2, "將": 1}
 	app.run.win_siege()
 	await _shot("9-result", 400)
+	layer().pages[2]._act("strokes")
+	await _shot("9-strokes", 5)
 	quit()
 
 

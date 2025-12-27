@@ -22,6 +22,7 @@ var _app: Node
 var _song: Font = preload("res://fonts/serif.tres")
 var _boxes := {} # Key -> Rect2, new in every picture.
 var _down := ""
+var _at := Vector2.ZERO # Where the finger was last.
 var _since := 0
 var _left := 0.0 # What is free between notch and notch.
 var _right := 0.0
@@ -85,6 +86,8 @@ func _under(at: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	accept_event()
+	if event is InputEventMouse:
+		_at = event.position
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_down = _under(event.position) if Time.get_ticks_msec() - _since > GUARD else ""

@@ -9,9 +9,11 @@ const Pad := preload("res://touch/pad.gd")
 const Page := preload("res://touch/page.gd")
 const Settings := preload("res://touch/settings.gd")
 const Credits := preload("res://credits/page.gd")
-const PAGES := [preload("res://touch/shop.gd"), preload("res://touch/levels.gd"), preload("res://touch/report.gd"), preload("res://touch/title.gd"), Settings]
+const Copybook := preload("res://touch/copybook.gd")
+## The last one lies on top.
+const PAGES := [preload("res://touch/shop.gd"), preload("res://touch/levels.gd"), preload("res://touch/report.gd"), preload("res://touch/title.gd"), Settings, Copybook]
 const REPLACED := [preload("res://core/menu.gd"), preload("res://prep/panel.gd"), preload("res://bazaar/panel.gd"),
-	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd")]
+	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd"), preload("res://strokes/slip.gd")]
 
 static var on := false # Tests switch it.
 static var notch := Vector4.ZERO # Tests put one here.
