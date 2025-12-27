@@ -23,18 +23,5 @@
     ],
     "utc": "2026-12-27T02:40:02.075834+00:00",
     "worker": "claude-finale"
-  },
-  "S46-WARM-ROUNDS": {
-    "branch": "feat/warm-rounds",
-    "paths": [
-      "game/warm",
-      "game/web/bridge.gd",
-      "game/web/page.html",
-      "game/web/test_web.gd",
-      "tools/web_probe.gd",
-      "tools/web_probe.mjs"
-    ],
-    "utc": "2026-12-27T02:45:06.863180+00:00",
-    "worker": "claude-finale"
   }
 }
