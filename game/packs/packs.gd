@@ -31,6 +31,7 @@ static var page: Object ## The object `battle` of the page. Tests put another on
 static var trouble := false ## The connection is broken. The page goes on trying.
 static var _shares := {} # Packs that are not in yet -> how much of them has come.
 static var lazy := PackedStringArray() ## Packs that only come when they are wanted: on a phone.
+static var wish := "" ## A mech that was chosen before it was there: it is taken as soon as it comes.
 static var _news := true ## Something else is to be told on the cards of the mechs.
 static var _landed: Array[String] = []
 static var _mounted: Array[String] = [] # The page gives each of them once.
@@ -218,6 +219,8 @@ func _hand_out(name: String) -> void:
 				if is_instance_valid(rack):
 					rack.join(name)
 			main.menu.queue_redraw()
+			if name == wish:
+				main._select_chassis(name)
 		"gear":
 			if is_instance_valid(main.growth):
 				main.growth.setup(main.rack, main.siege.bag)
