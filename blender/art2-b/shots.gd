@@ -205,9 +205,9 @@ func _roll(mech: Node3D) -> void:
 
 func _hero() -> void:
 	_chariot(Vector3(0, 0, 0), -.62)
-	_giant(Vector3(10.5, 0, -17), -.45)
+	_giant(Vector3(10.2, 0, -14.5), -.45)
 	for i in 9:
-		_wreck(Vector3(4.6 + (i % 5) * 2.0, 0, -9.5 - (i / 5) * 2.8), -.5, i * 1.7)
+		_wreck(Vector3(4.9 + (i % 5) * 2.1, 0, -7.6 - (i / 5) * 3.4), -.5, i * 1.7)
 	_dust(Vector3(.4, .1, -1.5), 34, 2.2, Vector3(3.6, .1, 1.0), .6)
 	_dust(Vector3(6, .1, -7.5), 30, 4.2, Vector3(7, .1, .6), .7)
 	var hot := Dust.sparks(46, Vector3(-.35, .9, -.6), 4.5)
@@ -215,17 +215,17 @@ func _hero() -> void:
 	hot.position = Vector3(1.62, .12, .55)
 	cast.append(hot)
 	await _wait(170)
-	_aim(Vector3(-.30, .62, 7.3), Vector3(.22, 1.86, 0), 41)
+	_aim(Vector3(-.10, .55, 7.2), Vector3(.62, 1.90, 0), 42)
 	await _shot("hero")
 
 func _boss() -> void:
 	_chariot(Vector3(-4.6, 0, 1.6), .80)
 	_giant(Vector3(2.9, 0, -.6), -.38)
-	for spot: Vector3 in [Vector3(-1.5, 0, -.6), Vector3(.2, 0, 1.7), Vector3(2.5, 0, 2.6), Vector3(4.9, 0, 2.2), Vector3(6.6, 0, .4), Vector3(-2.6, 0, -4.4), Vector3(-.2, 0, -5.2), Vector3(7.0, 0, -3.0), Vector3(-5.6, 0, -6.4), Vector3(4.8, 0, -6.4), Vector3(-8.4, 0, -4.6), Vector3(1.8, 0, -8.4), Vector3(9.4, 0, -6.6)]:
+	for spot: Vector3 in [Vector3(-1.5, 0, -.6), Vector3(-.5, 0, 2.6), Vector3(6.3, 0, 2.7), Vector3(8.0, 0, .6), Vector3(5.7, 0, -2.6), Vector3(1.0, 0, -3.4), Vector3(-2.6, 0, -4.4), Vector3(-.2, 0, -5.2), Vector3(7.0, 0, -3.0), Vector3(-5.6, 0, -6.4), Vector3(4.8, 0, -6.4), Vector3(-8.4, 0, -4.6), Vector3(1.8, 0, -8.4), Vector3(9.4, 0, -6.6)]:
 		_wreck(spot, atan2(-4.6 - spot.x, 1.6 - spot.z) * .5, spot.x * 1.9)
 	_dust(Vector3(2.5, .1, .4), 34, 2.6, Vector3(5, .1, 1.6), .6)
 	await _wait(150)
-	_aim(Vector3(-1.0, .85, 11.4), Vector3(-.55, 3.05, 0), 50)
+	_aim(Vector3(-1.1, .70, 11.4), Vector3(-.60, 3.28, 0), 49.5)
 	await _shot("boss")
 
 ## The running game, played by its own automatic fire. Every small enemy wears the one sample there is.

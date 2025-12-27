@@ -9,7 +9,7 @@ varying float along;
 void vertex() { along = .5 - VERTEX.y / reach; }
 void fragment() {
 	float edge = pow(abs(dot(normalize(NORMAL), VIEW)), 1.6);
-	float a = power * edge * pow(1. - along, 2.2) * smoothstep(0., .02, along);
+	float a = power * edge * pow(max(0., 1. - along), 2.2) * smoothstep(0., .02, along);
 	ALBEDO = added(tint, a);
 	ALPHA = a;
 }

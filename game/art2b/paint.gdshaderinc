@@ -84,7 +84,7 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 
 	Metal r;
 	// Where the paint of the enemy has given up: whole fields of rust, eaten from the edges inwards.
-	float field = rusty * smoothstep(.55, .70, big.r * .62 + mid.g * .22 + m.g * .35 + (1. - m.b) * .30);
+	float field = rusty * smoothstep(.52, .68, big.r * .62 + mid.g * .22 + m.g * .35 + (1. - m.b) * .30);
 	vec3 oxide = mix(vec3(.060, .026, .015), vec3(.165, .066, .028), mid.r * .6 + fine.g * .4);
 	coat = mix(coat, oxide, field * .9);
 	rough = mix(rough, .85, field);
@@ -115,6 +115,6 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 	r.relief = -(.007 * (1. - smoothstep(.0, .011, plate.x)) * skin + .0035 * chip * (1. - lit)) * (1. - smoothstep(.004, .014, near));
 	r.metal = shine * (1. - lit);
 	r.ao = m.r;
-	r.light = lit * paint * mix(vec3(.24, .15, .10), vec3(4.6), pow(facing, 7.)) * heat + flash * (vec3(1., .42, .16) * .45 + r.albedo * .8);
+	r.light = lit * paint * mix(vec3(.24, .15, .10), vec3(8.), pow(facing, 7.)) * heat + flash * (vec3(1., .42, .16) * .45 + r.albedo * .8);
 	return r;
 }

@@ -1,8 +1,9 @@
 extends "res://glyph/factory.gd".Drive
 ## 車 without a hull: the keel, the walls, the axle and the beam on the turntable are its strokes. A shot is a cut
 ## of stroke 1: the whole beam slews around the mast with a cleaver at each end. The machine keeps its wheels on the
-## board. In the high view it rears up a little, so that its bow looks into the camera.
+## board. The beam swings a little and the cleaver a lot, so that 一 stays level while it fights. In the high view it rears up a little, so that its bow looks into the camera.
 const AXLE := Vector3(0, .78, -.2)
+const FACE := Vector3(0, .2516, .9678) ## The core looks up a little.
 const REARING := .30 ## In radians, in the high view.
 const Beam := preload("res://art2b/beam.gdshader")
 const Dust := preload("res://art2b/dust.gd")
@@ -42,7 +43,7 @@ func install(armor: MeshInstance3D, text: String) -> void:
 	var fire := OmniLight3D.new()
 	fire.position = Vector3(0, 1.8, .55)
 	fire.light_color = Color("7fe6ff")
-	fire.light_energy = 3.0
+	fire.light_energy = 1.3
 	fire.omni_range = 2.8
 	hull.add_child(fire)
 	dust = Dust.cloud(26, 1.15, Vector3(2.1, .10, .5), .55, 1.9)
@@ -104,13 +105,14 @@ func _process(delta: float) -> void:
 	var frame := Basis.from_euler(tilt)
 	hull.transform = Transform3D(frame.inverse() * stand, rest + frame.inverse() * (AXLE - stand * AXLE + direction * .06 * kick * kick))
 	# The cut: drawn back, through, and slowly home again. It weighs forty tons.
-	var way := 1.0 if active else -1.0
+	var way := -1.0 if active else 1.0
 	var cut := lerpf(-.35, 1.0, 1.0 - pow(1.0 - clampf(since / .13, 0.0, 1.0), 3.0)) * (1.0 - smoothstep(.16, .62, since))
-	slew = lerpf(slew, way * 1.15 * cut, 1.0 - exp(-40.0 * delta)) if delta > 0.0 else slew
-	beam.rotation.y = slew + .015 * sin(age * .9)
+	slew = lerpf(slew, way * cut, 1.0 - exp(-40.0 * delta)) if delta > 0.0 else slew
+	beam.rotation.y = .34 * slew + .015 * sin(age * .9)
 	for i in 2:
+		rails[i].rotation.y = slew * (1.25 if i == active else .15)
 		rails[i].position = sockets[i] + Vector3(.16 * open * signf(sockets[i].x), 0, 0)
-	iris.rotate_object_local(Vector3.BACK, delta * (.8 + 2.5 * open + 8.0 * kick))
+	iris.rotate_object_local(FACE, delta * (.8 + 2.5 * open + 8.0 * kick))
 	for wheel in wheels:
 		wheel.rotation.x = rolled / (.45 if wheel.name == "WheelB" else .936)
 

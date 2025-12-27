@@ -20,9 +20,9 @@ from mathutils import Matrix, Vector
 PAINT = dict(
     # the player's army
     bone=('B8AC90', 0), blue=('566C76', 0), deep=('2C383F', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
-    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('1D2227', .66), plasma=('1CB4E8', 1), lamp=('FFE4B4', 1),
+    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('1D2227', .66), plasma=('0E9BE4', 1), lamp=('FFE4B4', 1),
     # the enemy's
-    rust=('7E4630', 0), ember=('42281D', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
+    rust=('74412D', 0), ember=('3C261D', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
 )
 
 
