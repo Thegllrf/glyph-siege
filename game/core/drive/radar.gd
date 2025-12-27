@@ -93,9 +93,9 @@ func _draw_crowd(on: Control) -> void:
 		var px := roundi(r*1.5)
 		on.draw_set_transform(mark[0])
 		_badge(r,mark[2]).put(on)
+		on.draw_set_transform(Vector2.ZERO) # Text is sharp on whole pixels only.
 		var wide := _song.get_string_size(mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		on.draw_string(_song,Vector2(-wide*.5,px*.36),mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px,mark[2])
-	on.draw_set_transform(Vector2.ZERO)
+		on.draw_string(_song,mark[0]+Vector2(-wide*.5,px*.36),mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px,mark[2])
 	if danger<5.:
 		var a := warn.angle()
 		on.draw_arc(CENTER,100,a-.36,a+.36,18,HOT,4.,true)
