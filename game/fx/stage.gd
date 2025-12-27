@@ -14,6 +14,9 @@ enum { RING, SCORCH, QUAKE } # of decal
 enum { JADE, GOLD, EMBER } # Colours of sparks
 
 var now := 0.0
+## For all that is only seen. How many effects there are follows the picture, so none may throw the dice of the game
+## (randf and so on): the same seed would play another game.
+var dice := RandomNumberGenerator.new()
 var dye := 0 # Colour of the effects that come now: 0 their own, 1 to 5 an element.
 var mouth := Vector3.ZERO # Where the muzzle of `gunner` is now. Its flashes stay there, whatever the machine does.
 var gunner: Node3D: # The mech that fired last, with muzzle().
@@ -22,7 +25,6 @@ var gunner: Node3D: # The mech that fired last, with muzzle().
 		_follow()
 var swings := 0 # Cuts of 車 so far, for the change of sides and the crossed waves.
 var _rush := {}
-var _warm := WARM
 var _streaks: Pool
 var _flares: Pool
 var _decals: Pool
@@ -45,6 +47,7 @@ static func of(host: Node) -> Node3D:
 
 
 func _init() -> void:
+	dice.seed = 1
 	process_priority = 1 # After the mechs have moved.
 	top_level = true # The numbers in the transforms must reach the shaders unchanged.
 	add_to_group(GROUP)
@@ -75,21 +78,21 @@ func streak(kind: int, from: Vector3, to: Vector3, half: float, life: float, pow
 
 ## `at` of the two muzzle flashes is measured from `mouth`.
 func flare(role: int, at: Vector3, half: float, life: float, aim: Vector3, power := 0.0, delay := 0.0, side := 0.0) -> void:
-	_flares.put(Vector3(half, now + delay, life + DYE * dye), Vector3(role, power, randf() if side == 0.0 else side), aim, at)
+	_flares.put(Vector3(half, now + delay, life + DYE * dye), Vector3(role, power, dice.randf() if side == 0.0 else side), aim, at)
 
 
 func decal(kind: int, at: Vector3, half: float, life: float, power := 0.0, delay := 0.0) -> void:
-	_decals.put(Vector3(half, now + delay, life + DYE * dye), Vector3(kind, power, randf()), Vector3.BACK, Vector3(at.x, 0.05, at.z))
+	_decals.put(Vector3(half, now + delay, life + DYE * dye), Vector3(kind, power, dice.randf()), Vector3.BACK, Vector3(at.x, 0.05, at.z))
 
 
 func spray(tint: int, at: Vector3, speed: float, life: float, count: int, aim: Vector3, delay := 0.0) -> void:
-	_sparks.put(Vector3(speed, now + delay, life + DYE * dye), Vector3(count, tint, randf()), aim, at)
+	_sparks.put(Vector3(speed, now + delay, life + DYE * dye), Vector3(count, tint, dice.randf()), aim, at)
 
 
 ## `spot` is the centre of the stroke in the character and its angle, `size` its length and width.
 func stroke(at: Vector3, spot: Vector3, size: Vector2, tint: Color, life: float, delay := 0.0) -> void:
 	var packed := tint.r8 * 65536 + tint.g8 * 256 + tint.b8
-	_strokes.put(Vector3(packed, now + delay, life), spot, Vector3(size.x, size.y, randf()), at)
+	_strokes.put(Vector3(packed, now + delay, life), spot, Vector3(size.x, size.y, dice.randf()), at)
 
 
 func pulse(at: Vector3, tint: Color, energy: float, reach: float, life: float, delay := 0.0) -> void:
@@ -123,10 +126,9 @@ func _follow() -> void:
 
 func _process(delta: float) -> void:
 	now += delta
-	_warm -= delta
 	_follow()
 	for pool in _pools:
-		pool.visible = now < pool.until or _warm > 0.0
+		pool.visible = now < pool.until or now < WARM
 		if pool.visible:
 			pool.skin.set_shader_parameter(&"now", now)
 	for i in _lights.size():

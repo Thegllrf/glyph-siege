@@ -36,6 +36,7 @@ func _test() -> void:
 	await _test_stage()
 	await _test_dye()
 	await _test_shatter()
+	await _test_dice()
 	await _test_shake()
 	print("FX ", checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)
@@ -325,6 +326,42 @@ func _shoot(weapons: Array[Node3D], count: int) -> void:
 		if i % 10 == 9:
 			await process_frame
 	await _step_frames(3)
+
+
+## The same seed has to play the same game, however many effects the picture needs.
+func _test_dice() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var shatter := Shatter.new()
+	arena.add_child(shatter)
+	var stage: Stage = Stage.of(arena)
+	var weapon: Node3D = load("res://shot/weapon.tscn").instantiate()
+	arena.add_child(weapon)
+	seed(7)
+	var next := randi()
+	seed(7)
+	stage.streak(Stage.WAVE, Vector3.ZERO, Vector3.RIGHT, 1.0, 1.0)
+	stage.flare(Stage.STAR, Vector3.ZERO, 1.0, 1.0, Vector3.RIGHT)
+	stage.decal(Stage.RING, Vector3.ZERO, 1.0, 1.0)
+	stage.spray(Stage.GOLD, Vector3.ZERO, 1.0, 1.0, 9, Vector3.UP)
+	stage.stroke(Vector3.ZERO, Vector3.ZERO, Vector2.ONE, Color.WHITE, 1.0)
+	stage.pulse(Vector3.ZERO, Color.WHITE, 1.0, 1.0, 1.0)
+	shatter.burst(Vector3.ZERO, "回", Color.WHITE, 1.0)
+	for glyph: String in ["車", "馬", "炮", "象"]:
+		for strong: bool in [false, true]:
+			var volley: Node = weapon.Volley.new(glyph, strong, strong)
+			weapon.add_child(volley)
+			volley.hit(Vector3.RIGHT)
+			volley.critical(Vector3.RIGHT)
+			volley.counter(Vector3.RIGHT, Color.AQUA)
+			volley.detonate(Vector3.RIGHT, 2.0)
+			if glyph == "象":
+				volley.stamp(Vector3.ZERO, 3.0)
+			else:
+				volley.fire(Vector3.UP, Vector3.RIGHT)
+	_check(randi() == next, "effects leave the dice of the game alone")
+	arena.free()
+	await process_frame
 
 
 func _test_shatter() -> void:

@@ -4,6 +4,8 @@ extends Node
 
 const Touch := preload("res://touch/touch.gd")
 const Last := preload("res://last/last.gd")
+const Book := preload("res://strokes/book.gd")
+const Found := preload("res://zaozi/book.gd")
 const KEPT := "难度、纪录和墨都还在。"
 
 static var on := OS.has_feature("web") # Tests switch it.
@@ -28,6 +30,7 @@ func _ready() -> void:
 	# The page covers the game until the first picture is there.
 	for i in 2:
 		await RenderingServer.frame_post_draw
+	_page.fresh = is_fresh()
 	_page.shown()
 
 
@@ -65,6 +68,15 @@ static func fate() -> String:
 	if _main.siege and Last.look():
 		return "重新加载以后，可以从第 %d 回合前的铺子继续。" % (Last.look().held + 1)
 	return ("第 1 回合还没有存档，" if _main.siege else "这一局没有保存，") + KEPT
+
+
+## No record, no ink, no characters and no game that waits: nothing in this browser that the player could miss.
+static func is_fresh() -> bool:
+	for book: GDScript in [_main.Options, Book, Found]:
+		book.load_once()
+	var records: Array = _main.Options.best.values() + _main.Options.higher.values()
+	return not (records.any(func(record: Array) -> bool: return record[0] > 0 or record[1] > 0) or Book.earned > 0 or Found.found
+		or Last.look() or _main.Menu.Spelling.slot.look())
 
 
 ## The tab was hidden, the window lost the focus, or the player left the full screen.
