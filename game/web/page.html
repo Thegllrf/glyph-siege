@@ -236,11 +236,12 @@ const realFetch = window.fetch.bind(window)
 let program = null
 window.fetch = (address, options) => address === EXECUTABLE + '.wasm' ? program : realFetch(address, options)
 
-// The sound stops while the tab is hidden. The engine keeps its context to itself, so it is noted here.
+// The sound stops while the tab is hidden, and waits for the click on start. The engine keeps its context to itself,
+// so it is noted here.
 const contexts = []
 for (const name of ['AudioContext', 'webkitAudioContext']) {
 	const Real = window[name]
-	if (Real) window[name] = class extends Real { constructor(...rest) { super(...rest); contexts.push(this) } }
+	if (Real) window[name] = class extends Real { constructor(...rest) { super(...rest); contexts.push(this); if (!running) this.suspend() } }
 }
 
 function script(address) {
@@ -285,6 +286,13 @@ async function load() {
 	find('phase').textContent = '正在准备画面，第一次稍慢'
 	find('amount').textContent = ''
 	await warming
+	try {
+		await launch()
+	} catch (error) {
+		console.error(error)
+		notice('游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
+		return
+	}
 	show('ready')
 	find('start').focus()
 }
@@ -310,22 +318,26 @@ async function warm() {
 	}
 }
 
-async function start(full) {
-	if (running) return
-	running = true
-	if (full) fill(true)
-	show('loading')
-	find('phase').textContent = '正在启动，第一次要十几秒'
+/** The game starts behind the cover, while the bar is still there. A click then only has to lift the cover. */
+async function launch() {
+	find('phase').textContent = '马上就好'
+	find('amount').textContent = ''
 	canvas.hidden = false
 	// Two frames, so that the words are on the screen before the engine takes the whole time.
 	await new Promise((next) => { requestAnimationFrame(() => requestAnimationFrame(next)); setTimeout(next, 300) })
-	window.battle.shown = () => { find('cover').hidden = true; canvas.focus() }
-	try {
-		await engine.start({args: ['--main-pack', 'index.pck']})
-	} catch (error) {
-		console.error(error)
-		notice('游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
-	}
+	const shown = new Promise((next) => { window.battle.shown = next })
+	await engine.start({args: ['--main-pack', 'index.pck']})
+	await shown
+}
+
+/** The browser allows sound and full screen only in a click. */
+function start(full) {
+	if (running) return
+	running = true
+	if (full) fill(true)
+	for (const context of contexts) context.resume()
+	find('cover').hidden = true
+	canvas.focus()
 }
 
 /* ---- Around the running game ---- */
@@ -345,7 +357,7 @@ let left = 0 // When the full screen was left.
 
 document.addEventListener('visibilitychange', () => {
 	if (document.hidden) pause()
-	for (const context of contexts) document.hidden ? context.suspend() : context.resume()
+	for (const context of contexts) document.hidden || !running ? context.suspend() : context.resume()
 })
 window.addEventListener('blur', pause)
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => {

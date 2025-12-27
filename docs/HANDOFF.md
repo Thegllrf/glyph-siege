@@ -19,9 +19,9 @@
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
 - 已经上线：<https://thegllrf.github.io/hanzi-mecha/>。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取。提交用 GitHub 的 noreply 地址，不要写出邮箱。
-- 线上是第七版（31.6 MB）。用户的朋友玩过，没有反馈大问题；用的什么电脑还不知道。
-- 第八版先下 20 MB 就能开局，其余边玩边下，全部约 31 MB。第九版再加上「造字」。
-- 着色器在加载时先编译好，战斗中没有超过 200 毫秒的停顿（本机 Chrome，空缓存，三个难度，普通和炼狱还测了第 15 回合的「龍」）。点「开始」之后、标题出来之前还会停 2 秒左右。弱显卡、Safari、Firefox 和 Windows 的浏览器还没有测过。
+- 线上是第八版：先下 20 MB 就能开局，其余边玩边下，全部约 31 MB。第七版用户的朋友玩过，没有反馈大问题；用的什么电脑还不知道。
+- 第九版加上「造字」，游戏在加载时就启动，点「开始」后标题马上出来。
+- 着色器在加载时先编译好，战斗中没有超过 200 毫秒的停顿（本机 Chrome，空缓存，三个难度，普通和炼狱还测了第 15 回合的「龍」）。第一次打开要先编译着色器，本机约 15 秒，慢的电脑会更久。弱显卡、Safari、Firefox 和 Windows 的浏览器还没有测过。
 - 浏览器里有些脚本错误会让整个游戏停掉，例如访问空对象，桌面版只会报错。控制台必须干净。
 
 加载页、打包脚本、分包和着色器预热都在 `main`（#134、#137）。旧的 `feat/web`、`feat/web-page`、`feat/web-split`、`feat/web-speed` 不再使用，弱电脑的低画质档会另开分支。
@@ -31,7 +31,7 @@
 - 需要同版本的 Web 导出模板和 `pip install fonttools`。
 - `tools/web_slim.py` 在项目的副本里缩小模型贴图、字体和声音，桌面版不变。字体只留游戏文件里出现的字，少一个字就停止打包。
 - 改了 `game/audio` 里的声音，先重跑 `music/web_ogg.py`（用 Blender），否则打包会停。
-- 改了着色器、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `node tools/web_probe.mjs build/web --record=game/warm/index.programs.json tour=1 from=1 to=5`，然后同样跑 `from=6 to=10`。
+- 改了着色器、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `node tools/web_probe.mjs build/web --record=game/warm/index.programs.json tour=1 from=1 to=5`，然后同样跑 `from=6 to=10` 和 `from=11 to=15`，三个难度 `tier=0`、`1`、`2` 都要录。「造字」用 `mode=zaozi play=9`。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 - 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。
