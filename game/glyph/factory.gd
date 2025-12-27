@@ -168,6 +168,11 @@ class ChessRig extends Node3D:
 	func recoil(direction: Vector3) -> void:
 		drive.recoil(direction)
 
+	## The cut of the blade that fired last: its hand, where the blade points in the middle and which way it goes there.
+	## Empty without swords. Only for the picture.
+	func swing() -> Array[Vector3]:
+		return drive.swing()
+
 	## Where the next target stands, seen from the machine. Zero without one.
 	## by_hand: the player aims. The gun follows without a delay, also while it fires.
 	func track(direction: Vector3, by_hand := false) -> void:
@@ -248,6 +253,9 @@ class Drive extends Node:
 						emitters.append(current)
 					part.set_surface_override_material(s, copies[key])
 
+	func swing() -> Array[Vector3]:
+		return []
+
 	func recoil(aim: Vector3) -> void:
 		direction = Vector3(aim.x, 0.0, aim.z).normalized()
 		kick = 1.0
@@ -320,6 +328,8 @@ class Rig extends Drive:
 	var quiet := 9.0 # Seconds since the last shot.
 	var since: Array[float] = [9.0, 9.0]
 	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
+	var ways: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] # Of 車: where each blade points in the middle of its cut,
+	var cuts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] # and which way it goes there.
 	# The cart.
 	const AXLE := {"車": Vector3(1.0, -0.06, 0.20)} # Of the right wheel.
 	const STEER := 0.16
@@ -465,6 +475,11 @@ class Rig extends Drive:
 			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * (MIDDLE if LACQUER.has(model) else mount.position.y) + direction * 0.4
 		var i: int = WEAPON.get(model, active if side < 0 else side)
 		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
+
+	func swing() -> Array[Vector3]:
+		if packed or cuts[active] == Vector3.ZERO:
+			return []
+		return [rails[active].global_position, ways[active], cuts[active]]
 
 	func recoil(aim: Vector3) -> void:
 		direction = Vector3(aim.x, 0.0, aim.z).normalized()
@@ -832,6 +847,9 @@ class Rig extends Drive:
 		# In front to the outside and downwards, beside the body straight down.
 		var level := 0.85 * smoothstep(-0.2, 0.5, aim.z)
 		var cut := (level * (-side if model == "車" else side) * aim.cross(local.y) - (1.0 - 0.5 * level) * local.y).slide(aim).normalized()
+		if model == "車":
+			ways[i] = local.inverse() * aim
+			cuts[i] = local.inverse() * cut
 		var angle := stroke.y * (REACH + 0.32 * open)
 		var way := aim * cos(angle) + cut * sin(angle)
 		# A lance goes above the head to reach the other side, or it would hide the character.
