@@ -76,8 +76,7 @@ func _test() -> void:
 	await _weapon()
 	await _pause()
 	core.queue_free()
-	for i in 60: # The last ones still sink into the board.
-		await process_frame
+	await create_timer(1.0).timeout # The last ones still sink into the board.
 	_check(get_nodes_in_group(&"mobs").is_empty(), "no stale mobs")
 	_check(root.get_child_count() == 0, "everything left the tree: %d" % root.get_child_count())
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0, "no orphan nodes")
