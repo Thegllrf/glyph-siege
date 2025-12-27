@@ -199,7 +199,8 @@ void fragment() {
 	}
 	if (paint == 0) seen += upper * fill * facing * facing;
 	// A shoulder: a light in the lacquer keeps its colour and never turns into a white patch.
-	seen /= 1. + .45 * max(seen.r, max(seen.g, seen.b));
+	// The more so where a face looks up into the sky.
+	seen /= 1. + mix(.45, 1.6, smoothstep(.35, .90, up.y)) * max(seen.r, max(seen.g, seen.b));
 	float ground = mix(.42, 1., smoothstep(0., reach, spot.y));
 	base *= mix(.22, 1., COLOR.r) * ground;
 	METALLIC = metal;
@@ -218,7 +219,9 @@ void fragment() {
 		vec3 fire = paint == 6 ? mix(glowing, light_of(heart), pow(facing, 3.)) * 1.5 : glowing;
 		base = vec3(0.);
 		METALLIC = 0.;
-		shine = fire * power * heat * run * (1. + 1.5 * strike + state.x + state.y);
+		shine = fire * power * heat * run;
+		// Brighter than this it would lose its hue and turn white. Only a blow may do that for a moment.
+		shine *= min(1., 1.35 / max(.01, max(shine.r, max(shine.g, shine.b)))) * (1. + 1.5 * strike + state.x + state.y);
 	}
 	shine += (flash + max(0., state.z)) * (pure * .5 + .15);
 	// Broken it is cold and grey.
