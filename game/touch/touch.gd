@@ -49,8 +49,17 @@ static func widen(window: Window) -> void:
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 
 
+## Every size of a letter that was ever drawn keeps its picture. After a whole game that is more than the fight itself.
+## Only when a scene begins: what is on the screen already would lose its text.
+static func forget_letters() -> void:
+	for font: FontFile in [preload("res://fonts/sans.ttf"), preload("res://fonts/serif.otf")]:
+		for i in font.get_cache_count():
+			font.clear_size_cache(i)
+
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	forget_letters()
 	_app = get_parent()
 	widen(get_window())
 	Relief.apply(get_viewport())
@@ -65,13 +74,21 @@ func _ready() -> void:
 	pages[PAGES.find(Settings)].credits = _credits
 	pages[PAGES.find(Names)].take(_credits)
 	for control: Control in _app.find_children("*", "Control", true, false):
+		_mark(control)
 		_fit(control)
 	_process(0.0)
 
 
 func _added(node: Node) -> void:
 	if node is Control:
+		_mark(node)
 		_fit.call_deferred(node)
+
+
+## The large pages for the computer then do not draw at all.
+func _mark(control: Control) -> void:
+	if control.get_script() in REPLACED or control is Copybook.Lesson:
+		control.set_meta(&"away", true)
 
 
 ## The pages for the computer are drawn on 1600 x 900 and would be stretched. They stay in the middle in their own

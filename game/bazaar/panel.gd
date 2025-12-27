@@ -530,6 +530,8 @@ func _diamond(p: Vector2, r: float, tint: Color, filled := true) -> void:
 
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	modulate.a = 1.0 - _beat("open")
 	_pen()
 	draw_rect(Rect2(Vector2.ZERO, FRAME), Color("030708c8"))

@@ -9,6 +9,8 @@ Memory: every buffer, vertex array, texture ... gets a number, its place in a ta
 each is filled up to it, and no number was ever used again. The game makes and frees many of them per picture, so
 after ten rounds the tables held 250 MB, and more with every minute, even at the title. Freed numbers are now given
 out again, as the drivers of a computer do.
+
+A lost picture: a window of the browser in English stopped everything, before our page could say it in its own way.
 """
 
 TABLES = ["buffers", "framebuffers", "programs", "queries", "renderbuffers", "shaders", "syncs", "textures", "vaos"]
@@ -31,6 +33,7 @@ MENDS = [
     ("getNewId:table=>{var ret=GL.counter++;",
      "freeId:(table,id)=>{if(table[id]){table[id]=null;(table.free??=[]).push(id)}},"
      "getNewId:table=>{if(table.free?.length)return table.free.pop();var ret=GL.counter++;"),
+    ('function(ev){alert("WebGL context lost, please reload the page");ev.preventDefault()}', "function(ev){ev.preventDefault()}"),
 ] + [(f"GL.{table}[id]=null", f"GL.freeId(GL.{table},id)") for table in TABLES]
 
 

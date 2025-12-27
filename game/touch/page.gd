@@ -16,6 +16,8 @@ const LOSS := Color("ff9c79")
 const JADE := Color("83d6bd")
 const SMALL := 30
 const KEY := 108.0
+const LETTER := 110 # Every size of the large font keeps 2 MB for good, so all between these two share one.
+const SHARED := Vector2i(49, 150)
 const AWAKE := 0.6 # Seconds after a touch in which it is painted in every picture, because something may move.
 const NAP := 0.25 # Otherwise from time to time: every plate takes new memory on the graphics card.
 const GUARD := 300 # Milliseconds in which a finger that is still busy with the last page does nothing.
@@ -123,7 +125,13 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _wide(words: String, px: int, seal := false) -> float:
-	return (_song if seal else get_theme_default_font()).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return span(_song, words, px) if seal else get_theme_default_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+
+## Measuring draws the letters too, so it takes the same size as `brush`.
+static func span(font: Font, words: String, px: int) -> float:
+	var real := LETTER if px >= SHARED.x and px <= SHARED.y else px
+	return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, real).x * px / real
 
 
 ## One line. It gets smaller, at most down to `SMALL`, when it is longer than `room`.
@@ -132,7 +140,19 @@ func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0
 	if wide > room:
 		px = maxi(mini(px, SMALL - 2), floori(px * room / wide))
 		wide = _wide(words, px, seal)
-	draw_string(_song if seal else get_theme_default_font(), Vector2(x - wide * align, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+	if seal:
+		brush(self, _song, Vector2(x - wide * align, y), words, px, tint)
+	else:
+		draw_string(get_theme_default_font(), Vector2(x - wide * align, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+
+
+static func brush(view: CanvasItem, font: Font, at: Vector2, words: String, px: int, tint: Color) -> void:
+	if px < SHARED.x or px > SHARED.y:
+		view.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+		return
+	view.draw_set_transform(at, 0.0, Vector2.ONE * px / LETTER)
+	view.draw_string(font, Vector2.ZERO, words, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTER, tint)
+	view.draw_set_transform(Vector2.ZERO)
 
 
 ## As many lines as it needs. Returns the height below the last one.
