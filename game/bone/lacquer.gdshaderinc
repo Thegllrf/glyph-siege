@@ -17,8 +17,6 @@ uniform float flash = 0.;
 uniform float strike = 0.;      // 0..1, light runs along the strokes and the joints flare.
 uniform float reach = 2.4;      // Height of the machine: it darkens towards the ground.
 uniform int only = 0;           // 1 strokes, 2 all the rest.
-uniform float legs = 0.;        // The small ones: how far the legs swing.
-uniform float tempo = 9.;
 uniform float fill = 0.;        // Light on the faces that look at the player: the character is brighter than its flanks.
 uniform float dusk = .62;       // The warm horizon in the lacquer. On green too much of it turns khaki.
 uniform float trim = .55;       // How far the second tone leaves the first.
@@ -27,40 +25,10 @@ uniform float seam = .8;        // How bright the lit seams across the plates ar
 uniform float wear = 0.;        // Scratches and soot of an old machine.
 uniform sampler2D grain : hint_default_white, repeat_enable, filter_linear_mipmap;
 uniform float heat = 1.;
-instance uniform vec4 own_act = vec4(0., 0., 0., 0.);
-instance uniform vec4 own_knee = vec4(0., 0., 0., 0.); // Where the knee is (y, z), and how far it bends.
-instance uniform vec3 own_gait = vec3(1., 0., 0.);
-varying vec3 spot;
-varying flat float seed;
-varying flat vec4 act;
-
-void vertex() {
-	act = own_act;
-	if (COLOR.a < .5) {
-		float c = cos(own_knee.z), s = sin(own_knee.z);
-		mat2 bend = mat2(vec2(c, s), vec2(-s, c));
-		VERTEX.yz = bend * (VERTEX.yz - own_knee.xy) + own_knee.xy;
-		NORMAL.yz = bend * NORMAL.yz;
-	}
-	spot = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
-	if (legs > 0.) {
-		// They hop: down into the leg, up and forward.
-		seed = fract(NODE_POSITION_WORLD.x * .37 + NODE_POSITION_WORLD.z * .53 + own_gait.z);
-		float beat = TIME * tempo + seed * 6.283;
-		float hop = max(0., sin(beat)) * own_gait.x;
-		float high = clamp(VERTEX.y / 1.2, 0., 1.);
-		float swing = UV2.y >= 10.5 ? cos(beat + (UV2.y - 10.) * 1.4) : -cos(beat);
-		VERTEX.z += swing * .20 * legs * (1. - high) * own_gait.x;
-		VERTEX.y += hop * .16 * legs;
-		VERTEX.z += high * high * (.10 * sin(beat + .8) * own_gait.x - .40 * own_act.x + .55 * own_act.y - .45 * own_act.z);
-		float gone = max(0., own_act.w) + max(0., -own_act.w);
-		VERTEX *= 1. - .98 * gone;
-		float glance = .55 * sin(own_gait.y); // It looks where it goes, but the character stays readable.
-		float c = cos(glance), s = sin(glance);
-		VERTEX.xz = mat2(vec2(c, -s), vec2(s, c)) * VERTEX.xz;
-		NORMAL.xz = mat2(vec2(c, -s), vec2(s, c)) * NORMAL.xz;
-	}
-}
+// The vertex stage writes these: bone/machine.gdshaderinc for single machines, bone/army.gdshader for the crowd.
+varying vec3 spot;				// In the world.
+varying flat vec4 state;		// How far it winds up, strikes and is hurt. Then what is left of its colour and light, 0 when it is broken.
+varying flat float near;		// Dims what stands between the lens and the mech.
 
 // What the paint sees: the dark board, a warm evening on the horizon, two long soft boxes above on the left, upright
 // strips of light on both sides, a cold strip behind. The plates are nearly flat, so each takes one tone and a gleam runs along its bevels.
@@ -196,7 +164,7 @@ void fragment() {
 			float fold = ink(at.y - .05 * size.y, .009, pixel) * smoothstep(.0, .03, UV.y) * smoothstep(1., .97, UV.y);
 			seen += (pure * .55 + vec3(.05)) * fold * (.35 + studio(r, .12)) * step(.05, size.x);
 			// The lacquer is rubbed through where the edge is sharpest.
-			float rubbed = scuff * step(legs, 0.) * smoothstep(.026, .0, rim) * smoothstep(.50, .62, speck);
+			float rubbed = scuff * smoothstep(.026, .0, rim) * smoothstep(.50, .62, speck);
 			gold = max(gold, rubbed);
 			vec3 leaf = light_of(cut);
 			base = mix(base, leaf * .7, gold);
@@ -214,7 +182,7 @@ void fragment() {
 		seen *= 1. - .6 * worn;
 	} else if (paint == 1) {
 		// Bare bright metal on the gold edges.
-		float bare = smoothstep(.58, .74, texture(grain, vec2(UV.y * 5., UV2.x * 9.)).r) * scuff * step(legs, 0.);
+		float bare = smoothstep(.58, .74, texture(grain, vec2(UV.y * 5., UV2.x * 9.)).r) * scuff;
 		base = mix(base, vec3(.80, .82, .80), bare * .8);
 		seen = mix(seen, vec3(.9, .92, .90) * studio(r, .15) * .8, bare * .8);
 	}
@@ -222,7 +190,7 @@ void fragment() {
 	// A shoulder: a light in the lacquer keeps its colour and never turns into a white patch.
 	seen /= 1. + .45 * max(seen.r, max(seen.g, seen.b));
 	float ground = mix(.42, 1., smoothstep(0., reach, spot.y));
-	ALBEDO = shown(base * mix(.22, 1., COLOR.r) * ground);
+	base *= mix(.22, 1., COLOR.r) * ground;
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	SPECULAR = paint == 0 || paint == 8 ? .22 : .5;
@@ -237,9 +205,12 @@ void fragment() {
 			run *= mix(.16, 1.25, smoothstep(.38, .72, flame));
 		}
 		vec3 fire = paint == 6 ? mix(glowing, light_of(heart), pow(facing, 3.)) * 1.5 : glowing;
-		ALBEDO = vec3(0.);
+		base = vec3(0.);
 		METALLIC = 0.;
-		shine = fire * power * heat * run * (1. + 1.5 * strike + act.x + act.y);
+		shine = fire * power * heat * run * (1. + 1.5 * strike + state.x + state.y);
 	}
-	EMISSION = shown(shine + (flash + max(0., act.z)) * (pure * .5 + .15));
+	shine += (flash + max(0., state.z)) * (pure * .5 + .15);
+	// Broken it is cold and grey.
+	ALBEDO = shown(mix(vec3(dot(base, vec3(.33))) * .5 + .01, base, state.w) * near);
+	EMISSION = shown(mix(vec3(dot(seen, vec3(.33))) * .25, shine, state.w) * near);
 }
