@@ -6,6 +6,7 @@ signal leave()
 
 const Run := preload("res://zaozi/run.gd")
 var run: Run
+var ink := 0 # What it brought for 永字八法.
 var _best := []
 
 
@@ -51,7 +52,7 @@ func _draw() -> void:
 	var won := run.wins >= Run.WINS
 	draw_rect(Rect2(Vector2.ZERO, size), NIGHT)
 	words(Rect2(0, 40, 1600, 90), "十胜，字阵大成" if won else "五败，这一局到此为止", 60, GOLD if won else BAD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	words(Rect2(0, 130, 1600, 40), "打了 %d 回合，赢 %d 场，输 %d 场" % [run.number, run.wins, run.losses], 26, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	words(Rect2(0, 130, 1600, 40), "打了 %d 回合，赢 %d 场，输 %d 场%s" % [run.number, run.wins, run.losses, "　　墨 +%d" % ink if ink else ""], 26, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	small_board(run.board, Vector2(250, 200), 124)
 	words(Rect2(910, 200, 440, 40), "这一局出力最多的字", 26, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	for i in _best.size():
