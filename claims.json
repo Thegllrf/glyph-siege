@@ -8,16 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S37-WEB-SPEED": {
-    "branch": "feat/web-speed",
-    "paths": [
-      "game/warm",
-      "tools/web_probe.gd",
-      "tools/web_probe.mjs"
-    ],
-    "utc": "2026-12-27T00:18:47.306341+00:00",
-    "worker": "claude-finale"
-  },
   "S40-LEAN": {
     "branch": "feat/lean-scripts",
     "paths": [
