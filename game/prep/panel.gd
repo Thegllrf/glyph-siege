@@ -211,6 +211,8 @@ func _plate(r: Rect2, base: Color, edge: Color, cut := 8.) -> void:
 
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	draw_set_transform(Vector2.ZERO,0.,size/FRAME)
 	if _step > 0:
 		_page()

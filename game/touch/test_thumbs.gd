@@ -2,6 +2,7 @@ extends SceneTree
 ## The phone, tried with fingers: godot --headless --fixed-fps 60 --path game -s res://touch/test_thumbs.gd
 
 const Touch := preload("res://touch/touch.gd")
+const Page := preload("res://touch/page.gd")
 const Options := preload("res://setup/options.gd")
 const Book := preload("res://strokes/book.gd")
 const Aim := preload("res://aim/aim.gd")
@@ -60,6 +61,7 @@ func _run() -> void:
 	await _leave(pad)
 	await _between()
 	await _end()
+	_letters()
 	app.queue_free()
 	paused = false
 	await _wait(2)
@@ -237,6 +239,17 @@ func _end() -> void:
 	_check(_page() == layer.pages[2], "and back")
 	await _press("on")
 	_check(app.run.endless and app.mode in [app.Mode.RUNNING, app.Mode.PREP], "the endless rounds")
+
+
+## A size of the large font from about 65 on takes 2 MB for good. Below 150 the pages share one.
+func _letters() -> void:
+	var font: FontFile = load("res://fonts/serif.otf")
+	for size in font.get_size_cache_list(0):
+		if size.x > 64 and size.x <= Page.SHARED.y and font.get_texture_count(0, size):
+			_check(size.x in [Page.LETTER, 96], "letters of size %d" % size.x) # 96: core/drive/pops.gd.
+	Touch.forget_letters()
+	for i in font.get_cache_count():
+		_check(font.get_size_cache_list(i).is_empty(), "the next title begins without them")
 
 
 func _steer(pad: Control) -> void:
