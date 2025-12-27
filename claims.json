@@ -54,14 +54,6 @@
     "utc": "2026-12-27T01:46:18.187934+00:00",
     "worker": "claude-finale"
   },
-  "S42-AIM-PILOT": {
-    "branch": "feat/aim",
-    "paths": [
-      "game/pilot/pilot.gd"
-    ],
-    "utc": "2026-12-27T01:12:06.737808+00:00",
-    "worker": "claude-aim"
-  },
   "S43-PHONE": {
     "branch": "feat/phone",
     "paths": [
