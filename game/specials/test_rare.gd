@@ -128,7 +128,7 @@ func _test() -> void:
 		_check(body._part("Face").visible == (lamps > 1), "her face of stage %d" % lamps)
 		for id: String in ["Fury", "Jaw", "Fangs"]:
 			_check(body._part(id).visible == (lamps == 1), "the broken mask of stage %d" % lamps)
-		_check((body._part("BrimR").rotation.z < -0.5) == (lamps == 1), "the hat of stage %d" % lamps)
+		_check((body._part("BrimR").rotation.z < -0.4) == (lamps == 1), "the hat of stage %d" % lamps)
 		for i in 4:
 			var heat: float = body._part("Dot%d" % i).material_override.get_shader_parameter("heat")
 			_check((heat > 0.9) == (i < lamps), "drop %d of stage %d" % [i, lamps])

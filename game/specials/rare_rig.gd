@@ -311,7 +311,7 @@ func _herald(delta: float) -> void:
 	var stamp := fposmod(clock, 0.42) / 0.42 if clock < 1.68 else 1.0
 	var kick := sin(PI * clampf(stamp * 1.6, 0.0, 1.0)) # The push of a burner that has just caught fire.
 	var side := 1.0 if int(clock / 0.42) % 2 else -1.0
-	_body.position = Vector3(0.0, 0.06 * _lit - 0.24 + 0.10 * kick + 0.05 * sin(_age * 2.2) - 0.16 * out, 0.0)
+	_body.position = Vector3(0.0, 0.08 * _lit - 0.26 + 0.10 * kick + 0.05 * sin(_age * 2.2) - 0.16 * out, 0.0)
 	_body.rotation = Vector3(-0.09 * show + 0.13 * out + 0.12 * _hit, 0.05 * sin(_age * 1.1), side * 0.035 * kick + 0.015 * sin(_age * 1.7))
 	for id: String in ["HalfL", "HalfR"]: # The seam gapes the more it has been hit, and the shoulders rise like wings.
 		var e := -1.0 if id == "HalfL" else 1.0
@@ -340,10 +340,9 @@ func _herald(delta: float) -> void:
 		var flame := _part("Flame%d" % i)
 		var lit := clampf(_lit - i, 0.0, 1.0)
 		var burn := lit * lerpf(1.0, 0.35, out) * (0.85 + 0.25 * sin(_age * 31.0 + i * 2.0))
-		flame.scale = Vector3(lit, burn * (1.0 + 0.8 * show * float(clock > 1.5)), lit).maxf(0.01)
+		flame.scale = Vector3(lit, burn * (1.0 + 0.3 * show * float(clock > 1.5)), lit).maxf(0.01)
 		flame.visible = lit > 0.0
 		_part("Dot%d" % i).rotation.z = 0.05 * sin(_age * 2.4 + i * 1.7)
-		flame.position = _homes["Flame%d" % i] + Vector3(0.0, 0.0, 0.0)
 	if _down >= 0.0:
 		_body.rotation.x -= 1.2 * _at(_down, 0.0, 0.4)
 
@@ -438,7 +437,7 @@ func _cloud(delta: float) -> void:
 	_part("Crown").rotation = Vector3(0.10 * shy, spin - 0.8 * head.rotation.y + 0.06 * sin(t * 0.5), 0.0)
 	_part("Crown").basis = Basis(Vector3.BACK, -slip - 0.6 * head.rotation.z + 0.05 * twitch) * _part("Crown").basis
 	_part("Crown").position = _homes.Crown + Vector3(0.05 * wild, 0.05 * kick, 0.0)
-	_part("BrimR").rotation.z = -0.85 * wild + 0.10 * twitch - 0.05 * sin(t - 0.8)
+	_part("BrimR").rotation.z = -0.62 * wild + 0.06 * twitch - 0.05 * sin(t - 0.8)
 	_part("BrimL").rotation.z = 0.05 * sin(t - 0.8) - 0.10 * wild
 	# The sleeves. Each plate follows the one above it a little later.
 	for side: String in ["L", "R"]:
