@@ -8,14 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S40-LEAN-PILOT": {
-    "branch": "feat/lean-scripts",
-    "paths": [
-      "game/pilot/pilot.gd"
-    ],
-    "utc": "2026-12-27T01:59:38.648305+00:00",
-    "worker": "claude-finale"
-  },
   "S43-PHONE": {
     "branch": "feat/phone",
     "paths": [
