@@ -121,6 +121,9 @@ static func make(text: String) -> Node3D:
 		elif LAMPS.has(text):
 			shadow.scale = Vector3(1.9, 1.0, 1.9)
 		anchor.add_child(shadow)
+		if text == "尸" and not OS.has_feature("web"): # A real shadow holds it to the board.
+			body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			shadow.hide()
 	mount.add_child(body)
 	if anchor is ChessRig:
 		anchor.install(body, text)
@@ -302,7 +305,7 @@ class Rig extends Drive:
 	var since: Array[float] = [9.0, 9.0]
 	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
 	# The cart.
-	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
+	const AXLE := {"車": Vector3(0.944, 0.122, 0.307)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
 	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
@@ -678,6 +681,8 @@ class Rig extends Drive:
 			if model == "馬":
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
 		hull.rotation.y = twist
+		if model == "車" and rails[0].get_parent_node_3d().get_parent_node_3d().get_parent() != hull:
+			limbs.Stroke_1.rotation = Vector3(0.0, 1.1 * twist, 0.4 * twist) # The shoulder beam swings the blades.
 
 	# 象 pounds with its forefeet in turn. One comes down with the shot, then the other is drawn up and
 	# with it the trunk. Without an enemy close by it stands or walks on all four.
@@ -792,7 +797,7 @@ class Rig extends Drive:
 		var elbow := (way + bend).normalized().slerp(high, above)
 		lower = lower.slerp(Quaternion(sockets[i].normalized(), hand), stroke.x)
 		upper = upper.slerp(Quaternion(fore.position.normalized(), elbow), stroke.x)
-		arm.quaternion = upper
+		arm.quaternion = upper if arm.get_parent() == hull else arm.get_parent_node_3d().quaternion.inverse() * upper
 		fore.quaternion = upper.inverse() * lower
 		rails[i].quaternion = lower.inverse() * blade
 		if limbs.has("Pad" + suffix):

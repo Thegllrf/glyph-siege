@@ -105,8 +105,9 @@ void fragment() {
 	stone += vec3(.016,.017,.019)*smoothstep(.975,1.,vein)*smoothstep(.45,.7,fine.g);
 	stone = mix(stone,vec3(.021,.0145,.0105),.55*smoothstep(.52,.70,fine.r*.6+broad.g*.4)*smoothstep(.75,.15,cut)); // Old rust at the seams.
 #else
-	vec3 stone = mix(vec3(.0085,.0170,.0260),vec3(.0165,.0390,.0560),smoke)*mix(.68,1.30,roll);
-	stone += vec3(.014,.046,.058)*smoothstep(.970,1.,vein)*smoke;
+	// 拼装模型: grey green flagstones of a middle value, so that white and blue stand before them and red does too.
+	vec3 stone = mix(vec3(.021,.034,.047),vec3(.040,.060,.078),smoke)*mix(.76,1.20,roll);
+	stone += vec3(.030,.042,.044)*smoothstep(.970,1.,vein)*smoke;
 #endif
 	stone *= mix(.55,1.,smoothstep(.06,.62,cut)); // Dark towards the grooves.
 	stone *= mix(1.50,.76,smoothstep(3.,16.,r));

@@ -53,7 +53,10 @@ func _init() -> void:
 	_mount.rotation.x = deg_to_rad(-9.0)
 	add_child(_mount)
 	_mount.add_child(_body)
-	_skin.shader = preload("res://giant/plating.gdshader")
+	_skin.shader = preload("res://art2/lord.gdshader")
+	var metal: BaseMaterial3D = Plating.parts()[0].mesh.surface_get_material(0)
+	_skin.set_shader_parameter(&"colour", metal.albedo_texture)
+	_skin.set_shader_parameter(&"orm", metal.roughness_texture)
 	for part in Plating.parts():
 		var piece := MeshInstance3D.new()
 		piece.mesh = part.mesh

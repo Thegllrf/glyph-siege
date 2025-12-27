@@ -44,11 +44,14 @@ func _ready() -> void:
 		for path: String in ["pilot/pilot.tscn", "shot/weapon.tscn", "wave/director.tscn", "round/run.tscn"]:
 			_ready_parts.append(load("res://" + path))
 	environment.background_mode = Environment.BG_COLOR
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = .85
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_white = 3.6 # Room above white paint, so that its planes stay apart.
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
-	environment.glow_bloom = .025
+	environment.glow_bloom = .0
+	environment.glow_hdr_threshold = 1.35
 	environment.fog_enabled = true
 	environment.fog_density = .0046
 	# The visible sky is a mesh of the horizon. This one is only reflected.
@@ -80,7 +83,7 @@ func _ready() -> void:
 			# From behind and above, for the outline of the dark body on the dark board.
 			light.rotation = Vector3(-.62,PI-.35,0)
 			light.light_cull_mask = EDGE
-			light.light_specular = 3.0
+			light.light_specular = 1.0
 			evening.edge_light = light
 	child_entered_tree.connect(_expect)
 	evening.name = "Evening"

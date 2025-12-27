@@ -32,7 +32,8 @@ static func figure(text: String) -> Node3D:
 	var body := MeshInstance3D.new()
 	body.name = "Armor"
 	body.mesh = mesh(text)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if text != "尸":
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(body)
 	return mount
 
@@ -49,7 +50,28 @@ static func _all() -> Dictionary:
 			made.custom_aabb = made.get_aabb().grow(ROOM)
 			_meshes[String(part.name)] = made
 		crate.free()
+		_kit()
 	return _meshes
+
+
+## 拼装模型, blender/art2-a/husk.py.
+static func _kit() -> void:
+	var crate := preload("res://art2/husk.glb").instantiate()
+	for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+		var metal: BaseMaterial3D = part.mesh.surface_get_material(0)
+		var skin := ShaderMaterial.new()
+		skin.shader = preload("res://art2/foe.gdshader")
+		skin.set_shader_parameter(&"colour", metal.albedo_texture)
+		skin.set_shader_parameter(&"orm", metal.roughness_texture)
+		if Crowd.alone:
+			skin.set_shader_parameter(&"crowd", Crowd.sheet())
+		var made: ArrayMesh = part.mesh
+		made.surface_set_material(0, skin)
+		made.set_meta(&"character", Vector2(1.76, 1.36))
+		made.set_meta(&"ground", 0.92)
+		made.custom_aabb = made.get_aabb().grow(ROOM)
+		_meshes["尸"] = made
+	crate.free()
 
 
 ## The fine parts come last in the mesh, so the view from far away is its beginning.

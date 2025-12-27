@@ -2,7 +2,7 @@ extends RefCounted
 ## The pieces of the giant 死, the general 將 (blender/xuan/lords.py) and 龍 (dragon.py). Each one is a rigid
 ## mesh around its own middle, so that it can come apart. It lies on its back (Y is its front) and is stood up by UPRIGHT.
 
-const FORGED := [preload("res://giant/lords.glb"), preload("res://dragon/dragon.glb")]
+const FORGED := [preload("res://art2/giant.glb"), preload("res://giant/lords.glb"), preload("res://dragon/dragon.glb")]
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 static var _parts := {}
 
@@ -17,7 +17,10 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 
 
 static func _unpack(crate: Node) -> void:
+	var done := _parts.keys()
 	for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+		if String(piece.name).get_slice("_", 0) in done: # The first file has the new one.
+			continue
 		var notes: Dictionary = piece.get_meta(&"extras")
 		var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
 		if notes.has("pivot"):

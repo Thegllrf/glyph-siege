@@ -20,6 +20,17 @@ void sky() {
 	col = mix(col,light_of(shade)*.6,smoothstep(.02,-.25,uv.y));
 	col += light_of(sun_tint)*.11*exp(-length(uv-sun.xy)*4.);
 	col += light_of(moon_tint)*.13*exp(-length(uv-moon.xy)*4.);
+	// 拼装模型: a photographer's lights, seen only in the paint: one wide soft box above, a strip on each side.
+	vec3 e = EYEDIR;
+	vec2 up_ = e.xz / max(.05, e.y);
+	float roof = smoothstep(.03, .10, e.y) * smoothstep(1.25, .85, abs(up_.x + .35)) * smoothstep(.75, .45, abs(up_.y - .35));
+	vec2 left = e.zy / max(.05, -e.x);
+	float strip = step(.05, -e.x) * smoothstep(.42, .30, abs(left.x - .55)) * smoothstep(.95, .75, abs(left.y - .55));
+	vec2 right = e.zy / max(.05, e.x);
+	float cold = step(.05, e.x) * smoothstep(.36, .24, abs(right.x + .45)) * smoothstep(1.1, .9, abs(right.y - .6));
+	col = col * 1.6 + vec3(.075, .090, .105) * smoothstep(-.5, .7, e.y);
+	col += vec3(2.3, 2.15, 1.95) * roof + vec3(.95, .90, .82) * strip + vec3(.70, 1.0, 1.25) * cold;
+	col += vec3(.050, .055, .055) * smoothstep(.05, -.4, e.y);	// What the board throws back.
 	COLOR = col;
 	COLOR = shown(COLOR);
 }

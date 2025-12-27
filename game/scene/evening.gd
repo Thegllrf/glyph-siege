@@ -89,8 +89,13 @@ const HOURS := {
 const WAVE_LIFE := 2.4
 const OMEN := 1.8 # Seconds.
 const FAR := 9.0
-const EDGE := Color("6fe8d2")
-const EDGE_POWER := 9.0
+const EDGE := Color("e4f2ff")
+const EDGE_POWER := 1.6
+## 拼装模型: bright bodies need a clear key from the left, a thin rim and a fill from the sky.
+const KEY := .95
+const RIM := .50
+const FILL := 2.3
+const PURE := .55 # How much of the colour of the hour the key light loses, or white paint turns yellow.
 ## The light per renderer. The colours are matched in renderer.gdshaderinc, all the rest is the same in both.
 ## Compatibility adds the key light with its shadow on top of the finished picture, so it needs less of it.
 ## It also ignores the cull mask of the edge light, which would hit the whole board.
@@ -219,11 +224,11 @@ func _apply(turning: bool) -> void:
 		_paint(skin[0], skin[1], turning)
 	var flash := _lightning()
 	if key_light:
-		key_light.light_energy = (now.key_power * (1.0 - .55 * _gust()) + flash * .22) * _look.key
+		key_light.light_energy = (now.key_power * KEY * (1.0 - .55 * _gust()) + flash * .22) * _look.key
 		if turning:
-			key_light.light_color = now.key
-			rim_light.light_color = now.rim
-			rim_light.light_energy = now.rim_power
+			key_light.light_color = (now.key as Color).lerp(Color.WHITE, PURE)
+			rim_light.light_color = (now.rim as Color).lerp(Color.WHITE, .3)
+			rim_light.light_energy = now.rim_power * RIM
 			edge_light.light_color = (now.rim as Color).lerp(EDGE, .6)
 			edge_light.light_energy = EDGE_POWER * _look.edge
 			edge_light.visible = _look.edge > 0
@@ -232,7 +237,7 @@ func _apply(turning: bool) -> void:
 			rim_light.rotation = Vector3(-.50, PI - lerpf(-.62, .62, night), 0)
 	if environment and turning:
 		environment.ambient_light_color = now.ambient
-		environment.ambient_light_energy = now.ambient_power
+		environment.ambient_light_energy = now.ambient_power * FILL
 		environment.fog_light_color = (now.shade as Color).lerp(now.mist, .45)
 		environment.fog_light_energy = now.haze * 2.0
 		environment.background_color = now.shade
