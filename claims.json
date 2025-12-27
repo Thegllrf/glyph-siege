@@ -54,14 +54,6 @@
     "utc": "2026-12-27T01:46:18.187934+00:00",
     "worker": "claude-finale"
   },
-  "S42-AIM": {
-    "branch": "feat/aim",
-    "paths": [
-      "game/aim"
-    ],
-    "utc": "2026-12-27T00:24:44.580078+00:00",
-    "worker": "claude-aim"
-  },
   "S42-AIM-HOOKS": {
     "branch": "feat/aim",
     "paths": [
