@@ -220,7 +220,7 @@ func _march(stride: float, gait: float, kneel_: float, spread: float, gate: floa
 
 ## `chop` is the angle by which the glaive falls towards the blow, `cut` runs to 1 while the sword swings there.
 func _wield(chop: float, cut: float, flare: float, heading: Vector3, spread: float, gate: float) -> void:
-	var around := clampf(atan2(-heading.z, heading.x), -1.45, 0.5)
+	var around := clampf(atan2(-heading.z, heading.x), -1.45, 0.1) # Further back it would cut its own leg.
 	for piece: MeshInstance3D in _limbs:
 		var part: Dictionary = _limbs[piece]
 		var shift := _apart(part.pivot, part.side, spread, gate)
@@ -229,7 +229,7 @@ func _wield(chop: float, cut: float, flare: float, heading: Vector3, spread: flo
 				_swing(piece, part, Basis(Vector3.UP.cross(heading).normalized(), chop), shift)
 			"sword":
 				# It lifts its tip, then points at the blow.
-				_swing(piece, part, Basis(Vector3.UP, around * maxf(0.0, cut)) * Basis(Vector3.BACK, -0.30 * cut if cut > 0.0 else -0.8 * cut), shift)
+				_swing(piece, part, Basis(Vector3.UP, around * maxf(0.0, cut)) * Basis(Vector3.BACK, -0.30 * cut if cut > 0.0 else -1.1 * cut), shift)
 			"tail":
 				Plating.bend(piece, part, flare * (0.7 + 0.3 * absf(sin(part.pivot.y * 7.0))) + 0.035 * sin(_clock * 2.1 + part.pivot.y * 3.0), shift)
 
