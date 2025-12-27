@@ -20,6 +20,7 @@ const NOTHING := {"held": 0, "won": 0, "lords": 0, "rares": 0, "record": 0}
 
 signal told(rows: Array, level: int) # The game is over: what it brought, and the levels of the strokes in it.
 
+var id := 0 # Of the game, for the book: none is paid twice when it goes on later, see last/.
 var rares := 0
 var level := 0
 var _app: Node
@@ -33,6 +34,7 @@ var _sum := 0
 func setup(app: Node) -> void:
 	_app = app
 	if app.siege:
+		id = 1 + int(Time.get_unix_time_from_system()) % (1 << 30)
 		level = Book.active()
 		_before = Options._of(app.selected).duplicate()
 		app.waves.rare_left.connect(func(_glyph: String, killed: bool, _at: Vector3) -> void: rares += int(killed))
@@ -92,8 +94,8 @@ func _news(facts: Dictionary) -> Array:
 ## `amount` is what came since the last report, some of it is paid already.
 func _pay(amount: int) -> void:
 	var due := maxi(0, _sum + amount - _paid)
-	Book.earn(due)
 	_paid += due
+	Book.earn(due, id, _paid)
 
 
 func _end(_won: bool) -> void:

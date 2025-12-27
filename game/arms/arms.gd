@@ -55,10 +55,8 @@ func setup(mech: Node3D, weapon: Node3D, bag: RefCounted, rack: Node, touch: Nod
 
 
 func _refit() -> void:
-	for id: String in KINDS:
+	for id: String in _bag.arms(): # In the order of purchase, also when a game that goes on brings two at once.
 		var level: int = mini(_bag.count(id), Roster.LEVELS)
-		if level == 0:
-			continue
 		var arm := find(id)
 		if not arm:
 			arm = KINDS[id].new()

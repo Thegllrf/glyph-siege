@@ -11,6 +11,8 @@ const FILE := "strokes.json"
 static var folder := "user://" # Empty: nothing is read or written.
 static var earned := 0
 static var levels := {} # Stroke -> 0 to 5.
+static var game := 0 # The last game of ten rounds that was paid, and how much it has got so far.
+static var given := 0
 static var plain := false # 不带加成: play without what the strokes give.
 static var _loaded := false
 
@@ -28,6 +30,8 @@ static func load_once() -> void:
 	# Whoever has practised must have had the ink for it, whatever became of the number.
 	earned = maxi(_whole(saved, "ink", 1 << 30), spent())
 	plain = _whole(saved, "plain", 1) == 1
+	game = _whole(saved, "game", 1 << 30)
+	given = _whole(saved, "given", 1 << 30)
 
 
 static func _whole(data: Dictionary, key: String, most: int) -> int:
@@ -38,14 +42,17 @@ static func _whole(data: Dictionary, key: String, most: int) -> int:
 static func save() -> void:
 	if folder == "":
 		return
-	var data := {"ink": earned, "plain": int(plain)}
+	var data := {"ink": earned, "plain": int(plain), "game": game, "given": given}
 	data.merge(levels)
 	Store.write_file(folder.path_join(FILE), data)
 
 
-static func earn(amount: int) -> void:
+static func earn(amount: int, for_game := 0, in_all := 0) -> void:
 	load_once()
 	if amount > 0:
+		if for_game:
+			game = for_game
+			given = in_all
 		earned += amount
 		save()
 
