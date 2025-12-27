@@ -8,16 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S40-LEAN": {
-    "branch": "feat/lean-scripts",
-    "paths": [
-      "game/core/drive/radar.gd",
-      "game/foes/trooper.gd",
-      "game/wave"
-    ],
-    "utc": "2026-12-27T01:11:24.285659+00:00",
-    "worker": "claude-finale"
-  },
   "S40-LEAN-PILOT": {
     "branch": "feat/lean-scripts",
     "paths": [
