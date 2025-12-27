@@ -23,5 +23,15 @@
     ],
     "utc": "2026-12-27T03:51:18.769528+00:00",
     "worker": "claude-meta"
+  },
+  "S47-KEEP-RUN-2": {
+    "branch": "feat/keep-run",
+    "paths": [
+      "game/arms/arms.gd",
+      "tools/check.sh",
+      "tools/play_on.py"
+    ],
+    "utc": "2026-12-27T03:59:29.779519+00:00",
+    "worker": "claude-meta"
   }
 }
