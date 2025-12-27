@@ -6,7 +6,8 @@ const Wuxing := preload("res://wuxing/wuxing.gd")
 const Pilot := preload("res://pilot/pilot.gd")
 const Strokes := preload("res://swap/strokes.gd")
 var failures := 0
-var element_lamps := {}
+const STROKES := {"金": 8, "木": 4, "水": 4, "火": 4, "土": 3, "炎": 8, "森": 12}
+var lacquers := {}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -45,7 +46,10 @@ func _run() -> void:
 		else:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
-		_check(armor.global_position.y > 0.6 or text == "象", "Incorrect ground offset") # Its own check looks at the feet.
+		if ranked and armor.mesh.get_meta(&"ground") == 0.0:
+			_check_bone(text, armor)
+		else:
+			_check(armor.global_position.y > 0.6 or Factory.LACQUER.has(text), "Incorrect ground offset of " + text) # Those stand on their origin.
 		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "象", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
 		if text in ["車", "馬", "炮", "象"]:
@@ -84,48 +88,71 @@ func _run() -> void:
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
-	for i in Wuxing.ELEMENTS.size():
-		for j in range(i + 1, Wuxing.ELEMENTS.size()):
-			var a := Wuxing.ELEMENTS[i]
-			var b := Wuxing.ELEMENTS[j]
-			var diff := absf(element_lamps[a].h - element_lamps[b].h)
-			diff = minf(diff, 1.0 - diff) * 360.0
-			var floor_deg := 30.0 if (a == "火" and b == "土") or (a == "土" and b == "火") else 15.0
-			_check(diff >= floor_deg, "Lamps of %s and %s are too close in hue (%.1f deg)" % [a, b, diff])
+	# The five are told apart by their lacquer, and nobody takes them for ours.
+	var ours: Color = Factory.Paint.LOOKS["jade"]["face"]
+	for a: String in Wuxing.ELEMENTS:
+		_check(_apart(lacquers[a], ours) > 0.4, "%s looks like one of ours" % a)
+		for b: String in Wuxing.ELEMENTS:
+			_check(a == b or _apart(lacquers[a], lacquers[b]) > 0.2, "%s and %s have nearly the same lacquer" % [a, b])
+	_check(lacquers["炎"] == lacquers["火"] and lacquers["森"] == lacquers["木"], "The big ones wear the lacquer of their element")
 	for text in ["車", "馬", "炮"]:
 		_check_cart(text)
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
 
 
+## The crowd in lacquer, docs/BONE.md: every stroke is there, at most 30 % of the volume is anything else,
+## and it stands on the board.
+func _check_bone(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"尸": 3, "刀": 2, "口": 3, "甲": 5, "死": 6}
+	var arrays := armor.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in range(0, corners.size(), 3):
+		var mark := marks[corners[i]].y
+		if mark < 9.5:
+			strokes[floori(mark + 0.1)] = true
+		volume[int(mark >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+	var rest: float = absf(volume[1]) / (absf(volume[0]) + absf(volume[1]))
+	print(text, " | strokes ", strokes.size(), " | not a stroke %.0f %%" % (rest * 100.0), " | triangles ", corners.size() / 3)
+	if STROKES.has(text):
+		_check(strokes.size() == STROKES[text], "%s has %d strokes" % [text, strokes.size()])
+	_check(rest <= 0.30, "Too much of %s is not a stroke: %.2f" % [text, rest])
+	_check(corners.size() / 3 <= (3200 if text in Factory.LARGE else 2200), "Too many triangles in " + text)
+	_check(absf(armor.global_position.y + armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
+
+
 func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var large := text in ["炎", "森"]
 	_check(size.y > Factory.HEIGHT["死"] if large else size.y < Factory.HEIGHT["死"], "Wrong size class for " + text)
 	_check(size.x < (2.2 if large else 1.6), "Too wide for the spacing between enemies: " + text)
-	var triangles := 0
-	for s in armor.mesh.get_surface_count():
-		triangles += armor.mesh.surface_get_array_len(s) / 3
-	# What a full board may cost is in core/tests/test_load.gd.
-	_check(triangles > 300 and triangles < (5000 if large else 3000), "Unexpected triangle count %d for %s" % [triangles, text])
-	# The lamp is the highest thing that glows. Among the five colours it is closest to its own.
+	# docs/BONE.md: the strokes are the machine, and it stands on the board.
 	var arrays := armor.mesh.surface_get_arrays(0)
-	var lamp := Color.BLACK
-	var top := -INF
-	for i in arrays[Mesh.ARRAY_VERTEX].size():
-		if arrays[Mesh.ARRAY_TEX_UV][i].y > 0.9 and arrays[Mesh.ARRAY_VERTEX][i].y > top:
-			top = arrays[Mesh.ARRAY_VERTEX][i].y
-			lamp = arrays[Mesh.ARRAY_COLOR][i]
-	var closest := ""
-	var gap := 1.0
-	for element in Wuxing.ELEMENTS:
-		var distance := absf(lamp.linear_to_srgb().h - Wuxing.element_color(element).h)
-		distance = minf(distance, 1.0 - distance)
-		if distance < gap:
-			gap = distance
-			closest = element
-	if text in Wuxing.ELEMENTS:
-		element_lamps[text] = lamp.linear_to_srgb()
-	_check(closest == Wuxing.element_of(text), "%s carries the lamp of %s" % [text, closest])
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var triangles := corners.size() / 3
+	_check(triangles > 300 and triangles <= (3200 if large else 2200), "Unexpected triangle count %d for %s" % [triangles, text])
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in triangles:
+		var a := corners[i * 3]
+		var part := int(marks[a].y > 9.5)
+		if part == 0:
+			strokes[int(marks[a].y + 0.1)] = true
+		volume[part] += at[a].dot(at[corners[i * 3 + 1]].cross(at[corners[i * 3 + 2]]))
+	_check(strokes.size() == mini(10, STROKES[text]), "%s has %d strokes" % [text, strokes.size()]) # They are counted to ten, then from the start.
+	var share: float = absf(volume[0]) / (absf(volume[0]) + absf(volume[1]))
+	_check(share > 0.7, "Only %d%% of %s are strokes" % [share * 100.0, text])
+	_check(absf(armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
+	lacquers[text] = (armor.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter(&"face")
+
+
+func _apart(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
 ## The blades take turns, point into the aim in the frame of the shot and never jump in fast fire.
@@ -331,6 +358,10 @@ func _check_elephant(unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) 
 
 
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
+func _power(drive: Factory.Rig) -> float:
+	return drive.paints[0].get_shader_parameter(&"heat") if drive.paints else drive.emitters[0].emission_energy_multiplier
+
+
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
 	var idle := copy.get_node("Drive") as Factory.Rig
@@ -342,13 +373,17 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		triangles += part.mesh.surface_get_array_index_len(0) / 3
 	_check(skins.size() <= 6, "Too many materials in " + text)
 	_check(triangles <= 60000, "%d triangles in %s" % [triangles, text])
-	_check(drive.emitters.size() > 0 and drive.emitters[0] != idle.emitters[0], "Reactor power leaked")
+	var lacquer := Factory.LACQUER.has(text)
+	if lacquer:
+		_check_machine(text, armor)
+	var lights: Array = drive.paints if lacquer else drive.emitters
+	_check(lights.size() > 0 and lights[0] != (idle.paints if lacquer else idle.emitters)[0], "Reactor power leaked")
 	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
-	_check(drive.plates.size() > 0, "Nothing opens in " + text)
+	_check(drive.plates.size() > 0 or lacquer and Factory.LACQUER[text].size() > 0, "Nothing opens in " + text)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 0.0, "%s starts open" % plate.name)
 	var start := armor.transform
-	var base_power := drive.emitters[0].emission_energy_multiplier
+	var base_power := _power(drive)
 	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
 	unit.call("recoil", Vector3.RIGHT)
 	if text == "車":
@@ -357,7 +392,7 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check(armor.position.y < start.origin.y, "No weight in the stamp")
 	else:
 		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
+	_check(_power(drive) > base_power, "Missing flash")
 	drive._process(2.0)
 	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
 	if text == "車":
@@ -372,8 +407,13 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
 		drive._process(1.0 / 60.0)
-	_check(armor.rotation.z < -0.08, "No lean into the movement")
-	_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
+	var up := armor.global_basis.y.normalized()
+	if lacquer: # It stands on the board, not on the plane of the view, and 馬 rocks in its leaps.
+		_check(up.x > 0.01, "No lean into the movement")
+		_check(absf(up.z) < 0.05, "Leans to the wrong side")
+	else:
+		_check(armor.rotation.z < -0.08, "No lean into the movement")
+		_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
 	_check(not drive.limbs.has("Head") or drive.cart or drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
 	for i in 120:
 		drive._process(1.0 / 60.0)
@@ -383,11 +423,35 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	drive._process(0.70)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 1.0, "%s stays closed" % plate.name)
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "No sustained boost")
-	_check(not idle.charged and idle.plates[0].get_blend_shape_value(0) == 0.0, "Motion leaked between units")
+	_check(_power(drive) > base_power, "No sustained boost")
+	if lacquer: # Its strokes come apart at the joints.
+		for i in Factory.LACQUER[text].size():
+			var apart: Vector3 = Factory.LACQUER[text][i]
+			var name_ := "Stroke_%d" % (i + 1)
+			_check(apart == Vector3.ZERO or armor.get_node(name_).position.distance_to(copy.get_node(name_).position) > 0.5 * apart.length(), "%s of %s stays shut" % [name_, text])
+	_check(not idle.charged and (idle.plates.is_empty() or idle.plates[0].get_blend_shape_value(0) == 0.0), "Motion leaked between units")
 	unit.call("empower")
 	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
 	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
+
+
+## docs/BONE.md: every stroke of the character is a part of the machine, and all the rest is at most 30 % of it.
+func _check_machine(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"車": 7, "馬": 10, "炮": 9, "象": 12}
+	_check(armor.find_children("Stroke_*", "MeshInstance3D", true, false).size() == STROKES[text], "Strokes of " + text)
+	var volume := [0.0, 0.0]
+	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var own := [0.0, 0.0]
+		for i in range(0, corners.size(), 3):
+			own[int(arrays[Mesh.ARRAY_TEX_UV2][corners[i]].y >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+		for i in 2:
+			volume[i] += absf(own[i])
+	var share: float = volume[0] / (volume[0] + volume[1])
+	print("%s: %.0f %% are strokes" % [text, 100.0 * share])
+	_check(share > 0.69, "Too much of %s is not a stroke" % text)
 
 
 func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
@@ -489,11 +553,11 @@ func _check_cart(text: String) -> void:
 		drive._process(1.0)
 		_check(cart.global_position.distance_to(place) < 0.001, "The cart of %s slides by %.3f" % [text, cart.global_position.distance_to(place)])
 		_check(cart.global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "The cart of %s is not level" % text)
-		_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
-		if text == "馬":
-			for number in [7, 10]:
-				_check(armor.get_node("Stroke_%d" % number).global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "Dot %d leans" % number)
-			_check(armor.get_node("Stroke_6").global_basis.y.normalized().dot(Vector3.UP) < 0.995, "Stroke 6 does not lean")
+		if Factory.LACQUER.has(text): # The strokes are the machine and stand on the board, whatever the view does.
+			for number in 10:
+				_check(armor.get_node("Stroke_%d" % (number + 1)).global_basis.y.normalized().dot(Vector3.UP) > (0.97 if text == "馬" and number == 6 else 0.997), "Stroke %d of %s leans" % [number + 1, text])
+		else:
+			_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
 		if text == "車":
 			_check_blades(unit, drive)
 			continue

@@ -108,7 +108,7 @@ void fragment() {
 	} else if (paint == 5) {
 		base = light_of(flank) * mix(.55, 1., facing);
 		rough = .6;
-		seen = clear(sharp, .09, fresnel, base) + base * broad * .9;
+		seen = clear(sharp, .09, fresnel * .5, base) + base * broad * .9;
 	} else if (paint == 7) {
 		base = light_of(shell);
 		metal = .35; rough = .35;
@@ -199,7 +199,8 @@ void fragment() {
 	}
 	if (paint == 0) seen += upper * fill * facing * facing;
 	// A shoulder: a light in the lacquer keeps its colour and never turns into a white patch.
-	seen /= 1. + .45 * max(seen.r, max(seen.g, seen.b));
+	// The more so where a face looks up into the sky.
+	seen /= 1. + mix(.45, 1.6, smoothstep(.35, .90, up.y)) * max(seen.r, max(seen.g, seen.b));
 	float ground = mix(.42, 1., smoothstep(0., reach, spot.y));
 	base *= mix(.22, 1., COLOR.r) * ground;
 	METALLIC = metal;
@@ -210,7 +211,7 @@ void fragment() {
 	if (paint == 4 || paint == 6) {
 		// The light is hottest in the middle and moves slowly along the stroke. A strike sends a wave through it.
 		float run = .82 + .18 * sin(TIME * 2.4 - UV.y * 9.) + 3. * strike * exp(-pow((UV.y - 1.3 + strike * 1.6) * 4., 2.));
-		if (paint == 6 && part) {	// The core burns.
+		if (paint == 6 && (part || COLOR.b > .1)) {	// A core burns, a stroke that is a heart as well. Eyes are slits and shine evenly.
 			vec3 q = spot * 1.1;
 			float flame = texture(grain, q.xy + vec2(q.z, -TIME * .22)).r * .6 + texture(grain, q.xy * 2.3 + vec2(-q.z, -TIME * .45)).r * .5;
 			run *= mix(.16, 1.25, smoothstep(.38, .72, flame));
@@ -218,7 +219,9 @@ void fragment() {
 		vec3 fire = paint == 6 ? mix(glowing, light_of(heart), pow(facing, 3.)) * 1.5 : glowing;
 		base = vec3(0.);
 		METALLIC = 0.;
-		shine = fire * power * heat * run * (1. + 1.5 * strike + state.x + state.y);
+		shine = fire * power * heat * run;
+		// Brighter than this it would lose its hue and turn white. Only a blow may do that for a moment.
+		shine *= min(1., 1.35 / max(.01, max(shine.r, max(shine.g, shine.b)))) * (1. + 1.5 * strike + state.x + state.y);
 	}
 	shine += (flash + max(0., state.z)) * (pure * .5 + .15);
 	// Broken it is cold and grey.
