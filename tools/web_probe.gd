@@ -240,6 +240,9 @@ func _plain() -> void:
 				app.pilot.switch_view()
 			await _drive(1.0)
 			count += 1
+			var giant: Node3D = app.siege.giant
+			if count > 14 and is_instance_valid(giant) and giant.alive:
+				giant.take_hit(ceili(giant.max_hp / 4.0)) # Who walks in circles never fells it, and the round waits for that.
 		print("tour: round %d, %d s" % [number, count])
 		if app.run.finished:
 			await _wait(5.0) # The report.
