@@ -37,6 +37,10 @@ def keel(m):
     m.add(loft([[(-.50, .36, 2.56), (.50, .36, 2.56), (.50, 1.66, 2.56), (-.50, 1.66, 2.56)],
                 [(-.44, .42, 3.05), (.44, .42, 3.05), (.44, 1.48, 3.05), (-.44, 1.48, 3.05)],
                 [(-.10, .74, 3.85), (.10, .74, 3.85), (.10, 1.10, 3.85), (-.10, 1.10, 3.85)]], 'steel', bevel=.03))
+    for e in (-1, 1):       # the cheeks of the ram: a word, a hazard band, bolts
+        m.add(mark((e*.615, 1.30, 1.12), (0, 0, -e*.92), (0, .92, 0), (1, 1, 1, 1), 'black', .012))
+        m.add(mark((e*.602, 1.18, 2.02), (0, -.14*0, -e*.44), (0, 1.20, 0), (0, 2, .7, 1), 'hazard', .012))
+        m.add(bolts([(e*.60, y, z) for z in (.84, 1.68) for y in (.52, .86, 1.72, 2.02) if y < 2.0 or z < 1], (e, 0, 0), .045))
     m.add(ladder((.60, .75, -3.2), (.60, 2.3, -3.2), (0, 0, 1), .26, .22, .02, 'dark'))
 
 
@@ -77,8 +81,10 @@ def blades(m):
     s = 1 if np.cross(way, edge)[2] > 0 else -1
     at = frame(hub, way, edge*s)
     q = lambda pts: [(a, b*s) for a, b in pts]
-    m.add(turned(hub - (0, .58, 0), hub + (0, .58, 0), [(0, .40), (.10, .52), (.90, .52), (1, .40)], 'dark', 18, bevel=.03, seg=2))
-    m.add(slab(q([(.30, -.40), (1.25, -.50), (1.25, .46), (.30, .36)]), at, -.27, .27, 'hazard', .08, both=True, bevel=.02))
+    m.add(turned(hub - (0, .58, 0), hub + (0, .58, 0), [(0, .40), (.10, .52), (.90, .52), (1, .40)], 'deep', 18, bevel=.03, seg=2))
+    for h in (-.36, .36):       # the bearing rings
+        m.add(turned(hub + (0, h - .07, 0), hub + (0, h + .07, 0), [(0, .57), (1, .57)], 'dark', 18, bevel=.02))
+    m.add(slab(q([(.30, -.40), (1.25, -.50), (1.25, .46), (.30, .36)]), at, -.27, .27, 'deep', .08, both=True, bevel=.02))
     m.add(slab(q([(1.10, -.52), (3.1, -.86), (4.75, -.95), (4.35, -.10), (3.55, .72), (1.9, .98), (1.10, .62)]), at, -.15, .15, 'steel', .13, both=True, bevel=.012, run=.12))
     m.add(slab(q([(1.22, -.62), (3.05, -.95), (3.35, -.62), (3.0, -.30), (1.22, -.02)]), at, -.25, .25, 'blue', .08, both=True, bevel=.02))
     m.add(slab(q([(1.50, .76), (1.92, .92), (3.50, .66), (4.29, -.12), (4.68, -.90), (4.80, -.99), (4.40, -.08), (3.57, .755), (1.90, 1.03), (1.44, .87)]), at, -.03, .03, 'plasma', bevel=0, fine=True))
@@ -147,19 +153,19 @@ def wheels(m):
     m.node('WheelR', hub)
     x = lambda d: hub + (d, 0, 0)
     ring = lambda n: (lambda q, d: [vec((hub[0] + d, hub[1] + q*cos(tau*i/n), hub[2] + q*sin(tau*i/n))) for i in range(n)])
-    hoop(m, ring(36), [(1.60, -.66), (1.86, -.66), (1.93, -.56), (1.93, .56), (1.86, .66), (1.60, .66)], 'dark')
+    hoop(m, ring(36), [(1.60, -.66), (1.86, -.66), (1.93, -.56), (1.93, .56), (1.86, .66), (1.60, .66)], 'rubber')
     hoop(m, ring(36), [(1.42, -.46), (1.62, -.50), (1.62, .50), (1.42, .46)], 'blue')
     for i in range(22):                 # cleats, the whole width, as for a siege tower
         a = tau*(i + .5)/22
         t = Matrix.Rotation(a, 4, 'X')
-        m.add(box(hub + np.array(t.to_3x3() @ Vector((0, 1.96, 0))), (1.36, .20, .27), 'dark', (.94, .60), t, bevel=.035, seg=1))
+        m.add(box(hub + np.array(t.to_3x3() @ Vector((0, 1.98, 0))), (1.36, .15, .25), 'rubber', (.94, .60), t, bevel=.035, seg=1))
     for i in range(5):
         a = tau*i/5
         t = Matrix.Rotation(a, 4, 'X')
         m.add(box(hub + np.array(t.to_3x3() @ Vector((.10, 1.0, 0))), (.44, 1.0, .86), 'blue', (.8, .72), t, bevel=.03))
         m.add(box(hub + np.array(t.to_3x3() @ Vector((.33, .98, 0))), (.10, .70, .46), 'bone', (1, .72), t, bevel=.03))
     m.add(turned(x(-.80), x(.42), [(0, .46), (.2, .62), (.82, .62), (1, .50)], 'dark', 20, bevel=.02, seg=2))
-    m.add(turned(x(.40), x(.70), [(0, .40), (.6, .40), (1, .28)], 'hazard', 12, bevel=.02))
+    m.add(turned(x(.40), x(.70), [(0, .40), (.6, .40), (1, .28)], 'bone', 12, bevel=.02))
     m.add(bolts([hub + (.40, .50*cos(tau*i/10), .50*sin(tau*i/10)) for i in range(10)], (1, 0, 0), .05))
     m.mirror('WheelL', 'WheelR')
     hub = vec((0, 1.0, -5.15))          # the roller that carries the tail

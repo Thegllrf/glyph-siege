@@ -20,9 +20,9 @@ from mathutils import Matrix, Vector
 PAINT = dict(
     # the player's army
     bone=('B8AC90', 0), blue=('566C76', 0), deep=('2C383F', 0), hazard=('BD851A', 0), black=('1B1D1E', 0),
-    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('26282B', .66), plasma=('1CB4E8', 1), lamp=('FFE4B4', 1),
+    steel=('8E908F', .33), dark=('4A4D4F', .33), rubber=('1D2227', .66), plasma=('1CB4E8', 1), lamp=('FFE4B4', 1),
     # the enemy's
-    rust=('8F4A26', 0), ember=('4C2A1A', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
+    rust=('7E4630', 0), ember=('42281D', 0), iron=('3A3633', 0), soot=('29231F', 0), raw=('6A625C', .33), molten=('FF7408', 1), white=('FFD48A', 1),
 )
 
 
@@ -265,6 +265,13 @@ def rail(points, up=(0, .42, 0), r=.022, paint='dark', posts=.5):
     return out
 
 
+def armour(p):
+    """Bolts and the like belong to the plate they sit on."""
+    for q in p if isinstance(p, (list, tuple)) else [p]:
+        q.role = 'stroke'
+    return p
+
+
 def studs(path, wide, front, spans, r=.05, step=.45, paint='raw', inset=.17):
     """Two rows of bolts along the edges of the armour on a girder."""
     p = [vec(q) for q in path]
@@ -281,7 +288,7 @@ def studs(path, wide, front, spans, r=.05, step=.45, paint='raw', inset=.17):
             w = np.interp(r0, run, wide)*(.5 - inset)
             for e in (-1, 1):
                 pts.append((o[0] - t[1]*w*e, o[1] + t[0]*w*e, o[2] + np.interp(r0, run, front)))
-    return bolts(pts, (0, 0, 1), r, paint, r)
+    return armour(bolts(pts, (0, 0, 1), r, paint, r))
 
 
 def ladder(a, b, across, w=.2, step=.2, r=.018, paint='dark'):

@@ -84,6 +84,10 @@ func _run() -> void:
 	app.sfx.muted = true
 	for i in 20:
 		await process_frame
+	if "battle" in OS.get_cmdline_user_args():
+		await _battle()
+		quit()
+		return
 	app.start(60)
 	for i in 2:
 		await physics_frame
@@ -173,14 +177,17 @@ func _small() -> void:
 func _check() -> void:
 	for k in [1, 2]:
 		Skins.only(k)
-		var n: Array[Node3D] = [_chariot(Vector3(-6.6, 0, 1.5), -.55), _chariot(Vector3(-2.6, 0, 2.6)), _wreck(Vector3(.6, 0, 4.4), .5), _wreck(Vector3(-5.0, 0, 5.2))]
+		_chariot(Vector3(-7.4, 0, 1.0), .62)
+		_chariot(Vector3(-2.7, 0, 1.6))
+		_wreck(Vector3(-5.0, 0, 5.6), .6)
+		_wreck(Vector3(-.2, 0, 5.6))
 		var g := _giant(Vector3(5.2, 0, -.6), 0.0)
 		g._skin.set_shader_parameter(&"only", k)
 		for part in root.find_children("*", "MeshInstance3D", true, false):
 			if part.material_override is ShaderMaterial and part.material_override.shader == load("res://art2b/beam.gdshader"):
 				part.visible = false
 		await _wait(8)
-		_aim(Vector3(-.4, 3.0, 15.0), Vector3(-.4, 2.9, 0), 44)
+		_aim(Vector3(-1.0, 3.4, 16.5), Vector3(-1.0, 2.6, 0), 44)
 		await _shot("_check_%d" % k)
 		await _clear()
 
@@ -197,13 +204,18 @@ func _roll(mech: Node3D) -> void:
 		drive.dust.amount_ratio = 1.0
 
 func _hero() -> void:
-	var mech := _chariot(Vector3(0, 0, 0), -.66)
-	_giant(Vector3(9.5, 0, -15), -.45)
-	for i in 6:
-		_wreck(Vector3(3.6 + (i % 3) * 2.1, 0, -6.5 - (i / 3) * 2.6), -.5, i * 1.7)
-	_dust(Vector3(0, .1, -1.6), 26, 2.2, Vector3(4, .1, 1.2), .6)
-	await _wait(150)
-	_aim(Vector3(-.35, .95, 7.7), Vector3(.10, 1.78, 0), 37)
+	_chariot(Vector3(0, 0, 0), -.62)
+	_giant(Vector3(10.5, 0, -17), -.45)
+	for i in 9:
+		_wreck(Vector3(4.6 + (i % 5) * 2.0, 0, -9.5 - (i / 5) * 2.8), -.5, i * 1.7)
+	_dust(Vector3(.4, .1, -1.5), 34, 2.2, Vector3(3.6, .1, 1.0), .6)
+	_dust(Vector3(6, .1, -7.5), 30, 4.2, Vector3(7, .1, .6), .7)
+	var hot := Dust.sparks(46, Vector3(-.35, .9, -.6), 4.5)
+	root.add_child(hot)
+	hot.position = Vector3(1.62, .12, .55)
+	cast.append(hot)
+	await _wait(170)
+	_aim(Vector3(-.30, .62, 7.3), Vector3(.22, 1.86, 0), 41)
 	await _shot("hero")
 
 func _boss() -> void:
@@ -216,5 +228,41 @@ func _boss() -> void:
 	_aim(Vector3(-1.0, .85, 11.4), Vector3(-.55, 3.05, 0), 50)
 	await _shot("boss")
 
-func _blockout() -> void:
-	pass
+## The running game, played by its own automatic fire. Every small enemy wears the one sample there is.
+func _battle() -> void:
+	app.overhead = true
+	Army.mesh("尸")
+	for key: String in Army._meshes:
+		Army._meshes[key] = Army._meshes["尸"]
+	app.selected = "車"
+	app.start(app.SIEGE)
+	await _play(60)
+	for number in [5]:
+		while app.run.held < number - 1:
+			app.run._physics_process(99)
+			for i in 200:
+				if app.siege.step == app.siege.Step.LEVEL:
+					app.siege._learn(0)
+				await process_frame
+				if app.siege.step != app.siege.Step.LEVEL:
+					break
+			app.siege.leave()
+			app.siege.release()
+			await _play(4)
+	for i in 6:
+		await _play(200)
+		await _shot("battle_hud_%d" % i)
+		var over: Array[Node] = app.find_children("*", "CanvasLayer", true, false).filter(func(n: Node) -> bool: return n.visible)
+		for layer in over:
+			layer.hide()
+		await _shot("battle_%d" % i)
+		for layer in over:
+			layer.show()
+
+func _play(frames: int) -> void:
+	for i in frames:
+		if app.mode == app.Mode.PAUSED:
+			app._action("resume")
+		app.run.hp = app.run.max_hp
+		app.siege.keep.repair(99)
+		await physics_frame

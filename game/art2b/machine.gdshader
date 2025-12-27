@@ -16,6 +16,7 @@ void vertex() {
 void fragment() {
 	if (only > 0 && (extra > .5) != (only > 1)) { discard; }
 	Metal m = metal(UV, COLOR, clamp(dot(NORMAL, VIEW), 0., 1.));
+	NORMAL = raised(NORMAL, VERTEX, m.relief);
 	ALBEDO = shown(m.albedo);
 	ROUGHNESS = m.rough;
 	METALLIC = m.metal;

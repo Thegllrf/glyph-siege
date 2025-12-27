@@ -48,7 +48,7 @@ func _ready() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.adjustment_enabled = true
 	environment.adjustment_contrast = 1.14
-	environment.adjustment_saturation = 1.16
+	environment.adjustment_saturation = 1.10
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
 	environment.glow_bloom = .025

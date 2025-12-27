@@ -42,8 +42,8 @@ func install(armor: MeshInstance3D, text: String) -> void:
 	var fire := OmniLight3D.new()
 	fire.position = Vector3(0, 1.8, .55)
 	fire.light_color = Color("7fe6ff")
-	fire.light_energy = 1.6
-	fire.omni_range = 2.6
+	fire.light_energy = 3.0
+	fire.omni_range = 2.8
 	hull.add_child(fire)
 	dust = Dust.cloud(26, 1.15, Vector3(2.1, .10, .5), .55, 1.9)
 	dust.amount_ratio = 0.0

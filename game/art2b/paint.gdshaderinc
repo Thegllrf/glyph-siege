@@ -13,26 +13,38 @@ varying vec3 spot;
 varying vec3 face;
 varying float high;
 
-// Plated skin: squares, some of them cut in two. x: distance to the next seam in metres, y: a number per plate,
-// z: height in the plate. Large quiet plates; the seams are thin.
+// Plated skin: every square is cut once, and mostly a second time the other way, so no two plates are alike.
+// x: distance to the next seam in metres, y: a number per plate, z: height in the plate.
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 437.58); }
 vec3 course(vec2 p, float size) {
 	vec2 c = p / size;
 	vec2 id = floor(c);
-	vec2 f = fract(c);
-	float dice = fract(sin(dot(id, vec2(12.99, 78.23))) * 437.58);
-	float cut = .32 + .36 * fract(dice * 7.);
+	vec2 f = c - id;
+	float luck = dice(id);
+	bool upright = luck < .5;
+	if (upright) { f = f.yx; }
+	float cut = .34 + .32 * fract(luck * 7.3);
 	vec2 d = min(f, 1. - f);
-	if (dice < .36) {
-		d.x = min(d.x, abs(f.x - cut));
-		id.x += step(cut, f.x) * .5;
-	} else if (dice < .66) {
-		d.y = min(d.y, abs(f.y - cut));
-		id.y += step(cut, f.y) * .5;
+	d.y = min(d.y, abs(f.y - cut));
+	float side = step(cut, f.y);
+	float again = dice(id + side * .37 + .19);
+	float shift = .25 + .5 * fract(again * 5.1);
+	if (again > .25) {
+		d.x = min(d.x, abs(f.x - shift));
+		side += 2. * step(shift, f.x);
 	}
-	return vec3(min(d.x, d.y) * size, fract(sin(dot(id, vec2(41.3, 17.7))) * 918.5), f.y);
+	return vec3(min(d.x, d.y) * size, dice(id + side * .21), upright ? f.x : f.y);
 }
 
-struct Metal { vec3 albedo; float rough; float metal; float ao; vec3 light; };
+struct Metal { vec3 albedo; float rough; float metal; float ao; vec3 light; float relief; };
+
+// The normal of a surface that carries a relief of this height, in metres. No tangents needed.
+vec3 raised(vec3 n, vec3 p, float h) {
+	vec3 px = dFdx(p), py = dFdy(p);
+	vec3 a = cross(py, n), b = cross(n, px);
+	float area = dot(px, a);
+	return normalize(abs(area) * n - sign(area) * (dFdx(h) * a + dFdy(h) * b));
+}
 
 Metal metal(vec2 uv, vec4 ink, float facing) {
 	vec3 a = abs(face);
@@ -60,7 +72,7 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 	float primer = smoothstep(line - .085, line - .05, hurt);
 	// Rain takes the dirt down the walls, the corners keep it.
 	float run = smoothstep(.55, .95, mid.a) * smoothstep(.25, .75, big.r) * (1. - upward) * mix(.35, 1.5, plate.z);
-	float dirt = clamp(smoothstep(.92, .35, m.b + (mid.r - .5) * .3) * .75 + run * .42 + seam * .34, 0., 1.);
+	float dirt = clamp(smoothstep(.92, .35, m.b + (mid.r - .5) * .3) * .75 + run * .52 + seam * .22, 0., 1.);
 	float soil = smoothstep(mud * 1.7, 0., high + (big.r - .5) * mud) * .42;
 
 	vec3 coat = paint * mix(.80, 1.10, big.r) * mix(.93, 1.05, fine.b) * mix(1., mix(.88, 1.08, plate.y), skin);
@@ -72,8 +84,8 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 
 	Metal r;
 	// Where the paint of the enemy has given up: whole fields of rust, eaten from the edges inwards.
-	float field = rusty * smoothstep(.60, .74, big.r * .62 + mid.g * .22 + m.g * .35 + (1. - m.b) * .30);
-	vec3 oxide = mix(vec3(.085, .034, .016), vec3(.215, .085, .030), mid.r * .6 + fine.g * .4);
+	float field = rusty * smoothstep(.55, .70, big.r * .62 + mid.g * .22 + m.g * .35 + (1. - m.b) * .30);
+	vec3 oxide = mix(vec3(.060, .026, .015), vec3(.165, .066, .028), mid.r * .6 + fine.g * .4);
 	coat = mix(coat, oxide, field * .9);
 	rough = mix(rough, .85, field);
 	// Soot in long veils.
@@ -99,8 +111,10 @@ Metal metal(vec2 uv, vec4 ink, float facing) {
 	rough = mix(rough, .92, max(dirt * .7, soil));
 	r.albedo *= mix(.55, 1., m.r) * (1. - lit);
 	r.rough = rough;
+	// Seams are cut in, chips are as deep as the paint is thick. Gone in the distance, where they would flicker.
+	r.relief = -(.007 * (1. - smoothstep(.0, .011, plate.x)) * skin + .0035 * chip * (1. - lit)) * (1. - smoothstep(.004, .014, near));
 	r.metal = shine * (1. - lit);
 	r.ao = m.r;
-	r.light = lit * paint * mix(.9, 3.6, pow(facing, 4.)) * heat + flash * (vec3(1., .42, .16) * .45 + r.albedo * .8);
+	r.light = lit * paint * mix(vec3(.24, .15, .10), vec3(4.6), pow(facing, 7.)) * heat + flash * (vec3(1., .42, .16) * .45 + r.albedo * .8);
 	return r;
 }
