@@ -28,6 +28,14 @@
     "utc": "2026-12-27T01:31:40.135578+00:00",
     "worker": "claude-ready"
   },
+  "S39-WEB-SILENCE-DOC": {
+    "branch": "feat/web-silence",
+    "paths": [
+      "docs/HANDOFF.md"
+    ],
+    "utc": "2026-12-27T01:40:08.054047+00:00",
+    "worker": "claude-ready"
+  },
   "S40-LEAN": {
     "branch": "feat/lean-scripts",
     "paths": [
