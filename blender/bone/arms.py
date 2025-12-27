@@ -1,6 +1,6 @@
 """The second weapons that hover over the machine, in the lacquer of what grows on it: 雷 a bolt that stands in its cup,
 月 the character itself with crescents around it, 箭 a quiver. Each in three levels that differ from afar, then the
-blade that circles the machine, one arrow, and the arm that carries a module.
+blade that circles the machine, one arrow, and a joint and a bone of the arm that carries a module.
 
     build.sh arms.py [draft]    all.sh arms.py
 
@@ -111,16 +111,18 @@ def arrow(s):
         s.merge(fold([(0, -.02, 0), (0, .16, 0), (0, .36, 0)], .10, .02, ((0, .85), (.4, .8), (1, .02)), sect=section((0, .5, LACQUER), (1, 0, LACQUER), (0, -.5, LACQUER), (-1, 0, LACQUER)), crisp=False), along @ spin(a, axis='y'))
 
 
-def bracket(s):
-    """From the shoulder up to the cup, for the right side: an upper and a lower arm with a joint. One metre high, the
-    game stretches it to what the machine needs."""
-    root, elbow, top = np.array((-.30, -1.04, -.04)), np.array((.10, -.42, -.02)), np.array((0, .02, 0))
-    s.merge(fold([root, (root + elbow)/2 + (.03, 0, .03), elbow], .13, .20, ((0, .8), (.4, 1.), (1, .5)), skew=(0, 0)))
-    s.merge(fold([elbow, (elbow + top)/2 + (.02, 0, .02), top], .085, .15, ((0, 1.), (.5, .9), (1, .7))))
-    s.merge(ring_([(.02, -.11), (.07, -.11), (.11, -.06), (.11, .06), (.07, .11), (.02, .11)], [FLANK, CUT, STEEL, CUT, LIGHT, FLANK], 8), place(elbow, (1, 0, 0), (0, 0, 1), (0, -1, 0)))
+def knuckle(s):
+    """A ball in a socket, the way out is +Y: on a stroke of the machine, and as the elbow. The origin is in the ball."""
+    s.merge(ring_([(.02, -.20), (.13, -.20), (.18, -.10), (.18, -.02), (.15, .03), (.12, .01), (.12, -.06), (.02, -.08)], [FLANK, LACQUER, LACQUER, CUT, CUT, LIGHT, LIGHT, FLANK], 8))
+    s.merge(ring_([(.002, -.12), (.085, -.085), (.12, 0), (.085, .085), (.002, .12)], [STEEL, STEEL, STEEL, STEEL, STEEL], 10))
 
 
-MODULES = {**{'%s_%d' % (n, k): f(k) for n, f in (('rod', rod), ('moon', moon), ('box', quiver)) for k in (1, 2, 3)}, 'blade': blade, 'arrow': arrow, 'bracket': bracket}
+def bone(s):
+    """From one ball to the next, one metre long. The game stretches it."""
+    s.merge(fold([(0, .02, 0), (0, .40, .01), (0, .98, 0)], .085, .15, ((0, .55), (.35, 1.), (1, .55)), skew=(0, 0)))
+
+
+MODULES = {**{'%s_%d' % (n, k): f(k) for n, f in (('rod', rod), ('moon', moon), ('box', quiver)) for k in (1, 2, 3)}, 'blade': blade, 'arrow': arrow, 'knuckle': knuckle, 'bone': bone}
 
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:]

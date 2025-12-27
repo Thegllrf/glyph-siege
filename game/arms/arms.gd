@@ -89,6 +89,15 @@ func body() -> Transform3D:
 	return _rack.chassis.transform if is_instance_valid(_rack) and is_instance_valid(_rack.chassis) else Transform3D.IDENTITY
 
 
+## A stroke of the machine that is there now, null without one.
+func stroke(label: String) -> Node3D:
+	return _rack.chassis.find_child(label, true, false) as Node3D if is_instance_valid(_rack) and is_instance_valid(_rack.chassis) else null
+
+
+func wears(part: Node3D) -> bool:
+	return is_instance_valid(_rack) and is_instance_valid(_rack.chassis) and _rack.chassis.is_ancestor_of(part)
+
+
 ## Effects beside the mech are smaller, so that its character stays the brightest thing there.
 func room(at: Vector3) -> float:
 	return clampf(at.distance_to(pilot.global_position) / 5.0, 0.45, 1.0)
