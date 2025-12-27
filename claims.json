@@ -81,5 +81,13 @@
     ],
     "utc": "2026-12-27T05:04:27.141344+00:00",
     "worker": "claude-meta"
+  },
+  "S47-KEEP-RUN-8": {
+    "branch": "feat/keep-run",
+    "paths": [
+      "game/fx/README.md"
+    ],
+    "utc": "2026-12-27T05:10:29.663299+00:00",
+    "worker": "claude-meta"
   }
 }
