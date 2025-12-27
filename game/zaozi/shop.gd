@@ -8,19 +8,21 @@ signal dictionary()
 
 const Run := preload("res://zaozi/run.gd")
 const Book := preload("res://zaozi/book.gd")
-const CORNER := Vector2(56, 104)
-const SIDE := 126.0
-const BENCH := Rect2(56, 654, 100, 100)
-const CARD := Rect2(736, 104, 152, 196)
-const GAP := 12.0
-const LOCK := 34.0 # Height of the lower edge of a card.
-const TILL := Rect2(1064, 312, 480, 56)
-const INFO := Rect2(736, 384, 808, 336)
-const RIVAL := Rect2(736, 736, 540, 140)
 const JOIN := 0.26 # Seconds in which the pieces fly together.
 const POP := 0.45
 const TELL := 4.0
 
+## Where everything lies. touch/zaozi/shop.gd has other places for a phone.
+var corner := Vector2(56, 104) # Of the board.
+var side := 126.0
+var bench := Rect2(56, 654, 100, 100)
+var card := Rect2(736, 104, 152, 196)
+var gap := 12.0
+var lock := 34.0 # Height of the lower edge of a card.
+var till := Rect2(1064, 312, 480, 56)
+var info := Rect2(736, 384, 808, 336)
+var foe := Rect2(736, 736, 540, 140)
+var slack := 10.0 # A press that moves less than this is a click.
 var run: Run
 var held := "" # The piece in the hand.
 var _from := Vector2i.ZERO
@@ -111,12 +113,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-static func card_box(i: int) -> Rect2:
-	return Rect2(CARD.position + Vector2(i * (CARD.size.x + GAP), 0), CARD.size)
+func card_box(i: int) -> Rect2:
+	return Rect2(card.position + Vector2(i * (card.size.x + gap), 0), card.size)
 
 
-static func seat_box(i: int) -> Rect2:
-	return Rect2(BENCH.position + Vector2(i * (BENCH.size.x + 6), 0), BENCH.size)
+func seat_box(i: int) -> Rect2:
+	return Rect2(bench.position + Vector2(i * (bench.size.x + 6), 0), bench.size)
 
 
 ## The place under a point, x is -1 if there is none.
@@ -127,7 +129,7 @@ func place_at(at: Vector2) -> Vector2i:
 	for i in Run.SEATS:
 		if seat_box(i).has_point(at):
 			return Vector2i(Run.BENCH, i)
-	var cell := ((at - CORNER) / SIDE).floor()
+	var cell := ((at - corner) / side).floor()
 	if cell.x >= 0 and cell.x < Board.WIDTH and cell.y >= 0 and cell.y < Board.HEIGHT:
 		return Vector2i(Run.GRID, int(cell.x + cell.y * Board.WIDTH))
 	return Vector2i(-1, 0)
@@ -139,7 +141,7 @@ func _box(place: Vector2i) -> Rect2:
 			return card_box(place.y)
 		Run.BENCH:
 			return seat_box(place.y)
-	return cell_box(CORNER, SIDE, place.y)
+	return cell_box(corner, side, place.y)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -151,7 +153,7 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				_pick_up(pointer)
 		elif held and not _sticky:
-			if pointer.distance_to(_pressed) < 10.0:
+			if pointer.distance_to(_pressed) < slack:
 				_sticky = true
 			else:
 				_put_down(pointer)
@@ -172,7 +174,7 @@ func _pick_up(at: Vector2) -> void:
 	var place := place_at(at)
 	if place.x < 0:
 		return
-	if place.x == Run.SHOP and at.y > card_box(place.y).end.y - LOCK:
+	if place.x == Run.SHOP and at.y > card_box(place.y).end.y - lock:
 		if run.offers[place.y].piece:
 			run.lock(place.y)
 			cue.emit("start")
@@ -211,7 +213,7 @@ func _drop() -> void:
 
 func _put_down(at: Vector2) -> void:
 	var to := place_at(at)
-	if TILL.has_point(at):
+	if till.has_point(at):
 		if _from.x == Run.SHOP:
 			_refuse("还没买，不能卖")
 		elif run.sell(_from, _inner):
@@ -278,20 +280,30 @@ func _draw() -> void:
 	_draw_board()
 	_draw_bench()
 	_draw_offers()
-	frame(TILL, Color("2a1a16") if held and _from.x != Run.SHOP else PANEL, BAD if held and _from.x != Run.SHOP else EDGE)
-	words(TILL, "松手卖掉，得 %d 文" % Run.refund(held) if held and _from.x != Run.SHOP else "把部件拖到这里卖掉，收回一半的钱", 21,
-		TEXT if held else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_till("把部件拖到这里卖掉，收回一半的钱", 21)
 	_draw_info()
 	_draw_rival()
 	draw_doors()
 	if held:
-		var size_now := 88.0
-		draw_rect(Rect2(pointer - Vector2.ONE * size_now * 0.5, Vector2.ONE * size_now), Color(PAPER, 0.92))
-		_draw_content(pointer, held, size_now * 0.82)
+		_draw_hand(pointer, 88.0)
 	if _refusal_left > 0.0:
-		var box := Rect2(CORNER.x + 90, 340, 450, 60)
-		frame(box, Color("2a1512f5"), BAD)
-		words(box, _refusal, 24, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+		_draw_refusal(Rect2(corner.x + 90, 340, 450, 60), 24)
+
+
+func _draw_till(offer: String, px: int) -> void:
+	var sale := held and _from.x != Run.SHOP
+	frame(till, Color("2a1a16") if sale else PANEL, BAD if sale else EDGE)
+	words(till, "松手卖掉，得 %d 文" % Run.refund(held) if sale else offer, px, TEXT if held else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_hand(at: Vector2, wide: float) -> void:
+	draw_rect(Rect2(at - Vector2.ONE * wide * 0.5, Vector2.ONE * wide), Color(PAPER, 0.92))
+	_draw_content(at, held, wide * 0.82)
+
+
+func _draw_refusal(box: Rect2, px: int) -> void:
+	frame(box, Color("2a1512f5"), BAD)
+	words(box, _refusal, px, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_head() -> void:
@@ -318,42 +330,42 @@ func _draw_content(at: Vector2, content: String, px: float, alpha := 1.0) -> voi
 
 
 func _draw_board() -> void:
-	draw_rect(Rect2(CORNER, Vector2(Board.WIDTH, Board.HEIGHT) * SIDE).grow(8), Color("d9c8a0"))
+	draw_rect(Rect2(corner, Vector2(Board.WIDTH, Board.HEIGHT) * side).grow(8), Color("d9c8a0"))
 	for i in Board.CELLS:
-		square(cell_box(CORNER, SIDE, i))
+		square(cell_box(corner, side, i))
 	var gone := _from.y if held and _from.x == Run.GRID else -1
 	# While something of the board is in the hand, its cells show what would stay.
 	var units := _without_held().units() if gone >= 0 else _units
 	for unit in units:
 		var color: Color = INKS[unit.element]
 		if unit.word == "":
-			var box := cell_box(CORNER, SIDE, unit.cells[0])
-			_draw_content(box.get_center(), unit.piece, SIDE * 0.62, 0.85)
+			var box := cell_box(corner, side, unit.cells[0])
+			_draw_content(box.get_center(), unit.piece, side * 0.62, 0.85)
 			continue
 		var age: float = _joining.get(unit.cells[0], 9.0) if gone < 0 else 9.0
-		var seat := seat_of(unit.cells, CORNER, SIDE)
-		var whole := SIDE * (0.86 if unit.cells.size() == 1 else 0.98)
-		tile(unit.cells, CORNER, SIDE, color, 0.24 * clampf(age / JOIN, 0.0, 1.0))
+		var seat := seat_of(unit.cells, corner, side)
+		var whole := side * (0.86 if unit.cells.size() == 1 else 0.98)
+		tile(unit.cells, corner, side, color, 0.24 * clampf(age / JOIN, 0.0, 1.0))
 		if age < JOIN:
 			# The pieces fly to where the character will stand.
 			for k: int in unit.piece.length():
 				var cell: int = unit.cells[mini(k, unit.cells.size() - 1)]
-				var start := cell_box(CORNER, SIDE, cell).get_center() + (Vector2(0, -40) if unit.cells.size() == 1 and k == 1 else Vector2.ZERO)
-				glyph(start.lerp(seat, ease(age / JOIN, 2.6)), unit.piece[k], SIDE * 0.62, color)
+				var start := cell_box(corner, side, cell).get_center() + (Vector2(0, -40) if unit.cells.size() == 1 and k == 1 else Vector2.ZERO)
+				glyph(start.lerp(seat, ease(age / JOIN, 2.6)), unit.piece[k], side * 0.62, color)
 			continue
 		var late := (age - JOIN) / POP
 		if late < 1.0:
-			draw_arc(seat, SIDE * (0.4 + 0.7 * late), 0, TAU, 48, Color(color, 1.0 - late), 6.0, true)
+			draw_arc(seat, side * (0.4 + 0.7 * late), 0, TAU, 48, Color(color, 1.0 - late), 6.0, true)
 			glyph(seat, unit.word, whole, color.lerp(INK, late), 1.0 + 0.45 * pow(1.0 - late, 3.0))
 		else:
 			glyph(seat, unit.word, whole, INK)
 		if unit.cells.size() > 1:
 			for k: int in unit.cells.size():
-				var box := cell_box(CORNER, SIDE, unit.cells[k])
+				var box := cell_box(corner, side, unit.cells[k])
 				var right: bool = unit.cells.any(func(c: int) -> bool: return c == unit.cells[k] - 1)
-				glyph(box.position + Vector2(SIDE - 18 if right else 18.0, 18), unit.piece[k], 24, Color(color, 0.9))
+				glyph(box.position + Vector2(side - 18 if right else 18.0, 18), unit.piece[k], 24, Color(color, 0.9))
 	for cell: int in _hints:
-		_draw_hint(cell_box(CORNER, SIDE, cell), _hints[cell], cell)
+		_draw_hint(cell_box(corner, side, cell), _hints[cell], cell)
 
 
 func _draw_hint(box: Rect2, hint: Dictionary, cell: int) -> void:
@@ -364,13 +376,13 @@ func _draw_hint(box: Rect2, hint: Dictionary, cell: int) -> void:
 		draw_rect(box.grow(-6), Color(PAPER, 0.7))
 		draw_rect(box.grow(-7), Color(color, 0.75), false, 2.0)
 		glyph(box.get_center() - Vector2(0, 8), hint.word, 46, Color(color, 0.6))
-		words(Rect2(box.position + Vector2(8, SIDE - 34), Vector2(SIDE - 16, 24)), "还差一件", 16, Color(color, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+		words(Rect2(box.position + Vector2(8, side - 34), Vector2(side - 16, 24)), "还差一件", 16, Color(color, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	draw_rect(box.grow(-3), PAPER.lerp(color, 0.32 if hot else 0.2))
 	draw_rect(box.grow(-4), color, false, 6.0 if hot else 4.0)
 	glyph(box.get_center() - Vector2(0, 12), hint.word, 78, INK)
-	draw_rect(Rect2(box.position + Vector2(4, SIDE - 32), Vector2(SIDE - 8, 28)), color)
-	words(Rect2(box.position + Vector2(8, SIDE - 31), Vector2(SIDE - 16, 26)), data.short, 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, true)
+	draw_rect(Rect2(box.position + Vector2(4, side - 32), Vector2(side - 8, 28)), color)
+	words(Rect2(box.position + Vector2(8, side - 31), Vector2(side - 16, 26)), data.short, 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_bench() -> void:
@@ -409,18 +421,24 @@ func _draw_offers() -> void:
 		square(sheet, PAPER.darkened(0.35) if dear else PAPER)
 		_draw_content(sheet.get_center(), goods, 78)
 		words(Rect2(box.position + Vector2(10, 108), Vector2(132, 28)), "%d 文" % data.price, 22, BAD if dear else GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
-		var makes := ""
-		for word: String in Words.WORDS:
-			var parts := Words.parts(word)
-			if goods in parts and _covers(owned + goods, parts):
-				makes += word
+		var makes := _makes(owned, goods)
 		words(Rect2(box.position + Vector2(6, 134), Vector2(140, 24)), "可拼 " + makes if makes else "五行 " + data.element, 17,
 			TEXT if makes else DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		var bar := Rect2(box.position + Vector2(0, box.size.y - LOCK), Vector2(box.size.x, LOCK))
+		var bar := Rect2(box.position + Vector2(0, box.size.y - lock), Vector2(box.size.x, lock))
 		draw_line(bar.position, bar.position + Vector2(bar.size.x, 0), EDGE, 1.0)
 		if offer.locked:
 			draw_rect(bar.grow(-1.5), GOLD)
 		words(bar, "已锁住" if offer.locked else "锁住", 17, NIGHT if offer.locked else TEXT if bar.has_point(pointer) else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The characters that a new piece completes.
+static func _makes(owned: String, goods: String) -> String:
+	var found := ""
+	for word: String in Words.WORDS:
+		var parts := Words.parts(word)
+		if goods in parts and _covers(owned + goods, parts):
+			found += word
+	return found
 
 
 static func _covers(have: String, parts: String) -> bool:
@@ -433,8 +451,8 @@ static func _covers(have: String, parts: String) -> bool:
 
 
 func _draw_info() -> void:
-	frame(INFO)
-	var at := INFO.position + Vector2(20, 12)
+	frame(info)
+	var at := info.position + Vector2(20, 12)
 	var place := place_at(pointer)
 	var hint: Dictionary = _hints.get(place.y, {}) if place.x == Run.GRID else {}
 	var under := Board.at(_units, place.y) if place.x == Run.GRID and not held else {}
@@ -523,8 +541,8 @@ func _draw_list(at: Vector2) -> void:
 
 
 func _draw_rival() -> void:
-	frame(RIVAL)
-	var at := RIVAL.position
+	frame(foe)
+	var at := foe.position
 	small_board(Board.from_text(run.rival.text), at + Vector2(14, 14), 28)
 	words(Rect2(at + Vector2(172, 12), Vector2(356, 34)), "下一个对手  " + run.rival.name, 24, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	badge(at + Vector2(188, 72), run.rival.main)

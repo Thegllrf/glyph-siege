@@ -43,12 +43,16 @@ static func edges() -> Vector4:
 	return Vector4(part[0], part[1], part[2], part[3]) * FRAME.y if part.size() == 4 else Vector4.ZERO
 
 
+## The picture is as wide as the phone, and text has the sharpness of the screen.
+static func widen(window: Window) -> void:
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+
+
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	_app = get_parent()
-	var window := get_window()
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
+	widen(get_window())
 	Relief.apply(get_viewport())
 	get_tree().node_added.connect(_added)
 	_above.layer = 21
@@ -63,13 +67,6 @@ func _ready() -> void:
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
 	_process(0.0)
-
-
-## 造字 is a scene of its own and has the frame of the computer.
-func _exit_tree() -> void:
-	var window := get_window()
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 
 
 func _added(node: Node) -> void:
