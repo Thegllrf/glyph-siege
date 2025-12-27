@@ -9,7 +9,7 @@
 - `last/keeper.gd` writes in every break and after everything done in the shop, never in a fight.
 - `last/state.gd` takes every plain variable of the scripts listed in `owners()`. **A new variable there is saved by itself.** Add a line for a new object with a state of its own, or for something that lies on the board between two rounds.
 - **Raise `VERSION` in `last/last.gd`** when an old variable means something else, or when a siege of the version before should not go on. Players then lose the one siege that waits. A new variable, item or number needs no new version: what the file does not have keeps the value of a new game.
-- `python3 -I tools/play_on.py GODOT --chassis=馬 --tier=2` plays a siege twice, once without a stop and once with a new process after every break, and compares every line. Run it after changes to anything in the siege. `--wild` also calls, turns, locks and changes the mech, `--show=CLOCK` prints all values at one moment to find what differs.
+- `python3 -I tools/play_on.py GODOT --chassis=馬 --tier=2` plays a siege twice, once without a stop and once with a new process after every break, and compares every line. Run it after changes to anything in the siege. `--wild` also calls, turns, locks and changes the mech, `--dump=FROM:TO` prints all values between two ticks to find what differs.
 - One siege brings its ink only once: `strokes.json` knows the number of the last one and what it got (`game`, `given`).
 
 The rest of this page describes `profile.gd`, a module from the first round that the game does not load yet.

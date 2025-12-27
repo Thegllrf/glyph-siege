@@ -22,6 +22,7 @@ var gunner: Node3D: # The mech that fired last, with muzzle().
 		_follow()
 var swings := 0 # Cuts of 車 so far, for the change of sides and the crossed waves.
 var _rush := {}
+var _warm := WARM
 var _streaks: Pool
 var _flares: Pool
 var _decals: Pool
@@ -122,9 +123,10 @@ func _follow() -> void:
 
 func _process(delta: float) -> void:
 	now += delta
+	_warm -= delta
 	_follow()
 	for pool in _pools:
-		pool.visible = now < pool.until or now < WARM
+		pool.visible = now < pool.until or _warm > 0.0
 		if pool.visible:
 			pool.skin.set_shader_parameter(&"now", now)
 	for i in _lights.size():
