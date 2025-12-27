@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10", "aim": "0"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10", "aim": "0", "still": "0"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -50,7 +50,7 @@ func _drive(seconds: float) -> void:
 		_keep_alive()
 		var turn := Time.get_ticks_msec() / 1500.0
 		for move: Array in [["move_left", -cos(turn)], ["move_right", cos(turn)], ["move_up", -sin(turn)], ["move_down", sin(turn)]]:
-			if move[1] > 0.35:
+			if move[1] > 0.35 and opt.still == "0":
 				Input.action_press(move[0])
 			else:
 				Input.action_release(move[0])

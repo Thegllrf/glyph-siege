@@ -344,7 +344,6 @@ async function warm() {
 	try {
 		await script(`${FILES.folder}/programs.js`)
 		const list = await file(FILES.warm, 'application/json')
-		if (battle.lean === 2) return // Every shader takes memory.
 		const address = URL.createObjectURL(await list.blob())
 		// A phone prepares the first round now and the others in the shop, see soon().
 		await window.warmPrograms(canvas, address, (count, total) => {

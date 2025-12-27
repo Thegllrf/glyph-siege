@@ -36,7 +36,7 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 		return shaders;
 	};
 	const known = new Map(list.programs.map((one) => [one.key, one]));
-	const text = (rows) => Array.from(rows, (row) => list.lines[row]).join('\n');
+	const text = (rows) => Array.from(rows, (row) => list.pieces[row]).join('\n\n');
 	for (const one of list.programs) for (const part of ['vertex', 'fragment', 'uniforms', 'blocks']) one[part] = Uint16Array.from(one[part]); // It stays.
 	const ready = new Map(); // Key -> finished programs that the engine does not have yet.
 	const keep = (key, program) => ready.set(key, [...ready.get(key) ?? [], program]);
@@ -143,7 +143,7 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 		for (const id in places) if (places[id]?.sleeping) places[id] = real.getUniformLocation(twin, places[id].sleeping);
 	};
 	const plain = (name) => name.replace(/\[.*/, '');
-	const row = (rows, i) => list.lines[rows[i]].split(' ');
+	const row = (rows, i) => list.pieces[rows[i]].split(' ');
 	const names = (sleeping) => sleeping.names ??= new Set(Array.from(sleeping.one.uniforms, (_, i) => plain(row(sleeping.one.uniforms, i)[0])));
 	// What the engine asks right after linking. It uses the program then too, but only to number the pictures.
 	const answers = {
@@ -156,10 +156,10 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 		},
 		getUniformLocation: (program, name) => (names(program.sleeping).has(plain(name)) ? { sleeping: name, program } : null),
 		getUniformBlockIndex: ({ sleeping }, name) => {
-			const i = Array.from(sleeping.one.blocks, (row) => list.lines[row]).indexOf(name);
+			const i = Array.from(sleeping.one.blocks, (row) => list.pieces[row]).indexOf(name);
 			return i < 0 ? gl.INVALID_INDEX : i;
 		},
-		uniformBlockBinding: ({ sleeping }, i, place) => sleeping.blocks.set(list.lines[sleeping.one.blocks[i]], place),
+		uniformBlockBinding: ({ sleeping }, i, place) => sleeping.blocks.set(list.pieces[sleeping.one.blocks[i]], place),
 	};
 	for (const name of calls.slice(calls.indexOf('useProgram'))) gl[name] = (program, ...rest) => {
 		if (program?.sleeping) {
