@@ -15,6 +15,7 @@ const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
 const ROUND := "res://round/run.tscn"
 const FACTORY := "res://glyph/factory.gd"
+const ZAOZI := "res://zaozi/zaozi.tscn" # The other mode, a scene of its own. It comes back to this one.
 
 static var pending_duration := 0
 static var muted := false
@@ -420,6 +421,12 @@ func _end(won: bool) -> void:
 	if not run.core_lost:
 		sfx.cue("evolve" if won else "end")
 
+## Deferred like _swap: the button that was pressed goes with this scene.
+func _open_zaozi() -> void:
+	if mode == Mode.TITLE:
+		mode = Mode.LEAVING
+		get_tree().change_scene_to_file.call_deferred(ZAOZI)
+
 func _reload(seconds: int) -> void:
 	if mode == Mode.LEAVING:
 		return
@@ -441,6 +448,7 @@ func _action(action: String) -> void:
 		"short": start(60)
 		"long": start(SIEGE)
 		"drill": start(30)
+		"zaozi": _open_zaozi()
 		"pause":
 			if mode in [Mode.RUNNING,Mode.PREP]:
 				if mode == Mode.PREP:
@@ -538,6 +546,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			start(SIEGE)
 		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
+		elif key in [KEY_4,KEY_KP_4]:
+			_open_zaozi()
 		elif key in [KEY_Q,KEY_E]:
 			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),Menu.GLYPHS.size())])
 	elif key in [KEY_ESCAPE,KEY_P]:
