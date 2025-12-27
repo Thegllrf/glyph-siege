@@ -179,7 +179,7 @@ def crossbow(base):
         with m.on(lambda p, s=side: 'nock' if abs(p[0]) < .3 else 'horn_' + s):
             m.rod(tip(e) + (0, .02, -.03), nock, .020, LIGHT)
     # The stock with the groove of the bolt.
-    m.put(sweep([(0, y - .13, z - 1.12, .11, .10), (0, y - .12, z - .55, .13, .11), (0, y - .10, z - .04, .08, .06)], (np.array([(-1, -.6), (-.6, 1), (.6, 1), (1, -.6)]), [FLANK, SHELL, FLANK, STEEL], [True]*4), (0, 1, 0), 3, caps=(CUT, FLANK), phase=PART))
+    m.put(sweep([(0, y - .13, z - 1.12, .11, .10), (0, y - .12, z - .55, .13, .11), (0, y - .10, z - .04, .08, .06)], (np.array([(-1, -.6), (-.6, 1), (.6, 1), (1, -.6)]), [FLANK, SECOND, FLANK, FLANK], [True]*4), (0, 1, 0), 3, caps=(FLANK, FLANK), phase=PART))
     with m.on('nock'):
         m.rod(nock + (-.10, 0, 0), nock + (.10, 0, 0), .05, SECOND)
     for e, name in ((-1, 'left'), (1, 'right')):
