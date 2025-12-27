@@ -91,8 +91,8 @@ func _check_rest(glyph: String, what: String) -> void:
 			continue
 		for part in _parts(mech):
 			var rest: Transform3D = rests[part]
-			# The last lock and shots push the weapon back. The dots of 馬 stand on its legs.
-			var free: bool = part in mech.drive.places or part.name.begins_with("Rail") and mech.drive.kick > 0.0
+			# The last lock and shots push the weapon back and open the joints of the strokes. The dots of 馬 stand on its legs.
+			var free: bool = part in mech.drive.places or (part in mech.drive.homes or part.name.begins_with("Rail")) and mech.drive.kick > 0.0
 			check(free or part.position.distance_to(rest.origin) < 0.02, "%s: %s is in place" % [what, part.name])
 			check(part.name.begins_with("Jet") or part.scale.distance_to(rest.basis.get_scale()) < 0.001, "%s: %s has its size" % [what, part.name])
 

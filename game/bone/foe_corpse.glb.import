@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dmhe5ik5hfsbe"
-path="res://.godot/imported/corpse.glb-6307725ff4155e94898f225177566a2e.scn"
+uid="uid://bjo3iog47spks"
+path="res://.godot/imported/foe_corpse.glb-66788eced7475c323ccda17f5a99a69f.scn"
 
 [deps]
 
-source_file="res://bone/corpse.glb"
-dest_files=["res://.godot/imported/corpse.glb-6307725ff4155e94898f225177566a2e.scn"]
+source_file="res://bone/foe_corpse.glb"
+dest_files=["res://.godot/imported/foe_corpse.glb-66788eced7475c323ccda17f5a99a69f.scn"]
 
 [params]
 
@@ -21,14 +21,14 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
-meshes/generate_lods=true
-meshes/create_shadow_meshes=true
-meshes/light_baking=1
+meshes/ensure_tangents=false
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
-animation/import=true
+animation/import=false
 animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true

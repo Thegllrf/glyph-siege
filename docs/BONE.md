@@ -38,7 +38,17 @@
 - 放进游戏：`$S/blender-slots.sh blender/bone/all.sh horse.py`，会生成、复制到 `game/bone/` 并导入。
 - UV2.y 小于 10 算笔画，10 以上算其余零件：`phase=PART`。
 
-## 五、每组交付前自查
+## 五、小兵：关节和步态
+
+例子是 `machines.py` 的 `corpse()`，着色器是 `game/bone/army.gdshader`，动作的含义同 `blender/xuan/army.py`。
+
+1. `m = Trooper('尸', (字宽, 字高), tempo=…, stride=…, step=…, flutter=…, glance=…)`。机体站在 y = 0，朝 +Z，单位就是游戏里的米；字高要等于 `factory.gd` 的 `HEIGHT`。
+2. `m.joint(名, 转轴位置, 挂在谁下面, 相位, 通道=((转角 xyz，度), (位移 xyz)))`，通道是 `sin cos bob idle roll warn strike hit fall`，最多 20 个关节。第一个必须是 `'body'`、挂在 `None` 下，它就是字，走路时只略微转向（`glance`）；再有一个挂在 `None` 下的就是底盘，会完全转向行进方向。
+3. `m.add(零件, 关节名, foot=…, fine=…)` 代替 `s.merge(零件)`。脚用 `foot=m.stance(胯高)`：胯处 0、地面 1，走路时脚踩在棋盘上；`foot` 为负是会飘的零件（火苗、布条）。关节名可以是函数 `lambda p: …`，一块零件的角就能挂在两个关节上。`fine=True` 的零件远看时省掉，笔画不要设。
+4. 笔画的 `phase` 写成 `笔画序号 + 0 / .25 / .5 / .75`（序号 0 到 9，超过就从 0 再数）：出场时一笔一笔飞进来，倒下时一笔一笔散开，都不用另做。非笔画用 `PART`。
+5. `build`、`share`、`save` 照旧，文件自动叫 `foe_<名>.glb`；`all.sh` 放进 `game/bone/` 以后，`foes/army.gd` 按模型里的字自动换掉旧机体，颜色由那里的 `LOOKS` 按五行决定。看动作：`show.gd` 的模型名写 `foe_<名>`，多一个镜头 `acts`（走、侧走、背走、蓄力、出手、受伤、出场、倒下）。
+
+## 六、每组交付前自查
 
 1. `check` 图：只留笔画站得住、认得出；只留其余，没有任何像机体的东西。
 2. `high` 图缩到四分之一，仍认得出字。
