@@ -8,22 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S47-KEEP-RUN": {
-    "branch": "feat/keep-run",
-    "paths": [
-      "game/checks/chaos.gd",
-      "game/core/drive/siege.gd",
-      "game/core/main.gd",
-      "game/core/menu.gd",
-      "game/last",
-      "game/save/README.md",
-      "game/strokes/book.gd",
-      "game/strokes/tally.gd",
-      "game/touch/title.gd"
-    ],
-    "utc": "2026-12-27T03:51:18.769528+00:00",
-    "worker": "claude-meta"
-  },
   "S47-KEEP-RUN-2": {
     "branch": "feat/keep-run",
     "paths": [
