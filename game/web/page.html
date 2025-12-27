@@ -60,9 +60,12 @@ footer a { color: var(--faded); }
 	footer { margin-top: 12px; padding-top: 8px; font-size: 12px; line-height: 1.6; }
 }
 @media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
+#info { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: 4px; z-index: 3; max-width: 70%; padding: 1px 7px; background: #070f10cc; color: var(--paper);
+	font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
+<div id="info" hidden></div>
 <canvas id="canvas" hidden></canvas>
 <div id="cover">
 	<main>
@@ -108,7 +111,7 @@ let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '',
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1,
 	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, move: null, land: null, fail: null}
 
 function show(box) {
@@ -489,6 +492,29 @@ if (touch) {
 	// A call or the lock screen stops the sound, and only a touch may start it again.
 	document.addEventListener('touchend', () => { if (running) for (const context of contexts) if (context.state !== 'running') context.resume() }, true)
 }
+
+/* ---- An address that ends in ?info: a line that says enough about a problem for one picture of the screen. ---- */
+
+function inform() {
+	let fault = '', pictures = 0, since = performance.now()
+	const note = (what) => { fault = String(what?.message ?? what).slice(0, 160) }
+	const real = console.error
+	console.error = (...all) => { note(all.map((one) => one?.message ?? one).join(' ')); real.apply(console, all) }
+	window.addEventListener('error', (event) => note(event.message))
+	window.addEventListener('unhandledrejection', (event) => note(event.reason))
+	const count = () => { pictures++; requestAnimationFrame(count) }
+	count()
+	const system = navigator.userAgent.match(/(?:iPhone OS|CPU OS|Android) [\d_.]+/)?.[0] ?? ''
+	find('info').hidden = false
+	setInterval(() => {
+		const now = performance.now()
+		const size = [canvas.width, canvas.height].map((side) => Math.round(side * battle.scale)).join('x')
+		find('info').textContent = `${Math.round(pictures * 1000 / (now - since))} fps · 3D ${size} / ${canvas.width}x${canvas.height} · ${innerWidth}x${innerHeight} · lean ${battle.lean}, ended ${kept(FELL)} · ${system} · ${FILES.folder.slice(-4)} · ${fault || 'no error'}`
+		pictures = 0
+		since = now
+	}, 1000)
+}
+if (battle.info) inform()
 
 /* ---- Is this the right machine? ---- */
 
