@@ -33,13 +33,5 @@
     ],
     "utc": "2026-12-27T03:59:29.779519+00:00",
     "worker": "claude-meta"
-  },
-  "S48-DOC-TWELVE": {
-    "branch": "docs/three-more",
-    "paths": [
-      "docs/HANDOFF.md"
-    ],
-    "utc": "2026-12-27T04:09:55.114427+00:00",
-    "worker": "claude-lead"
   }
 }
