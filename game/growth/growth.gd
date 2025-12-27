@@ -13,7 +13,6 @@ const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
 const RING := [0, 2, 1, 3, 4] # 金 feeds 水 feeds 木 feeds 火 feeds 土 feeds 金.
 const Paint := preload("res://bone/paint.gd")
 const OURS := ["second", "flank", "wear", "trim", "scuff", "dusk"] # A growth is lacquered as its element, the rest of it as our machines.
-const DEEP := {"face": Color("2e846c"), "candy": Color("125a4b"), "second": Color("237a68"), "flank": Color("0a4c40")} # The items are darker than the strokes, or the character is lost among them.
 const FLIGHT := 0.26 # Seconds of a part from the hatch to its place.
 const SPREAD := 0.42 # Between the first and the last one.
 const JOLT := 0.1
@@ -72,9 +71,7 @@ func setup(rack: Node, bag: RefCounted) -> void:
 	for part: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
 		_shapes[String(part.name)] = part.mesh
 	gear.free()
-	_skins["jade"] = Paint.skin("jade")
-	for key: String in DEEP:
-		_skins.jade.set_shader_parameter(key, DEEP[key])
+	_skins["jade"] = Looks.lacquer()
 	var halo := ArrayMesh.new() # Five blades, each in its own colour.
 	for i in 5:
 		var name: String = SPROUTS[RING[i]]
@@ -241,7 +238,7 @@ func _tint(mech: Mech) -> void:
 			blend = smoothstep(0.55, 1.0, fmod(turn, 1.0))
 		var amount := 0.0 if fate.kind == Wheel.NONE else clampf(_front * 0.5, 0.0, 1.0) * (1.0 if fate.strong else 0.75)
 		Paint.tint(paints[i], "jade", SPROUTS[maxi(0, at.x)], SPROUTS[maxi(0, at.y)], blend, amount)
-	_skins.jade.set_shader_parameter(&"cut", _skins.jade.get_shader_parameter(&"cut").darkened(0.25)) # As its lacquer.
+	_skins.jade.set_shader_parameter(&"cut", _skins.jade.get_shader_parameter(&"cut").darkened(Looks.DULL))
 
 
 func _process(delta: float) -> void:
