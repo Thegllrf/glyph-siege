@@ -7,5 +7,13 @@
     ],
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
+  },
+  "S49-DOC-THIRTEEN": {
+    "branch": "docs/web-thirteen",
+    "paths": [
+      "docs/HANDOFF.md"
+    ],
+    "utc": "2026-12-27T06:18:21.222453+00:00",
+    "worker": "claude-lead"
   }
 }
