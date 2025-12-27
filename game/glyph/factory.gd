@@ -302,6 +302,7 @@ class Rig extends Drive:
 	const TOP_SPEED := 7.2
 	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
 	const REACH := 1.05 # Half of a cut, in radians.
+	const INWARD := 0.2 # How far fast cuts go back over the aim.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
 	const THRUST := {"馬": 0.35, "炮": 0.35}
 	const MIDDLE := 1.7 # Shots leave from here in a change: the mount of a machine that stands on its origin is at its feet.
@@ -811,7 +812,8 @@ class Rig extends Drive:
 		var at := 1.0 - 2.0 * pow(maxf(0.0, 0.75 * (1.0 - time / length)), 2.5)
 		at = lerpf(at, -1.0, smoothstep(0.0, 0.7, back))
 		var weave := smoothstep(0.15, 0.10, beat)
-		at = lerpf(at, 0.65 * sin(TAU * minf(time / turn, 1.0)), weave)
+		var swing := sin(TAU * minf(time / turn, 1.0))
+		at = lerpf(at, (0.65 if swing > 0.0 else INWARD) * swing, weave) # Outside of the strokes.
 		var out := lerpf(maxf(1.0 - smoothstep(0.5, 1.0, back), ready), 1.0, weave)
 		return Vector2(out * (1.0 - smoothstep(turn + 0.15, turn + 0.6, time)), at)
 
@@ -824,20 +826,20 @@ class Rig extends Drive:
 		var aim := local * aims[i]
 		var inside := -aim.x * side
 		if model == "車":
-			# A cut to the other side passes in front of the body, wherever the enemy stands.
-			aim.z = lerpf(aim.z, maxf(aim.z, 0.87), smoothstep(0.1, 0.45, inside))
-			aim.x = maxf(aim.x * side, -0.5) * side
-			aim = aim.normalized()
-		# In front from the outside to the inside and downwards, beside the body straight down.
+			# The strokes stay clear: a cut to the front passes beside them, one far to the other side over them.
+			aim.x = maxf(aim.x * side, 0.15) * side
+			aim = aim.lerp(Vector3(-0.5 * side, 0.85, 0.1), smoothstep(0.42, 0.7, inside)).normalized()
+		# In front to the outside and downwards, beside the body straight down.
 		var level := 0.85 * smoothstep(-0.2, 0.5, aim.z)
-		var cut := (level * side * aim.cross(local.y) - (1.0 - 0.5 * level) * local.y).slide(aim).normalized()
+		var cut := (level * (-side if model == "車" else side) * aim.cross(local.y) - (1.0 - 0.5 * level) * local.y).slide(aim).normalized()
 		var angle := stroke.y * (REACH + 0.32 * open)
 		var way := aim * cos(angle) + cut * sin(angle)
 		# A lance goes above the head to reach the other side, or it would hide the character.
 		var above := smoothstep(0.0, 0.3, inside) if model == "馬" else 0.0
 		inside = -way.x * side
-		if model == "車" and inside > 0.6:
-			way = Vector3(-0.6 * side, way.y, way.z + inside - 0.6)
+		if model == "車": # The further inside and to the front, the higher.
+			way.x = maxf(way.x * side, -0.6) * side
+			way.y = maxf(way.y, lerpf(way.y, maxf(way.z, 0.0) + 0.45, smoothstep(0.0, 0.4, inside)))
 		way = way.normalized()
 		var axis: Vector3 = tips[i][0].normalized()
 		var flat: Vector3 = tips[i][2]

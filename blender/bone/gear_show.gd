@@ -84,12 +84,18 @@ func _run() -> void:
 		if near:
 			for glyph: String in LINE:
 				units[glyph].visible = glyph == near
+			for high: bool in [true, false]: # As in the game, only closer.
+				units[near].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 4.0))
+				_view(high)
+				camera.fov = 15 if near == "馬" else 21
+				camera.look_at(Vector3(0, 1.6, 4.0))
+				await _save("%s_%s_%s" % [word, near, "high" if high else "low"])
 			for turn: int in [20, 150]:
 				units[near].transform = Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(0, 0, 8))
 				camera.position = Vector3(0, 3.0, 14.6)
-				camera.fov = 36
+				camera.fov = 36 if near == "馬" else 46
 				camera.look_at(Vector3(0, 1.45, 8))
-				await _save("%s_near%d" % [word, turn])
+				await _save("%s_%s_%d" % [word, near, turn])
 	quit()
 
 # The parts that are in the folder of Blender, in the place of the imported ones.
