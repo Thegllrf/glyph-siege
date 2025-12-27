@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machines import *
 
-DRAWN = 20.         # The phase of a plate that is no stroke but has its lines drawn on: + .25 plain, + 0 a seam, + .5 a cuff.
+DRAWN = 20.         # The phase of the few plates that have lines drawn on: + 0 a seam, + .25 a hairline, + .5 a cuff. All others are plain, PART.
 Y, Z = (0, 1, 0), (0, 0, 1)
 JADE = {LACQUER: SECOND}
 
@@ -23,18 +23,25 @@ def section(*rows):
 
 
 SHELL_ = section((.05, .50, LACQUER), (.74, .20, CUT), (.92, -.02, FLANK), (.60, -.60, FLANK), (-.60, -.60, FLANK), (-.92, -.02, CUT), (-.74, .20, LACQUER))    # one broad face
+RIM = section((0, .55, LACQUER), (.90, .10, CUT), (.90, -.10, FLANK), (0, -.55, FLANK), (-.90, -.10, CUT), (-.90, .10, LACQUER))
+TWO = section((.05, .50, LACQUER), (.62, .34, CUT), (.68, .10, LIGHT), (.76, .12, SECOND), (.97, -.06, CUT), (.92, -.36, FLANK), (.40, -.80, FLANK), (-.40, -.80, FLANK), (-.92, -.36, FLANK), (-.97, -.06, CUT), (-.76, .12, SECOND), (-.68, .10, LIGHT), (-.62, .34, LACQUER))      # two layers with light between them
 LEAF = section((.05, .50, LACQUER), (.76, .20, CUT), (1, 0, CUT), (.76, -.20, LACQUER), (.05, -.50, LACQUER), (-.76, -.20, CUT), (-1, 0, CUT), (-.76, .20, LACQUER))    # two faces, two edges
 EDGED = section((1, 0, CUT), (.36, .46, LIGHT), (.26, .50, LACQUER), (-.80, .34, FLANK), (-.80, -.34, LACQUER), (.26, -.50, LIGHT), (.36, -.46, CUT))      # a back and one edge, towards +X
-SWORD = section((.0, .50, LACQUER), (.40, .46, CUT), (1, 0, CUT), (.40, -.46, LACQUER), (.0, -.50, LACQUER), (-.40, -.46, CUT), (-1, 0, CUT), (-.40, .46, LACQUER))     # mostly polished edge
+SWORD = section((.13, .50, CUT), (1, 0, CUT), (0, -.50, CUT), (-1, 0, CUT), (-.13, .50, LIGHT))     # polished steel with a line of light in its middle
 FLAME = section((.30, .20, CORE), (-.30, .20, CUT), (-.40, .50, LACQUER), (-1, 0, LACQUER), (0, -.50, LACQUER), (1, 0, LACQUER), (.40, .50, CUT))       # it burns in the middle
 WAVE = section((1, 0, CUT), (.62, .44, LIGHT), (.52, .50, LACQUER), (-.70, .30, CUT), (-1, 0, LACQUER), (-.40, -.50, LACQUER), (.62, -.44, CUT))
 CRYSTAL = section((.34, .94, LACQUER), (.94, .34, CUT), (.98, -.10, LACQUER), (.40, -.94, FLANK), (-.40, -.94, LACQUER), (-.98, -.10, CUT), (-.94, .34, LACQUER), (-.34, .94, CUT))
 
 
-def fold(path, w, d, keys, thick=None, sect=SHELL_, crisp=True, stations=2, phase=DRAWN + .25, front=Z, skew=(0, 0), tips=(0, 0), swap=None, bevel=.018):
-    """A plate that costs little: rings only where it is folded."""
+def fold(path, w, d, keys, thick=None, sect=SHELL_, crisp=True, stations=2, phase=PART, front=Z, skew=(0, 0), tips=(0, 0), swap=None, bevel=.018, root=True):
+    """A plate that costs little: rings only where it is folded, no lid on a point, nor on a root that nobody sees."""
     thick = thick or [(t, .35 + .65*v) for t, v in keys]
-    return plate(path, w, d, front, keys, thick, skew, sect, stations, (FLANK, FLANK), phase, swap, 0, crisp, 0., 1, 0., tips, bevel)
+    s, n = plate(path, w, d, front, keys, thick, skew, sect, stations, (FLANK, FLANK), phase, swap, 0, crisp, 0., 1, 0., tips, bevel), len(sect[0])
+    first, last = range(len(s.f) - 2*n, len(s.f) - n), range(len(s.f) - n, len(s.f))
+    gone = {*(first if keys[0][1] < .03 or not root else ()), *(last if keys[-1][1] < .03 else ())}
+    for name in ('f', 'm', 'uv', 'uv2', 'size', 'hang'):
+        setattr(s, name, [x for i, x in enumerate(getattr(s, name)) if i not in gone])
+    return s
 
 
 def loft(rings, paint, cap=(FLANK, FLANK), phase=PART):
@@ -78,7 +85,7 @@ both = lambda s, piece: s.merge(piece).merge(piece, MIRROR)
 
 def shield(s):
     """Two petals: a broad one at the root, out from under it a long one with a point."""
-    s.merge(fold([(0, .30, -.02), (0, .78, .07), (0, 1.40, -.08)], .42, .22, ((0, .9), (.36, 1.), (1, .01)), phase=DRAWN + .25))
+    s.merge(fold([(0, .30, -.02), (0, .78, .07), (0, 1.40, -.08)], .42, .22, ((0, .9), (.36, 1.), (1, .01))))
     s.merge(fold([(0, -.10, .02), (0, .34, .15), (0, .70, .13)], .54, .26, ((0, .22), (.60, 1.), (1, .86)), ((0, .5), (.6, 1.), (1, .8)), tips=(0, .42), phase=DRAWN + .5))
 
 
@@ -91,14 +98,14 @@ def skirt(s):
 def tower(s):
     """The great shield: one stroke from the ground to its point, two petals behind it."""
     both(s, fold([(.26, .10, -.05), (.52, .86, -.01), (.62, 1.72, -.12)], .30, .20, ((0, .40), (.45, 1.), (1, .01)), skew=(0, .2)))
-    s.merge(plate([(0, -.02, .0), (0, .95, .14), (0, 2.30, -.02)], .44, .36, Z, ((0, .26), (.36, 1.), (.62, .90), (1, .01)), ((0, .5), (.36, 1.), (1, .1)), (0, 0), None, 2, (FLANK, FLANK), DRAWN + .5, None, 0, fine=1, bow=0., tips=(0, 0)))
+    s.merge(fold([(0, -.02, .0), (0, .95, .16), (0, 2.34, -.02)], .45, .34, ((0, .24), (.36, 1.), (.62, .88), (1, .01)), sect=TWO, phase=DRAWN + .5))
 
 
 # ------------------------------------------------------------ 攻: blades
 
 def long_edge(s):
     """A slim blade, two units long, its edge towards +X."""
-    s.merge(fold([(0, 0, 0), (.02, .5, 0), (.03, 1.3, 0), (-.08, 2.05, 0)], .17, .11, ((0, .55), (.12, 1.), (.68, .84), (1, .01)), sect=EDGED, crisp=False, stations=5, phase=DRAWN + .25))
+    s.merge(fold([(0, 0, 0), (.02, .5, 0), (.03, 1.3, 0), (-.08, 2.05, 0)], .17, .11, ((0, .55), (.12, 1.), (.68, .84), (1, .01)), sect=EDGED, crisp=False, stations=5))
 
 
 def fang(s):
@@ -109,9 +116,9 @@ def fang(s):
 def brake(s):
     """The mouth of a heavy barrel, radius one inside: a folded collar with a burning slot, four wedges on it."""
     s.merge(ring_([(1.0, -.5), (1.22, -.5), (1.38, -.30), (1.38, -.08), (1.16, -.04), (1.16, .10), (1.42, .14), (1.52, .34), (1.30, .62), (1.0, .62)],
-                  [FLANK, CUT, LACQUER, CUT, LIGHT, CUT, LACQUER, CUT, STEEL, STEEL], 10))
+                  [FLANK, LACQUER, LACQUER, CUT, LIGHT, CUT, LACQUER, CUT, STEEL, STEEL], 8))
     for k in range(4):
-        s.merge(fold([(0, -.80, 1.30), (0, -.10, 1.62), (0, .74, 1.42)], .26, .30, ((0, .02), (.5, 1.), (1, .40)), phase=DRAWN + .25), spin(45 + 90*k, axis='y'))
+        s.merge(fold([(0, -.80, 1.30), (0, -.10, 1.62), (0, .74, 1.42)], .26, .30, ((0, .02), (.5, 1.), (1, .40))), spin(45 + 90*k, axis='y'))
 
 
 # ------------------------------------------------------------ 速: what feeds
@@ -120,16 +127,16 @@ def coil(s):
     """A ring of light around a barrel or an arm, radius one inside, between two folded collars."""
     s.merge(ring_([(1.0, -.28), (1.22, -.28), (1.36, -.12), (1.18, -.07), (1.18, .07), (1.36, .12), (1.22, .28), (1.0, .28)], [FLANK, LACQUER, CUT, LIGHT, CUT, LACQUER, FLANK, STEEL], 8))
     for k in range(3):
-        s.merge(fold([(0, -.52, 1.22), (0, 0, 1.44), (0, .60, 1.22)], .20, .18, ((0, .02), (.46, 1.), (1, .02))), spin(120*k, axis='y'))
+        s.merge(fold([(0, -.52, 1.22), (0, 0, 1.44), (0, .60, 1.22)], .20, .18, ((0, .02), (.46, 1.), (1, .02)), crisp=False), spin(120*k, axis='y'))
 
 
 def feeder(s):
     """A drum that looks at the player: six cartridges in a ring, a petal over it."""
-    disc = Soup().merge(turn([(.02, -.26), (.36, -.26), (.42, -.18), (.42, .16), (.34, .27), (.30, .27), (.28, .18), (.02, .18)], [FLANK, FLANK, LACQUER, CUT, CUT, FLANK, STEEL, STEEL], [True]*8, 10, PART), place((0, .40, 0)))
+    disc = Soup().merge(turn([(.02, -.26), (.36, -.26), (.42, -.18), (.42, .16), (.34, .27), (.30, .27), (.28, .18), (.02, .18)], [FLANK, FLANK, LACQUER, CUT, CUT, FLANK, STEEL, STEEL], [True]*8, 8, PART), place((0, .40, 0)))
     s.merge(disc)
     for k in range(6):
         a = tau*k/6
-        s.merge(loft([ngon(.074, .16, 5), ngon(.074, .26, 5), ngon(.02, .36, 5)], lambda i, j: CUT, (FLANK, CUT)), place((.175*cos(a), .40 + .175*sin(a), 0), (1, 0, 0), Z, (0, -1, 0)))
+        s.merge(loft([ngon(.082, .16, 4), ngon(.082, .26, 4), ngon(.02, .38, 4)], lambda i, j: CUT, (FLANK, CUT)), place((.175*cos(a), .40 + .175*sin(a), 0), (1, 0, 0), Z, (0, -1, 0)))
     s.merge(fold([(0, -.10, -.02), (0, .02, .16), (0, .30, .27)], .24, .14, ((0, .9), (.4, 1.), (1, .02))))
     s.merge(fold([(-.44, .52, 0), (0, .92, 0), (.44, .52, 0)], .27, .12, ((0, .35), (.5, 1.), (1, .35)), front=lambda p, t: (p[0], p[1] - .40, 0)))
 
@@ -139,11 +146,11 @@ def feeder(s):
 def pod(s):
     """Four heavy warheads in a folded box, a petal in front of it."""
     box = lambda k, y: [(x*k, y, z*k) for x, z in ((-.36, .26), (.36, .26), (.45, .17), (.45, -.17), (.36, -.26), (-.36, -.26), (-.45, -.17), (-.45, .17))]
-    s.merge(loft([box(.70, 0), box(1., .20), box(1., .60), box(.92, .66)], lambda i, j: CUT if i == 2 or j % 2 else LACQUER, (FLANK, STEEL)))
+    s.merge(loft([box(.70, 0), box(1., .20), box(1., .60), box(.92, .66)], lambda i, j: CUT if i == 2 else (FLANK if 1 < j < 7 else LACQUER), (FLANK, STEEL)))
     for x in (-.205, .205):
         for z in (-.115, .115):
             at = (x, z)
-            s.merge(loft([ngon(.108, .60, 6, at), ngon(.108, .74, 6, at), ngon(.084, .76, 6, at), ngon(.010, 1.0, 6, at)], lambda i, j: (LIGHT, FLANK, CUT)[i], (STEEL, CUT)))
+            s.merge(loft([ngon(.112, .60, 5, at), ngon(.112, .74, 5, at), ngon(.088, .76, 5, at), ngon(.010, 1.0, 5, at)], lambda i, j: (LIGHT, FLANK, CUT)[i], (STEEL, CUT)))
     s.merge(fold([(0, -.12, .20), (0, .22, .34), (0, .70, .30)], .30, .14, ((0, .02), (.45, 1.), (1, .55))))
 
 
@@ -154,7 +161,7 @@ def thruster(s):
     s.merge(fold([(0, -.04, 0), (0, .30, .02), (0, .84, 0)], .28, .46, ((0, .40), (.40, 1.), (1, .74)), ((0, .5), (.40, 1.), (1, .72)), phase=DRAWN))
     mouth = lambda w, d, y: [(-w, y, d), (w, y, d), (w, y, -d), (-w, y, -d)]
     s.merge(loft([mouth(.17, .13, .78), mouth(.23, .15, .84), mouth(.19, .12, 1.04), mouth(.14, .08, 1.04), mouth(.14, .08, .95)], lambda i, j: (CUT, STEEL, CUT, LIGHT)[i], (FLANK, CORE)))
-    both(s, fold([(.20, .10, 0), (.36, .60, 0), (.42, 1.18, 0)], .13, .08, ((0, .4), (.4, 1.), (1, .01)), sect=LEAF))
+    both(s, fold([(.20, .10, 0), (.36, .60, 0), (.42, 1.18, 0)], .13, .08, ((0, .4), (.4, 1.), (1, .01)), sect=RIM, crisp=False, root=False))
     flame = section((0, 1, CORE), (1, 0, CORE), (0, -1, CORE), (-1, 0, CORE))
     s.merge(fold([(0, .94, 0), (0, 1.25, 0), (0, 2.1, 0)], .13, .09, ((0, .75), (.26, 1.), (1, .01)), ((0, .75), (.26, 1.), (1, .01)), sect=flame, crisp=False, phase=PART))
 
@@ -177,11 +184,11 @@ def flag(s):
 
 def calyx(s, w=.20, high=.50, out=.20):
     """Two petals of our jade in front of every root."""
-    both(s, fold([(.05, -.12, .10), (out*.8, high*.45, .17), (out*1.5, high, .10)], w, .12, ((0, .5), (.45, 1.), (1, .02)), swap=JADE))
+    both(s, fold([(.05, -.12, .10), (out*.8, high*.45, .17), (out*1.5, high, .10)], w, .12, ((0, .5), (.45, 1.), (1, .02)), swap=JADE, root=False, crisp=False))
 
 
 def sword(long, wide):
-    return fold([(0, 0, 0), (0, long*.5, 0), (0, long, 0)], wide, .10, ((0, .60), (.14, 1.), (.78, .82), (1, .01)), sect=SWORD, bevel=.03)
+    return fold([(0, 0, 0), (0, long*.5, 0), (0, long, 0)], wide, .10, ((0, .60), (.14, 1.), (.78, .82), (1, .01)), sect=SWORD, bevel=.03, root=False)
 
 
 def metal_1(s):
@@ -198,17 +205,17 @@ def metal_2(s):
     calyx(s, .15, .34, .13)
 
 
-def leaf(at, way, long, wide=.24):
+def leaf(at, way, long, wide=.21):
     up = unit(way)
     face = unit(np.array(Z) - up*up[2])
-    return Soup().merge(fold([(0, 0, 0), (0, long*.40, .07), (0, long, -.09)], long*wide, .09, ((0, .10), (.40, 1.), (1, .01)), sect=LEAF, phase=DRAWN + .25), place(at, np.cross(up, face), up, face))
+    return Soup().merge(fold([(0, 0, 0), (0, long*.45, .09), (0, long, -.12)], long*wide, .08, ((0, .10), (.36, 1.), (.66, .74), (1, .01)), sect=LEAF, crisp=False, stations=2, root=False), place(at, np.cross(up, face), up, face))
 
 
 def wood_1(s):
     """木: a stem with two bends, and four large leaves."""
     stem = section((0, 1, LACQUER), (.9, .3, CUT), (.8, -.7, FLANK), (-.8, -.7, FLANK), (-.9, .3, LACQUER))
-    s.merge(fold([(0, -.1, 0), (.14, .52, .02), (-.04, 1.10, 0), (.12, 1.66, 0)], .12, .12, ((0, 1.), (.36, .86), (.70, .66), (1, .30)), sect=stem, phase=PART, swap=JADE))
-    s.merge(leaf((.11, 1.54, 0), (.18, 1, 0), 1.16))
+    s.merge(fold([(0, -.1, 0), (.14, .52, .02), (-.04, 1.10, 0), (.12, 1.66, 0)], .12, .12, ((0, 1.), (.36, .86), (.70, .66), (1, .30)), sect=stem, swap=JADE, root=False))
+    s.merge(leaf((.11, 1.54, 0), (.18, 1, 0), 1.24))
     s.merge(leaf((.00, .98, .02), (-.80, 1, .10), 1.20))
     s.merge(leaf((.12, .54, .02), (1., .75, .12), 1.24))
     s.merge(leaf((.02, 1.24, .02), (.95, 1, .05), .84))
@@ -224,12 +231,12 @@ def wood_2(s):
 
 def wave(size, at, z):
     """A crest that curls over towards +X, with a line of light under its lip."""
-    return Soup().merge(fold([(0, -.08, 0), (-.16, .50, 0), (.02, 1.06, 0), (.44, 1.30, 0), (.82, 1.08, 0), (.76, .76, 0)], .30, .20, ((0, .80), (.30, 1.), (.66, .72), (1, .01)), sect=WAVE, crisp=False, stations=9, phase=DRAWN + .25),
+    return Soup().merge(fold([(0, -.08, 0), (-.16, .50, 0), (.02, 1.06, 0), (.44, 1.30, 0), (.82, 1.08, 0), (.76, .76, 0)], .30, .20, ((0, .80), (.30, 1.), (.66, .72), (1, .01)), sect=WAVE, crisp=False, stations=7, root=False),
                         place(at, z=Z, scale=size))
 
 
 def shard(long, r):
-    return fold([(0, -.1, 0), (0, long*.55, 0), (0, long, 0)], r, r, ((0, .70), (.62, 1.), (1, .02)), ((0, .70), (.62, 1.), (1, .02)), sect=CRYSTAL, phase=DRAWN + .25)
+    return fold([(0, -.1, 0), (0, long*.55, 0), (0, long, 0)], r, r, ((0, .70), (.62, 1.), (1, .02)), ((0, .70), (.62, 1.), (1, .02)), sect=CRYSTAL, root=False)
 
 
 def water_1(s):
@@ -247,7 +254,7 @@ def water_2(s):
 
 
 def tongue(path, w, long):
-    return fold(path, w, .20, ((0, .45), (.28, 1.), (.62, .60), (1, .01)), sect=FLAME, crisp=False, stations=8, phase=DRAWN + .25)
+    return fold(path, w, .20, ((0, .45), (.28, 1.), (.62, .60), (1, .01)), sect=FLAME, crisp=False, stations=6, root=False)
 
 
 def fire_1(s):
@@ -292,8 +299,8 @@ def arc(k):
     def make(s):
         a = pi/2 - tau*k/5
         at = lambda t: ((1. + .10*t)*cos(a - t*1.42), (1. + .10*t)*sin(a - t*1.42), .05*(.5 - t))
-        s.merge(fold([at(t) for t in (0, .33, .66, 1)], .115, .10, ((0, .20), (.16, 1.), (.55, .74), (1, .01)), sect=LEAF, crisp=False, stations=7))
-        s.merge(ball((at(.0)[0], at(.0)[1], 0), .125, CORE, 4, 6))
+        s.merge(fold([at(t) for t in (0, .33, .66, 1)], .115, .10, ((0, .20), (.16, 1.), (.55, .74), (1, .01)), sect=RIM, crisp=False, stations=6))
+        s.merge(ball((at(.0)[0], at(.0)[1], 0), .125, CORE, 4, 5))
     return make
 
 

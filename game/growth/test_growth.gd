@@ -6,6 +6,8 @@ const Spots := preload("res://growth/spots.gd")
 const Growth := preload("res://growth/growth.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Wheel := preload("res://five/wheel.gd")
+const Paint := preload("res://bone/paint.gd")
+const LIMIT := 12000 # Triangles that everything together may add to a machine, docs/BONE.md.
 const FULL := {"power": 3, "rate": 3, "blast": 3, "guard": 3, "swift": 3, "wing": 3}
 const TOKENS := [[12, 0, 0, 0, 0], [0, 40, 0, 0, 0], [0, 0, 11, 0, 0], [0, 0, 0, 32, 0], [0, 0, 0, 0, 10],
 	[8, 0, 7, 0, 0], [0, 0, 0, 18, 17], [9, 8, 0, 0, 0], [0, 0, 20, 19, 0], [3, 3, 3, 3, 3], [8, 8, 8, 8, 8]]
@@ -86,9 +88,13 @@ func _places() -> void:
 	growth.wear(FULL, {"kind": Wheel.WHOLE, "strong": true, "lead": -1, "second": -1})
 	for mech: Growth.Mech in growth._mechs.values():
 		check(mech.worn.size() > 20, "Fully equipped " + mech.glyph)
+		var triangles := 0
 		for part: MeshInstance3D in mech.worn.values():
 			check(part.mesh != null and part.is_inside_tree(), "Part in place")
-			check(part.material_override.stencil_reference == 2, "No stroke shines through a new part")
+			for i in part.mesh.get_surface_count():
+				check((part.get_active_material(i) as ShaderMaterial).shader == Paint.PART, "In lacquer, and no stroke shines through a new part")
+				triangles += part.mesh.surface_get_array_index_len(i) / 3
+		check(triangles > 1000 and triangles < LIMIT, "%d triangles on %s" % [triangles, mech.glyph])
 	growth.wear(Looks.steps([]), Growth.NONE)
 	_is_plain(plain)
 
@@ -102,17 +108,21 @@ func _fates() -> void:
 		growth.wear(Looks.steps([]), fate)
 		for mech: Growth.Mech in growth._mechs.values():
 			check(not mech.worn.is_empty(), "Something grows for %s on %s" % [counts, mech.glyph])
-			for part: MeshInstance3D in mech.plain:
-				check(part.get_surface_override_material(0) in mech.skins, "Material of the element")
+			for paint in mech.paints:
+				check(paint.get_shader_parameter(&"light") != Paint.LOOKS.jade.light, "Light of the element")
+			for part: MeshInstance3D in mech.worn.values():
+				for i in part.mesh.get_surface_count():
+					check(part.get_active_material(i) != growth._skins.jade, "Lacquer of the element")
 		growth.wear(Looks.steps([]), Growth.NONE)
 		_is_plain(plain)
 
 
+# The colours of each machine and of its parts.
 func _materials() -> Dictionary:
 	var result := {}
 	for mech: Growth.Mech in growth._mechs.values():
-		for part: MeshInstance3D in mech.plain:
-			result[part] = part.get_active_material(0)
+		for paint: ShaderMaterial in mech.paints + [growth._skins.jade]:
+			result[paint] = ["face", "cut", "light", "heart"].map(func(key: String) -> Color: return paint.get_shader_parameter(key))
 	return result
 
 
@@ -121,8 +131,7 @@ func _is_plain(plain: Dictionary) -> void:
 		check(mech.worn.is_empty(), "No parts left on " + mech.glyph)
 		for name: String in Spots.WEAPON[mech.glyph]:
 			check(mech.nodes[name].scale.is_equal_approx(Vector3.ONE), "Weapon as before")
-	for part: MeshInstance3D in plain:
-		check(part.get_active_material(0) == plain[part], "Material as before")
+	check(plain.size() == 9 and plain == _materials(), "Colours as before")
 
 
 func _homes() -> void:
@@ -196,8 +205,8 @@ func _change() -> void:
 	_homes()
 	var mech: Growth.Mech = growth._mechs["象"]
 	check(mech.unit.visible and mech.worn.size() > 0, "The other mech wears it")
-	check(mech.skins[0].get_shader_parameter(&"front") > 5.0, "All of it")
-	check(is_equal_approx(mech.skins[0].get_shader_parameter(&"power"), growth._steel.emission_energy_multiplier), "It breathes with the machine")
+	check(mech.paints[0].get_shader_parameter(&"light").is_equal_approx(Paint.LOOKS.wood.light), "All of it")
+	check(growth._skins.wood.get_shader_parameter(&"heat") == mech.paints[0].get_shader_parameter(&"heat"), "It breathes with the machine")
 
 
 # Folded up, the parts are too small to look out of the ground. At the end all have their size.
