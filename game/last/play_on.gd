@@ -41,7 +41,7 @@ func _initialize() -> void:
 			leaving = true
 		elif arg == "--again":
 			resuming = true
-	for book: Script in [Last, load("res://strokes/book.gd"), load("res://setup/options.gd")]:
+	for book: Script in [Last.Slot, load("res://strokes/book.gd"), load("res://setup/options.gd")]:
 		book.folder = folder
 	if resuming:
 		notes = str_to_var(FileAccess.get_file_as_string(folder.path_join(NOTES)))

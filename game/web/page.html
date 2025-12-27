@@ -426,7 +426,7 @@ window.addEventListener('keydown', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('webglcontextlost', () => {
 	if (touch && !document.hidden) keep(FELL, 1)
-	notice('画面中断了，这一局没有保存。难度、纪录和墨都还在。', '重新加载', () => location.reload())
+	notice('画面中断了。' + (window.battle.fate || '难度、纪录和墨都还在。'), '重新加载', () => location.reload())
 })
 
 /* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */

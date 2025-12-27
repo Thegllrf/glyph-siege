@@ -74,14 +74,14 @@ func _title() -> void:
 		var small: String = more[i][2] if more[i].size() > 2 else ""
 		_text(more[i][1], box.get_center().x, box.position.y + (56 if small else 73), 40, ink, 0.5)
 		if small:
-			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if Book.can_any() else FADED, 0.5)
+			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if more[i][0] == "strokes" and Book.can_any() else FADED, 0.5)
 	_text("左手移动，右手瞄准开火" if Aim.manual else "左手移动，自动瞄准开火", x, 790, SMALL, FADED)
 	_text("v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
 
 
 ## What the title offers beside the ten rounds. The quick mode needs a keyboard.
 func _more() -> Array:
-	return [["zaozi", "造字"], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
+	return [["zaozi", "造字", Menu.Spelling.told()], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
 
 
 func _pause() -> void:

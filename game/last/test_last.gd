@@ -41,8 +41,7 @@ func put(text: String, ending := "") -> void:
 
 ## As if the game was closed and started again.
 func again() -> void:
-	Last._loaded = false
-	Last._state = {}
+	Last.slot._loaded = false
 	Book._loaded = false
 	await title()
 
@@ -99,13 +98,13 @@ func skip_round() -> void:
 
 
 func _test() -> void:
-	check(Last.folder == "user://" and not Last.open() and Last.folder == "", "a script never touches the file of the player")
+	check(Last.Slot.folder == "user://" and not Last.open() and Last.Slot.folder == "", "a script never touches the file of the player")
 	await title()
 	await play()
 	check(app.siege.step == app.siege.Step.SHOP and Last.look().is_empty(), "nothing is kept then")
 	var temp := DirAccess.create_temp("last") # Goes with this variable.
 	folder = temp.get_current_dir()
-	Last.folder = folder
+	Last.Slot.folder = folder
 	Book.folder = folder
 	await _whole()
 	await _files()
@@ -188,7 +187,7 @@ func _files() -> void:
 		put(bad[name])
 		DirAccess.remove_absolute(at(".bak"))
 		await again()
-		check(Last.look().is_empty() and not waiting() and FileAccess.file_exists(folder.path_join(Last.ASIDE)), name + ": put aside")
+		check(Last.look().is_empty() and not waiting() and FileAccess.file_exists(folder.path_join("run.old.json")), name + ": put aside")
 		check(not app.menu.buttons[app.menu.LAST].visible, name + ": the title is as always")
 		put(bad[name])
 		put(good, ".bak")
@@ -218,13 +217,13 @@ func _title() -> void:
 	check(ask() != null and app.mode == app.Mode.TITLE, "a new siege asks")
 	await key(KEY_2)
 	check(ask() != null, "the same key again is too early")
-	OS.delay_msec(320)
+	await wait(25)
 	await key(KEY_ESCAPE)
 	check(ask() == null and app.mode == app.Mode.TITLE and waiting(), "back to the title")
 	menu.shown_at = -1000
 	menu.buttons[1].pressed.emit()
 	await wait(2)
-	OS.delay_msec(320)
+	await wait(25)
 	for where: Vector2 in [Vector2(800, 520), Vector2(20, 20)]: # Between the buttons, and beside the sheet.
 		check(ask() != null, "still asks")
 		var click := InputEventMouseButton.new()
@@ -250,7 +249,7 @@ func _title() -> void:
 	await _arrive()
 	check(app.mode == app.Mode.TITLE and waiting(), "back to the title from the shop")
 	await key(KEY_2)
-	OS.delay_msec(320)
+	await wait(25)
 	await key(KEY_ENTER)
 	check(app.mode == app.Mode.PREP and app.run.held == 2, "the question goes on too")
 	app._close_shop()
@@ -260,7 +259,7 @@ func _title() -> void:
 	await _arrive()
 	check(waiting() and Last.look().held == 2, "left in the fight: the shop before it")
 	await key(KEY_2)
-	OS.delay_msec(320)
+	await wait(25)
 	await key(KEY_2)
 	check(app.mode == app.Mode.RUNNING and app.run.held == 0 and not waiting() and not FileAccess.file_exists(at(".bak")), "a new siege, the old one is gone")
 	app._action("pause")
@@ -285,7 +284,7 @@ func _phone() -> void:
 	var sheet: Control = ask()._sheet
 	check(sheet.size.x >= root.get_visible_rect().size.x * 2.9, "nothing beside the question can be pressed")
 	check(ask()._doors.values().all(func(door: Button) -> bool: return door.size.y >= 108.0 and root.get_visible_rect().encloses(door.get_global_rect())), "large enough for a finger")
-	OS.delay_msec(320)
+	await wait(25)
 	ask()._doors.last.pressed.emit()
 	await wait(3)
 	check(app.mode == app.Mode.PREP and app.rack.glyph == "象", "goes on")
