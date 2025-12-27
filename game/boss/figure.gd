@@ -11,7 +11,7 @@ const EDGE := 14.0
 const KNEEL := 0.85
 const PILLAR := 11.0
 ## Its lacquer has more gold than that of its army.
-const RANK := {"cut": Color("f0b03c"), "second": Color("8a1408"), "reach": 6.8}
+const RANK := {"cut": Color("f0b03c"), "second": Color("8a1408"), "flank": Color("4a0806"), "reach": 6.0}
 ## Colour and strength of the inner light per stage, then for the fall.
 const EMBER := [Color("ff5a14"), Color("ff6a1a"), Color("ff7d22"), Color("ff9a40")]
 const GLOW := [1.0, 1.2, 1.45]
@@ -157,8 +157,8 @@ func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, st
 			spread = 0.03 * after
 		Pose.ORDER:
 			var back := smoothstep(0.0, 0.6, t)
-			lean = lerpf(-0.26 * back, 0.36, slam)
-			lift = 0.95 * smoothstep(0.15, 0.75, t) * (1.0 - slam * slam)
+			lean = lerpf(-0.17 * back, 0.36, slam)
+			lift = 0.65 * smoothstep(0.15, 0.75, t) * (1.0 - slam * slam)
 			spread = 0.045 * smoothstep(0.1, 0.8, t) * (1.0 - slam)
 			chop = lerpf(-0.42 * back, 1.15, slam) if left else -0.12 * back * (1.0 - slam)
 			cut = lerpf(-0.35 * back, 1.0, slam) * float(not left)
@@ -171,15 +171,15 @@ func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, st
 			cut = lerpf(-0.30 * smoothstep(0.0, 0.45, t), float(not left), slam)
 			flare = 0.3 * smoothstep(0.0, 0.45, t)
 		Pose.WAVE:
-			spread = 0.16 * smoothstep(0.0, 0.7, t) * (1.0 - slam)
-			lift = 0.75 * smoothstep(0.0, 0.7, t) * (1.0 - slam * slam)
+			spread = 0.13 * smoothstep(0.0, 0.7, t) * (1.0 - slam)
+			lift = 0.5 * smoothstep(0.0, 0.7, t) * (1.0 - slam * slam)
 			chop = lerpf(-0.5 * smoothstep(0.0, 0.7, t), 1.15 * float(left), slam)
 			cut = float(not left) * slam
 			flare = 0.75 * smoothstep(0.0, 0.8, t) * (1.0 - 0.6 * slam)
 		Pose.SHIFT:
-			lean = -0.22 * sin(PI * t)
-			spread = 0.16 * sin(PI * t)
-			lift = 0.35 * sin(PI * t)
+			lean = -0.12 * sin(PI * t)
+			spread = 0.12 * sin(PI * t)
+			lift = 0.2 * sin(PI * t)
 			flare = 0.8 * sin(PI * t)
 	# Less when it leans sideways, so that the character stays upright.
 	lean *= lerpf(1.0, 0.5, absf(heading.x))
@@ -229,7 +229,7 @@ func _wield(chop: float, cut: float, flare: float, heading: Vector3, spread: flo
 				_swing(piece, part, Basis(Vector3.UP.cross(heading).normalized(), chop), shift)
 			"sword":
 				# It lifts its tip, then points at the blow.
-				_swing(piece, part, Basis(Vector3.UP, around * maxf(0.0, cut)) * Basis(Vector3.BACK, -0.30 * cut if cut > 0.0 else -1.1 * cut), shift)
+				_swing(piece, part, Basis(Vector3.UP, around * maxf(0.0, cut)) * Basis(Vector3.BACK, -0.30 * cut if cut > 0.0 else -0.7 * cut), shift)
 			"tail":
 				Plating.bend(piece, part, flare * (0.7 + 0.3 * absf(sin(part.pivot.y * 7.0))) + 0.035 * sin(_clock * 2.1 + part.pivot.y * 3.0), shift)
 

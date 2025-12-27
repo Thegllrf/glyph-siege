@@ -13,6 +13,13 @@ from machines import *  # noqa: E402
 DIAMOND = np.array([(-1, 0), (0, 1), (1, 0), (0, -1)])
 
 
+def eaves(w, d, slope=.25):
+    """Across a bar, as in ranks.py: the broad face leans up by `slope` to the light and the high camera, the ridge lies low."""
+    top = .46 - 1.2*w*slope/d
+    pts = [(.45, .46, LACQUER), (.76, .22, CUT), (.92, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (.05, -.62, LIGHT), (-.12, -.50, SECOND), (-.92, top - .18, CUT), (-.76, top, LACQUER)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
+
+
 class Beast(Trooper):
     """The character lies on a plane that leans back by `lean` degrees; `q` puts a point on it. `base` lifts it until
     its lowest stroke stands on the board. What is added inside `on` hangs on that joint."""
@@ -51,14 +58,17 @@ class Beast(Trooper):
     def q(self, u, v, lift=0.):
         return self.start + np.array((u, 0, 0)) + self.up*v + self.face*lift
 
-    def bar(self, path, w, d, keys=((0, .72), (.3, 1.), (1, .72)), thick=None, low=0, rich=False, new=True, dress=0., world=False, **more):
-        """A stroke, or with new=False the rest of it. The path is on the plane, or anywhere with `world`. `low` puts the
-        ridge to one side, `rich` is two layers of armour, `dress` see lacquer.gdshaderinc."""
+    def bar(self, path, w, d, keys=((0, .72), (.3, 1.), (1, .72)), thick=None, new=True, dress=None, world=False, **more):
+        """A stroke, or with new=False the rest of it. The path is on the plane, or anywhere with `world`. What lies across
+        runs from left to right and turns its broad face up. `dress` see lacquer.gdshaderinc."""
         self.count += new
         thick = thick or tuple((k, .75 if k in (0, 1) else 1.) for k, _ in keys)
-        q = dict(front=self.face, section=tier() if rich else low_tier(low) if low else lean_tier(), sink=0, stations=2, fine=1, tips=(.15, .2), caps=(FLANK, FLANK), skew=(0, 0), bevel=.018, phase=self.count + dress)
+        path = path if world else [self.q(*p) for p in path]
+        way = np.subtract(path[-1], path[0])
+        across = way[0] > 1.2*np.hypot(way[1], way[2])
+        q = dict(front=self.face, section=eaves(w, d) if across else lean_tier(), sink=0, stations=2, fine=1, tips=(0, 0) if across else (.15, .2), caps=(FLANK, FLANK), skew=(0, 0), bevel=.018, phase=self.count + ((.25 if across else 0.) if dress is None else dress))
         q.update(more)
-        self.put(plate(path if world else [self.q(*p) for p in path], w, d, keys=keys, thick=thick, **q))
+        self.put(plate(path, w, d, keys=keys, thick=thick, **q))
 
     def limb(self, rows, sides=6, count=7, mats=(SECOND, FLANK), front=(0, .4, 1)):
         """A leg, a horn or a claw: rows of x, y, z, half width, depth."""
@@ -87,13 +97,13 @@ class Beast(Trooper):
 
 def ram(base):
     """冲: 中 is the skull of a bull and the beam that runs through it, 冫 are two engines that throw it forward."""
-    m = Beast('冲', (2.2, 1.7), 24, .55, base, tempo=6., stride=.22, step=.13, flutter=.16, glance=.38)
+    m = Beast('冲', (2.2, 1.7), 24, .28, base, tempo=6., stride=.22, step=.13, flutter=.16, glance=.38)
     m.joint('body', (0, .5, -.6), None, bob=((1.5, 0, 0), (0, .03, 0)), sin=((0, 0, 2.5), (0, 0, 0)), warn=((-13, 0, 0), (0, -.02, -.30)), strike=((9, 0, 0), (0, .02, .22)),
             hit=((-4, 0, 3), (0, 0, -.06)), fall=((14, 0, 38), (0, -.30, 0)))
     # 冫: from the front two strokes, from the side two long tubes with fire behind.
     engines = (m.q(-.86, 1.45, -.46), .15), (m.q(-.89, .50, -.36), .16)
-    m.bar([(-1.06, 1.70, -.20), (-.86, 1.46, .0), (-.56, 1.16, .06)], .165, .72, ((0, .26), (.45, 1.), (1, .58)), ((0, .5), (.45, 1.), (1, .7)), rich=True)
-    m.bar([(-1.14, .20, .12), (-.88, .50, .12), (-.46, 1.0, .0)], .175, .72, ((0, .74), (.35, 1.), (1, .04)), ((0, .7), (.35, 1.), (1, .3)), rich=True)
+    m.bar([(-1.06, 1.70, -.20), (-.86, 1.46, .0), (-.56, 1.16, .06)], .165, .72, ((0, .26), (.45, 1.), (1, .58)), ((0, .5), (.45, 1.), (1, .7)))
+    m.bar([(-1.14, .20, .12), (-.88, .50, .12), (-.46, 1.0, .0)], .175, .72, ((0, .74), (.35, 1.), (1, .04)), ((0, .7), (.35, 1.), (1, .3)))
     for i, (at, r) in enumerate(engines):
         with m.on(fine=True):
             m.round([(r*.7, .16), (r*.8, .0), (r*1.15, -.16), (r*.95, -.17), (r*.55, -.02), (.02, -.02)], [STEEL, SECOND, CUT, LIGHT, CORE, STEEL], at, (0, .12, 1), 9)
@@ -105,22 +115,23 @@ def ram(base):
         m.drum(m.q(-.52, 1.20, -.14), (1, 0, 0), .12, .16)
         m.drum(m.q(-.52, .74, -.12), (1, 0, 0), .12, .18)
     # 口: brow, cheeks and jaw of the skull.
-    m.bar([(-.30, 1.34, .04), (-.29, .95, .14), (-.22, .54, .06)], .165, .95, ((0, .80), (.4, 1.), (1, .66)), ((0, .8), (.4, 1.), (1, .5)), rich=True)
-    m.bar([(-.38, 1.40, .0), (.30, 1.44, .12), (1.0, 1.40, .0)], .175, .64, ((0, .80), (.5, .92), (1, .90)), low=1)
+    m.bar([(-.30, 1.34, .04), (-.29, .95, .14), (-.22, .54, .06)], .165, .95, ((0, .80), (.4, 1.), (1, .66)), ((0, .8), (.4, 1.), (1, .5)))
+    m.bar([(-.38, 1.40, .0), (.30, 1.44, .12), (1.0, 1.40, .0)], .175, .64, ((0, .80), (.5, .92), (1, .90)))
     m.eyes(.31, 1.36, .40)
-    m.bar([(.94, 1.38, .04), (.94, .95, .14), (.86, .50, .06)], .175, .95, ((0, .80), (.4, 1.), (1, .66)), ((0, .8), (.4, 1.), (1, .5)), rich=True, new=False)
-    m.bar([(-.22, .62, .04), (.30, .60, .08), (.86, .62, .04)], .135, .50, ((0, .95), (.5, .8), (1, .95)), low=1)
+    m.bar([(.94, 1.38, .04), (.94, .95, .14), (.86, .50, .06)], .175, .95, ((0, .80), (.4, 1.), (1, .66)), ((0, .8), (.4, 1.), (1, .5)), new=False)
+    m.bar([(-.22, .62, .04), (.30, .60, .08), (.86, .62, .04)], .135, .50, ((0, .95), (.5, .8), (1, .95)))
     # The beam: a crest behind, the shaft, and the head of the ram, that shoots out on its rod.
-    m.bar([(.31, 1.98, -.34), (.31, 1.66, .04), (.31, 1.30, .22)], .175, .66, ((0, .06), (.6, 1.), (1, .88)), ((0, .2), (.6, 1.), (1, .9)), rich=True)
-    m.bar([(.31, 1.27, .22), (.31, .90, .27), (.31, .48, .31)], .155, .60, ((0, .92), (.5, .86), (1, 1.)), rich=True, new=False)
-    neck, nose = m.q(.31, .55, .26), np.array((.31, .29, 1.24))
+    m.bar([(.31, 1.98, -.34), (.31, 1.66, .04), (.31, 1.30, .22)], .175, .66, ((0, .06), (.6, 1.), (1, .88)), ((0, .2), (.6, 1.), (1, .9)))
+    m.bar([(.31, 1.27, .22), (.31, .90, .27), (.31, .48, .31)], .155, .60, ((0, .92), (.5, .86), (1, 1.)), new=False)
+    neck, nose = m.q(.31, .55, .26), np.array((.31, .22, 1.44))
     way = unit(nose - neck)
-    m.joint('ram', neck, warn=((0, 0, 0), tuple(way*-.12)), strike=((-8, 0, 0), (0, .10, .50)))
+    m.joint('ram', neck, warn=((0, 0, 0), tuple(way*-.16)), strike=((-8, 0, 0), (0, .12, .58)))
     with m.on('ram'):
         m.round([(.12, -.50), (.12, .26), (.02, .26), (.02, -.50)], [CUT, STEEL, STEEL, STEEL], neck, way, 8)
         m.round([(.15, .10), (.21, .12), (.21, .20), (.15, .22)], [STEEL, LIGHT, STEEL, STEEL], neck, way, 9)
-        a = neck + way*.20
-        m.bar([a, a + way*.30, nose], .30, .60, ((0, .58), (.5, 1.), (1, .42)), ((0, .7), (.5, 1.), (1, .55)), rich=True, new=False, dress=.25, world=True, front=unit((0, .80, .60)), sink=.04, tips=(.1, .35), caps=(FLANK, CUT))
+        # The head: a spear as wide as a stroke, with a tip of bare metal.
+        a, length = neck + way*.20, float(np.linalg.norm(nose - neck)) - .20
+        m.bar([a, a + way*length*.40, nose], .31, .50, ((0, .50), (.40, 1.), (1, .03)), ((0, .7), (.40, 1.), (1, .08)), new=False, dress=.25, world=True, front=unit((0, .80, .60)), sink=.04, tips=(.1, 0), caps=(FLANK, CUT))
     # Haunches of a bull behind the skull.
     for x, name in ((-.24, 'left'), (.86, 'right')):
         o = 1 if x > .3 else -1
@@ -131,61 +142,66 @@ def ram(base):
 
 
 def crossbow(base):
-    """弩: 弓 is the bow, three limbs in one, with steel horns and a string. 奴 crouches on the stock and draws."""
-    m = Beast('弩', (1.8, 1.72), 24, .42, base, tempo=7., stride=.18, step=.13, glance=.38)
+    """弩: 弓 is one great bow, its three limbs swept back to both sides; the horns at its ends carry the string.
+    奴 crouches small behind it on the stock and draws."""
+    m = Beast('弩', (1.9, 1.72), 27, .50, base, tempo=7., stride=.18, step=.13, glance=.38)
     m.joint('body', (0, .4, -.2), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-4, 0, 0), (0, -.03, -.06)), strike=((-10, 0, 0), (0, .03, -.20)),
             hit=((-6, 0, 3), (0, 0, -.05)), fall=((24, 0, 30), (0, -.30, 0)))
-    # The bolt flies just above the middle of the bow.
-    y, z = m.q(0, .94, .17)[1], m.q(0, .80, .17)[2]
-    tip = lambda e: np.array((1.16*e, y - .01, z - .40))
-    nock = np.array((0, y, z - .52))
-    m.joint('archer', (0, y + .05, z - .30), warn=((-11, 0, 0), (0, 0, -.05)), strike=((12, 0, 0), (0, 0, .05)))
-    m.joint('hold', m.q(-.2, 1.6, .1), 'archer', warn=((-14, 12, 0), (0, 0, 0)), strike=((10, 0, 0), (0, 0, 0)))
-    m.joint('pull', m.q(.2, 1.6, .1), 'archer', warn=((-14, -12, 0), (0, 0, 0)), strike=((10, 0, 0), (0, 0, 0)))
+    # A place on the bow: the further out, the further back, level with the board.
+    sweep_back = lambda u: .36*(abs(u)/.9)**1.6
+    on = lambda u, v, lift=0.: m.q(u, v, .16 + lift) - (0, 0, sweep_back(u))
+    y = on(0, 1.12)[1] + .04                    # The bolt flies just above the middle of the bow.
+    tip = lambda e: np.array((1.46*e, y - .03, on(0, 1.)[2] - .80))
+    nock = np.array((0, y, tip(1)[2] - .04))
+    m.joint('archer', m.q(0, 1.2, -.3), warn=((-11, 0, 0), (0, 0, -.05)), strike=((12, 0, 0), (0, 0, .05)))
+    m.joint('hold', m.q(-.2, 1.8, -.2), 'archer', warn=((-14, 12, 0), (0, 0, 0)), strike=((10, 0, 0), (0, 0, 0)))
+    m.joint('pull', m.q(.2, 1.8, -.2), 'archer', warn=((-14, -12, 0), (0, 0, 0)), strike=((10, 0, 0), (0, 0, 0)))
     for e, side in ((-1, 'left'), (1, 'right')):
-        m.joint('bow_' + side, (.12*e, .6, z - .1), warn=((0, 10*e, 0), (0, 0, 0)), strike=((0, -7*e, 0), (0, 0, 0)))
-        m.joint('horn_' + side, m.q(.70*e, .80, -.16), 'bow_' + side, warn=((0, 28*e, 0), (0, 0, 0)), strike=((0, -16*e, 0), (0, 0, 0)))
+        m.joint('bow_' + side, on(.12*e, .6), warn=((0, 9*e, 0), (0, 0, 0)), strike=((0, -6*e, 0), (0, 0, 0)))
+        m.joint('horn_' + side, on(.80*e, .98), 'bow_' + side, warn=((0, 24*e, 0), (0, 0, 0)), strike=((0, -14*e, 0), (0, 0, 0)))
     m.joint('nock', nock, warn=((0, 0, 0), (0, 0, -.46)), strike=((0, 0, 0), (0, 0, .14)))
-    # 奴: 女 and 又, two pairs of claws.
+    # 奴: 女 and 又, two crossed pairs of claws.
     with m.on('archer'):
-        m.bar([(-.46, 1.94, -.04), (-.58, 1.70, .10), (-.72, 1.44, .10)], .110, .60, ((0, .40), (.5, 1.), (1, .95)))
-        m.bar([(-.73, 1.49, .10), (-.44, 1.24, .12), (-.10, 1.06, .02)], .112, .58, ((0, .85), (.5, 1.), (1, .55)), new=False)
+        m.bar([(-.42, 2.04, -.30), (-.50, 1.82, -.22), (-.60, 1.66, -.22)], .088, .30, ((0, .40), (.5, 1.), (1, .95)))
+        m.bar([(-.62, 1.70, -.22), (-.38, 1.52, -.20), (-.12, 1.38, -.24)], .088, .30, ((0, .85), (.5, 1.), (1, .5)), new=False)
         with m.on('hold'):
-            m.bar([(-.12, 1.78, .10), (-.36, 1.34, .22), (-.90, 1.04, .10)], .110, .56, ((0, .75), (.4, 1.), (1, .04)))
-        m.bar([(-1.02, 1.62, -.06), (-.50, 1.65, .20), (.01, 1.67, .06)], .098, .54, ((0, .45), (.5, 1.), (1, .7)), low=1)
-        m.bar([(.12, 1.84, .02), (.52, 1.86, .12), (.92, 1.86, .02)], .108, .58, ((0, .55), (.5, 1.), (1, .9)), low=1)
-        m.bar([(.90, 1.90, .02), (.62, 1.40, .14), (.08, 1.04, .02)], .114, .58, ((0, .75), (.4, 1.), (1, .30)), new=False)
+            m.bar([(-.18, 1.90, -.16), (-.36, 1.61, -.08), (-.76, 1.36, -.18)], .088, .30, ((0, .75), (.4, 1.), (1, .04)))
+        m.bar([(-.88, 1.77, -.24), (-.48, 1.79, -.10), (-.08, 1.81, -.20)], .080, .30, ((0, .4), (.5, 1.), (1, .7)))
+        m.bar([(.12, 1.94, -.20), (.46, 1.96, -.14), (.80, 1.96, -.20)], .088, .30, ((0, .55), (.5, 1.), (1, .9)))
+        m.bar([(.78, 2.00, -.20), (.56, 1.66, -.14), (.12, 1.38, -.22)], .092, .30, ((0, .75), (.4, 1.), (1, .30)), new=False)
         with m.on('pull'):
-            m.bar([(.16, 1.68, .08), (.48, 1.34, .26), (.96, 1.04, .10)], .118, .56, ((0, .30), (.6, 1.), (1, .05)))
-        # The yoke between the stock and the crossings of the claws.
+            m.bar([(.18, 1.82, -.14), (.44, 1.58, -.04), (.86, 1.36, -.16)], .098, .30, ((0, .30), (.6, 1.), (1, .05)))
         for e in (-1, 1):
-            m.rod((.05*e, y + .02, z - .34), m.q(.43*e, 1.36, -.12), .10, FLANK, .08)
-    # 弓: every limb is bent, its middle to the front.
+            m.rod((.05*e, y - .10, nock[2] + .34), m.q(.36*e, 1.60, -.34), .065, FLANK, .055)
+    # 弓: broad bars with clear gaps, every one bent like the limb of a bow.
     half = lambda p: 'body' if abs(p[0]) < .10 else 'bow_left' if p[0] < 0 else 'bow_right'
-    bow = lambda l, r, v, b: [(l, v + .02, -.20 + b), (l*.55, v, .06 + b), (0, v - .01, .17 + b), (r*.55, v, .06 + b), (r, v + .02, -.18 + b)]
-    keys = lambda a, b: ((0, a), (.25, .95), (.5, 1.), (.75, .95), (1, b))
+    across = lambda l, r, v: [on(u, v) for u in (l, l*.62, 0, r*.62, r)]
+    fold = lambda *rows: [on(*row) for row in rows]
+    keys = lambda a, b: ((0, a), (.25, .97), (.5, 1.), (.75, .97), (1, b))
     with m.on(half):
-        m.bar(bow(-.80, .76, .80, .0), .104, .56, keys(.6, .85), low=1)
-        m.eyes(0, .74, .43, .47, .15, .10, .038)
-        m.bar([(.77, .87, -.18), (.80, .66, -.08), (.76, .43, -.12)], .115, .56, ((0, .7), (.5, 1.), (1, .7)), new=False)
-        m.bar(bow(-.72, .76, .48, .02), .104, .54, keys(.85, .85), low=1)
-        m.bar([(-.72, .55, -.14), (-.79, .35, -.04), (-.78, .12, -.10)], .115, .56, ((0, .7), (.5, 1.), (1, .7)))
-        m.bar(bow(-.80, .80, .16, .04), .106, .56, keys(.85, .85), low=1, new=False)
-        m.bar([(.81, .23, -.10), (.77, .0, .02), (.44, -.16, .12)], .115, .50, ((0, .7), (.5, 1.), (1, .08)), new=False)
+        m.bar(across(-.96, .92, .98), .128, .30, keys(.8, .95), world=True)
+        m.eyes(0, .96, .33, .50, .15, .10, .045)
+        m.bar(fold((.90, 1.06), (.95, .80), (.90, .54)), .135, .30, ((0, .75), (.5, 1.), (1, .75)), new=False, world=True)
+        m.bar(across(-.84, .88, .62), .115, .30, keys(.9, .9), world=True)
+        m.bar(fold((-.84, .70), (-.92, .44), (-.90, .18)), .135, .30, ((0, .75), (.5, 1.), (1, .75)), world=True)
+        m.bar(across(-.92, .92, .26), .125, .30, keys(.9, .9), new=False, world=True)
+        m.bar(fold((.93, .34), (.90, .06), (.46, -.16, .16)), .135, .30, ((0, .75), (.45, 1.), (1, .06)), new=False, world=True)
     for e, side in ((-1, 'left'), (1, 'right')):
+        root, end = on(.80*e, .99, -.04), tip(e)
         with m.on('horn_' + side):
-            m.limb([(*m.q(.62*e, .82, -.12), .09, .11), (.94*e, y - .10, z - .32, .085, .10), (*tip(e), .05, .07), (1.30*e, y + .04, z - .28, .008, .02)], 6, 6, (CUT, STEEL), front=(0, 1, 0))
+            m.limb([(*root, .10, .09), (1.18*e, end[1] - .05, (root[2] + end[2])/2 + .03, .085, .085), (*end, .06, .065), (1.66*e, end[1] + .10, end[2] + .14, .008, .02)], 6, 6, (CUT, SECOND), front=(0, 1, 0))
         # The string hangs on the horn at one end and on the nock at the other.
         with m.on(lambda p, s=side: 'nock' if abs(p[0]) < .3 else 'horn_' + s):
-            m.rod(tip(e) + (0, .02, -.03), nock, .020, LIGHT)
+            m.rod(end + (0, .03, -.05), nock, .026, LIGHT)
     # The stock with the groove of the bolt.
-    m.put(sweep([(0, y - .13, z - 1.12, .11, .10), (0, y - .12, z - .55, .13, .11), (0, y - .10, z - .04, .08, .06)], (np.array([(-1, -.6), (-.6, 1), (.6, 1), (1, -.6)]), [FLANK, SECOND, FLANK, FLANK], [True]*4), (0, 1, 0), 3, caps=(FLANK, FLANK), phase=PART))
+    front = on(0, 1.)[2] - .10
+    m.put(sweep([(0, y - .20, nock[2] + .04, .07, .06), (0, y - .15, (nock[2] + front)/2, .105, .085), (0, y - .12, front, .07, .05)], (np.array([(-1, -.6), (-.6, 1), (.6, 1), (1, -.6)]), [FLANK, SECOND, FLANK, FLANK], [True]*4), (0, 1, 0), 3, caps=(FLANK, FLANK), phase=PART))
     with m.on('nock'):
         m.rod(nock + (-.10, 0, 0), nock + (.10, 0, 0), .05, SECOND)
     for e, name in ((-1, 'left'), (1, 'right')):
-        m.joint(name, (.30*e, .66, -.2), 'body', pi*(e > 0))
+        m.joint(name, (.30*e, .74, -.3), 'body', pi*(e > 0))
         with m.on(name, foot=m.stance(.7)):
-            m.limb([(.26*e, .66, -.05, .13, .16), (.58*e, .90, -.50, .14, .18), (.70*e, .46, -.86, .085, .11), (.72*e, .0, -.70, .015, .02)], 6)
+            m.limb([(.16*e, .78, -.10, .10, .13), (.58*e, .84, -.52, .115, .15), (.76*e, .42, -.84, .075, .10), (.78*e, .0, -.68, .015, .02)], 6)
     m.marks['the bolt'] = nock + (0, .0, .62)
     return m
 
@@ -196,25 +212,25 @@ def mortar(base):
     m.joint('body', (0, .4, -.4), None, sin=((2.5, 0, 1.), (0, 0, .05)), cos=((0, 0, 0), (0, .02, 0)), warn=((-3, 0, 0), (0, -.03, -.03)), strike=((-6, 0, 0), (0, .0, -.24)),
             hit=((-4, 0, 3), (0, 0, -.05)), fall=((10, 0, 26), (0, -.26, 0)))
     # 石
-    m.bar([(-1.14, 1.58, -.06), (-.68, 1.60, .10), (-.20, 1.62, .0)], .120, .60, ((0, .55), (.5, 1.), (1, .85)), low=1)
+    m.bar([(-1.14, 1.58, -.06), (-.68, 1.60, .10), (-.20, 1.62, .0)], .130, .44, ((0, .55), (.5, 1.), (1, .85)))
     # The trail reaches the board far behind and stays there when the shot throws the gun back.
     with m.on(foot=lambda p: float(np.clip((.55 - p[1])/.5, 0, 1))):
         m.bar([(-.62, 1.60, .02), (-.78, 1.10, -.02), (-1.22, .54, -1.10)], .135, .52, ((0, .80), (.4, 1.), (1, .16)), ((0, .8), (.4, 1.), (1, .4)))
-    m.bar([(-.78, .94, .04), (-.79, .50, .12), (-.76, .02, .06)], .125, .85, ((0, .72), (.5, 1.), (1, .9)), rich=True)
-    m.bar([(-.72, .90, .04), (-.46, .92, .10), (-.16, .90, .04)], .115, .66, ((0, .9), (.5, .9), (1, .95)), low=1)
-    m.bar([(-.18, .94, .04), (-.17, .50, .12), (-.20, .02, .06)], .125, .85, ((0, .80), (.5, 1.), (1, .9)), rich=True, new=False)
-    m.bar([(-.74, .14, .06), (-.46, .12, .10), (-.20, .14, .06)], .115, .66, ((0, .95), (.5, .85), (1, .95)), low=1, new=False)
+    m.bar([(-.78, .94, .04), (-.79, .50, .12), (-.76, .02, .06)], .132, .56, ((0, .72), (.5, 1.), (1, .9)))
+    m.bar([(-.72, .90, .04), (-.46, .92, .10), (-.16, .90, .04)], .120, .44, ((0, .9), (.5, .9), (1, .95)))
+    m.bar([(-.18, .94, .04), (-.17, .50, .12), (-.20, .02, .06)], .132, .56, ((0, .80), (.5, 1.), (1, .9)), new=False)
+    m.bar([(-.74, .14, .06), (-.46, .12, .10), (-.20, .14, .06)], .120, .44, ((0, .95), (.5, .85), (1, .95)), new=False)
     # 包
     m.bar([(.40, 1.94, -.14), (.24, 1.60, .08), (-.06, 1.24, .04)], .125, .52, ((0, .45), (.45, 1.), (1, .05)))
-    m.bar([(.20, 1.52, .02), (.70, 1.54, .12), (1.20, 1.52, .0)], .130, .70, ((0, .7), (.5, 1.), (1, .95)), low=1)
+    m.bar([(.20, 1.52, .02), (.70, 1.54, .12), (1.20, 1.52, .0)], .138, .46, ((0, .7), (.5, 1.), (1, .95)))
     m.eyes(.72, 1.48, .40, .40, .12, .11, .042)
-    m.bar([(1.17, 1.56, .0), (1.20, 1.02, .14), (1.10, .52, .08)], .135, .80, ((0, .75), (.4, 1.), (1, .70)), rich=True, new=False)
+    m.bar([(1.17, 1.56, .0), (1.20, 1.02, .14), (1.10, .52, .08)], .142, .54, ((0, .75), (.4, 1.), (1, .70)), new=False)
     m.bar([(1.12, .60, .08), (1.00, .50, .14), (.82, .47, .18)], .09, .44, ((0, .9), (.5, .8), (1, .06)), new=False)
-    m.bar([(.18, 1.16, .02), (.52, 1.18, .08), (.88, 1.16, .02)], .100, .50, ((0, .8), (.5, .95), (1, .95)), low=1)
-    m.bar([(.86, 1.20, .02), (.87, .90, .08), (.84, .60, .02)], .100, .50, ((0, .75), (.5, 1.), (1, .8)), new=False)
-    m.bar([(.20, .64, .02), (.52, .62, .08), (.84, .64, .02)], .095, .50, ((0, .9), (.5, .9), (1, .9)), low=1)
-    m.bar([(.19, 1.24, .02), (.16, .66, .12), (.19, .08, .06)], .130, .80, ((0, .66), (.5, 1.), (1, .85)), rich=True)
-    m.bar([(.12, .13, .08), (.70, .11, .14), (1.28, .15, .08)], .130, .70, ((0, .85), (.5, 1.), (1, .9)), low=1, new=False)
+    m.bar([(.18, 1.16, .02), (.52, 1.18, .08), (.88, 1.16, .02)], .104, .40, ((0, .8), (.5, .95), (1, .95)))
+    m.bar([(.86, 1.20, .02), (.87, .90, .08), (.84, .60, .02)], .104, .40, ((0, .75), (.5, 1.), (1, .8)), new=False)
+    m.bar([(.20, .64, .02), (.52, .62, .08), (.84, .64, .02)], .100, .40, ((0, .9), (.5, .9), (1, .9)))
+    m.bar([(.19, 1.24, .02), (.16, .66, .12), (.19, .08, .06)], .138, .54, ((0, .66), (.5, 1.), (1, .85)))
+    m.bar([(.12, .13, .08), (.70, .11, .14), (1.28, .15, .08)], .138, .46, ((0, .85), (.5, 1.), (1, .9)), new=False)
     m.bar([(1.28, .08, .08), (1.35, .28, .10), (1.35, .54, .02)], .10, .46, ((0, .9), (.4, .95), (1, .05)), new=False)
     # The barrel comes through the inner frame of 包. It rises before the shot and leaps back.
     rest, rise, r = radians(36), 34, .21
@@ -225,7 +241,7 @@ def mortar(base):
         m.round([(.02, -.40), (r*.8, -.36), (r*1.2, -.12), (r*1.2, .10), (r, .14), (r*.94, .60), (r*1.14, .62), (r*1.14, .70), (r*.94, .72), (r*.94, .82), (r*1.26, .86), (r*1.30, 1.08), (r*1.12, 1.14), (r*.84, 1.14), (r*.78, .70), (r*.40, .66), (.02, .66)],
                 [STEEL, SECOND, SECOND, CUT, LACQUER, STEEL, LIGHT, STEEL, LACQUER, STEEL, LACQUER, CUT, CUT, STEEL, STEEL, CORE, CORE], at, way, 14, (1, 0, 0))
     with m.on('cradle', fine=True):
-        m.drum(at, (1, 0, 0), .15, .42)
+        m.drum(at, (1, 0, 0), .13, .40)
     up = rest + radians(rise)
     m.marks['the raised muzzle'] = at + (0, .10, 0) + np.array((0, sin(up), cos(up)))*1.14
     for e, name in ((-1, 'left'), (1, 'right')):
@@ -233,7 +249,7 @@ def mortar(base):
         hub = np.array((.06 + .66*e, r, -.62))
         m.joint(name, hub, sin=((14, 0, 0), (0, 0, 0)))
         with m.on(name):
-            m.round([(r, -.09), (r, .09), (r*.84, .11), (r*.78, .0), (r*.84, -.11)], [RUBBER, CUT, SECOND, LIGHT, STEEL], hub, axis, 16)
+            m.round([(r, -.07), (r, .07), (r*.86, .085), (r*.80, .0), (r*.86, -.085)], [RUBBER, CUT, SECOND, LIGHT, STEEL], hub, axis, 16)
             for i in range(3):
                 a = pi*i/3
                 d = np.array((0, cos(a), sin(a)))*r*.84
