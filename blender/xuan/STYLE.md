@@ -68,14 +68,7 @@
 
 ## 生成和检查
 
-用 Blender 5.2：
-
-```sh
-Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
-  --python blender/xuan/chariot.py -- full <输出文件夹> [draft]
-```
-
-`draft` 用 512 像素贴图，一分多钟。把 GLB 复制到 `game/glyph/models/`。新文件的 `.import` 里 `gltf/embedded_image_handling` 要设为 2：贴图随模型压缩，不会散出一堆 JPG。
+四台机体改由 `blender/bone/` 生成，规范见 `docs/BONE.md`；这里只剩 `rare.py`（鸡）和它用的 `kit.py`。
 
 ```sh
 godot --path game --resolution 1600x900 -s ../blender/xuan/shots.gd -- <文件夹> [車|馬|炮]

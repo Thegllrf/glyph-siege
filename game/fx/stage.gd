@@ -4,6 +4,7 @@ extends Node3D
 ## shader does all the motion. So an effect costs one call, no node and no draw call of its own.
 ## Full pools reuse the oldest instance. The clock stands still in a pause.
 
+const Paint := preload("res://bone/paint.gd")
 const GROUP := &"fx_stage"
 const DYE := 8.0 # What an element adds to the life of an effect, as in common.gdshaderinc.
 const WARM := 0.25 # Seconds at the start in which everything is drawn once, empty, to build the pipelines.
@@ -55,7 +56,9 @@ func _init() -> void:
 	_streaks = _pool(_strip(), preload("res://shot/flare.gdshader"), 96, 2) # After the strokes that shine through.
 	_flares = _pool(_quad(2.0), preload("res://shot/pulse.gdshader"), 160, 3)
 	_sparks = _pool(_spray(), preload("res://fx/spark.gdshader"), 96, 4)
-	_strokes = _pool(_slab(), preload("res://fx/stroke.gdshader"), 320, 0)
+	_strokes = _pool(_plate(), preload("res://fx/stroke.gdshader"), 480, 0)
+	for key: String in ["face", "candy", "cut", "light"]:
+		_strokes.skin.set_shader_parameter(key, PackedColorArray(Paint.LOOKS.values().map(func(look: Dictionary) -> Color: return look[key])))
 	for i in 2:
 		var light := OmniLight3D.new()
 		light.light_specular = 0.2
@@ -89,10 +92,11 @@ func spray(tint: int, at: Vector3, speed: float, life: float, count: int, aim: V
 	_sparks.put(Vector3(speed, now + delay, life + DYE * dye), Vector3(count, tint, dice.randf()), aim, at)
 
 
-## `spot` is the centre of the stroke in the character and its angle, `size` its length and width.
-func stroke(at: Vector3, spot: Vector3, size: Vector2, tint: Color, life: float, delay := 0.0) -> void:
-	var packed := tint.r8 * 65536 + tint.g8 * 256 + tint.b8
-	_strokes.put(Vector3(packed, now + delay, life), spot, Vector3(size.x, size.y, dice.randf()), at)
+## A plate of a broken character. `spot` is its middle in the character and its angle: that way lies the broken end. `size` is its
+## length and width, `look` a name of Paint.LOOKS, `away` the direction of the blow.
+func stroke(at: Vector3, spot: Vector3, size: Vector2, look: String, life: float, away := Vector3.FORWARD) -> void:
+	var packed := Paint.LOOKS.keys().find(look) + fposmod(atan2(away.x, away.z) / TAU, 1.0) * 0.99
+	_strokes.put(Vector3(packed, now, life), spot, Vector3(size.x, size.y, dice.randf()), at)
 
 
 func pulse(at: Vector3, tint: Color, energy: float, reach: float, life: float, delay := 0.0) -> void:
@@ -188,47 +192,62 @@ static func _spray() -> Mesh:
 	return _mesh(points, order)
 
 
-## A brush stroke in stone: slanted head, pointed tail, bevelled front.
-static func _slab() -> Mesh:
-	var outline: Array[Vector2] = [Vector2(-0.5, 0.12), Vector2(-0.42, 0.5), Vector2(0.40, 0.42),
-		Vector2(0.5, -0.05), Vector2(0.38, -0.46), Vector2(-0.44, -0.5)]
-	var rings: Array = [[], [], []]
-	for p in outline:
-		rings[0].append(Vector3(p.x * 0.88, p.y * 0.42, 0.42))
-		rings[1].append(Vector3(p.x, p.y, 0.08))
-		rings[2].append(Vector3(p.x * 0.96, p.y * 0.85, -0.36))
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	for i in 6:
-		var j := (i + 1) % 6
+## A folded plate of lacquer: a slanted point on the left, on the right it is broken. VERTEX.x is the end it belongs to, UV.x how far
+## it stands off from there in widths, so that every length has the same ends. UV.y: 0 lacquer, 1 edge, 2 behind, 3 the break.
+## The break is odd in y. Two halves of a stroke, one of them turned around, fit into each other.
+static func _plate() -> Mesh:
+	const FOLD := 0.20
+	const TIP: Array[Vector2] = [Vector2(0.20, -0.5), Vector2(-0.62, 0.06), Vector2(-0.05, 0.5)]
+	const BREAK: Array[Vector2] = [Vector2(0.14, 0.5), Vector2(-0.20, 0.24), Vector2(0.0, 0.0), Vector2(0.20, -0.24), Vector2(-0.14, -0.5)]
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[PackedVector3Array] = [[], [], []] # The face, the edge and the back, from the lower corner of the point around.
+	for i in 8:
+		var end := -0.5 if i < 3 else 0.5
+		var at: Vector2 = TIP[i] if i < 3 else BREAK[i - 3]
+		var inset := Vector2(0.10 if i < 3 else 0.0, 0.84)
+		for k in 3:
+			var flat: Vector2 = at if k == 1 else Vector2(at.x + inset.x, at.y * inset.y)
+			var fold := FOLD * (1.0 - absf(flat.y) / 0.5)
+			rings[k].append(Vector3(end * 100.0 + flat.x, flat.y, [0.10 + fold, 0.02, -0.12][k])) # 100: see _facet.
+	var root_ := Vector3(-49.75, 0.0, 0.10 + FOLD) # Where the fold begins.
+	var face := rings[0]
+	var middle := face[5]
+	for corners: Array in [[root_, face[1], face[2]], [root_, face[2], face[3]], [root_, face[3], face[4]], [root_, face[4], middle],
+			[root_, middle, face[6]], [root_, face[6], face[7]], [root_, face[7], face[0]], [root_, face[0], face[1]]]:
+		_facet(made, corners, 0)
+	for i in 8:
+		var j := (i + 1) % 8
+		var broken := i in [3, 4, 5, 6]
 		for k in 2:
-			_face(points, normals, [rings[k][i], rings[k][j], rings[k + 1][j]])
-			_face(points, normals, [rings[k][i], rings[k + 1][j], rings[k + 1][i]])
-	for i in range(1, 5):
-		_face(points, normals, [rings[0][0], rings[0][i], rings[0][i + 1]])
-		_face(points, normals, [rings[2][0], rings[2][i], rings[2][i + 1]])
-	return _mesh(points, PackedInt32Array(), normals)
+			var paint := 3 if broken else 1 + k
+			_facet(made, [rings[k][i], rings[k][j], rings[k + 1][j]], paint)
+			_facet(made, [rings[k][i], rings[k + 1][j], rings[k + 1][i]], paint)
+	for i in range(1, 7):
+		_facet(made, [rings[2][0], rings[2][i], rings[2][i + 1]], 2)
+	return made.commit()
 
 
-static func _face(points: PackedVector3Array, normals: PackedVector3Array, corners: Array) -> void:
-	var normal: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
-	if normal.dot(corners[0] + corners[1] + corners[2]) < 0.0:
+## Corners carry their end times 100 in x, which is taken apart here. The normal is that of a plate three widths long.
+static func _facet(made: SurfaceTool, corners: Array, paint: int) -> void:
+	var ends := corners.map(func(corner: Vector3) -> float: return signf(corner.x) * 0.5)
+	var solid := range(3).map(func(i: int) -> Vector3: return corners[i] - Vector3(ends[i] * 97.0, 0.0, 0.0))
+	var normal: Vector3 = (solid[1] - solid[0]).cross(solid[2] - solid[0]).normalized()
+	var order := [0, 2, 1] # Front faces run clockwise.
+	if normal.dot(solid[0] + solid[1] + solid[2]) < 0.0:
 		normal = -normal
-	else:
-		corners.reverse() # Front faces run clockwise.
-	for corner: Vector3 in corners:
-		points.append(corner)
-		normals.append(normal)
+		order = [0, 1, 2]
+	for i: int in order:
+		made.set_normal(normal)
+		made.set_uv(Vector2(corners[i].x - ends[i] * 100.0, paint))
+		made.add_vertex(Vector3(ends[i], corners[i].y, corners[i].z))
 
 
-static func _mesh(points: PackedVector3Array, order: PackedInt32Array, normals := PackedVector3Array()) -> Mesh:
+static func _mesh(points: PackedVector3Array, order: PackedInt32Array) -> Mesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
-	if order:
-		arrays[Mesh.ARRAY_INDEX] = order
-	if normals:
-		arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

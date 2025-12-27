@@ -8,6 +8,7 @@ const OUT := 2.0 # Seconds until its lights are out.
 
 var _parts: Array[Part] = []
 var _lights := {} # Material -> its energy at the start.
+var _coats := {} # Lacquer of the mech -> that of the wreck.
 var _dice := RandomNumberGenerator.new()
 
 
@@ -22,6 +23,8 @@ func take(rig: Node3D, at: Vector3) -> void:
 			copy.set_blend_shape_value(i, source.get_blend_shape_value(i))
 		for i in source.mesh.get_surface_count():
 			var skin := source.get_active_material(i)
+			if skin is ShaderMaterial and skin.get_shader_parameter(&"heat") != null:
+				skin = _coats.get_or_add(skin, skin.duplicate())
 			copy.set_surface_override_material(i, skin)
 			if skin is BaseMaterial3D and skin.emission_enabled:
 				_lights[skin] = skin.emission_energy_multiplier
@@ -33,6 +36,10 @@ func take(rig: Node3D, at: Vector3) -> void:
 func advance(age: float) -> void:
 	for part in _parts:
 		part.move(age)
+	for skin: ShaderMaterial in _coats.values():
+		skin.set_shader_parameter(&"heat", lerpf(1.0, .06, smoothstep(.3, OUT, age)) + 1.5 * exp(-age * 7.0))
+		skin.set_shader_parameter(&"flash", exp(-age * 9.0))
+		skin.set_shader_parameter(&"wear", .85)
 	for skin: BaseMaterial3D in _lights:
 		skin.emission_energy_multiplier = _lights[skin] * lerpf(1.0, .10, smoothstep(.3, OUT, age)) + 3.0 * exp(-age * 7.0)
 

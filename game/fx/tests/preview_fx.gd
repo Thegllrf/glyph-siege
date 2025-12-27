@@ -11,6 +11,8 @@ const CAST := ["尸", "刀", "死", "金", "木", "水", "火", "土", "炎"]
 
 class Dummy extends Node3D:
 	var element := ""
+	var figure := Vector4.ZERO # For foes/trooper.gd.
+	var heading := 0.0
 
 	func take_hit(_amount: int) -> void:
 		pass
@@ -88,7 +90,7 @@ func _stage(scene: String, high: bool) -> void:
 		foe.add_to_group(&"mobs")
 		foes.append(foe)
 	hero.get_node("Chassis").rotation.x = deg_to_rad(-32.0 if high else -9.0)
-	for i in 8:
+	for i in 45: # Until they stand there whole.
 		await process_frame
 	var stage := get_first_node_in_group(&"fx_stage")
 	if stage:
@@ -113,9 +115,9 @@ func _stage(scene: String, high: bool) -> void:
 			_marks(weapons[0])
 		"deaths":
 			for i in foes.size():
-				foes[i].hide()
-				if shatter:
-					shatter.burst(foes[i].position, CAST[i], _color(CAST[i]), 1.6 if CAST[i] in ["死", "炎"] else 1.0)
+				load("res://foes/trooper.gd").fell(foes[i])
+				shatter.burst(foes[i].position, CAST[i], 1.6 if CAST[i] in ["死", "炎"] else 1.0)
+			foes.clear() # They are gone soon.
 		"crowd", "rush", "hail":
 			pass
 		_:
@@ -130,7 +132,7 @@ func _stage(scene: String, high: bool) -> void:
 			_shoot(weapons[(frame / 2) % 3], Vector3(cos(angle), 0, sin(angle)))
 			if shatter:
 				var victim: Node3D = foes[randi() % foes.size()]
-				shatter.burst(victim.position, CAST[randi() % CAST.size()], Color("e0381a"), 1.0)
+				shatter.burst(victim.position, CAST[randi() % CAST.size()], 1.0)
 		if scene in ["rush", "hail"] and frame % 5 == 0:
 			_shoot(weapons[0], (foes[frame % (4 if scene == "hail" else 23)].position - hero.position).normalized())
 		if frame in STEPS:
@@ -149,10 +151,6 @@ func _shoot(weapon: Node3D, aim: Vector3) -> void: # As in core/main.gd.
 		return
 	hero.recoil(aim)
 	weapon.shoot(hero.position, aim, hero.muzzle(hero.swinging), (1 if hero.swinging == 1 else -1) if weapon._glyph == "車" else 0)
-
-
-func _color(glyph: String) -> Color:
-	return Color.from_string(factory.ELEMENT_COLORS[glyph][0], Color.RED) if factory.ELEMENT_COLORS.has(glyph) else Color("e0381a")
 
 
 func _marks(weapon: Node3D) -> void:

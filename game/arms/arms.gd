@@ -13,7 +13,8 @@ const Stage := preload("res://fx/stage.gd")
 const Numbers := preload("res://feel/numbers.gd")
 const Wheel := preload("res://five/wheel.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
-const FORGED := preload("res://arms/arms.glb")
+const Looks := preload("res://growth/looks.gd")
+const FORGED := preload("res://bone/arms.glb")
 const TOUCH := 0.35 # Share of the usual odds that a hit has the effect of the 命格.
 const HEIGHT := Vector3.UP * 0.8
 const WARM := 0.25 # Seconds at the start in which everything is drawn once, to build the pipelines.
@@ -26,7 +27,7 @@ var _weapon: Node3D
 var _bag: RefCounted
 var _rack: Node
 var _touch: Node
-var _skin := ShaderMaterial.new()
+var _skin := Looks.lacquer()
 var _strikes: Stage.Pool
 var _turn := 0
 var _samples: Array[Node3D] = []
@@ -41,7 +42,7 @@ func setup(mech: Node3D, weapon: Node3D, bag: RefCounted, rack: Node, touch: Nod
 	_rack = rack
 	_touch = touch
 	stage = Stage.of(self)
-	_skin.shader = preload("res://arms/module.gdshader")
+	_skin.set_shader_parameter(&"reach", 0.8) # The blades fly low, they do not darken towards the ground.
 	_strikes = Stage.Pool.new(Stage._strip(), preload("res://arms/strike.gdshader"), 32, 3)
 	_strikes.top_level = true
 	add_child(_strikes)
@@ -83,11 +84,18 @@ func glyph() -> String:
 	return _rack.glyph if is_instance_valid(_rack) else "車"
 
 
-## The chassis in the axes of the pilot: it leans towards the camera.
+## The machine in the axes of the pilot. It stands upright on the board.
 func body() -> Transform3D:
-	if is_instance_valid(_rack) and is_instance_valid(_rack.chassis):
-		return _rack.chassis.transform * _rack.chassis.get_node("Chassis").transform
-	return Transform3D(Basis.IDENTITY, Vector3.UP * 1.7)
+	return _rack.chassis.transform if is_instance_valid(_rack) and is_instance_valid(_rack.chassis) else Transform3D.IDENTITY
+
+
+## A stroke of the machine that is there now, null without one.
+func stroke(label: String) -> Node3D:
+	return _rack.chassis.find_child(label, true, false) as Node3D if is_instance_valid(_rack) and is_instance_valid(_rack.chassis) else null
+
+
+func wears(part: Node3D) -> bool:
+	return is_instance_valid(_rack) and is_instance_valid(_rack.chassis) and _rack.chassis.is_ancestor_of(part)
 
 
 ## Effects beside the mech are smaller, so that its character stays the brightest thing there.
@@ -95,7 +103,7 @@ func room(at: Vector3) -> float:
 	return clampf(at.distance_to(pilot.global_position) / 5.0, 0.45, 1.0)
 
 
-## A mesh of blender/xuan/arms.py with the paint that all modules share.
+## A mesh of blender/bone/arms.py in the lacquer that all modules share.
 func piece(label: String) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = shape(label)

@@ -4,8 +4,10 @@ const Factory := preload("res://glyph/factory.gd")
 const Body := preload("res://swap/body.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Pilot := preload("res://pilot/pilot.gd")
+const Strokes := preload("res://swap/strokes.gd")
 var failures := 0
-var element_lamps := {}
+const STROKES := {"金": 8, "木": 4, "水": 4, "火": 4, "土": 3, "炎": 8, "森": 12}
+var lacquers := {}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -33,22 +35,27 @@ func _run() -> void:
 		if jade:
 			var grounded := armor.has_node("Cart") # Leans about its hinge, not about its centre.
 			_check(grounded or armor.position.length() < 0.1, "Uncentered visual")
-			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
+			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character " + text)
 			if grounded:
 				_check(absf(_lowest(unit)) < 0.02, "Feet of %s are at %.3f" % [text, _lowest(unit)])
 			else:
 				_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
 		elif ranked:
 			_check(armor.transform == Transform3D.IDENTITY, "Uncentered visual")
-			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
+			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character " + text)
 		else:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
-		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
+		if ranked and armor.mesh.get_meta(&"ground") == 0.0:
+			_check_bone(text, armor)
+		else:
+			_check(armor.global_position.y > 0.6 or Factory.LACQUER.has(text), "Incorrect ground offset of " + text) # Those stand on their origin.
 		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "象", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
 		if text in ["車", "馬", "炮", "象"]:
-			if jade:
+			if text == "象":
+				_check_elephant(unit, armor, copy)
+			elif jade:
 				_check_rig(text, unit, armor, copy)
 			else:
 				_check_drive(text, unit, armor, copy)
@@ -81,48 +88,71 @@ func _run() -> void:
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
-	for i in Wuxing.ELEMENTS.size():
-		for j in range(i + 1, Wuxing.ELEMENTS.size()):
-			var a := Wuxing.ELEMENTS[i]
-			var b := Wuxing.ELEMENTS[j]
-			var diff := absf(element_lamps[a].h - element_lamps[b].h)
-			diff = minf(diff, 1.0 - diff) * 360.0
-			var floor_deg := 30.0 if (a == "火" and b == "土") or (a == "土" and b == "火") else 15.0
-			_check(diff >= floor_deg, "Lamps of %s and %s are too close in hue (%.1f deg)" % [a, b, diff])
+	# The five are told apart by their lacquer, and nobody takes them for ours.
+	var ours: Color = Factory.Paint.LOOKS["jade"]["face"]
+	for a: String in Wuxing.ELEMENTS:
+		_check(_apart(lacquers[a], ours) > 0.4, "%s looks like one of ours" % a)
+		for b: String in Wuxing.ELEMENTS:
+			_check(a == b or _apart(lacquers[a], lacquers[b]) > 0.2, "%s and %s have nearly the same lacquer" % [a, b])
+	_check(lacquers["炎"] == lacquers["火"] and lacquers["森"] == lacquers["木"], "The big ones wear the lacquer of their element")
 	for text in ["車", "馬", "炮"]:
 		_check_cart(text)
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
 
 
+## The crowd in lacquer, docs/BONE.md: every stroke is there, at most 30 % of the volume is anything else,
+## and it stands on the board.
+func _check_bone(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"尸": 3, "刀": 2, "口": 3, "甲": 5, "死": 6}
+	var arrays := armor.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in range(0, corners.size(), 3):
+		var mark := marks[corners[i]].y
+		if mark < 9.5:
+			strokes[floori(mark + 0.1)] = true
+		volume[int(mark >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+	var rest: float = absf(volume[1]) / (absf(volume[0]) + absf(volume[1]))
+	print(text, " | strokes ", strokes.size(), " | not a stroke %.0f %%" % (rest * 100.0), " | triangles ", corners.size() / 3)
+	if STROKES.has(text):
+		_check(strokes.size() == STROKES[text], "%s has %d strokes" % [text, strokes.size()])
+	_check(rest <= 0.30, "Too much of %s is not a stroke: %.2f" % [text, rest])
+	_check(corners.size() / 3 <= (3200 if text in Factory.LARGE else 2200), "Too many triangles in " + text)
+	_check(absf(armor.global_position.y + armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
+
+
 func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var large := text in ["炎", "森"]
 	_check(size.y > Factory.HEIGHT["死"] if large else size.y < Factory.HEIGHT["死"], "Wrong size class for " + text)
 	_check(size.x < (2.2 if large else 1.6), "Too wide for the spacing between enemies: " + text)
-	var triangles := 0
-	for s in armor.mesh.get_surface_count():
-		triangles += armor.mesh.surface_get_array_len(s) / 3
-	# What a full board may cost is in core/tests/test_load.gd.
-	_check(triangles > 300 and triangles < (5000 if large else 3000), "Unexpected triangle count %d for %s" % [triangles, text])
-	# The lamp is the highest thing that glows. Among the five colours it is closest to its own.
+	# docs/BONE.md: the strokes are the machine, and it stands on the board.
 	var arrays := armor.mesh.surface_get_arrays(0)
-	var lamp := Color.BLACK
-	var top := -INF
-	for i in arrays[Mesh.ARRAY_VERTEX].size():
-		if arrays[Mesh.ARRAY_TEX_UV][i].y > 0.9 and arrays[Mesh.ARRAY_VERTEX][i].y > top:
-			top = arrays[Mesh.ARRAY_VERTEX][i].y
-			lamp = arrays[Mesh.ARRAY_COLOR][i]
-	var closest := ""
-	var gap := 1.0
-	for element in Wuxing.ELEMENTS:
-		var distance := absf(lamp.linear_to_srgb().h - Wuxing.element_color(element).h)
-		distance = minf(distance, 1.0 - distance)
-		if distance < gap:
-			gap = distance
-			closest = element
-	if text in Wuxing.ELEMENTS:
-		element_lamps[text] = lamp.linear_to_srgb()
-	_check(closest == Wuxing.element_of(text), "%s carries the lamp of %s" % [text, closest])
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var triangles := corners.size() / 3
+	_check(triangles > 300 and triangles <= (3200 if large else 2200), "Unexpected triangle count %d for %s" % [triangles, text])
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in triangles:
+		var a := corners[i * 3]
+		var part := int(marks[a].y > 9.5)
+		if part == 0:
+			strokes[int(marks[a].y + 0.1)] = true
+		volume[part] += at[a].dot(at[corners[i * 3 + 1]].cross(at[corners[i * 3 + 2]]))
+	_check(strokes.size() == mini(10, STROKES[text]), "%s has %d strokes" % [text, strokes.size()]) # They are counted to ten, then from the start.
+	var share: float = absf(volume[0]) / (absf(volume[0]) + absf(volume[1]))
+	_check(share > 0.7, "Only %d%% of %s are strokes" % [share * 100.0, text])
+	_check(absf(armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
+	lacquers[text] = (armor.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter(&"face")
+
+
+func _apart(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
 ## The blades take turns, point into the aim in the frame of the shot and never jump in fast fire.
@@ -203,6 +233,60 @@ func _check_clear(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## What the strokes of a machine cover in the picture of a camera: the depth of the nearest one in each cell.
+func _cover(unit: Node3D, camera: Transform3D, cell: float) -> Dictionary:
+	var found := {}
+	for part: MeshInstance3D in unit.find_children("Stroke_*", "MeshInstance3D", true, false):
+		var to_view := camera.affine_inverse() * part.global_transform
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, corners.size(), 3):
+			var flat: Array[Vector2] = []
+			var depth := 0.0
+			for k in 3:
+				var at: Vector3 = to_view * (arrays[Mesh.ARRAY_VERTEX][corners[i + k]] as Vector3)
+				flat.append(Vector2(at.x, at.y) / -at.z / cell)
+				depth -= at.z / 3.0
+			var box := Rect2(flat[0], Vector2.ZERO).expand(flat[1]).expand(flat[2])
+			for x in range(floori(box.position.x), ceili(box.end.x) + 1):
+				for y in range(floori(box.position.y), ceili(box.end.y) + 1):
+					if Geometry2D.point_is_inside_triangle(Vector2(x, y), flat[0], flat[1], flat[2]):
+						found[Vector2i(x, y)] = minf(depth, found.get(Vector2i(x, y), INF))
+	return found
+
+
+## The swords of 車 cut to every side and hardly ever pass before its character: beside it, or over it.
+func _check_swords(unit: Node3D, drive: Factory.Rig) -> void:
+	const CELL := 0.004
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: Array in [[-9.0, -11.0, Pilot.NEAR], [-32.0, -44.0, Pilot.OVERHEAD]]:
+		mount.rotation.x = deg_to_rad(view[0])
+		var camera := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(view[1])), view[2])
+		for i in 3:
+			drive._process(3.0)
+		var strokes := _cover(unit, camera, CELL)
+		for fast: bool in [false, true]:
+			for turn in 8:
+				var crossed := 0
+				var all := 0
+				for shot in 12:
+					unit.recoil(Vector3.BACK.rotated(Vector3.UP, turn * TAU / 8.0))
+					for tick in 5 if fast else 24:
+						drive._process(1.0 / 60.0)
+						for i in 2 if shot > 3 else 0: # Until then the pace is not reached.
+							for k in 10:
+								var at: Vector3 = camera.affine_inverse() * (drive.rails[i].global_transform * (drive.tips[i][0] * (k + 1) / 10.0))
+								var place := Vector2i((Vector2(at.x, at.y) / -at.z / CELL).round())
+								crossed += int(-at.z < strokes.get(place, 0.0))
+								all += 1
+				_check(crossed < 0.15 * all, "%d of %d points of the swords before the character, side %d, camera %d, fast %s" % [crossed, all, turn, view[1], fast])
+			drive._process(3.0)
+	mount.rotation.x = tilt
+	drive._process(3.0)
+	drive._process(3.0)
+
+
 ## 象 stands on four feet. With an enemy in reach it draws up a forefoot and the trunk, the feet
 ## come down in turn, and the other one is up before the next stamp. The feet that stand stay in place.
 func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
@@ -244,7 +328,7 @@ func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 				unit.recoil(Vector3.RIGHT)
 				for k in beat:
 					drive._process(1.0 / 60.0)
-			var head: float = drive.limbs["Head"].global_position.y
+			var head: float = drive.limbs["Stroke_5"].global_position.y
 			unit.recoil(Vector3.RIGHT)
 			unit.brace(true)
 			for i in beat:
@@ -252,7 +336,7 @@ func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 				for k in [0, 2]:
 					_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Hind foot %d slides by %.3f when it rears up" % [k, feet[k].global_position.distance_to(stand[k])])
 			_check(minf(drive.raised[0], drive.raised[1]) > 0.9, "象 does not rear up every %d ticks" % beat)
-			_check(drive.limbs["Head"].global_position.y > head + 0.2, "The head rises by only %.3f every %d ticks" % [drive.limbs["Head"].global_position.y - head, beat])
+			_check(drive.limbs["Stroke_5"].global_position.y > head + 0.2, "The head rises by only %.3f every %d ticks" % [drive.limbs["Stroke_5"].global_position.y - head, beat])
 			unit.recoil(Vector3.RIGHT)
 			unit.brace(false)
 			for i in 5:
@@ -267,7 +351,71 @@ func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## 象 in lacquer: twelve strokes that carry the machine, joints and eyes between them, four legs that walk and pound.
+func _check_elephant(unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
+	var drive := unit.drive as Factory.Rig
+	var idle := copy.get_node("Drive") as Factory.Rig
+	var triangles := 0
+	var volume := [0.0, 0.0] # Of the strokes with the folded body behind them, and of the rest: joints, bones, the core.
+	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
+		_check(part.mesh.get_surface_count() == 1, "One surface for %s of 象" % part.name)
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var phases: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var own := [0.0, 0.0]
+		for i in range(0, order.size(), 3):
+			own[int(phases[order[i]].y >= 9.5)] += corners[order[i]].dot(corners[order[i + 1]].cross(corners[order[i + 2]]))
+		volume = [volume[0] + absf(own[0]), volume[1] + absf(own[1])]
+		triangles += order.size() / 3
+	_check(triangles <= 45000, "%d triangles in 象" % triangles)
+	_check(volume[1] < 0.3 * (volume[0] + volume[1]), "%.0f%% of 象 are neither strokes nor folded body" % (100.0 * volume[1] / (volume[0] + volume[1])))
+	_check(Strokes.own(armor).size() == 12, "象 has %d strokes" % Strokes.own(armor).size())
+	_check(drive.paints.size() == 2 and drive.paints[0] != idle.paints[0], "The lacquer is shared")
+	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
+	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
+	drive._process(3.0)
+	var start := armor.transform
+	unit.recoil(Vector3.RIGHT)
+	_check(armor.position.y < start.origin.y - 0.02, "No weight in the stamp")
+	_check(drive.paints[0].get_shader_parameter(&"strike") > 0.9 and idle.paints[0].get_shader_parameter(&"strike") == 0.0, "No light in the stamp, or in both")
+	drive._process(3.0)
+	_check_feet(unit, drive)
+	drive._process(3.0)
+	# It walks to every side: each foot leaves the ground, none sinks into it, and the strokes stay upright.
+	var feet: Array = drive.bones.map(func(bone: Array) -> Node3D: return bone[0][2])
+	var stand: Array = feet.map(func(foot: Node3D) -> float: return foot.global_position.y)
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var highest := [0.0, 0.0, 0.0, 0.0]
+		for i in 120:
+			unit.position += way * 0.9 * Factory.Rig.TOP_SPEED / 60.0
+			drive._process(1.0 / 60.0)
+			_check(armor.global_basis.y.normalized().dot(Vector3.UP) > 0.99, "象 leans too far")
+			for k in 4:
+				var lift: float = feet[k].global_position.y - stand[k]
+				highest[k] = maxf(highest[k], lift)
+				_check(lift > -0.02, "Foot %d is %.3f in the ground" % [k, -lift])
+		_check(highest.min() > 0.12, "象 drags its feet: %s" % [highest])
+		for i in 180:
+			drive._process(1.0 / 60.0)
+	unit.position = Vector3.ZERO
+	drive._process(3.0)
+	# Grown, the skull and the tusks open for good. The legs stay where they carry.
+	var tusk: Vector3 = drive.limbs["Stroke_9"].position
+	unit.empower()
+	for i in 90:
+		drive._process(1.0 / 60.0)
+	_check(drive.limbs["Stroke_9"].position.distance_to(tusk) > 0.08, "Nothing opens in 象")
+	_check(idle.deployment == 0.0, "Motion leaked between units")
+	_check(absf(_lowest(unit)) < 0.03, "象 stands at %.3f when it has grown" % _lowest(unit))
+	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
+
+
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
+func _power(drive: Factory.Rig) -> float:
+	return drive.paints[0].get_shader_parameter(&"heat") if drive.paints else drive.emitters[0].emission_energy_multiplier
+
+
 func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
 	var drive := unit.drive as Factory.Rig
 	var idle := copy.get_node("Drive") as Factory.Rig
@@ -279,13 +427,17 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		triangles += part.mesh.surface_get_array_index_len(0) / 3
 	_check(skins.size() <= 6, "Too many materials in " + text)
 	_check(triangles <= 60000, "%d triangles in %s" % [triangles, text])
-	_check(drive.emitters.size() > 0 and drive.emitters[0] != idle.emitters[0], "Reactor power leaked")
+	var lacquer := Factory.LACQUER.has(text)
+	if lacquer:
+		_check_machine(text, armor)
+	var lights: Array = drive.paints if lacquer else drive.emitters
+	_check(lights.size() > 0 and lights[0] != (idle.paints if lacquer else idle.emitters)[0], "Reactor power leaked")
 	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
-	_check(drive.plates.size() > 0, "Nothing opens in " + text)
+	_check(drive.plates.size() > 0 or lacquer and Factory.LACQUER[text].size() > 0, "Nothing opens in " + text)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 0.0, "%s starts open" % plate.name)
 	var start := armor.transform
-	var base_power := drive.emitters[0].emission_energy_multiplier
+	var base_power := _power(drive)
 	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
 	unit.call("recoil", Vector3.RIGHT)
 	if text == "車":
@@ -294,7 +446,7 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check(armor.position.y < start.origin.y, "No weight in the stamp")
 	else:
 		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
+	_check(_power(drive) > base_power, "Missing flash")
 	drive._process(2.0)
 	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
 	if text == "車":
@@ -305,12 +457,19 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_feet(unit, drive)
 	elif text == "炮":
 		_check_clear(unit, drive)
+	if text == "車":
+		_check_swords(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
 		drive._process(1.0 / 60.0)
-	_check(armor.rotation.z < -0.08, "No lean into the movement")
-	_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
+	var up := armor.global_basis.y.normalized()
+	if lacquer: # It stands on the board, not on the plane of the view, and 馬 rocks in its leaps.
+		_check(up.x > 0.01, "No lean into the movement")
+		_check(absf(up.z) < 0.05, "Leans to the wrong side")
+	else:
+		_check(armor.rotation.z < -0.08, "No lean into the movement")
+		_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
 	_check(not drive.limbs.has("Head") or drive.cart or drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
 	for i in 120:
 		drive._process(1.0 / 60.0)
@@ -320,11 +479,35 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	drive._process(0.70)
 	for plate in drive.plates:
 		_check(plate.get_blend_shape_value(0) == 1.0, "%s stays closed" % plate.name)
-	_check(drive.emitters[0].emission_energy_multiplier > base_power, "No sustained boost")
-	_check(not idle.charged and idle.plates[0].get_blend_shape_value(0) == 0.0, "Motion leaked between units")
+	_check(_power(drive) > base_power, "No sustained boost")
+	if lacquer: # Its strokes come apart at the joints.
+		for i in Factory.LACQUER[text].size():
+			var apart: Vector3 = Factory.LACQUER[text][i]
+			var name_ := "Stroke_%d" % (i + 1)
+			_check(apart == Vector3.ZERO or armor.get_node(name_).position.distance_to(copy.get_node(name_).position) > 0.5 * apart.length(), "%s of %s stays shut" % [name_, text])
+	_check(not idle.charged and (idle.plates.is_empty() or idle.plates[0].get_blend_shape_value(0) == 0.0), "Motion leaked between units")
 	unit.call("empower")
 	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
 	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
+
+
+## docs/BONE.md: every stroke of the character is a part of the machine, and all the rest is at most 30 % of it.
+func _check_machine(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"車": 7, "馬": 10, "炮": 9, "象": 12}
+	_check(armor.find_children("Stroke_*", "MeshInstance3D", true, false).size() == STROKES[text], "Strokes of " + text)
+	var volume := [0.0, 0.0]
+	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var own := [0.0, 0.0]
+		for i in range(0, corners.size(), 3):
+			own[int(arrays[Mesh.ARRAY_TEX_UV2][corners[i]].y >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+		for i in 2:
+			volume[i] += absf(own[i])
+	var share: float = volume[0] / (volume[0] + volume[1])
+	print("%s: %.0f %% are strokes" % [text, 100.0 * share])
+	_check(share > 0.69, "Too much of %s is not a stroke" % text)
 
 
 func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
@@ -426,11 +609,11 @@ func _check_cart(text: String) -> void:
 		drive._process(1.0)
 		_check(cart.global_position.distance_to(place) < 0.001, "The cart of %s slides by %.3f" % [text, cart.global_position.distance_to(place)])
 		_check(cart.global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "The cart of %s is not level" % text)
-		_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
-		if text == "馬":
-			for number in [7, 10]:
-				_check(armor.get_node("Stroke_%d" % number).global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "Dot %d leans" % number)
-			_check(armor.get_node("Stroke_6").global_basis.y.normalized().dot(Vector3.UP) < 0.995, "Stroke 6 does not lean")
+		if Factory.LACQUER.has(text): # The strokes are the machine and stand on the board, whatever the view does.
+			for number in 10:
+				_check(armor.get_node("Stroke_%d" % (number + 1)).global_basis.y.normalized().dot(Vector3.UP) > (0.97 if text == "馬" and number == 6 else 0.997), "Stroke %d of %s leans" % [number + 1, text])
+		else:
+			_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
 		if text == "車":
 			_check_blades(unit, drive)
 			continue

@@ -1,7 +1,8 @@
 extends Node3D
 ## The body of the general: how it stands, opens its armour for a blow, sheds plates and comes apart.
+## Its pieces are the strokes of 將, see blender/bone/general.py: 爿 holds the glaive, 寸 has the great sword at its belt.
 
-const Armour := preload("res://boss/armour.gd")
+const Paint := preload("res://bone/paint.gd")
 const Plating := preload("res://giant/plating.gd")
 const Shard := preload("res://boss/shard.gd")
 enum Pose { STAND, ORDER, CHECK, WAVE, SHIFT }
@@ -9,11 +10,11 @@ const MIDDLE := Vector3(0, 2.75, 0)
 const EDGE := 14.0
 const KNEEL := 0.85
 const PILLAR := 11.0
+## Its lacquer has more gold than that of its army.
+const RANK := {"cut": Color("f0b03c"), "second": Color("8a1408"), "flank": Color("4a0806"), "reach": 6.0}
 ## Colour and strength of the inner light per stage, then for the fall.
-const EMBER := [Color(1.0, 0.30, 0.08), Color(1.0, 0.36, 0.09), Color(1.0, 0.44, 0.12), Color(1.0, 0.60, 0.25)]
-const GLOW := [1.0, 1.25, 1.5]
-## Where a flag is planted, how far it leans, and the stage in which it falls (3: stands to the end).
-const FLAGS := [[-0.5, 19.0, 3], [0.5, -19.0, 3], [-0.8, 48.0, 1], [0.8, -48.0, 2]]
+const EMBER := [Color("ff5a14"), Color("ff6a1a"), Color("ff7d22"), Color("ff9a40")]
+const GLOW := [1.0, 1.2, 1.45]
 
 var stage := 0
 var shards: Array[Shard] = []
@@ -22,14 +23,10 @@ var hub := Vector3.INF
 var hub_radius := 1.7
 var strokes: Array[MeshInstance3D] = []
 var plates: Array[MeshInstance3D] = []
-## Helmet, shoulders and limbs.
-var trunk: Array[MeshInstance3D] = []
 var _limbs := {}  # Piece -> what Plating knows about it.
+var _standard: MeshInstance3D  # The longest stroke. It falls last.
 var _body := Node3D.new()
-var _ring := MeshInstance3D.new()
-var _skin := ShaderMaterial.new()
-var _silk := ShaderMaterial.new()
-var _face := ShaderMaterial.new()
+var _skin := Paint.skin("cinnabar")
 var _light := OmniLight3D.new()
 var _sparks := CPUParticles3D.new()
 var _blast := CPUParticles3D.new()
@@ -37,7 +34,6 @@ var _pillar := MeshInstance3D.new()
 var _fire := ShaderMaterial.new()
 var _clock := 0.0
 var _flash := 0.0
-var _spin := 0.0
 var _dice := RandomNumberGenerator.new()
 
 
@@ -45,40 +41,28 @@ func _init() -> void:
 	name = "Chassis"
 	rotation.x = deg_to_rad(-9.0)
 	add_child(_body)
-	_skin.shader = preload("res://giant/plating.gdshader")
-	_silk.shader = preload("res://boss/armour.gdshader")
+	for key: String in RANK:
+		_skin.set_shader_parameter(key, RANK[key])
 	for part in Plating.parts("general"):
-		if part.role == "ring":
-			_ring.mesh = part.mesh
-			continue
-		var piece := _piece(part.mesh, part.at, part.stage)
+		var piece := MeshInstance3D.new()
+		piece.mesh = part.mesh
+		piece.material_override = _skin
+		piece.basis = Plating.UPRIGHT
+		piece.position = part.at
+		piece.layers = 2
+		piece.set_meta(&"home", part.at)
+		piece.set_meta(&"stage", part.stage)
 		piece.set_meta(&"side", part.side)
+		_body.add_child(piece)
 		if part.has("pivot"):
 			_limbs[piece] = part
-		(plates if part.stage else trunk if part.role else strokes).append(piece)
-	for data: Array in FLAGS:
-		var flag := _piece(Armour.flag(-1 if data[0] < 0.0 else 1), Vector3(data[0], 3.5, -0.95), data[2])
-		flag.basis = Basis(Vector3.BACK, deg_to_rad(data[1])) * Armour.UPRIGHT
-		flag.material_override = _silk
-		plates.append(flag)
-	_ring.material_override = _skin
-	_ring.position = MIDDLE + Vector3(0, 0.2, -0.6)
-	_ring.layers = 2
-	_body.add_child(_ring)
-	# The dark face of the piece, on which the character is easy to read.
-	var disc := PlaneMesh.new()
-	disc.size = Vector2.ONE * Armour.RING * 2.0
-	_face.shader = preload("res://boss/face.gdshader")
-	var back := MeshInstance3D.new()
-	back.mesh = disc
-	back.material_override = _face
-	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	back.position.y = -0.05
-	_ring.add_child(back)
-	# It lights the board. On its own armour it would drown the character.
+		(plates if part.stage else strokes).append(piece)
+		if not _standard or part.mesh.get_aabb().size.z > _standard.get_aabb().size.z:
+			_standard = piece
+	# The heart lights the board. On its own armour it would drown the character.
 	_light.light_cull_mask = 1
 	_light.omni_range = 9.0
-	_light.position = Vector3(0, 1.8, 1.6)
+	_light.position = Vector3(0, 1.6, 1.8)
 	_body.add_child(_light)
 	_make_sparks()
 	var column := CylinderMesh.new()
@@ -97,19 +81,6 @@ func _init() -> void:
 	_pillar.top_level = true
 	_pillar.hide()
 	add_child(_pillar)
-
-
-func _piece(mesh: Mesh, at: Vector3, from: int) -> MeshInstance3D:
-	var piece := MeshInstance3D.new()
-	piece.mesh = mesh
-	piece.material_override = _skin
-	piece.basis = Armour.UPRIGHT
-	piece.position = at
-	piece.layers = 2
-	piece.set_meta(&"home", at)
-	piece.set_meta(&"stage", from)
-	_body.add_child(piece)
-	return piece
 
 
 ## Embers that rise from the open armour, and the burst at the end.
@@ -160,49 +131,56 @@ func shed() -> void:
 	for plate in plates.duplicate():
 		if plate.get_meta(&"stage") == stage:
 			plates.erase(plate)
+			_limbs.erase(plate)
 			_throw(plate, _dice.randf_range(0.0, 0.22), 2.6, _dice.randf_range(1.5, 4.0), 1.6)
 
 
-## `t` runs from 0 to 1 while a blow is announced. `since` counts from the last one.
+## `t` runs from 0 to 1 while a blow is announced. `since` counts from the last one. `heading` is where the blow goes:
+## the glaive falls to its left and in front, the great sword cuts to its right.
 func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, stride: float, gait: float) -> void:
 	_clock += delta
 	_flash = move_toward(_flash, 0.0, delta * 7.0)
 	var slam := smoothstep(0.86, 1.0, t)
 	var after := 1.0 - smoothstep(0.10, 0.9, since)
+	var left := heading.x < 0.35
 	var lean := 0.0
 	var lift := 0.0
 	var gate := 0.0
 	var spread := 0.0
-	var bloom := 1.0
-	var raise := -0.75 * after
-	var chop := 1.0 * after
+	var chop := 1.15 * after * float(left)
+	var cut := after * float(not left)
+	var flare := 0.25 * after
 	var heat := after if t <= 0.0 else t
 	match kind:
 		Pose.STAND:
 			lean = 0.30 * after
 			spread = 0.03 * after
 		Pose.ORDER:
-			lean = lerpf(-0.26 * smoothstep(0.0, 0.6, t), 0.36, slam)
-			lift = 0.95 * smoothstep(0.15, 0.75, t) * (1.0 - slam * slam)
+			var back := smoothstep(0.0, 0.6, t)
+			lean = lerpf(-0.17 * back, 0.36, slam)
+			lift = 0.65 * smoothstep(0.15, 0.75, t) * (1.0 - slam * slam)
 			spread = 0.045 * smoothstep(0.1, 0.8, t) * (1.0 - slam)
-			raise = lerpf(-1.3 * smoothstep(0.0, 0.6, t), -0.75, slam)
-			chop = lerpf(-0.45 * smoothstep(0.0, 0.6, t), 1.0, slam)
+			chop = lerpf(-0.42 * back, 1.15, slam) if left else -0.12 * back * (1.0 - slam)
+			cut = lerpf(-0.35 * back, 1.0, slam) * float(not left)
+			flare = lerpf(0.35 * back, 0.25, slam)
 		Pose.CHECK:
-			# The two halves of the character slide apart like a gate.
+			# The two halves of the character slide apart like a gate, then both weapons fall.
 			gate = 0.55 * smoothstep(0.0, 0.45, t) * (1.0 - slam)
 			lean = 0.12 * slam
-			raise = lerpf(0.5 * smoothstep(0.0, 0.45, t), -0.75, slam)
-			chop = lerpf(-0.45 * smoothstep(0.0, 0.45, t), 1.0, slam)
+			chop = lerpf(-0.40 * smoothstep(0.0, 0.45, t), 1.15 * float(left), slam)
+			cut = lerpf(-0.30 * smoothstep(0.0, 0.45, t), float(not left), slam)
+			flare = 0.3 * smoothstep(0.0, 0.45, t)
 		Pose.WAVE:
-			spread = 0.20 * smoothstep(0.0, 0.7, t) * (1.0 - slam)
-			lift = 0.55 * smoothstep(0.0, 0.7, t) * (1.0 - slam * slam)
-			bloom = 1.0 + 0.16 * smoothstep(0.0, 0.8, t) * (1.0 - slam)
-			raise = lerpf(-2.5 * smoothstep(0.0, 0.7, t), -0.75, slam)
-			chop = slam
+			spread = 0.13 * smoothstep(0.0, 0.7, t) * (1.0 - slam)
+			lift = 0.5 * smoothstep(0.0, 0.7, t) * (1.0 - slam * slam)
+			chop = lerpf(-0.5 * smoothstep(0.0, 0.7, t), 1.15 * float(left), slam)
+			cut = float(not left) * slam
+			flare = 0.75 * smoothstep(0.0, 0.8, t) * (1.0 - 0.6 * slam)
 		Pose.SHIFT:
-			lean = -0.22 * sin(PI * t)
-			spread = 0.16 * sin(PI * t)
-			lift = 0.35 * sin(PI * t)
+			lean = -0.12 * sin(PI * t)
+			spread = 0.12 * sin(PI * t)
+			lift = 0.2 * sin(PI * t)
+			flare = 0.8 * sin(PI * t)
 	# Less when it leans sideways, so that the character stays upright.
 	lean *= lerpf(1.0, 0.5, absf(heading.x))
 	var roll := sin(stride) * 0.06 * gait
@@ -211,34 +189,60 @@ func pose(delta: float, kind: Pose, t: float, since: float, heading: Vector3, st
 	_body.basis = Basis(Vector3.UP.cross(heading), lean) * Basis(Vector3.UP, turn) * Basis(Vector3.BACK, roll)
 	_body.position = Vector3(shake, lift + absf(sin(roll)) * 2.2, 0)
 	_open(spread, gate)
-	Plating.march(_limbs, stride, gait, raise, chop, gate + 3.0 * spread)
-	_spin += delta * (0.35 + 0.35 * stage + 5.0 * heat * float(kind == Pose.WAVE or kind == Pose.SHIFT))
-	_ring.basis = (Basis(Vector3.BACK, -_spin) * Armour.UPRIGHT).scaled(Vector3.ONE * bloom)
-	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.5 * heat) + _flash * 0.8, 1.1 + 0.7 * stage + 2.4 * heat * heat)
+	_march(stride, gait, 0.0, spread, gate)
+	_wield(chop, cut, flare + 0.12 * gait, heading, spread, gate)
+	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.5 * heat) + _flash * 0.5, 1.1 + 0.7 * stage + 2.4 * heat * heat)
+	_skin.set_shader_parameter("strike", heat * heat * 0.6)
 
 
+## Every piece moves away from the middle by `spread`, and the two halves apart by `gate`.
 func _open(spread: float, gate: float) -> void:
-	for i in strokes.size():
-		var home: Vector3 = strokes[i].get_meta(&"home")
-		strokes[i].position = home + (home - MIDDLE) * spread + Vector3.RIGHT * (-gate if i < Armour.LEFT else gate)
-	for plate in plates:
-		var home: Vector3 = plate.get_meta(&"home")
-		plate.position = home + (home - MIDDLE) * spread * 1.1 + Vector3.RIGHT * signf(home.x + 0.6) * gate
-	for piece in trunk:
-		var home: Vector3 = piece.get_meta(&"home")
-		piece.position = home + (home - MIDDLE) * spread + Vector3.RIGHT * piece.get_meta(&"side") * gate
+	for piece in strokes + plates:
+		if not _limbs.has(piece):
+			var home: Vector3 = piece.get_meta(&"home")
+			piece.position = home + _apart(home, piece.get_meta(&"side"), spread, gate)
+
+
+## A limb and its armour move with their joint.
+func _apart(home: Vector3, side: float, spread: float, gate: float) -> Vector3:
+	return (home - MIDDLE) * spread + Vector3.RIGHT * side * gate
+
+
+## 爿 takes a step, then 寸. `kneel` bends all the knees.
+func _march(stride: float, gait: float, kneel_: float, spread: float, gate: float) -> void:
+	for piece: MeshInstance3D in _limbs:
+		var part: Dictionary = _limbs[piece]
+		if part.role == "leg":
+			var up := maxf(0.0, sin(stride) * part.side) * gait
+			Plating.fold(piece, part, 0.06 * gait + 0.34 * up + 0.62 * kneel_)
+			Plating.bend(piece, part, 0.24 * cos(stride) * part.side * gait - 0.30 * kneel_, _apart(part.pivot, part.side, spread, gate) + Vector3.UP * 0.22 * up)
+
+
+## `chop` is the angle by which the glaive falls towards the blow, `cut` runs to 1 while the sword swings there.
+func _wield(chop: float, cut: float, flare: float, heading: Vector3, spread: float, gate: float) -> void:
+	var around := clampf(atan2(-heading.z, heading.x), -1.45, 0.1) # Further back it would cut its own leg.
+	for piece: MeshInstance3D in _limbs:
+		var part: Dictionary = _limbs[piece]
+		var shift := _apart(part.pivot, part.side, spread, gate)
+		match part.role:
+			"glaive":
+				_swing(piece, part, Basis(Vector3.UP.cross(heading).normalized(), chop), shift)
+			"sword":
+				# It lifts its tip, then points at the blow.
+				_swing(piece, part, Basis(Vector3.UP, around * maxf(0.0, cut)) * Basis(Vector3.BACK, -0.30 * cut if cut > 0.0 else -0.7 * cut), shift)
+			"tail":
+				Plating.bend(piece, part, flare * (0.7 + 0.3 * absf(sin(part.pivot.y * 7.0))) + 0.035 * sin(_clock * 2.1 + part.pivot.y * 3.0), shift)
+
+
+func _swing(piece: MeshInstance3D, part: Dictionary, turn: Basis, shift: Vector3) -> void:
+	piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot) + shift)
 
 
 func _burn(ember: Color, heat: float, light: float) -> void:
-	for skin: ShaderMaterial in [_skin, _silk]:
-		skin.set_shader_parameter("ember", ember)
-		skin.set_shader_parameter("heat", heat)
-		skin.set_shader_parameter("flash", _flash)
-		skin.set_shader_parameter("clock", _clock)
-	_face.set_shader_parameter("ember", ember)
-	_face.set_shader_parameter("heat", heat)
-	_face.set_shader_parameter("rage", 0.5 * stage)
-	_face.set_shader_parameter("clock", _clock)
+	_skin.set_shader_parameter("light", ember)
+	# Above one it grows slowly: too much light would turn the strokes yellow, and gold is the player's.
+	_skin.set_shader_parameter("heat", minf(heat, sqrt(heat)))
+	_skin.set_shader_parameter("flash", _flash * 0.7)
 	_light.light_color = ember.lerp(Color(1.0, 0.6, 0.3), 0.35)
 	_light.light_energy = light
 
@@ -247,31 +251,32 @@ func _burn(ember: Color, heat: float, light: float) -> void:
 func kneel(delta: float, t: float) -> void:
 	_clock += delta
 	_flash = t * t * t * 0.35
-	_spin += delta * (1.0 + 14.0 * t)
 	var down := smoothstep(0.0, 0.4, t)
 	_body.basis = Basis(Vector3.RIGHT, 0.20 * down) * Basis(Vector3.BACK, 0.10 * down)
 	_body.position = Vector3((0.03 + 0.09 * t) * sin(_clock * 83.0), -0.28 * down + 1.1 * t * t * t, 0)
-	_open(0.05 * down + 0.22 * t * t, 0.0)
-	Plating.march(_limbs, 0.0, 0.0, -0.4 * down, 0.3 * down, 0.15 * down)
-	_ring.basis = (Basis(Vector3.BACK, -_spin) * Armour.UPRIGHT).scaled(Vector3.ONE * (1.0 + 0.10 * t * t))
+	var spread := 0.05 * down + 0.22 * t * t
+	_open(spread, 0.0)
+	_march(0.0, 0.0, down, spread, 0.0)
+	_wield(0.35 * down, 0.0, 0.5 * t, Vector3.BACK, spread, 0.0)
 	_burn(EMBER[2].lerp(EMBER[3], t), 2.5 + 3.0 * t * t, 3.0 + 9.0 * t * t)
 
 
-## The second part: every stroke flies off, and the ring falls flat like a captured piece.
+## The second part: every stroke flies off, and the standard falls flat.
 func burst() -> void:
 	_flash = 1.0
 	_pillar.global_position = global_position + Vector3.UP * PILLAR * 0.5
 	_pillar.show()
 	_sparks.emitting = false
 	_blast.emitting = true
-	for piece in strokes + trunk + plates:
-		_throw(piece, _dice.randf_range(0.0, 0.10), 1.85 + _dice.randf_range(0.0, 0.2), _dice.randf_range(3.0, 7.0), 2.6)
+	_limbs.clear()
+	for piece in strokes + plates:
+		if piece != _standard:
+			_throw(piece, _dice.randf_range(0.0, 0.10), 1.85 + _dice.randf_range(0.0, 0.2), _dice.randf_range(3.0, 7.0), 2.6)
 	plates.clear()
-	_ring.basis = _ring.basis.orthonormalized()
-	_drop(_ring, 0.05, 2.0, global_position, Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)), 2.5, Vector3(0.3, 0, 0.25))
+	_drop(_standard, 0.05, 2.0, global_position, Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)), 2.5, Vector3(0.3, 0, 0.25))
 
 
-## True once the ring lies on the board.
+## True once the standard lies on the board.
 func fallen() -> bool:
 	return shards.is_empty() or shards.back().clock >= shards.back().fall
 
@@ -305,7 +310,9 @@ func _throw(piece: MeshInstance3D, after: float, sink: float, up: float, far: fl
 
 func _drop(piece: MeshInstance3D, after: float, sink: float, spot: Vector3, settled: Basis, up: float, tumble: Vector3) -> void:
 	piece.top_level = true
-	# The place it will cover, relative to its origin, which is not its middle for a flag.
+	if _limbs.has(piece):
+		Plating.fold(piece, _limbs[piece], 0.0)
+	# The place it will cover, relative to its origin, which is not its middle for a limb.
 	var box := Transform3D(settled) * piece.get_aabb()
 	var middle := box.get_center()
 	if hub.is_finite():

@@ -12,7 +12,7 @@ const Mold := preload("res://gunner/mold.gd")
 const Factory := preload("res://glyph/factory.gd")
 const Army := preload("res://foes/army.gd")
 const EDGE := 14.0
-const MUZZLE := Vector3(0, 3.32, -0.06)  # Of the raised barrel.
+const MUZZLE := Vector3(0.44, 1.64, 0.13)  # Of the raised barrel. blender/bone/guns.py prints it.
 const MARGIN := 1.0  # Where it digs in, the whole glyph stands on the board.
 const CORE_ROOM := 2.6  # The core stands at the origin.
 ## Distance to the prey: where it wants to stand, and how far that may drift before it moves again.
@@ -67,13 +67,15 @@ var _drift := Vector3.ZERO  # Velocity of the player.
 var _flight := -1.0  # Age of the shell, negative without one.
 var _from := Vector3.ZERO
 var _mark_at := Vector3.ZERO
+var _mount: Node3D
 var _shell := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 var _skin := ShaderMaterial.new()
 
 
 func _init() -> void:
-	add_child(Army.figure("砲"))
+	_mount = Army.figure("砲")
+	add_child(_mount)
 	var shadow := Factory._make_shadow()
 	shadow.name = "Skirt"
 	shadow.scale = Vector3(2.0, 1.0, 2.0)
@@ -259,7 +261,7 @@ func _launch(at: Vector3) -> void:
 	_since_shot = 0.0
 	_kick = 1.0
 	_flight = 0.0
-	_from = global_position + MUZZLE.rotated(Vector3.UP, heading)
+	_from = global_position + MUZZLE.rotated(Vector3.UP, Mold.Hull.glance("砲", heading))
 	_mark_at = at
 	_mark.global_position = at + Vector3.UP * 0.07
 	_mark.show()

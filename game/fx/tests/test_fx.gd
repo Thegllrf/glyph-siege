@@ -13,6 +13,13 @@ var failures := 0
 var checks := 0
 
 
+class Spy extends Stage:
+	var plates := []
+
+	func stroke(_at: Vector3, spot: Vector3, size: Vector2, look: String, _life: float, _away := Vector3.FORWARD) -> void:
+		plates.append([spot, size, look])
+
+
 func _initialize() -> void:
 	call_deferred("_test")
 
@@ -344,9 +351,9 @@ func _test_dice() -> void:
 	stage.flare(Stage.STAR, Vector3.ZERO, 1.0, 1.0, Vector3.RIGHT)
 	stage.decal(Stage.RING, Vector3.ZERO, 1.0, 1.0)
 	stage.spray(Stage.GOLD, Vector3.ZERO, 1.0, 1.0, 9, Vector3.UP)
-	stage.stroke(Vector3.ZERO, Vector3.ZERO, Vector2.ONE, Color.WHITE, 1.0)
+	stage.stroke(Vector3.ZERO, Vector3.ZERO, Vector2.ONE, "cinnabar", 1.0)
 	stage.pulse(Vector3.ZERO, Color.WHITE, 1.0, 1.0, 1.0)
-	shatter.burst(Vector3.ZERO, "回", Color.WHITE, 1.0)
+	shatter.burst(Vector3.ZERO, "回", 1.0)
 	for glyph: String in ["車", "馬", "炮", "象"]:
 		for strong: bool in [false, true]:
 			var volley: Node = weapon.Volley.new(glyph, strong, strong)
@@ -376,13 +383,25 @@ func _test_shatter() -> void:
 	for glyph: String in Factory.HEIGHT:
 		if not glyph in Factory.PLAYERS and glyph not in ["奶奶", "熙"]:
 			_check(Shatter.STROKES.has(glyph), "own strokes for " + glyph)
+	var spy := Spy.new()
+	arena.add_child(spy)
+	var real: Stage = shatter._stage
+	shatter._stage = spy
+	shatter.burst(Vector3.ZERO, "木", 1.0)
+	shatter._stage = real
+	_check(spy.plates.size() == 8, "each long stroke snaps in two")
+	_check(spy.plates.all(func(plate: Array) -> bool: return plate[2] == "wood"), "the plates have the lacquer of their enemy")
+	for i in range(0, spy.plates.size(), 2):
+		var half: Vector3 = spy.plates[i][0]
+		_check(absf(angle_difference(half.z, spy.plates[i + 1][0].z)) > 3.1, "the broken ends face each other")
+	spy.free()
 	await _step_frames(3)
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var glyphs := Shatter.STROKES.keys()
 	for i in 60: # Two seconds with 30 deaths each.
-		shatter.burst(Vector3(i % 9, 0, 0), glyphs[i % glyphs.size()], Color.RED, 1.0)
+		shatter.burst(Vector3(i % 9, 0, 0), glyphs[i % glyphs.size()], 1.0)
 		await _step_frames(2)
-	shatter.burst(Vector3.ZERO, "無", Color.RED, 3.0)
+	shatter.burst(Vector3.ZERO, "無", 3.0)
 	_check(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) == nodes, "deaths make no nodes")
 	arena.free()
 	await process_frame

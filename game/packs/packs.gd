@@ -15,10 +15,10 @@ const Plate := preload("res://packs/plate.gd")
 ## Name of a pack -> its files, in the order in which they are fetched. JSON, read by tools/web_split.py. With the
 ## full name, or the stand-in would stay. "unused" is left out of the web version.
 const LIST := {
-	"gear": ["growth/gear.glb"],
-	"馬": ["glyph/models/horse.glb"],
-	"炮": ["glyph/models/cannon.glb"],
-	"象": ["glyph/models/elephant.glb"],
+	"gear": ["bone/gear.glb"],
+	"馬": ["bone/horse.glb"],
+	"炮": ["bone/cannon.glb"],
+	"象": ["bone/elephant.glb"],
 	"boss": ["audio/score/pieces/c/walk.ogg", "audio/score/pieces/c/storm.ogg", "audio/score/pieces/c/hymn.ogg", "audio/score/pieces/c/general.ogg"],
 	"snow": ["scene/snow/rim.glb", "scene/snow/pass.glb"],
 	"foundry": ["scene/foundry/rim.glb", "scene/foundry/hall.glb"],
