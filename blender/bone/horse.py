@@ -5,7 +5,7 @@ written in a running hand that leans forward.
 breast through the neck, the mane in the wind, 6 the trunk, the croup and the tail with its hook, 7 to 10 the four legs in
 mid-stride. The gun hangs outside, behind the croup, where it crosses none of them.
 
-    $S/blender-slots.sh blender/bone/build.sh horse.py [馬] [draft]
+    sh blender/bone/build.sh horse.py [馬] [draft]
 """
 import sys
 from pathlib import Path

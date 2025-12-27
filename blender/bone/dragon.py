@@ -2,7 +2,7 @@
 behind its bars, whose sides end in claws. The right half is its body: one coil from the horn down to the hook, with
 fins along it. The rest of the body is a chain of links, see game/dragon/chain.gd.
 
-    $S/blender-slots.sh blender/bone/build.sh dragon.py [show] [draft]
+    sh blender/bone/build.sh dragon.py [show] [draft]
 
 `show` writes the dragon as it stands in the game, for show.gd. Without it: the pieces for the game.
 """

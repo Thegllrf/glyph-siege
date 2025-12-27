@@ -30,13 +30,13 @@
 
 ## 四、工具
 
-`S` 是本机的工作目录，脚本不进仓库的部分在那里。
+`GODOT` 是 Godot 4.5.2 的路径。看图一律用 `tools/quiet.py`：照常渲染，但不开窗口，不打扰正在用电脑的人。
 
 - `blender/bone/ink.py`：造型零件（`plate` 折钢甲板、`joint` 关节、`bone` 肢体里的深色芯、`lamp` 光缝和眼、`edge_blade` 刀、`turn` 旋转体、`ball`、`piston`），坐标 Y 向上、Z 朝向玩家、单位米。**共用文件，只由底座组改。** 缺零件就写在自己的脚本里。
 - 每组一个自己的脚本，如 `blender/bone/horse.py`：`from machines import *`，写建模函数，照 `machines.py` 末尾的写法 `build`、`share`、`save`。
-- 生成：`$S/blender-slots.sh blender/bone/build.sh horse.py [字] [draft]`，结果在 `blender/bone/out/`。`draft` 不烘焙遮蔽，几秒出结果。
-- 看图：`$S/window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <图片目录> <模型名> <颜色> <高度，米> hero side back high low crowd check`。`high`、`low` 是游戏机位，`crowd` 是二十四台小兵，`check` 左边只留笔画、右边只留其余。
-- 放进游戏：`$S/blender-slots.sh blender/bone/all.sh horse.py`，会生成、复制到 `game/bone/` 并导入。
+- 生成：`sh blender/bone/build.sh horse.py [字] [draft]`，结果在 `blender/bone/out/`。`draft` 不烘焙遮蔽，几秒出结果。
+- 看图：`python3 tools/quiet.py "$GODOT" --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <图片目录> <模型名> <颜色> <高度，米> hero side back high low crowd check`。`high`、`low` 是游戏机位，`crowd` 是二十四台小兵，`check` 左边只留笔画、右边只留其余。
+- 放进游戏：`sh blender/bone/all.sh horse.py`，会生成、复制到 `game/bone/` 并导入。
 - UV2.y 小于 10 算笔画，10 以上算其余零件：`phase=PART`。
 
 `show.gd` 其余的镜头：`front` 正面近看，`tilt` 是头目在俯视里后仰 32 度的样子，`stages` 是头目掉甲前后，`hours` 是六个时辰的正反两面，`acts` 是小兵的全部动作，`band` 是 `out/` 里全部小兵的群像，`looks` 是全部漆色，`grown` 是我方机体的加装件和五行命格。都用两种渲染器各看一次（`--rendering-method gl_compatibility`）。

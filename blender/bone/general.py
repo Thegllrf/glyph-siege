@@ -3,7 +3,7 @@ The upper right is the helmet that is a shoulder as well: crest, brow with the e
 寸 is the great sword, the right leg that rises behind it and the burning heart. Air separates the three groups:
 only black joints lead across.
 
-    blender-slots.sh blender/bone/build.sh general.py [draft]
+    sh blender/bone/build.sh general.py [draft]
 
 Under the lacquer every stroke has a burning groove. The covers of stage 1 and 2 come off and lay it bare.
 """

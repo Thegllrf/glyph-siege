@@ -1,5 +1,5 @@
 extends "show.gd"
-# The seven together: window-slots.sh ... -s $PWD/blender/bone/elements_show.gd -- <folder> all x 1.5 row rowside rowback mix mixlow rowcheck
+# The seven together: python3 tools/quiet.py "$GODOT" ... -s $PWD/blender/bone/elements_show.gd -- <folder> all x 1.5 row rowside rowback mix mixlow rowcheck
 const ALL := {"metal": 1.62, "wood": 1.5, "water": 1.5, "fire": 1.5, "earth": 1.4, "blaze": 2.05, "forest": 2.05}
 const TRIAL := {
 	"metal": {"face": Color("b87406"), "candy": Color("3a2000"), "second": Color("6b3f04"), "flank": Color("1e1101"), "cut": Color("ffe6a0"), "light": Color("ffd23c"), "heart": Color("ffdc50"), "coat": .55, "fill": .5},

@@ -1,6 +1,6 @@
 extends SceneTree
 # Our four machines with what grows on them, side by side on the real board, with the parts of blender/bone/out/gear.glb:
-# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/gear_show.gd -- <folder> <case> ... [near=車] [parts] [arms]
+# python3 tools/quiet.py "$GODOT" --path game --resolution 1920x1080 -s $PWD/blender/bone/gear_show.gd -- <folder> <case> ... [near=車] [parts] [arms]
 # A case is <steps 0-3><element 0-5, 6 for all of them>, as 30 or 04. Pictures: <case>_high, <case>_low, and with near= that machine alone.
 const Paint := preload("res://bone/paint.gd")
 const LINE := ["車", "馬", "炮", "象"]

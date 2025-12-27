@@ -1,6 +1,6 @@
 """The siege beasts of the enemy: 冲 the ram, 弩 the crossbow, 砲 the mortar, and what they shoot.
 
-    $S/blender-slots.sh blender/bone/build.sh guns.py [冲 弩 砲] [draft]
+    sh blender/bone/build.sh guns.py [冲 弩 砲] [draft]
 """
 import sys
 from contextlib import contextmanager
@@ -247,7 +247,7 @@ def mortar(base):
     for e, name in ((-1, 'left'), (1, 'right')):
         axis, r = np.array((e, 0, 0.)), .46
         hub = np.array((.06 + .66*e, r, -.62))
-        m.joint(name, hub, sin=((14, 0, 0), (0, 0, 0)))
+        m.joint(name, hub, wheel=r)
         with m.on(name):
             m.round([(r, -.07), (r, .07), (r*.86, .085), (r*.80, .0), (r*.86, -.085)], [RUBBER, CUT, SECOND, LIGHT, STEEL], hub, axis, 16)
             for i in range(3):

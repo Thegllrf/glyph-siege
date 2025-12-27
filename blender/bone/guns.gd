@@ -1,6 +1,6 @@
 extends SceneTree
 # 冲, 弩 and 砲 at work in the running game, seen by its two cameras. Needs a window.
-# window-slots.sh --path game --fixed-fps 60 --resolution 1920x1080 -s $PWD/blender/bone/guns.gd -- <folder> [low]
+# python3 tools/quiet.py "$GODOT" --path game --fixed-fps 60 --resolution 1920x1080 -s $PWD/blender/bone/guns.gd -- <folder> [low]
 const Crossbow := preload("res://foes/crossbow.gd")
 const Ram := preload("res://foes/ram.gd")
 const Gunner := preload("res://gunner/gunner.gd")

@@ -1,6 +1,6 @@
 extends "show.gd"
 # show.gd for the rare guests, straight from blender/bone/out/guests.glb, in the pose in which they are drawn:
-# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show_rare.gd -- <folder> <character> <options> - <shot> ...
+# python3 tools/quiet.py "$GODOT" --path game --resolution 1920x1080 -s $PWD/blender/bone/show_rare.gd -- <folder> <character> <options> - <shot> ...
 # Options: ruin=2 the make-up of 雨, file=guest_cloud another file of that folder, or a dash. A further shot: face, the mask from near. The two cameras of the game tilt the plate with the character, as in the game.
 const Guest := preload("res://bone/guest_paint.gd")
 var text := ""

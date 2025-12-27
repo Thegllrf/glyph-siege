@@ -7,4 +7,4 @@ for model in $(find out -name '*.glb' -newer out/.mark); do
 	# The crowd: no levels of detail of the engine, or the order of the triangles is lost.
 	case $name in foe_*) test -f "../../game/bone/$name.glb.import" || sed -e '/^uid=/d; /^path=/d; /^dest_files=/d' -e "s|res://bone/foe_corpse.glb|res://bone/$name.glb|" ../../game/bone/foe_corpse.glb.import > "../../game/bone/$name.glb.import" ;; esac
 done
-cd ../.. && ../../godot-slots.sh --headless --path game --import 2>&1 | grep -E "SCRIPT|rror:" | head
+cd ../.. && "${GODOT:-/Applications/Godot-4.5.2.app/Contents/MacOS/Godot}" --headless --path game --import 2>&1 | grep -E "SCRIPT|rror:" | head
