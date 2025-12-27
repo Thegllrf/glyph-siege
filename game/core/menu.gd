@@ -169,7 +169,7 @@ func _draw() -> void:
 		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
 		label("4",642,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动      F  切换视角      Tab  工坊或道具",113,807,21,DIM)
+		label("WASD  移动      F  切换视角      T  手动瞄准      Tab  工坊或道具",113,807,21,DIM)
 		label("空格  大招      ESC  暂停      60 秒模式另有  Z X C V B  切换五行",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	if not pausing:
