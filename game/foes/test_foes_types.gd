@@ -90,6 +90,7 @@ func _surface() -> void:
 		var foe := _foe(kind, Vector3(9, 0, 9))
 		_check(foe.alive and foe.is_in_group(&"mobs") and foe.element == "", "deployed")
 		_check(foe.get_node("Chassis") is Node3D, "register_foe finds the chassis")
+		_check(foe.get_node("Chassis")._unit == foe and foe.get_node("Chassis").act.w < 0.0, "the model does what the unit does, and is born first")
 		foe.steering = Vector3.RIGHT
 		foe.besiege(core, 1.7, 0.0)
 		_check(foe.quarry == core and foe.berth.is_equal_approx(Vector3(1.36, 0, 0)), "takes a place at the core")
