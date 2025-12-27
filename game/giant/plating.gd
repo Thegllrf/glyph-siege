@@ -15,6 +15,8 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 			_unpack(forged.instantiate())
 		_parts.erase("giant")
 		_unpack(preload("res://bone/giant.glb").instantiate(), true)
+		_parts.erase("general")
+		_unpack(preload("res://bone/general.glb").instantiate(), true)
 	return _parts[lord]
 
 
