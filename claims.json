@@ -53,5 +53,14 @@
     ],
     "utc": "2026-12-27T02:45:06.863180+00:00",
     "worker": "claude-finale"
+  },
+  "S48-WEB-NUMBERS": {
+    "branch": "fix/web-numbers",
+    "paths": [
+      "tools/test_web_engine.py",
+      "tools/web_engine.py"
+    ],
+    "utc": "2026-12-27T03:04:10.536477+00:00",
+    "worker": "claude-ready"
   }
 }
