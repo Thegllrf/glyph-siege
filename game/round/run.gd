@@ -4,6 +4,7 @@ signal evolved()
 signal ended(won: bool)
 signal retry()
 signal round_over(number: int)
+signal overran() # The time is over, but not the round.
 signal menu_requested()
 signal hurt_feedback(blocked: bool)
 
@@ -75,6 +76,7 @@ func begin(seconds: int) -> void:
 	settled = false
 	endless = false
 	skipped = 0.0
+	bound = false
 	won = false
 	invulnerable = 0.0
 	feedback_time = 0.0
@@ -90,7 +92,9 @@ func begin(seconds: int) -> void:
 ## The general is down: the victory only waits for his fall, nothing may undo it.
 var settled := false
 var endless := false # Goes on after the victory, until the mech or the core falls.
-var skipped := 0.0 # Seconds left out by early calls and the early victory.
+var skipped := 0.0 # Seconds left out by early calls and the early victory, less those of extra time.
+## A great enemy is on the board: the round goes on after its time until it is down. See siege.gd.
+var bound := false
 
 
 func _is_playing() -> bool:
@@ -109,10 +113,15 @@ func _physics_process(delta: float) -> void:
 	feedback_time = maxf(0.0, feedback_time - delta)
 	evolution_time = maxf(0.0, evolution_time - delta)
 	var limit := float(Schedule.ends(held + 1) if duration == SIEGE else duration)
-	elapsed = minf(limit, elapsed + delta)
+	var late := elapsed > limit
+	elapsed += delta
+	if not bound:
+		if late: # The next round begins at its own time. The seconds were played all the same.
+			skip(limit - elapsed)
+		elapsed = minf(limit, elapsed)
 	if previous != int(elapsed) or animating:
 		$HUD.queue_redraw()
-	if elapsed + EPSILON >= duration and not endless:
+	if elapsed + EPSILON >= duration and not endless and not bound:
 		# Other physics callbacks can still deal lethal damage on this tick.
 		elapsed = float(duration)
 		_timeout_pending = true
@@ -120,7 +129,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if elapsed + EPSILON >= EVOLVE_SECONDS:
 		_evolve()
-	if duration == SIEGE and elapsed + EPSILON >= limit:
+	if bound:
+		if elapsed > limit and not late:
+			overran.emit()
+	elif duration == SIEGE and elapsed + EPSILON >= limit:
 		held += 1
 		round_over.emit(held)
 
@@ -150,6 +162,11 @@ func go_on() -> void:
 	get_tree().call_group("report", "queue_free")
 	$HUD.refresh_buttons()
 	round_over.emit(held)
+
+
+## Seconds of extra time in this round.
+func extra() -> float:
+	return maxf(0.0, elapsed - Schedule.ends(held + 1)) if duration == SIEGE and not finished else 0.0
 
 
 ## The clock jumps, the time played does not.

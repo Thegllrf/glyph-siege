@@ -118,7 +118,9 @@ func _arrivals() -> void:
 	await physics_frame
 	await _wait(3)
 	app.run._physics_process(99)
-	check(app.run.held == 5 and out == [["死", false]] and app.arrival.beaten.is_empty(), "a 死 that still stands at the end leaves unbeaten")
+	check(app.run.held == 4 and out.is_empty(), "a 死 that still stands holds the round")
+	app.siege.keep.hurt(9999)
+	check(app.run.finished and not app.run.won and app.arrival.beaten.is_empty(), "and a core that falls then is lost")
 	# The pictures use no random number of the game.
 	seed(11)
 	var wanted := randi()

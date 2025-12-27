@@ -45,6 +45,13 @@ func pass_round() -> void:
 	check(app.siege.step == app.siege.Step.FIGHT and not paused, "Round %d begins" % (app.run.held + 1))
 
 
+## The great enemy has to fall first.
+func pass_round_with(lord: Node3D) -> void:
+	lord.take_hit(999999)
+	await wait(int(app.siege.FALL_SECONDS * 60) + 5)
+	await pass_round()
+
+
 func _test() -> void:
 	seed(4)
 	app = preload("res://core/main.tscn").instantiate()
@@ -78,7 +85,7 @@ func _test() -> void:
 	await wait(2)
 	check(siege.giant != null and siege.giant.max_hp == roundi(siege.BOSS_HEALTH * Tiers.LEVELS[1].giant), "The general is tougher")
 	siege.giant.take_hit(99999)
-	await wait(90)
+	await wait(int(siege.FALL_SECONDS * 60) + 10)
 	check(run.finished and run.won and paused and hud._endless.visible, "The victory offers the endless rounds")
 	check(Options.higher[app.selected + " 困难"] == [10, 1] and Options.is_open(2), "and counts")
 	check(get_nodes_in_group("report").size() == 1, "with one line about the record")
@@ -99,6 +106,7 @@ func _test() -> void:
 	siege._guest_at = run.elapsed
 	await wait(2)
 	check(siege.giant is Node3D and siege.giant.max_hp > siege.GIANT_HEALTH * 3, "A giant in round 15")
+	await pass_round_with(siege.giant)
 	while run.held < 19:
 		await pass_round()
 	siege._guest_at = run.elapsed

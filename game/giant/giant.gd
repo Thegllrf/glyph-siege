@@ -2,6 +2,7 @@ extends Node3D
 ## A towering 死 that walks to the quarry and strikes it until it is brought down.
 ## Everything advances on the physics clock, so a pause holds the strike and the rubble.
 ## "Chassis" takes the camera tilt from pilot.register_foe like any other glyph.
+## Until `deploy` it is hidden: it is built in the break before its round and stands in the middle of the board.
 
 signal destroyed
 signal contact
@@ -51,6 +52,7 @@ var _dice := RandomNumberGenerator.new()
 func _init() -> void:
 	_mount.name = "Chassis"
 	_mount.rotation.x = deg_to_rad(-9.0)
+	_mount.hide()
 	add_child(_mount)
 	_mount.add_child(_body)
 	_skin.shader = preload("res://giant/plating.gdshader")
@@ -91,6 +93,8 @@ func deploy(target: Node3D) -> void:
 	quarry = target
 	hp = max_hp
 	alive = true
+	_mount.show()
+	_clock = 0.0 # It grows out of the ground now, however long it has waited.
 	_phase = Phase.WALK
 	add_to_group(&"mobs")
 	_pose(0.0)

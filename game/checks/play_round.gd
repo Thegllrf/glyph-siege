@@ -133,7 +133,7 @@ func hook() -> bool:
 		kills_at_evolve = kills)
 	run.connect("ended", func(won: bool) -> void:
 		results.append(won)
-		end_at = clock / 60.0 + (run.skipped if early else 0.0)
+		end_at = clock / 60.0 + run.skipped - run_over() # On the clock of the rounds.
 		end_frame = frames)
 	siege = current_scene.get("siege")
 	if siege:
@@ -263,6 +263,10 @@ func defend(here: Vector2) -> Vector2:
 			goal = at + (here - at).normalized() * 4.0
 	return (goal - here).limit_length(1.0)
 
+## Seconds of extra time in this round: the great enemy still stands.
+func run_over() -> float:
+	return maxf(0.0, run.elapsed - Schedule.ends(run.held + 1)) if siege and run.bound else 0.0
+
 func set_axis(less: String, more: String, value: float) -> void:
 	for pair: Array in [[less, -value], [more, value]]:
 		if float(pair[1]) > 0.05:
@@ -310,7 +314,7 @@ func _process(_delta: float) -> bool:
 		else:
 			page = 0
 			purse = -1
-		if clock > (duration + 20) * 60 and not onward:
+		if clock / 60.0 + (run.skipped if siege else 0.0) - run_over() > duration + 20 and not onward or run_over() > 240.0:
 			problems.append("round did not end")
 			results.append(false)
 		return false
