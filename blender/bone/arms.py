@@ -60,7 +60,7 @@ def moon(level):
     def make(s):
         seat(s)
         look = dict(d=.20, phase=PART)
-        k = (.88, .94, 1.)[level - 1]
+        k = (1.22, 1.27, 1.32)[level - 1]
         body = Soup()
         body.merge(fold([(-.19, .47, 0), (-.21, .0, .0), (-.38, -.44, .04)], .085, sect=SHELL_, keys=((0, .85), (.45, 1.), (1, .02)), thick=((0, .9), (.45, 1.), (1, .1)), skew=(.5, 0), crisp=False, stations=5, **look))       # 丿 is a leg and a blade
         body.merge(fold([(-.26, .43, .02), (.30, .43, .02)], .085, keys=((0, .8), (1, 1.)), skew=(.4, -.4), **look))
@@ -68,9 +68,10 @@ def moon(level):
         body.merge(fold([(.29, -.36, .01), (.18, -.44, .02), (.05, -.33, .03)], .075, keys=((0, .9), (.4, 1.), (1, .02)), crisp=False, **look))     # the hook
         for y in (.17, -.09):
             body.merge(fold([(-.16, y, -.01), (.20, y, -.01)], .060, keys=((0, .9), (1, .9)), **dict(look, d=.15)))
-        s.merge(body, place((0, .15, 0), scale=k))
+        s.merge(body, place((0, .27, 0), scale=k))
+        s.merge(ring_([(.001, -.03), (.40, -.03), (.46, 0), (.40, .03), (.001, .03)], [FLANK, CUT, CUT, LIGHT, LIGHT], 12), place((.01, .32, -.13), (1, 0, 0), (0, 0, 1), (0, -1, 0)))     # the full moon behind it
         for turn_ in ((), (-90,), (-90, 90))[level - 1]:
-            s.merge(crescent(.62*k, .24, .10, 2.3 if level == 2 else 2.0), spin(turn_, (0, .17, -.06)))
+            s.merge(crescent(.74, .22, .10, 1.9), spin(turn_, (0, .30, -.10)))
     return make
 
 
@@ -82,7 +83,7 @@ def quiver(level):
         step = .21
         w, h = across*step/2 + .05, down*step/2 + .05
         box = lambda k, z: [(x*k, y*k, z) for x, y in ((-w + .06, -h), (w - .06, -h), (w, -h + .06), (w, h - .06), (w - .06, h), (-w + .06, h), (-w, h - .06), (-w, -h + .06))]
-        b = loft([box(.55, -.42), box(1., -.12), box(1., .26), box(.92, .30)], lambda i, j: CUT if i == 2 or j % 2 else LACQUER, (FLANK, STEEL))
+        b = loft([box(.55, -.42), box(1., -.12), box(1., .26), box(.92, .30)], lambda i, j: CUT if i == 2 or j % 2 else LACQUER, (FLANK, FLANK))
         for i in range(across):
             for j in range(down):
                 at = np.array(((i - (across - 1)/2)*step, (j - (down - 1)/2)*step, 0))
