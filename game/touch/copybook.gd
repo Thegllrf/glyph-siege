@@ -35,6 +35,10 @@ func _open() -> bool:
 	return _lesson.is_visible_in_tree()
 
 
+func _moving() -> bool:
+	return _lesson._share < 1.0 or _lesson._stamp < 1.0 or _lesson._no > 0.0
+
+
 func _paint() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Lesson.NIGHT)
 	_paper()

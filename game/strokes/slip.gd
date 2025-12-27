@@ -51,6 +51,8 @@ func _ready() -> void:
 	for state in ["normal", "hover", "pressed"]:
 		_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_button.pressed.connect(open)
+	_button.mouse_entered.connect(queue_redraw)
+	_button.mouse_exited.connect(queue_redraw)
 	add_child(_button)
 	add_child(page)
 	page.cue.connect(_app.sfx.cue)
@@ -73,11 +75,12 @@ func open() -> void:
 
 func _back() -> void:
 	_app.run.set_process_input(true)
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	_age += delta
-	if not page.visible:
+	if _age < 0.5 + COUNT: # The number runs up, then nothing on it moves.
 		queue_redraw()
 
 

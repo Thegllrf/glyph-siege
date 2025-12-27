@@ -25,6 +25,7 @@ const DEAD := 0.14 # Share of the way in which a stick does nothing.
 const FIRE := 0.3 # From here on the right one also fires.
 const FAR := 16.0 # Metres that the right one means at full strength.
 const STRIKE := 98.0 # The radius of the button for 滅.
+const NAP := 0.1 # Seconds between two pictures of the plates: each takes new memory on the graphics card.
 const KEY := 108.0 # The side of every other button: 40 px on a phone that is 340 px high.
 
 var _app: Node
@@ -32,6 +33,8 @@ var _run: CanvasLayer
 var _hud: Control
 var _away := Control.new() # Holds the small widgets, which go on counting but are not drawn.
 var _lens := Control.new() # Cuts the picture of the radar out of its page.
+var _quick := Control.new() # What moves in every picture: thumbs, the flash of a hit, the arrow to the rare one.
+var _nap := 0.0
 var _next: Control # Knows whether the next formation can be called.
 var _song := Elements.song()
 var _walk := Stick.new()
@@ -69,6 +72,10 @@ func _ready() -> void:
 	_app.radar.reparent(_lens, false)
 	_app.radar.set_anchors_preset(PRESET_TOP_LEFT)
 	_app.radar.position = _lens.size * 0.5 - Radar.CENTER
+	_quick.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_quick.mouse_filter = MOUSE_FILTER_IGNORE
+	_quick.draw.connect(_draw_quick)
+	add_child(_quick)
 	visibility_changed.connect(_let_go)
 	_place()
 
@@ -86,7 +93,12 @@ func _process(delta: float) -> void:
 		if _flash[key] <= 0.0:
 			_flash.erase(key)
 	_place()
-	queue_redraw()
+	_nap -= delta
+	if _nap <= 0.0 or _flash:
+		_nap = NAP
+		queue_redraw()
+	if _run.feedback_time > 0.0 or is_instance_valid(_app.scanner.unit) or _nap == NAP:
+		_quick.queue_redraw()
 
 
 # ---- Fingers ----
@@ -126,6 +138,7 @@ func _let_go() -> void:
 
 
 func _steer() -> void:
+	_quick.queue_redraw()
 	var pull := _walk.pull()
 	var power := pull.length()
 	# The actions swallow the first half, which is meant for the sticks of a gamepad.
@@ -203,11 +216,16 @@ func _plate(box: Rect2, fill := INK, edge := EDGE, notch := 14.0) -> void:
 	draw_polyline(path, edge, 2.0, true)
 
 
-func _draw() -> void:
+func _draw_quick() -> void:
 	if _run.feedback_time > 0.0:
 		var tint := CYAN if _run.blocked_hit else RED
-		draw_rect(Rect2(Vector2.ZERO, size), Color(tint, 0.3 * _run.feedback_time))
-		draw_rect(Rect2(Vector2.ZERO, size), Color(tint, 2.5 * _run.feedback_time), false, 24)
+		_quick.draw_rect(Rect2(Vector2.ZERO, size), Color(tint, 0.3 * _run.feedback_time))
+		_quick.draw_rect(Rect2(Vector2.ZERO, size), Color(tint, 2.5 * _run.feedback_time), false, 24)
+	_arrow()
+	_thumbs()
+
+
+func _draw() -> void:
 	_health()
 	_clock()
 	if _app.siege:
@@ -215,7 +233,6 @@ func _draw() -> void:
 		_strike()
 	_buttons()
 	_rare()
-	_thumbs()
 	if _run.notice:
 		var wide := clampf(get_theme_default_font().get_string_size(_run.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 76, 340, 1000)
 		_plate(Rect2(size.x * 0.5 - wide * 0.5, 118, wide, 62), INK, GOLD)
@@ -303,7 +320,7 @@ func _five() -> void:
 		_text(str(held[i]), x + 92, a.y + 98, 34, PAPER if held[i] else FADED, 1.0)
 
 
-## The rare one: its strength, and where it is when it has left the picture. See core/rare_panel.gd.
+## The rare one: its strength, and in _arrow() where it is when it has left the picture. See core/rare_panel.gd.
 func _rare() -> void:
 	var unit: Node3D = _app.scanner.unit
 	if not is_instance_valid(unit) or not unit.alive:
@@ -316,6 +333,13 @@ func _rare() -> void:
 	var pip: float = 196.0 / unit.max_hp
 	for i: int in unit.max_hp:
 		draw_rect(Rect2(a.x + 98 + i * pip, a.y + 58, pip - 4, 14), tint if i < unit.current_hp else Color(EDGE, 0.6))
+
+
+func _arrow() -> void:
+	var unit: Node3D = _app.scanner.unit
+	if not is_instance_valid(unit) or not unit.alive:
+		return
+	var tint := Color.from_string(Rare.COLORS[unit.glyph], PAPER)
 	var camera := get_viewport().get_camera_3d()
 	var at := unit.global_position + Vector3.UP
 	var way := camera.unproject_position(at) - size * 0.5
@@ -326,7 +350,7 @@ func _rare() -> void:
 		var tip := size * 0.5 + way / over
 		var axis := way.normalized()
 		var side := axis.orthogonal() * 20.0
-		draw_colored_polygon(PackedVector2Array([tip, tip - axis * 50.0 + side, tip - axis * 38.0, tip - axis * 50.0 - side]), tint)
+		_quick.draw_colored_polygon(PackedVector2Array([tip, tip - axis * 50.0 + side, tip - axis * 38.0, tip - axis * 50.0 - side]), tint)
 
 
 func _strike() -> void:
@@ -378,19 +402,19 @@ func _thumbs() -> void:
 		if stick.finger < 0:
 			continue
 		_ring(stick.from, 1.0)
-		draw_circle(stick.at, 56, Color(RED if stick == _aim and Aim.trigger else PAPER, 0.35), true, -1, true)
-		draw_circle(stick.at, 56, Color(PAPER, 0.8), false, 3, true)
+		_quick.draw_circle(stick.at, 56, Color(RED if stick == _aim and Aim.trigger else PAPER, 0.35), true, -1, true)
+		_quick.draw_circle(stick.at, 56, Color(PAPER, 0.8), false, 3, true)
 
 
 func _hint(at: Vector2, words: String) -> void:
 	_ring(at, 0.8)
-	_text(words, at.x, at.y + 12, 34, PAPER, 0.5)
+	_quick.draw_string(get_theme_default_font(), at + Vector2(-200, 12), words, HORIZONTAL_ALIGNMENT_CENTER, 400, 34, PAPER)
 
 
 func _ring(at: Vector2, strength: float) -> void:
-	draw_circle(at, Stick.REACH + 26, Color(INK, 0.35 * strength), true, -1, true)
-	draw_circle(at, Stick.REACH + 26, Color(GOLD, 0.6 * strength), false, 3, true)
+	_quick.draw_circle(at, Stick.REACH + 26, Color(INK, 0.35 * strength), true, -1, true)
+	_quick.draw_circle(at, Stick.REACH + 26, Color(GOLD, 0.6 * strength), false, 3, true)
 	for i in 4:
 		var way := Vector2.from_angle(i * PI * 0.5)
 		var tip := at + way * (Stick.REACH + 14)
-		draw_polyline(PackedVector2Array([tip - way * 14 + way.orthogonal() * 14, tip, tip - way * 14 - way.orthogonal() * 14]), Color(GOLD, 0.7 * strength), 3, true)
+		_quick.draw_polyline(PackedVector2Array([tip - way * 14 + way.orthogonal() * 14, tip, tip - way * 14 - way.orthogonal() * 14]), Color(GOLD, 0.7 * strength), 3, true)

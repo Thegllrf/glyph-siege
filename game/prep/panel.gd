@@ -103,7 +103,8 @@ func _process(delta: float) -> void:
 		_guard -= delta
 		if _guard <= 0.0:
 			_refresh()
-	queue_redraw()
+	if is_finite(_left): # Without a clock nothing on it moves.
+		queue_redraw()
 	if _left <= 0.0:
 		_left = 0.0
 		_settle()
