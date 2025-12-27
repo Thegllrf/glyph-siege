@@ -48,7 +48,7 @@ footer a { color: var(--faded); }
 .touch #cover { touch-action: pan-y; padding: 14px max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
 .touch .keys { grid-template-columns: repeat(3, auto); font-size: 15px; }
 .touch button { min-height: 48px; }
-#turn { display: none; position: fixed; inset: 0; z-index: 2; background: #070f10f2; flex-direction: column; align-items: center; justify-content: center; gap: 26px; font-size: 21px; }
+#turn { display: none; position: fixed; inset: 0; z-index: 2; background: #070f10; flex-direction: column; align-items: center; justify-content: center; gap: 26px; font-size: 21px; }
 #turn i { width: 62px; height: 110px; border: 3px solid var(--brass); border-radius: 11px; animation: turn 2.6s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { .touch #turn { display: flex; } }
