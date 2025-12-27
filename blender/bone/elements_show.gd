@@ -3,22 +3,28 @@ extends "show.gd"
 const ALL := {"metal": 1.62, "wood": 1.5, "water": 1.5, "fire": 1.5, "earth": 1.4, "blaze": 2.05, "forest": 2.05}
 const TRIAL := {
 	"metal": {"face": Color("b87406"), "candy": Color("3a2000"), "second": Color("6b3f04"), "flank": Color("1e1101"), "cut": Color("ffe6a0"), "light": Color("ffd23c"), "heart": Color("ffdc50"), "coat": .55, "fill": .5},
-	"wood": {"face": Color("3a6212"), "candy": Color("0c1e03"), "second": Color("6b3c12"), "flank": Color("0a1404"), "cut": Color("c98a4a"), "light": Color("a8ff2a"), "heart": Color("c4ff38"), "coat": .5},
+	"wood": {"face": Color("4a7a16"), "candy": Color("0c1e03"), "second": Color("6b3c12"), "flank": Color("0a1404"), "cut": Color("c98a4a"), "light": Color("a8ff2a"), "heart": Color("c4ff38"), "coat": .5},
 	"water": {"face": Color("1238b4"), "candy": Color("020a3c"), "second": Color("0a1f70"), "flank": Color("03081f"), "cut": Color("a9c4ea"), "light": Color("3f8cff"), "heart": Color("8cc6ff"), "coat": 1.},
-	"fire": {"face": Color("e23a06"), "candy": Color("5c0a02"), "second": Color("8a1404"), "flank": Color("240402"), "cut": Color("ffb052"), "light": Color("ff7a14"), "heart": Color("ffb02a"), "coat": .8},
+	"fire": {"face": Color("ea4e08"), "candy": Color("641002"), "second": Color("9a2206"), "flank": Color("240402"), "cut": Color("ffb052"), "light": Color("ff7a14"), "heart": Color("ffb02a"), "coat": .8},
 	"earth": {"face": Color("7a4a26"), "candy": Color("20120a"), "second": Color("4a3524"), "flank": Color("150d08"), "cut": Color("c89a6c"), "light": Color("ff8a2c"), "heart": Color("ffa640"), "coat": .3},
 }
 const LOOK := {"blaze": "fire", "forest": "wood"}
 
 
 func _add(at: Vector3, turn := 0.0, only := 0) -> Node3D:
-	look = "cinnabar"
+	if model.begins_with("foe_"):
+		return super(at, turn, only)
+	var trial := look == "trial"
+	model = "foe_" + model
+	look = ""
 	var made := super(at, turn, only)
-	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
-		for i in part.mesh.get_surface_count():
-			var colours: Dictionary = TRIAL[LOOK.get(model, model)]
-			for key: String in colours:
-				part.get_surface_override_material(i).set_shader_parameter(key, colours[key])
+	model = model.trim_prefix("foe_")
+	if trial:
+		look = "trial"
+		var skin: ShaderMaterial = made.get_node("Armor").mesh.surface_get_material(0)
+		var colours: Dictionary = TRIAL[LOOK.get(model, model)]
+		for key: String in colours:
+			skin.set_shader_parameter(key, colours[key])
 	return made
 
 
@@ -112,3 +118,20 @@ func big() -> void:
 		_look(Vector3(0, 1.6, 8 + 5.6), Vector3(0, 1.05, 8), 30)
 		model = "all"
 		await _shot("big%d" % int(turn))
+
+
+## Row by row: walks to the camera, to the side, winds up, strikes, is hurt, is put together, breaks.
+func moves() -> void:
+	evening.set_hour(4, 0.0)
+	var poses := [[Vector4.ZERO, 0.0], [Vector4.ZERO, 1.57], [Vector4(1, 0, 0, 0), 0.0], [Vector4(0, 1, 0, 0), 0.0], [Vector4(0, 0, 1, 0), 0.0], [Vector4(0, 0, 0, -0.45), 0.0], [Vector4(0, 0, 0, 0.3), 0.0]]
+	for half in [["metal", "wood", "water", "fire"], ["earth", "blaze", "forest"]]:
+		for k in half.size():
+			model = half[k]
+			tall = ALL[model]
+			for i in poses.size():
+				var mount := _add(Vector3((i - 3) * 2.7, 0, -1.0 + k * (2.9 if tall < 2.0 else 3.2)))
+				mount.act = poses[i][0]
+				mount.gait = Vector3(1.0, poses[i][1], i * 1.3 + k)
+		model = "all"
+		_look(Vector3(0, 9.5, 17.5), Vector3(0, 0.3, 3.2), 45)
+		await _shot("moves_" + half[0])
