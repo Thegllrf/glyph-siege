@@ -32,7 +32,7 @@
 - 需要同版本的 Web 导出模板和 `pip install fonttools`。
 - `tools/web_slim.py` 在项目的副本里缩小模型贴图、字体和声音，桌面版不变。字体只留游戏文件里出现的字，少一个字就停止打包。
 - 改了 `game/audio` 里的声音，先重跑 `music/web_ogg.py`（用 Blender），否则打包会停。
-- 改了着色器、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `node tools/web_probe.mjs build/web --record=game/warm/index.programs.json tour=1 from=1 to=5`，然后同样跑 `from=6 to=10` 和 `from=11 to=15`，三个难度 `tier=0`、`1`、`2` 都要录。「造字」用 `mode=zaozi play=9`。
+- 改了着色器、材质、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `sh tools/web_record.sh build/web`，需要 Chrome，约一小时，不开窗口。清单记着每个程序第几回合才用到：电脑开始前全部准备，手机只备第一回合和「造字」，其余在商店里备。查漏用 `node tools/web_probe.mjs build/web --hidden --uncapped --phone --cold tour=3 to=5`，「not warm」应当是 0。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 - 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。

@@ -8,6 +8,7 @@ static var on := OS.has_feature("web") # Tests switch it.
 static var _page: JavaScriptObject # None on a page of another kind, such as Godot's own.
 static var _pause: JavaScriptObject # Must live as long as the page may call it.
 static var _main: Node
+static var _round := 1
 
 
 func _ready() -> void:
@@ -28,12 +29,24 @@ func _ready() -> void:
 	_page.shown()
 
 
-## For the line that the page shows when its address ends in ?info.
 func _process(_delta: float) -> void:
-	if _page == null or not _page.info:
+	if _page == null:
 		set_process(false)
 	elif Engine.get_process_frames() % 30 == 0:
-		_page.scale = get_viewport().scaling_3d_scale
+		if _page.info: # The line that the page shows when its address ends in ?info.
+			_page.scale = get_viewport().scaling_3d_scale
+		# A phone has only prepared the shaders of 造字 and of the first round. In a break the page also takes
+		# those of the next one, a few at a time. See game/warm.
+		var next := coming()
+		if Touch.on and next > _round:
+			_round = next
+			_page.soon(next)
+
+
+## In the break the number of the next round, otherwise 0.
+static func coming() -> int:
+	var siege: Node = _main.siege
+	return _main.run.held + 1 if siege and siege.step in [siege.Step.LEVEL, siege.Step.SHOP] else 0
 
 
 ## The tab was hidden, the window lost the focus, or the player left the full screen.

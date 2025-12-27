@@ -42,6 +42,17 @@ func _run() -> void:
 	_check(app.mode == app.Mode.RUNNING, "the player goes on")
 	app.queue_free()
 	paused = false
+	await process_frame
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	app.start(app.SIEGE)
+	await process_frame
+	_check(Web.coming() == 0, "nothing to prepare in the fight")
+	app.run._physics_process(99)
+	_check(app.siege.step != app.siege.Step.FIGHT and Web.coming() == 2, "the second round in the first break")
+	app.queue_free()
+	paused = false
 	Web.on = false
 	await process_frame
 	_page()
