@@ -21,6 +21,7 @@ UP = unit((.22, .52, 1.))           # what the bars look at: between the two cam
 AHEAD = unit((-1, 0, .46))          # the way of the horse
 ACROSS = unit((.46, 0, 1.))         # its left side, turned to the player
 FLOOR = -2.85
+HINGE = (.20, -.52, -.40)           # about it the body rocks, with the four hips around
 
 
 def on(u, v, lift=0.):
@@ -91,12 +92,12 @@ def gatling(m, pivot, way):
 
 def horse():
     m = Machine()
-    m.node('Armor')
-    a = m.soups['Armor']
+    m.node('Armor').merge(bone([on(-1.2, -.60, -.10), on(.2, -.56, -.20), on(1.6, -.50, -.20)], .17, .40, UP, 8))
     heart = on(-.52, -.04, -.22)
     m.node('Iris', heart, 'Armor')
     m.soups['Iris'].merge(ball(heart, .33, CORE, 12, 28))
-    m.node('Cart', on(.2, -.5, -.3), 'Armor')
+    m.soups['Iris'].merge(turn([(.33, .07), (.39, .0), (.33, -.07), (.30, -.05), (.30, .05)], [FLANK, CUT, STEEL, LIGHT, CUT], [True]*5, 32, PART), place(heart, x=np.cross(UP, (0, 0, 1))/np.linalg.norm(np.cross(UP, (0, 0, 1))), y=np.cross(UP, unit(np.cross(UP, (0, 0, 1)))), z=UP))
+    m.node('Cart', HINGE, 'Armor')
 
     # 1, the breast, and on it the head with the chin drawn in.
     s = m.node('Stroke_1', on(-1.2, .1), 'Armor')
@@ -112,7 +113,8 @@ def horse():
         cheek = unit(ACROSS*e + brow*.75)
         h.merge(lamp(at(.10, .26, .20*e), at(.42, .13, .29*e), .075, .05, cheek))
         h.merge(plate([at(.06, .33, .17*e), at(.24, .27, .25*e), at(.47, .15, .28*e)], .055, .07, cheek, ((0, .4), (.5, 1.1), (1, .1)), section=lean_tier(), phase=.25, skew=(0, 0), sink=0))     # the brow over the eye
-        h.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .125, .16, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
+        ear = m.node('Fin' + ('R' if e < 0 else 'L'), at(.05, .06, .15*e), 'Head')      # the ears turn
+        ear.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .125, .16, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
         dark = (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [SHELL]*4, [True]*4)
         h.merge(sweep([(*at(.72, -.12, .185*e), .012, .02), (*at(.86, -.09, .195*e), .024, .02), (*at(1.02, -.03, .15*e), .024, .02)], dark, ACROSS*e, 6))
         h.merge(sweep([(*at(.86, .13, .165*e), .01, .02), (*at(.91, .09, .18*e), .035, .02), (*at(.96, .04, .17*e), .01, .02)], dark, ACROSS*e, 6))
@@ -121,6 +123,10 @@ def horse():
     s = m.node('Stroke_5', on(.1, .5), 'Armor')
     for p, q, w, d, ends in (((.36, -.36, .16), (.20, .56, .30), .46, .84, .74), ((.20, .50, .38), (.02, 1.36, .32), .38, .74, .74), ((.03, 1.30, .38), (-.50, 2.30, .06), .33, .62, .12)):
         s.merge(plate(path(p, q), w, d, UP, ((0, .86), (.3, 1.05), (1, ends)), ((0, .8), (.3, 1), (1, min(1, ends + .2))), skew=(-.4, .4), section=armour()))
+
+    # Its joints: at the withers, between the plates and behind the poll.
+    for name, up, where, r, wide in (('ArmR', 'Armor', on(.30, -.26, -.06), .26, .96), ('ForeR', 'ArmR', on(.20, .53, .0), .22, .84), ('RailR', 'ForeR', on(.03, 1.33, .02), .19, .74)):
+        m.node(name, where, up).merge(joint(where, unit(ACROSS + (0, .2, 0)), r, wide, 20))
 
     # 2 to 4, bridle and mane.
     for name, v, start, end, w in (('Stroke_2', 1.96, -.96, 2.15, .22), ('Stroke_3', 1.14, -1.24, 1.78, .20), ('Stroke_4', .36, -1.16, 1.42, .18)):
@@ -159,6 +165,7 @@ def horse():
     # The gun on the croup.
     base, pivot = on(1.72, -.12, -.42), on(1.80, .42, -.50)
     way = unit((.70, .05, .72))
+    m.soups['Cart'].merge(joint(base - (0, .22, 0), (0, 1, 0), .38, .30, 24))
     m.node('ArmL', base, 'Cart').merge(joint(base, (0, 1, 0), .32, .34, 24))
     m.node('ForeL', pivot, 'ArmL').merge(joint(pivot, np.cross((0, 1, 0), way), .20, .74, 24))
     m.soups['ForeL'].merge(turn([(.10, -.44), (.22, -.44), (.22, -.30), (.16, -.12), (.10, -.12)], [STEEL, CUT, STEEL, STEEL, STEEL], [True]*5, 16, PART), place(pivot, x=(1, 0, 0), y=(0, 0, -1), z=(0, 1, 0)))
