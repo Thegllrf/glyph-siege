@@ -25,6 +25,14 @@
     "utc": "2026-12-27T03:23:16.529161+00:00",
     "worker": "claude-feel"
   },
+  "S46-WARM-DOC": {
+    "branch": "feat/warm-rounds",
+    "paths": [
+      "docs/HANDOFF.md"
+    ],
+    "utc": "2026-12-27T03:25:17.865394+00:00",
+    "worker": "claude-finale"
+  },
   "S46-WARM-RECORD": {
     "branch": "feat/warm-rounds",
     "paths": [
