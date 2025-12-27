@@ -36,7 +36,7 @@ def lying(p, t=0):
 
 SPINE = -1.62                                   # where the spine of 火 stands
 TURN = np.array((SPINE, 3.62, -2.76))           # the foot of the turntable
-GUN = TURN + (0, 1.0, 0)                        # the trunnion
+GUN = TURN + (0, 1.16, 0)                       # the trunnion
 AIM = unit((-.70, .50, .50))                    # where the gun rests
 FLAT = unit((AIM[0], 0, AIM[2]))
 TRACK, WIDE = 2.72, .42                         # the middle and half the width of a track
@@ -45,6 +45,25 @@ LINKS = 30
 
 TIP = ((0, .74), (.24, 1.08), (.62, .84), (1, .02))
 FULL = ((0, .82), (.2, 1.), (.8, 1.), (1, .82))
+
+
+def calm(side=1, slope=.10, ratio=.4):
+    """One broad quiet face, nearly flat, with the fold near one edge. One gold line, a dark chamfer, one lit slot."""
+    half = [(.76, .28, CUT), (.83, .19, SECOND), (1., -.06, LIGHT), (.95, -.14, FLANK), (.92, -.50, STEEL), (.62, -.84, FLANK), (.30, -1., FLANK)]
+    pts = [(-.50*side, .28 + 1.26*slope*ratio, LACQUER)] + half
+    pts += [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER) for i in range(len(half) - 1, -1, -1)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, len(pts) - 1]
+
+
+def bright(p, t=0):
+    """The faces look up by about 30 degrees: there the paint sees the light in both cameras."""
+    a = .5*np.arcsin(lying(p)[1]) + .5*radians(22)
+    return np.array((0, sin(a), cos(a)))
+
+
+def shell(path, w, d, keys, thick, side=1, **more):
+    """A stroke of a few broad plates, folded where the keys are."""
+    return plate(path, w, d, bright, keys, thick, section=calm(side, ratio=w/d), **{'skew': (0, 0), 'stations': 8, 'phase': .25, **more})
 
 
 def web(x, w, outline, inset=.09, face=SECOND, phase=0.):
@@ -81,49 +100,46 @@ def housing(s, x, w, e, outline, line, wide):
     """What runs back behind a stroke: a flat box with an armour plate on its outer side."""
     s.merge(web(x, w, outline))
     line = [np.array(p) + (e*w*.95, 0, 0) for p in line]
-    s.merge(plate(line, wide, .24, (e, 0, 0), ((0, .5), (.3, 1.), (.75, .95), (1, .50)), skew=(-.5*e, .7*e), phase=.75, stations=10))
+    s.merge(plate(line, wide, .24, (e, 0, 0), ((0, .5), (.3, 1.), (.75, .95), (1, .50)), section=calm(e), skew=(-.5*e, .7*e), phase=.75, stations=10))
 
 
 def fire(m):
     """火: two dots on the recoil cylinders, the spine with the left trail, the right trail."""
     s = m.node('Stroke_1', on(-2.4, 3.4), 'Armor')
-    s.merge(plate([on(-2.42, 4.22, .08), on(-2.56, 3.56, .24), on(-2.82, 2.72, .08)], .42, .95, lying, ((0, .16), (.40, 1.), (.72, 1.06), (1, .50)), ((0, .3), (.4, 1), (.8, .95), (1, .5)), (.2, .9)))
-    housing(s, -2.60, .26, -1, [at(3.90, -.05), at(2.86, -.05), at(2.62, -.50), (-1.75, 1.66), (-2.20, 1.92), (-1.98, 2.24), (-1.00, 2.92)], [(-2.60, 2.36, .05), (-2.62, 2.42, -.70), (-2.60, 2.18, -1.85)], .36)
+    s.merge(shell([on(-2.40, 4.24, .08), on(-2.56, 3.56, .24), on(-2.84, 2.68, .08)], .43, 1.05, ((0, .20), (.40, 1.), (.72, 1.06), (1, .40)), ((0, .3), (.4, 1), (.8, .95), (1, .5)), -1, skew=(.2, .9)))
+    housing(s, -2.60, .30, -1, [at(3.90, -.05), at(2.86, -.05), at(2.62, -.50), (-1.75, 1.66), (-2.20, 1.92), (-1.98, 2.24), (-1.00, 2.92)], [(-2.62, 2.36, .05), (-2.64, 2.42, -.70), (-2.62, 2.18, -1.85)], .40)
     s = m.node('Stroke_2', on(-.8, 3.5), 'Armor')
-    s.merge(plate([on(-.40, 4.42, .08), on(-.64, 3.72, .24), on(-1.02, 2.92, .08)], .38, 1.40, lying, ((0, .52), (.30, 1.06), (.62, .92), (1, .10)), ((0, .5), (.35, 1), (.8, .8), (1, .3)), (-.7, -.2)))
+    s.merge(shell([on(-.38, 4.44, .08), on(-.64, 3.72, .24), on(-1.02, 2.90, .08)], .40, 1.75, ((0, .52), (.30, 1.06), (.62, .92), (1, .10)), ((0, .5), (.35, 1), (.8, .8), (1, .3)), 1, skew=(-.7, -.2)))
     s = m.node('Stroke_3', on(SPINE, 3.), 'Armor')
-    # The spine: a hood over a long plate, and behind them the web that carries the gun.
-    s.merge(plate([on(SPINE, 4.96, .06), on(SPINE, 4.55, .42), on(SPINE, 3.92, .44)], .46, .95, lying, ((0, .34), (.40, .92), (1, 1.06)), ((0, .4), (.5, 1.), (1, .9)), skew=(0, .0), tips=(.5, .55), stations=8))
-    s.merge(plate([on(SPINE, 4.30, .14), on(SPINE, 3.3, .22), on(SPINE - .02, 2.30, .18)], .40, 1.25, lying, ((0, .8), (.20, 1.0), (.72, .92), (1, .74)), skew=(0, .5), phase=.75))
-    s.merge(web(SPINE, .24, [at(4.75, -.05), at(4.3, -.10), at(2.45, -.25), at(1.9, -.55), (-1.30, 1.75), (-2.95, 1.80), (-3.30, 2.02), (-3.05, 2.28), (-2.10, 3.00)]))
+    # The spine: a hood over a long plate, and behind them the web that carries the turret ring.
+    s.merge(shell([on(SPINE, 4.96, .06), on(SPINE, 4.55, .42), on(SPINE, 3.92, .44)], .48, .95, ((0, .40), (.40, .95), (1, 1.06)), ((0, .4), (.5, 1.), (1, .9)), tips=(.5, .55)))
+    s.merge(shell([on(SPINE, 4.30, .14), on(SPINE, 3.3, .22), on(SPINE - .02, 2.30, .18)], .42, 1.30, ((0, .8), (.20, 1.0), (.72, .94), (1, .78)), ((0, .7), (.2, 1.), (.7, .95), (1, .65)), skew=(0, .5), phase=.75))
+    s.merge(web(SPINE, .34, [at(4.75, -.05), at(4.3, -.10), at(2.45, -.25), at(1.9, -.55), (-1.30, 1.62), (-2.95, 1.62), (-3.36, 1.78), (-3.10, 2.12), (-2.10, 2.94)]))
     for e in (-1, 1):
-        s.merge(plate([(SPINE + .22*e, 2.35, -.72), (SPINE + .24*e, 2.48, -1.60), (SPINE + .22*e, 2.08, -2.90)], .42, .22, (e, 0, 0), ((0, .5), (.3, 1.), (1, .62)), skew=(-.4*e, .5*e), phase=.75, stations=8))
-    s.merge(plate([on(SPINE - .02, 2.36, .24), on(-1.96, 1.40, .44), (-2.40, .60, 2.02)], .54, 1.15, lying, ((0, .58), (.30, 1.06), (1, .80)), ((0, .7), (.3, 1.), (1, .7)), (-.5, .5), phase=.75))
-    s.merge(plate([(-2.34, .66, 2.02), (-2.66, .34, 2.38), (-3.26, .02, 2.86)], .46, .62, (0, .8, .6), ((0, .70), (.28, 1.06), (1, .01)), ((0, 1), (.28, 1), (1, .05)), (-.4, 0), stations=8))
+        s.merge(plate([(SPINE + .32*e, 2.30, -.62), (SPINE + .52*e, 2.46, -1.70), (SPINE + .42*e, 1.88, -3.16)], .52, .56, (e, .25, 0), ((0, .5), (.35, 1.), (1, .56)), skew=(-.4*e, .5*e), section=calm(e), phase=.25, stations=8))
+    s.merge(shell([on(SPINE - .02, 2.36, .24), on(-1.96, 1.40, .44), (-2.40, .60, 2.02)], .55, 1.20, ((0, .60), (.30, 1.06), (1, .82)), ((0, .7), (.3, 1.), (1, .7)), 1, skew=(-.5, .5), phase=.75))
+    s.merge(shell([(-2.34, .66, 2.02), (-2.66, .34, 2.38), (-3.26, .02, 2.86)], .46, .62, ((0, .70), (.28, 1.06), (1, .01)), ((0, 1), (.28, 1), (1, .05)), 1, skew=(-.4, 0)))
     s = m.node('Stroke_4', on(-1.0, 1.2), 'Armor')
-    s.merge(plate([on(-1.42, 2.14, .04), on(-1.02, 1.42, .28), (-.20, .16, 2.18)], .47, 1.15, lying, ((0, .26), (.55, .92), (.80, 1.08), (1, .36)), ((0, .6), (.6, 1.), (1, .35)), (.3, -1.1), phase=.5))
+    s.merge(shell([on(-1.42, 2.14, .04), on(-1.02, 1.42, .28), (-.20, .16, 2.18)], .47, 1.20, ((0, .26), (.55, .92), (.80, 1.08), (1, .36)), ((0, .6), (.6, 1.), (1, .35)), -1, skew=(.3, -1.1), phase=.5))
 
 
 def wrap(m):
-    """包: the shield folds over the loader, the hook is the plough."""
+    """包: the shield folds over the loader, the hook is the plough. 勹 is one strong sweep of four plates, 巳 small and thin inside it."""
     s = m.node('Stroke_5', on(.4, 4.3), 'Armor')
-    s.merge(plate([on(1.12, 5.36, -.20), on(.66, 4.52, .28), on(-.14, 3.56, .14)], .38, 1.15, lying, ((0, .30), (.30, 1.06), (.6, .92), (1, .02)), ((0, .5), (.3, 1), (1, .12)), (-.7, 0)))
+    s.merge(shell([on(1.12, 5.46, -.16), on(.70, 4.62, .24), on(-.20, 3.62, .12)], .42, 1.50, ((0, .34), (.30, 1.06), (.6, .92), (1, .02)), ((0, .5), (.3, 1), (1, .12)), 1, skew=(-.7, 0)))
     s = m.node('Stroke_6', on(2.2, 3.2), 'Armor')
-    s.merge(plate([on(.60, 4.40, .06), on(1.4, 4.46, .16), on(2.36, 4.50, .10)], .36, 1.35, out(4.4), ((0, .7), (.5, .94), (1, 1.)), skew=(.5, -.2), phase=.5))
-    # The corner: a heavier plate laps over it, cut off on a slant.
-    s.merge(plate([on(1.66, 4.58, .26), on(2.24, 4.64, .34), on(2.92, 4.70, .02, .35)], .47, 1.10, out(4.4), ((0, .72), (.45, 1.04), (1, .70)), ((0, .7), (.4, 1), (1, .4)), (.6, -.9), stations=8))
-    s.merge(plate([on(2.46, 4.42, .10), on(2.48, 3.3, .26), on(2.36, 1.98, .18)], .44, 1.35, lying, ((0, .66), (.16, 1.04), (.74, .92), (1, .62)), ((0, .55), (.2, 1.), (.6, .85), (1, .45)), (-.5, .7), phase=.75))
-    housing(s, 2.46, .30, 1, [at(4.45, -.10), at(2.30, -.10), at(1.95, -.60), (-1.10, 1.62), (-2.55, 1.70), (-2.95, 2.02), (-2.70, 2.40), (-1.45, 3.42)], [(2.46, 2.10, .20), (2.48, 2.46, -.85), (2.46, 2.12, -2.55)], .50)
-    s.merge(plate([on(2.44, 1.94, .24), on(2.04, 2.0, .26), on(1.62, 2.36, .14)], .32, .65, out(2.), ((0, .84), (.4, 1.), (1, .02)), ((0, 1.), (1, .1)), (.6, 0), phase=.25))
-    s = m.node('Stroke_7', on(.9, 3.2), 'Armor')
-    s.merge(plate([on(.14, 3.44, -.16), on(.8, 3.46, -.12), on(1.54, 3.48, -.14)], .26, .85, out(3.4), FULL, skew=(.4, -.5), phase=.25))
-    s.merge(plate([on(1.42, 3.62, -.14), on(1.42, 2.9, -.08), on(1.40, 2.00, -.14)], .26, .95, lying, ((0, .7), (.25, 1.04), (1, .72)), skew=(-.7, .5)))
-    s = m.node('Stroke_8', on(.85, 2.4), 'Armor')
-    s.merge(plate([on(.46, 2.26, -.18), on(.84, 2.26, -.16), on(1.26, 2.26, -.18)], .24, .75, out(2.4), ((0, 1), (.5, .86), (1, 1)), skew=(0, 0), phase=.25))
+    s.merge(shell([on(.60, 4.56, .10), on(2.24, 4.62, .26), on(2.68, 4.18, .30), on(2.69, 2.70, .28), on(2.52, 1.56, .20)], .46, 1.55,
+                  ((0, .62), (.25, 1.02), (.5, 1.06), (.75, 1.), (1, .46)), ((0, .55), (.3, 1.), (.75, .95), (1, .45)), -1, stations=12, skew=(.6, .5)))
+    housing(s, 2.58, .34, 1, [at(4.40, -.14), at(2.30, -.14), at(1.95, -.60), (-1.10, 1.62), (-2.55, 1.70), (-2.95, 2.02), (-2.70, 2.40), (-1.45, 3.36)], [(2.60, 2.10, .20), (2.62, 2.46, -.85), (2.60, 2.12, -2.55)], .54)
+    s.merge(shell([on(2.58, 1.74, .20), on(2.22, 1.68, .24), on(1.76, 2.08, .12)], .26, .60, ((0, .8), (.5, 1.), (1, .02)), ((0, 1.), (1, .1)), 1, stations=5, skew=(.4, 0)))
+    s = m.node('Stroke_7', on(.9, 3.0), 'Armor')
+    s.merge(shell([on(.12, 3.18, -.18), on(.7, 3.19, -.16), on(1.44, 3.20, -.18)], .22, .75, ((0, .85), (1, 1.)), ((0, .8), (1, 1.)), -1, stations=5, skew=(.3, -.8)))
+    s.merge(shell([on(1.27, 3.10, -.14), on(1.27, 2.5, -.12), on(1.24, 1.92, -.16)], .21, .80, ((0, .9), (.3, 1.), (1, .8)), ((0, .8), (.4, 1.), (1, .7)), -1, stations=5, skew=(0, .5)))
+    s = m.node('Stroke_8', on(.8, 2.2), 'Armor')
+    s.merge(shell([on(.40, 2.12, -.12), on(.76, 2.13, -.12), on(1.14, 2.12, -.12)], .20, .60, ((0, 1), (1, 1)), ((0, 1), (1, 1)), 1, stations=4))
     s = m.node('Stroke_9', on(1., 1.2), 'Armor')
-    s.merge(plate([on(.26, 3.32, -.02), on(.26, 2.1, .10), on(.28, .92, .08)], .32, 1.15, lying, ((0, .72), (.2, 1.), (.8, .95), (1, .8)), skew=(-.4, .5)))
-    s.merge(plate([on(.06, .58, .10), on(1.2, .52, .26), on(2.44, .58, .12)], .46, 1.45, out(.55), ((0, .66), (.2, 1.), (.8, .98), (1, .80)), skew=(-.5, .6), phase=.5))
-    s.merge(plate([on(2.30, .46, .18), on(2.80, .92, .34), on(3.00, 2.12, .50)], .42, .80, lying, ((0, .72), (.28, 1.06), (1, .01)), ((0, 1), (.3, .95), (1, .05)), (.6, 0)))
+    s.merge(shell([on(.18, 3.40, -.06), on(.18, 1.10, .12), on(.50, .62, .20), on(2.52, .54, .30), on(2.98, 1.00, .38), on(3.12, 2.10, .50)], .43, 1.50,
+                  ((0, .60), (.2, .74), (.4, 1.02), (.6, 1.06), (.8, .98), (1, .01)), ((0, .5), (.2, .8), (.4, 1.), (.8, .85), (1, .05)), 1, stations=14, skew=(-.4, 0), phase=.5))
 
 
 def turned(d):
@@ -133,24 +149,29 @@ def turned(d):
 
 
 def gun(m):
-    """The pedestal behind the spine, the breech and the barrel."""
-    s = m.node('Head', TURN, 'Cart')
-    m.soups['Cart'].merge(joint(TURN - (0, .72, 0), (0, 1, 0), .42, 1.10, 28))
-    s.merge(joint(TURN + (0, .02, 0), (0, 1, 0), .54, .30))
+    """The turret ring on the back of the spine, two cheeks on it, the gun in its trunnions between them."""
     side = np.cross((0, 1, 0), FLAT)
+    # The ring: a jade skirt that flares down to the spine, hollow, with a toothed steel race on it.
+    c = m.soups['Cart']
+    c.merge(turn([(.80, -1.80), (.86, -1.08), (1.30, -1.00), (1.32, -.86), (1.08, -.34), (1.08, -.20), (1.16, -.14), (1.16, -.02), (.94, -.02), (.94, -.30), (1.20, -.94), (.79, -1.02), (.75, -1.80)],
+                 [SECOND, STEEL, CUT, LACQUER, CUT, LIGHT, SECOND, CUT, STEEL, STEEL, STEEL, STEEL, STEEL], [True]*13, 32, PART), place(TURN, x=(1, 0, 0), y=(0, 0, -1), z=(0, 1, 0)))
+    s = m.node('Head', TURN, 'Cart')
+    s.merge(turn([(1.02, .02), (1.10, .08), (1.10, .18), (1.02, .26), (.72, .26), (.72, .02)], [CUT, SECOND, CUT, STEEL, STEEL, STEEL], [True]*6, 32, PART), place(TURN, x=(1, 0, 0), y=(0, 0, -1), z=(0, 1, 0)))
+    rise = GUN[1] - TURN[1]
+    cheek = [(-.98, .14), (.98, .14), (.86, .44), (.46, rise + .10), (.26, rise + .36), (-.26, rise + .36), (-.48, rise + .10), (-.92, .52)]
     for e in (-1, 1):
-        s.merge(plate([TURN + side*e*.56 + (0, .10, 0) - FLAT*.05, TURN + side*e*.70 + (0, .52, 0), TURN + side*e*.72 + (0, 1.20, 0)], .40, .16, side*e, ((0, 1.), (.5, .9), (1, .6)), section=lean_tier(), phase=PART, stations=4, sink=0))
-        s.merge(joint(GUN + side*e*.78, side, .27, .20, 24))
+        s.merge(web(e*1.02, .15, cheek, .13, LACQUER, PART), place(TURN, x=side, y=(0, 1, 0), z=FLAT))
+        s.merge(joint(GUN + side*e*1.04, side, .34, .46, 24))
     s = m.node('RailR', GUN, 'Head')
     # One turned tube, open at the mouth: breech, hoops, chase and brake.
-    line = [(.44, -1.02, STEEL), (.62, -.90, CUT), (.69, -.78, SECOND), (.71, -.24, CUT), (.63, -.18, LIGHT), (.63, -.08, CUT), (.71, -.02, SECOND), (.68, .92, CUT), (.60, .98, LIGHT), (.60, 1.08, CUT), (.67, 1.14, SECOND),
-            (.61, 2.06, CUT), (.57, 2.16, STEEL), (.47, 2.18, STEEL), (.47, 2.42, CUT), (.54, 2.46, CUT), (.54, 2.62, CUT), (.47, 2.66, SECOND), (.45, 3.70, CUT), (.52, 3.74, CUT), (.52, 3.90, CUT), (.45, 3.94, SECOND), (.44, 4.56, CUT),
-            (.62, 4.64, CUT), (.70, 4.76, SECOND), (.70, 5.06, CUT), (.62, 5.12, STEEL), (.47, 5.14, LIGHT), (.47, 5.26, STEEL), (.62, 5.28, CUT), (.69, 5.34, LACQUER), (.64, 5.76, CUT), (.58, 5.84, STEEL),
-            (.40, 5.84, STEEL), (.37, 5.6, STEEL), (.37, 3.6, LIGHT), (.37, 3.3, STEEL), (.37, -.7, STEEL), (.02, -.75, STEEL), (.02, -.96, STEEL), (.24, -.96, LIGHT), (.30, -1.00, STEEL)]
+    line = [(.52, -.98, STEEL), (.74, -.86, CUT), (.82, -.74, SECOND), (.84, -.24, CUT), (.76, -.18, LIGHT), (.76, -.08, CUT), (.84, -.02, SECOND), (.82, .74, CUT), (.72, .80, LIGHT), (.72, .88, CUT), (.80, .94, SECOND),
+            (.74, 1.66, CUT), (.68, 1.74, STEEL), (.57, 1.76, STEEL), (.57, 1.94, CUT), (.65, 1.98, CUT), (.65, 2.12, CUT), (.57, 2.16, SECOND), (.55, 2.92, CUT), (.63, 2.96, CUT), (.63, 3.10, CUT), (.55, 3.14, SECOND), (.54, 3.62, CUT),
+            (.76, 3.70, CUT), (.84, 3.80, SECOND), (.84, 4.04, CUT), (.76, 4.10, STEEL), (.57, 4.12, LIGHT), (.57, 4.22, STEEL), (.76, 4.24, CUT), (.83, 4.30, LACQUER), (.77, 4.62, CUT), (.70, 4.68, STEEL),
+            (.48, 4.68, STEEL), (.45, 4.5, STEEL), (.45, 2.9, LIGHT), (.45, 2.6, STEEL), (.45, -.6, STEEL), (.02, -.65, STEEL), (.02, -.92, STEEL), (.28, -.92, LIGHT), (.36, -.96, STEEL)]
     s.merge(turn([p[:2] for p in line], [p[2] for p in line], [True]*len(line), 28, PART), turned(0))
-    up = turned(0)[:3, 1]
+    top = turned(0)[:3, 1]
     for e in (-1, 1):
-        s.merge(piston(GUN - AIM*.75 + side*e*.36 + up*.66, GUN + AIM*2.50 + side*e*.32 + up*.56, .15))
+        s.merge(piston(GUN - AIM*.70 + side*e*.60 + top*.66, GUN + AIM*2.06 + side*e*.50 + top*.56, .19))
 
 
 def belt():
@@ -214,11 +235,11 @@ def cannon():
     s.merge(turn([(.02, .20), (.09, .18), (.12, .10), (.20, .08), (.25, .0), (.25, -.60), (.02, -.60)], [CORE, CUT, SECOND, CUT, STEEL, STEEL, STEEL], [True]*7, 24, PART), place(core))
     # Two more rounds wait on the cheek of the gun.
     side = np.cross((0, 1, 0), FLAT)
-    rack = TURN + side*.98 + (0, .16, 0) - FLAT*.72
+    rack = TURN + side*1.36 + (0, .24, 0) - FLAT*.70
     s = m.node('RailL', rack, 'Head')
     for i in range(2):
         s.merge(turn([(.02, 0), (.18, 0), (.18, .08), (.15, .12), (.15, .84), (.17, .88), (.17, .96), (.12, 1.16), (.02, 1.36)], [CUT, CUT, STEEL, SECOND, CUT, CUT, LIGHT, LIGHT, LIGHT], [True]*9, 14, PART),
-                place(rack + (0, .38*i, 0) + side*(.10 - .10*i), side, np.cross(FLAT, side), FLAT))
+                place(rack + (0, .38*i, 0) + side*(.02 - .10*i), side, np.cross(FLAT, side), FLAT))
     # The claws under both trails.
     for e, side, foot in ((-1, 'L', np.array((-2.52, .30, 2.02))), (1, 'R', np.array((-.40, .26, 1.86)))):
         m.node('Fin' + side, foot, 'Cart').merge(joint(foot, (.8, 0, .6*e), .20, .8, 20))

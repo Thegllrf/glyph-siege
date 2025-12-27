@@ -82,15 +82,15 @@ const ITEMS := {
 	},
 	"炮": {
 		"power": [
-			[["brake", "RailR", Vector3(-4.59, 6.74, -.64), Vector3(-.7, .5, .5), Vector3.UP, .6]],
-			[["edge", "RailR", Vector3(-1.47, 5.33, -2.86), Vector3(-.7, .5, .5), Vector3(.41, .86, -.29), 2]],
-			[["edge", "RailR", Vector3(-1.28, 4.67, -2.14), Vector3(-.67, .5, .54), Vector3(.58, 0, .81), 1.8],
-				["edge", "RailR", Vector3(-2.1, 4.67, -3.28), Vector3(-.73, .5, .46), Vector3(-.58, 0, -.81), 1.8]],
+			[["brake", "RailR", Vector3(-3.98, 6.47, -1.07), Vector3(-.7, .5, .5), Vector3.UP, .66]],
+			[["edge", "RailR", Vector3(-1.42, 5.61, -2.9), Vector3(-.7, .5, .5), Vector3(.41, .86, -.29), 1.7]],
+			[["edge", "RailR", Vector3(-1.86, 5.28, -1.61), Vector3(-.67, .5, .54), Vector3(.58, 0, .81), 1.35],
+				["edge", "RailR", Vector3(-2.79, 5.28, -2.91), Vector3(-.73, .5, .46), Vector3(-.58, 0, -.81), 1.35]],
 		],
 		"rate": [
-			[["coil", "RailR", Vector3(-3.25, 5.79, -1.59), Vector3(-.7, .5, .5), Vector3.UP, .56]],
-			[["coil", "RailR", Vector3(-3.87, 6.23, -1.15), Vector3(-.7, .5, .5), Vector3.UP, .52]],
-			[["feeder", "Head", Vector3(-2.11, 4.17, -3.79), Vector3(-.2, 1, 0), Vector3(-.81, 0, .58), 1.35]],
+			[["coil", "RailR", Vector3(-2.92, 5.71, -1.83), Vector3(-.7, .5, .5), Vector3.UP, .66]],
+			[["coil", "RailR", Vector3(-3.41, 6.06, -1.48), Vector3(-.7, .5, .5), Vector3.UP, .6]],
+			[["feeder", "Head", Vector3(-2.36, 3.92, -3.97), Vector3(-.1, 1, 0), Vector3(-.81, 0, .58), 1.25]],
 		],
 		"blast": [
 			[["pod", "Cart*", Vector3(3.18, 1.62, -.75), Vector3(.1, .85, .5), Vector3(0, -.55, .8), 1]],
@@ -98,8 +98,8 @@ const ITEMS := {
 			[["pod", "Cart*", Vector3(2.75, 2, -2.85), Vector3(.18, .85, .45), Vector3(0, -.55, .8), 1.4]],
 		],
 		"guard": [
-			[["plate", "Head", Vector3(-1.35, 3.97, -1.78), Vector3(.23, 1, .15), Vector3(.09, 0, 1.16), 1.1],
-				["plate", "Head", Vector3(-2.46, 3.97, -3.33), Vector3(-.06, 1, -.26), Vector3(-1.07, 0, -.46), 1.1]],
+			[["plate", "Head", Vector3(-1.4, 3.87, -1.39), Vector3(.23, 1, .15), Vector3(.09, 0, 1.16), 1],
+				["plate", "Head", Vector3(-2.85, 3.87, -3.41), Vector3(-.06, 1, -.26), Vector3(-1.07, 0, -.46), 1]],
 			[["plate", "Cart*", Vector3(3.25, .25, 1), Vector3(.05, 1, -.35), Vector3(.1, .3, 1), 1.05],
 				["skirt", "Cart*", Vector3(3.26, 1.52, -1), Vector3(.25, -1, 0), Vector3(1, .4, .1), 1.4]],
 			[["wall", "Cart*", Vector3(3.95, .15, -.15), Vector3(.22, 1, -.2), Vector3(.45, .2, .9), 1]],
@@ -110,12 +110,12 @@ const ITEMS := {
 			[["thruster", "Cart*", Vector3(3.1, 1, -2.6), Vector3(1, .2, -.5), Vector3.UP, 1.35]],
 		],
 		"wing": [
-			[["flag", "Head", Vector3(-.56, 3.97, -2.91), Vector3(.24, 1, .08), Vector3.BACK, 1.05],
-				["flag", "Head", Vector3(-1.14, 3.97, -3.72), Vector3(.01, 1, -.25), Vector3.BACK, 1.05]],
-			[["flag", "Head", Vector3(-.56, 3.97, -2.91), Vector3(.48, 1, .42), Vector3.BACK, 1.05],
-				["flag", "Head", Vector3(-1.14, 3.97, -3.72), Vector3(-.24, 1, -.59), Vector3.BACK, 1.05]],
-			[["flag", "Head", Vector3(-.56, 3.97, -2.91), Vector3(.82, 1, .89), Vector3.BACK, 1.05],
-				["flag", "Head", Vector3(-1.14, 3.97, -3.72), Vector3(-.58, 1, -1.06), Vector3.BACK, 1.05]],
+			[["flag", "Head", Vector3(-.46, 3.87, -2.83), Vector3(.24, 1, .08), Vector3.BACK, 1.05],
+				["flag", "Head", Vector3(-1.18, 3.87, -3.83), Vector3(.01, 1, -.25), Vector3.BACK, 1.05]],
+			[["flag", "Head", Vector3(-.46, 3.87, -2.83), Vector3(.48, 1, .42), Vector3.BACK, 1.05],
+				["flag", "Head", Vector3(-1.18, 3.87, -3.83), Vector3(-.24, 1, -.59), Vector3.BACK, 1.05]],
+			[["flag", "Head", Vector3(-.46, 3.87, -2.83), Vector3(.82, 1, .89), Vector3.BACK, 1.05],
+				["flag", "Head", Vector3(-1.18, 3.87, -3.83), Vector3(-.58, 1, -1.06), Vector3.BACK, 1.05]],
 		],
 	},
 	"象": {
@@ -182,8 +182,8 @@ const GROWN := {
 	"炮": [
 		[[1, "Cart*", Vector3(2.75, 1.75, -2.5), Vector3(.25, 1, -.1), Vector3.BACK, 1.2],
 			[2, "Cart*", Vector3(3.2, 1.6, .25), Vector3(.45, 1, .1), Vector3.BACK, 1.1]],
-		[[1, "Head", Vector3(-.54, 3.72, -2.54), Vector3(.43, 1, .43), Vector3.BACK, 1.5],
-			[1, "Head", Vector3(-1.47, 3.72, -3.85), Vector3(-.27, 1, -.55), Vector3.BACK, 1.5],
+		[[1, "Head", Vector3(-.42, 3.77, -2.45), Vector3(.43, 1, .43), Vector3.BACK, 1.5],
+			[1, "Head", Vector3(-1.52, 3.77, -4), Vector3(-.27, 1, -.55), Vector3.BACK, 1.5],
 			[2, "Cart*", Vector3(3.2, 1.15, -1.1), Vector3(1, .45, .1), Vector3.BACK, 1.3]],
 	],
 	"象": [
@@ -198,6 +198,6 @@ const GROWN := {
 const RING := {
 	"車": ["halo", "Cart", Vector3(0, 1.3, -3.4), Vector3.UP, Vector3.BACK, 2.6],
 	"馬": ["halo", "Cart", Vector3(1.0, 1.9, -3.0), Vector3.UP, Vector3.BACK, 2.6],
-	"炮": ["halo", "Head", Vector3(-.4, 4.72, -3.63), Vector3.UP, Vector3.BACK, 2],
+	"炮": ["halo", "Head", Vector3(-.4, 4.88, -3.63), Vector3.UP, Vector3.BACK, 2],
 	"象": ["halo", "Cart", Vector3(1.4, 2.5, -3.6), Vector3.UP, Vector3.BACK, 2.6],
 }
