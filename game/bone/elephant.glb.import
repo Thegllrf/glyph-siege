@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cf3rf6om8mvp5"
-path="res://.godot/imported/horse.glb-a6e0b5309789005e621b7a8c8ea2cfc0.scn"
+uid="uid://4t2656tbdlh2"
+path="res://.godot/imported/elephant.glb-df5ab68da6f2cc19e618e23eb4214163.scn"
 
 [deps]
 
-source_file="res://glyph/models/horse.glb"
-dest_files=["res://.godot/imported/horse.glb-a6e0b5309789005e621b7a8c8ea2cfc0.scn"]
+source_file="res://bone/elephant.glb"
+dest_files=["res://.godot/imported/elephant.glb-df5ab68da6f2cc19e618e23eb4214163.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=1

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bg8p04hxe8eel"
-path="res://.godot/imported/ranks.glb-631e9ef40b49853c8a67b0bdbd0e45b6.scn"
+uid="uid://dnaa7pvxvvdb1"
+path="res://.godot/imported/foe_reaper.glb-1d73b84bae402b98fdad532e78366d7e.scn"
 
 [deps]
 
-source_file="res://glyph/models/ranks.glb"
-dest_files=["res://.godot/imported/ranks.glb-631e9ef40b49853c8a67b0bdbd0e45b6.scn"]
+source_file="res://bone/foe_reaper.glb"
+dest_files=["res://.godot/imported/foe_reaper.glb-1d73b84bae402b98fdad532e78366d7e.scn"]
 
 [params]
 

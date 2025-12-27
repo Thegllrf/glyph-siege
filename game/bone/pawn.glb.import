@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bhjggw7e4kk2g"
-path="res://.godot/imported/elephant.glb-9c59b15866ba73375963df44071737fb.scn"
+uid="uid://cr755yyce6u0y"
+path="res://.godot/imported/pawn.glb-444720152a304841fcce9fd0e632b535.scn"
 
 [deps]
 
-source_file="res://glyph/models/elephant.glb"
-dest_files=["res://.godot/imported/elephant.glb-9c59b15866ba73375963df44071737fb.scn"]
+source_file="res://bone/pawn.glb"
+dest_files=["res://.godot/imported/pawn.glb-444720152a304841fcce9fd0e632b535.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=1

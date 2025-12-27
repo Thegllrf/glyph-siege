@@ -74,6 +74,8 @@ var _step := 0
 var _queue: Array[float] = []
 var _on_core := false
 var _heading := Vector3.BACK
+## Where its weapons point: at the order while it falls, otherwise at the core.
+var _facing := Vector3.BACK
 var _side := 1.0
 var _leaped := 0
 var _from := Vector3.ZERO
@@ -463,7 +465,11 @@ func _pose(delta: float) -> void:
 	var t := clampf(1.0 - _remain / _span, 0.0, 1.0)
 	if _phase == Phase.WARN and _remain <= 0.0:
 		t = 0.0
-	_figure.pose(delta, _kind if t > 0.0 else Pose.STAND, t if _kind != Pose.STAND else 0.0, _since, _heading, _stride, _gait)
+	if _phase == Phase.WARN and _kind == Pose.ORDER:
+		_facing = _flat(_order.global_position - global_position).normalized()
+	elif _since > 0.9:
+		_facing = _heading
+	_figure.pose(delta, _kind if t > 0.0 else Pose.STAND, t if _kind != Pose.STAND else 0.0, _since, _facing if _facing else _heading, _stride, _gait)
 	# It comes down from the sky.
 	var fallen := clampf(_clock / ENTRY, 0.0, 1.0) if _phase == Phase.ENTER else 1.0
 	var arc := clampf(_remain / LEAP, 0.0, 1.0) if _phase == Phase.LEAP else 0.0
