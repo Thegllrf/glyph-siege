@@ -71,9 +71,18 @@ func _draw() -> void:
 	_draw_rival()
 	draw_doors()
 	if held:
+		var goal := target()
+		if goal.has_area():
+			draw_rect(goal.grow(-5), Color(INK, 0.8), false, 7.0)
 		_draw_hand(pointer - Vector2(0, 118), 126.0)
 	if _refusal_left > 0.0:
 		_draw_refusal(Rect2(corner.x + 60, 340, 620, 90), 36)
+
+
+## Where the piece in the hand would go: the cell or seat below the finger.
+func target() -> Rect2:
+	var place := place_at(pointer)
+	return _box(place) if held and place.x in [Run.GRID, Run.BENCH] else Rect2()
 
 
 func _draw_head() -> void:
