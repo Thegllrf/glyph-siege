@@ -16,6 +16,8 @@ const LOSS := Color("ff9c79")
 const JADE := Color("83d6bd")
 const SMALL := 30
 const KEY := 108.0
+const AWAKE := 0.6 # Seconds after a touch in which it is painted in every picture, because something may move.
+const NAP := 0.25 # Otherwise from time to time: every plate takes new memory on the graphics card.
 const GUARD := 300 # Milliseconds in which a finger that is still busy with the last page does nothing.
 
 var _app: Node
@@ -25,6 +27,9 @@ var _down := ""
 var _at := Vector2.ZERO # Where the finger was last.
 var _pull := Vector2.ZERO # How far it has moved for that.
 var _since := 0
+var _awake := 0.0
+var _nap := 0.0
+var _edge := Vector4.ZERO
 var _left := 0.0 # What is free between notch and notch.
 var _right := 0.0
 var _low := 0.0
@@ -50,6 +55,11 @@ func _paint() -> void:
 	pass
 
 
+## Whether something on it moves or has just changed without a touch.
+func _moving() -> bool:
+	return false
+
+
 func _act(_key: String) -> void:
 	pass
 
@@ -59,21 +69,29 @@ func _slide(_key: String, _at: Vector2) -> void:
 	pass
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var now := _open()
 	if now and not visible:
 		_since = Time.get_ticks_msec()
 		_down = ""
+		_awake = AWAKE
 	visible = now
-	if visible:
+	_awake -= delta
+	_nap -= delta
+	if not visible:
+		return
+	if _moving():
+		_awake = maxf(_awake, 0.1) # And how it looks at the end.
+	if _awake > 0.0 or _nap <= 0.0 or _edge != Touch.edges():
+		_nap = NAP
 		queue_redraw()
 
 
 func _draw() -> void:
-	var edge := Touch.edges()
-	_left = edge.x + 28.0
-	_right = size.x - edge.z - 28.0
-	_low = size.y - maxf(16.0, edge.w)
+	_edge = Touch.edges()
+	_left = _edge.x + 28.0
+	_right = size.x - _edge.z - 28.0
+	_low = size.y - maxf(16.0, _edge.w)
 	_boxes.clear()
 	_paint()
 
@@ -87,6 +105,7 @@ func _under(at: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	accept_event()
+	_awake = AWAKE
 	if event is InputEventMouse:
 		_pull = event.position - _at if event is InputEventMouseMotion else Vector2.ZERO
 		_at = event.position
