@@ -53,30 +53,32 @@ def dragon(m):
     full = dict(section=tier())
     # ---- 立
     s = piece('crest', (-1.5, 6.1, .3), **skull)       # 1, the dot: a horn that runs far back over the skull
-    s.merge(slab([(-1.24, 5.74, 1.15), (-1.52, 6.30, .60), (-1.98, 6.98, -1.60)], .36, .60, HORN, SPUR, (.2, 0), stations=9, crisp=False, phase=0., **full))
+    s.merge(slab([(-1.20, 5.72, 1.10), (-1.52, 6.36, .62), (-2.10, 7.24, -1.25)], .34, .56, HORN, SPUR, (.2, 0), stations=9, crisp=False, phase=0., **full))
     s = piece('brow', (-1.55, 5.5, .5), **skull)      # 2: two wings that meet over the eyes
-    for e in (-1, 1):
-        s.merge(slab([(-1.55 - .06*e, 5.48, 1.30), (-1.55 + .84*e, 5.53, .92), (-1.55 + 1.62*e, 5.80, -.80)], .31, .95, ((0, .84), (.42, 1.08), (.74, .92), (1, .02)), ((0, 1.), (.5, .9), (1, .06)), (0, 0), stations=8, phase=.25, **full))
-    s.merge(bone([(-1.55, 5.4, .10), (-1.55, 4.7, -.10), (-1.55, 4.0, .10)], .17, .40, mat=STEEL))
+    wings = ((0, .02), (.13, .90), (.29, 1.08), (.5, .86), (.71, 1.08), (.87, .90), (1, .02))
+    deep = ((0, .06), (.13, .8), (.29, .95), (.5, 1.), (.71, .95), (.87, .8), (1, .06))
+    s.merge(slab([(-3.20, 5.82, -.85), (-2.42, 5.53, .92), (-1.55, 5.46, 1.42), (-.68, 5.53, .92), (.10, 5.82, -.85)], .32, .98, wings, deep, (0, 0), stations=5, phase=.25, sink=0, caps=(FLANK, FLANK), tips=(0, 0), **full))
+    s.merge(bone([(-1.55, 5.4, .0), (-1.55, 4.7, -.20), (-1.55, 4.0, .0)], .15, .26, mat=FLANK))
     for name, e in (('eye_l', -1), ('eye_r', 1)):       # 3 and 4 slant like the eyes of an angry beast, and are its eyes
         s = piece(name, (-1.55 + .60*e, 4.75, .8), **skull)
         s.merge(slab([(-1.55 + 1.02*e, 5.26, .62), (-1.55 + .64*e, 4.78, .98), (-1.55 + .30*e, 4.30, 1.20)], .25, .34, ((0, .08), (.36, 1.), (.72, .86), (1, .10)), ((0, .4), (.5, 1), (1, .5)), (0, 0), stations=7, section=roof({LACQUER: CORE, FLANK: SHELL}), tips=(0, 0), sink=0))
     s = piece('snout', (-1.55, 4., .8), **skull)     # 5: the upper jaw, a beak thrown forward
-    for e in (-1, 1):
-        s.merge(slab([(-1.55 - .06*e, 4.10, 1.95), (-1.55 + .80*e, 4.03, 1.15), (-1.55 + 1.66*e, 4.08, -.50)], .33, 1.15, ((0, .74), (.42, 1.06), (.76, .86), (1, .16)), ((0, 1.), (.5, .85), (1, .3)), (0, 0), stations=8, phase=.25, **full))
+    s.merge(slab([(-3.22, 4.10, -.60), (-2.38, 4.03, 1.12), (-1.55, 4.10, 2.10), (-.72, 4.03, 1.12), (.12, 4.10, -.60)], .34, 1.15, wings, deep, (0, 0), stations=5, phase=.25, sink=0, caps=(FLANK, FLANK), tips=(0, 0), **full))
+    for e in (-1, 1):       # fangs
+        s.merge(talon([(-1.55 + .62*e, 3.84, 1.66), (-1.55 + .60*e, 3.62, 1.84), (-1.55 + .50*e, 3.28, 1.92)], .13, .15))
     # ---- 月
     s = piece('claw_l', (-2.5, 1.8, .4), role='claw', side=-1., pivot=[-2.5, 3.4, .2])      # 6
     s.merge(slab([(-2.54, 3.46, .60), (-2.56, 2.7, .42), (-2.56, 1.84, .02)], .33, .72, ((0, .66), (.35, 1.05), (1, .74)), skew=(-.7, .5), phase=.75, **full))
     s.merge(slab([(-2.56, 1.96, .10), (-2.62, 1.36, .42), (-2.78, .70, 1.0)], .39, .66, ((0, .62), (.34, 1.05), (1, .62)), skew=(-.5, .5), phase=0., **full))
-    s.merge(talon([(-2.74, .84, .95), (-2.88, .42, 1.35), (-3.10, -.10, 2.15)], .27, .30))
+    s.merge(talon([(-2.70, .98, .86), (-2.86, .46, 1.35), (-3.14, -.10, 2.2)], .36, .52))
     s.merge(joint((-2.55, 1.88, -.14), (1, 0, 0), .27, .74, 20))
     s = piece('jaw', (-1.4, 3.2, .4))        # 7
     s.merge(slab([(-2.24, 3.20, .62), (-1.4, 3.18, .80), (-.10, 3.22, .62)], .215, .72, skew=(0, -.6), phase=.25, **full))
-    s.merge(bone([(-1.5, 3.9, -.2), (-1.5, 3.2, .0), (-1.5, 2.6, -.6)], .26, .26, mat=STEEL))
+    s.merge(bone([(-1.5, 3.9, -.2), (-1.5, 3.2, .0), (-1.5, 2.6, -.6)], .24, .24, mat=FLANK))
     s = piece('claw_r', (-.45, 1.8, .4), role='claw', side=1., pivot=[-.45, 3.2, .2])
     s.merge(slab([(-.42, 3.14, .60), (-.42, 2.5, .42), (-.42, 1.84, .02)], .33, .72, ((0, .66), (.35, 1.05), (1, .74)), skew=(-.7, .5), phase=.75, **full))
     s.merge(slab([(-.42, 1.96, .10), (-.42, 1.2, .52), (-.46, .26, 1.10)], .37, .68, ((0, .62), (.34, 1.05), (1, .72)), skew=(-.5, .7), phase=0., **full))
-    s.merge(talon([(-.40, .40, 1.10), (-.86, .30, 1.42), (-1.66, .78, 2.10)], .28, .30))
+    s.merge(talon([(-.26, .44, 1.06), (-.86, .30, 1.42), (-1.70, .80, 2.15)], .34, .48))
     s.merge(joint((-.42, 1.88, -.14), (1, 0, 0), .27, .74, 20))
     for name, y, way in (('bar_u', 2.42, 1.), ('bar_d', 1.60, -1.)):        # 8 and 9 close the furnace. They part for the breath.
         s = piece(name, (-1.48, y, .3), role='bar', side=way)
@@ -107,7 +109,7 @@ def dragon(m):
     s.merge(joint((X + 2.20, .74, -.14), (0, .2, 1), .34, .9, 20))
     s = piece('hook', (3.2, 1.2, .4), role='hook', side=1., pivot=[X + 2.3, .7, .3])
     s.merge(slab([(X + 2.32, .60, .62), (X + 2.52, 1.04, .58), (X + 2.60, 1.60, .28)], .36, .60, ((0, .7), (.4, 1.04), (1, .62)), EVEN, skew=(.7, -.3), phase=0., **full))
-    s.merge(talon([(X + 2.60, 1.46, .34), (X + 2.60, 1.95, .10), (X + 2.40, 2.62, -.55)], .24, .26))
+    s.merge(talon([(X + 2.59, 1.36, .38), (X + 2.62, 1.95, .10), (X + 2.42, 2.66, -.60)], .30, .44))
     for i, y in enumerate((3.02, 2.27, 1.52)):      # 15 to 17: fins that sweep back from the spine
         s = piece('fin_%d' % (i + 1), (1.8, y, .1), role='fin', side=1. + i, pivot=[X + .3, y, .0])
         s.merge(slab([(X + .34, y, .12), (X + 1.10, y, .16), (X + 2.30 - .10*i, y + .13, -1.25)], .22, .50, ((0, .72), (.34, 1.04), (.72, .84), (1, .02)), SPUR, (.3, 0), stations=8, phase=.25, **full))
@@ -134,35 +136,35 @@ def link(s, o):
     """A vertebra: an arrow of folded steel over a burning core."""
     o = np.array(o)
     s.merge(bone([o + (0, -.04, -.62), o + (0, -.02, 0), o + (0, -.04, .66)], .20, .24, UP, 4))
-    s.merge(plate([o + (0, .02, .60), o + (0, .06, .05), o + (0, .0, -.66)], .46, .50, UP, ((0, .62), (.32, 1.), (1, .56)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.25, tips=(-.35, .70), swap={LACQUER: SECOND}))
-    s.merge(plate([o + (0, -.16, .46), o + (0, -.20, .0), o + (0, -.16, -.50)], .30, .34, (0, -1, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25, tips=(-.3, .5), swap={LACQUER: FLANK}))
+    s.merge(plate([o + (0, .02, .60), o + (0, .06, .05), o + (0, .0, -.66)], .37, .44, UP, ((0, .62), (.32, 1.), (1, .56)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.25, tips=(-.35, .70), swap={LACQUER: SECOND}))
+    s.merge(plate([o + (0, -.16, .46), o + (0, -.20, .0), o + (0, -.16, -.50)], .25, .30, (0, -1, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25, tips=(-.3, .5), swap={LACQUER: FLANK}))
     for e in (-1, 1):       # low fins
-        s.merge(claw([o + (e*.36, -.02, .16), o + (e*.62, -.10, -.18), o + (e*.80, -.06, -.70)], .11, .05, UP))
+        s.merge(claw([o + (e*.29, -.02, .16), o + (e*.52, -.10, -.18), o + (e*.70, -.06, -.70)], .11, .05, UP))
 
 
 def scale(s, o):
     """The armour over it, with the dorsal fin."""
     o = np.array(o)
-    s.merge(plate([o + (0, .26, .56), o + (0, .32, .06), o + (0, .24, -.62)], .40, .30, UP, ((0, .55), (.34, 1.), (1, .50)), EVEN, (0, 0), section=roof(), stations=5, phase=20., tips=(-.3, .8)))
-    s.merge(plate([o + (0, .40, .22), o + (0, .74, -.12), o + (0, 1.06, -.78)], .20, .055, (1, 0, 0), ((0, 1.), (.4, .9), (1, .02)), SPUR, (.8, 0), section=roof(), stations=5, phase=20.25, tips=(0, 0)))
+    s.merge(plate([o + (0, .26, .56), o + (0, .32, .06), o + (0, .24, -.62)], .33, .28, UP, ((0, .55), (.34, 1.), (1, .50)), EVEN, (0, 0), section=roof(), stations=5, phase=20., tips=(-.3, .8)))
+    s.merge(sweep([(*(o + (0, .36, .16)), .26, .06), (*(o + (0, .72, -.14)), .19, .05), (*(o + (0, 1.08, -.80)), .006, .006)], (np.array([(-1, 0), (-.2, 1), (1, 0), (-.2, -1)]), [LACQUER, CUT, CUT, LACQUER], [True]*4), (1, 0, 0), 6, phase=20.25))
 
 
 def haunch(s, o):
     """Both hind legs, thrown back, with three talons each. The joint is in the origin."""
     o = np.array(o)
     for e in (-1, 1):
-        hip, knee, heel = (o + np.array(v)*(e, 1, 1) for v in ((.40, -.05, .10), (1.12, -.02, .34), (1.30, -.62, -.66)))
-        s.merge(plate([hip, (hip + knee)/2 + (0, .06, .04), knee], .24, .34, UP, EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25))
-        s.merge(plate([knee + (0, .06, .06), (knee + heel)/2 + (0, .12, -.04), heel], .25, .32, (0, .7, -.5), ((0, .7), (.3, 1.06), (1, .5)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.))
+        hip, knee, heel = (o + np.array(v)*(e, 1, 1) for v in ((.30, -.02, .16), (1.00, .06, .42), (1.22, -.52, -.52)))
+        s.merge(plate([hip, (hip + knee)/2 + (0, .06, .04), knee], .30, .40, UP, EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25))
+        s.merge(plate([knee + (0, .06, .06), (knee + heel)/2 + (0, .12, -.04), heel], .31, .40, (0, .7, -.5), ((0, .7), (.3, 1.06), (1, .5)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.))
         s.merge(joint(knee, (1, 0, 0), .19, .46, 14))
         for a in (-.34, 0, .34):
-            s.merge(claw([heel + (a*.4, .02, .06), heel + (a, -.12, -.36), heel + (a*1.5, -.44, -.62)], .085, .075, UP))
+            s.merge(claw([heel + (a*.4, .04, .12), heel + (a, -.14, -.34), heel + (a*1.4, -.52, -.62)], .12, .10, UP))
 
 
 def tail(s, o):
     """The last link: it narrows into three blades around a flame."""
     o = np.array(o)
-    s.merge(plate([o + (0, .0, .62), o + (0, .04, .0), o + (0, .0, -.86)], .42, .52, UP, ((0, .66), (.3, 1.), (1, .28)), ((0, .8), (.3, 1.), (1, .4)), (0, 0), section=tier(), stations=6, phase=20., tips=(-.3, .4)))
+    s.merge(plate([o + (0, .0, .62), o + (0, .04, .0), o + (0, .0, -.86)], .34, .42, UP, ((0, .66), (.3, 1.), (1, .28)), ((0, .8), (.3, 1.), (1, .4)), (0, 0), section=tier(), stations=6, phase=20., tips=(-.3, .4)))
     s.merge(bone([o + (0, -.04, .7), o + (0, -.02, 0), o + (0, 0, -.7)], .18, .22, UP, 4))
     s.merge(edge_blade(o + (0, .10, -.30), o + (0, 1.15, -2.6), (1, 0, 0), .40, .08, phase=20., count=14))
     for e in (-1, 1):
@@ -184,7 +186,7 @@ def chain(m):
 
 def trail(m):
     """The chain as it hangs behind the dragon, for the pictures. The same numbers as in chain.gd."""
-    bulk = lambda i: 1.0 - .52*max(0., (i - 3)/11)**1.15 - .16*max(0., (3 - i)/3)
+    bulk = lambda i: 1.24 - .72*max(0., (i - 3)/11)**1.15 - .26*max(0., (3 - i)/3)
     line = curve([(2.9, .80, -.50), (3.6, .70, -1.5), (5.0, .85, -2.2), (6.4, 2.0, -2.2), (6.7, 3.8, -1.9), (5.8, 5.3, -1.8), (6.1, 6.9, -2.2), (7.8, 7.6, -3.0)], 400)
     way = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))))
     on_ = lambda t: np.array([np.interp(t, way, line[:, c]) for c in range(3)])
