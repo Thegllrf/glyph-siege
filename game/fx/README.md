@@ -5,7 +5,7 @@ Everything that the player's weapons and the dying enemies show comes from one n
 | File | What it is |
 | --- | --- |
 | `stage.gd` | Five pools (MultiMesh) and two lights. One effect is one instance in a pool. All movement is in the shaders, so a shot costs a few `set_instance_transform`. Makes itself on the first call of `Stage.of(host)`. |
-| `shatter.gd` | `burst(at, glyph, color, strength)`: the character breaks into its strokes. Strength 1 normal, 1.6 elite, 3 giant. |
+| `shatter.gd` | `burst(at, glyph, strength)`: the enemy breaks into the strokes it was made of, as plates in its own lacquer (`bone/paint.gd`). Long ones snap in two, the broken ends glow. They fly away from the mech that fired. Strength 1 normal, 1.6 elite, 3 giant. |
 | `shake.gd` | `kick(strength)`: a short knock of the camera. `enabled = false` switches it off. |
 | `common.gdshaderinc` | The colours (jade, gold, ember, ink) and the noise for all effect shaders. |
 | `spark.gdshader`, `stroke.gdshader` | Splinters and broken strokes. The shaders for shots are in `game/shot`: `flare` (sword wave, tracers, smoke), `pulse` (muzzle, shell, hits, fireball), `blast` (ring and scorch on the ground). |
@@ -27,7 +27,7 @@ var shake := preload("res://fx/shake.gd").new()
 camera.add_child(shake)
 
 # A kill, an explosion of 炮, a hit on the player.
-shatter.burst(foe.global_position, foe.glyph, color, 1.0)
+shatter.burst(foe.global_position, foe.glyph, 1.0)
 shake.kick(0.25)
 
 # A shot. The marks are optional and come before fire().
