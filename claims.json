@@ -25,6 +25,14 @@
     "utc": "2026-12-27T02:54:05.339501+00:00",
     "worker": "claude-feel"
   },
+  "S43-PHONE-BOARD-TEST": {
+    "branch": "feat/phone-board",
+    "paths": [
+      "game/scene/test_rim.gd"
+    ],
+    "utc": "2026-12-27T02:55:30.418418+00:00",
+    "worker": "claude-feel"
+  },
   "S46-WARM-RECORD": {
     "branch": "feat/warm-rounds",
     "paths": [
