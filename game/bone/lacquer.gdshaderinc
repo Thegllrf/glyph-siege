@@ -223,7 +223,9 @@ void fragment() {
 		// Brighter than this it would lose its hue and turn white. Only a blow may do that for a moment.
 		shine *= min(1., 1.35 / max(.01, max(shine.r, max(shine.g, shine.b)))) * (1. + 1.5 * strike + state.x + state.y);
 	}
-	shine += (flash + max(0., state.z)) * (pure * .5 + .15);
+	// A blow flashes in the colour of the machine itself, its lacquer at full light: white on top would turn red into pink.
+	vec3 blaze = mix(pure / max(.05, max(pure.r, max(pure.g, pure.b))), glowing, .35);
+	shine += (flash + max(0., state.z)) * blaze * mix(.25, .85, facing);
 	// Broken it is cold and grey.
 	ALBEDO = shown(mix(vec3(dot(base, vec3(.33))) * .5 + .01, base, state.w) * near);
 	EMISSION = shown(mix(vec3(dot(seen, vec3(.33))) * .25, shine, state.w) * near);

@@ -13,7 +13,7 @@ const LOOKS := {
 	"wood": {"face": Color("4a7a16"), "candy": Color("1c2604"), "second": Color("8c140a"), "flank": Color("2c1408"), "cut": Color("c8a050"), "light": Color("9cf02a"), "heart": Color("c4ff38"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
 	"water": {"face": Color("1c4cbc"), "candy": Color("060f3a"), "second": Color("8c140a"), "flank": Color("1c1030"), "cut": Color("9cc4f0"), "light": Color("4fb4ff"), "heart": Color("8cc6ff"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
 	"fire": {"face": Color("e2560c"), "candy": Color("5a1002"), "second": Color("8c140a"), "flank": Color("420c04"), "cut": Color("ffc060"), "light": Color("ff7a14"), "heart": Color("ffb02a"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
-	"earth": {"face": Color("885c44"), "candy": Color("1e130d"), "second": Color("8c140a"), "flank": Color("34160e"), "cut": Color("e0b890"), "light": Color("e8b080"), "heart": Color("f0c080"), "power": 1.5, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"earth": {"face": Color("ded25a"), "candy": Color("6a6424"), "second": Color("7a5a1c"), "flank": Color("6a5a24"), "cut": Color("f6eab8"), "light": Color("ecd070"), "heart": Color("f6e296"), "power": 1.5, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0, "coat": 0.6},
 	# A rare guest: white porcelain and gold, a thing of neither side.
 	"rare": {"face": Color("f0e6d0"), "candy": Color("a8885c"), "second": Color("d8b878"), "flank": Color("5a4020"), "cut": Color("ffd670"), "light": Color("ffcf5a"), "heart": Color("fff4d0"), "power": 1.8, "wear": 0.0, "seam": 1.0, "fill": 0.2, "scuff": 0.2, "trim": 0.8, "dusk": 0.3},
 }
