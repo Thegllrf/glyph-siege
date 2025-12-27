@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10", "aim": "0"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -97,6 +97,10 @@ func _play() -> void:
 	var options: GDScript = load("res://setup/options.gd")
 	options.load_once()
 	options.tier = int(opt.tier)
+	options.values.aim = int(opt.aim)
+	options.apply(root)
+	if opt.tour == "3":
+		_tell(0)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
@@ -111,7 +115,12 @@ func _play() -> void:
 	app.selected = opt.mech
 	watch = true
 	spent.clear()
+	if opt.tour == "3":
+		await _title()
+		_tell(1)
 	app.start(app.SIEGE)
+	while not app.run: # A part of the game is still on its way.
+		await process_frame
 	print("at %.1f s: start" % (Time.get_ticks_msec() / 1000.0))
 	if opt.relief == "1":
 		app.add_child(load("res://core/drive/relief.gd").new())
@@ -123,7 +132,7 @@ func _play() -> void:
 	if opt.msaa != "":
 		root.msaa_3d = int(opt.msaa) as Viewport.MSAA
 	if opt.tour:
-		await _tour()
+		await call(["_tour", "_tour", "_plain"][int(opt.tour) - 1])
 		print("DONE")
 		return
 	for number in opt.round.split(","):
@@ -195,6 +204,51 @@ func _switch(part: String) -> Array[Callable]:
 				air.glow_enabled = false
 				undo.append(func() -> void: air.glow_enabled = true)
 	return undo
+
+
+## The recorder in the page notes in which round a shader is needed for the first time.
+func _tell(number: int) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("shaders.round = %d" % number)
+
+
+## Every page that the title leads to.
+func _title() -> void:
+	for glyph: String in ["車", "馬", "炮", "象", opt.mech]:
+		app._select_chassis(glyph)
+		await _wait(0.6)
+
+
+## tour=3: the rounds as a player sees them, with everything that the shop offers. For the list of phones.
+func _plain() -> void:
+	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 180
+	var relief: GDScript = load("res://core/drive/relief.gd")
+	for number in range(1, int(opt.to) + 1):
+		var count := 0
+		while app.siege.step == app.siege.Step.FIGHT:
+			if count % 4 == 0:
+				relief.step = relief.best + count / 4 % (4 - relief.best) # Another inner resolution can mean other shaders.
+				relief.apply(root)
+			if count == 5:
+				app.siege.edict.charges += 1
+				app._action("edict")
+			elif count == 9:
+				app.pilot.switch_view()
+			await _drive(1.0)
+			count += 1
+		print("tour: round %d, %d s" % [number, count])
+		await _wait(0.5)
+		while app.siege.step == app.siege.Step.LEVEL:
+			app.siege._learn(randi() % 3)
+			await _wait(0.3)
+		app.siege._forge.wallet += 80
+		for i in app.siege.stall.offers.size():
+			app.siege._buy(i)
+			await _wait(0.2)
+		_tell(number + 1)
+		app.siege.leave()
+	Engine.time_scale = 1.0
 
 
 ## Everything the game can show, so that --record sees all shaders. tour=1: everything, tour=2: only the mech and three rounds.
