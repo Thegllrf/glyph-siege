@@ -1,8 +1,8 @@
 extends RefCounted
-## The pieces of the giant 死, the general 將 (blender/xuan/lords.py) and 龍 (blender/bone). Each one is a rigid
+## The pieces of the giant 死, the general 將 and the dragon 龍 (blender/bone). Each one is a rigid
 ## mesh around its own middle, so that it can come apart. It lies on its back (Y is its front) and is stood up by UPRIGHT.
 
-const FORGED := [preload("res://giant/lords.glb")]
+const FORGED := [preload("res://bone/giant.glb"), preload("res://bone/general.glb"), preload("res://bone/dragon.glb")]
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 static var _parts := {}
 
@@ -13,20 +13,16 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 	if _parts.is_empty():
 		for forged: PackedScene in FORGED:
 			_unpack(forged.instantiate())
-		_parts.erase("giant")
-		_unpack(preload("res://bone/giant.glb").instantiate(), true)
-		_unpack(preload("res://bone/dragon.glb").instantiate(), true)
 	return _parts[lord]
 
 
 ## `standing`: made upright. It is laid down here, as the others are.
-static func _unpack(crate: Node, standing := false) -> void:
+static func _unpack(crate: Node) -> void:
 	for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
 		var notes: Dictionary = piece.get_meta(&"extras")
-		if standing:
-			var tool := SurfaceTool.new()
-			tool.append_from(piece.mesh, 0, Transform3D(UPRIGHT.inverse(), Vector3.ZERO))
-			piece.mesh = tool.commit()
+		var tool := SurfaceTool.new()
+		tool.append_from(piece.mesh, 0, Transform3D(UPRIGHT.inverse(), Vector3.ZERO))
+		piece.mesh = tool.commit()
 		var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
 		if notes.has("pivot"):
 			part.pivot = _spot(notes.pivot)
