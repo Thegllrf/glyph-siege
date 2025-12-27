@@ -133,15 +133,18 @@ func _test() -> void:
 
 ## The strokes are the machine: all eleven are there, little else is, and it stands on its feet.
 func _shape() -> void:
+	var general := General.new()
+	var figure := general._figure
 	var strokes := 0
 	var legs := 0
 	var low := INF
 	var volume := [0.0, 0.0]
-	for part: Dictionary in General.Figure.Plating.parts("general"):
-		strokes += int(part.stage == 0 and part.role != "tail")
-		legs += int(part.stage == 0 and part.role == "leg")
-		low = minf(low, part.at.y - part.mesh.get_aabb().end.z)
-		var arrays: Array = part.mesh.surface_get_arrays(0)
+	for piece: MeshInstance3D in figure.strokes + figure.plates:
+		var role: String = figure._limbs[piece].role if figure._limbs.has(piece) else ""
+		strokes += int(piece in figure.strokes and role != "tail")
+		legs += int(piece in figure.strokes and role == "leg")
+		low = minf(low, piece.position.y - piece.mesh.get_aabb().end.z)
+		var arrays: Array = piece.mesh.surface_get_arrays(0)
 		var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -153,6 +156,7 @@ func _shape() -> void:
 	var rest := absf(volume[1]) / (absf(volume[0]) + absf(volume[1]))
 	_check(rest < 0.3, "no more than 30 %% is anything else: %.2f" % rest)
 	print("Not a stroke: %d %%" % roundi(rest * 100.0))
+	general.free()
 
 
 ## On the board and beside the core, wherever it starts and in every stage.
