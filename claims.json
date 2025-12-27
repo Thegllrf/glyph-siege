@@ -8,27 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S37-WEB-SPEED": {
-    "branch": "feat/web-speed",
-    "paths": [
-      "game/ally",
-      "game/arms",
-      "game/audio",
-      "game/core/arena.gd",
-      "game/core/drive",
-      "game/foes",
-      "game/fx",
-      "game/glyph/factory.gd",
-      "game/glyph/ranks.gd",
-      "game/glyph/ranks.gdshader",
-      "game/gunner",
-      "game/warm",
-      "tools/web_probe.gd",
-      "tools/web_probe.mjs"
-    ],
-    "utc": "2026-12-26T16:45:44.971173+00:00",
-    "worker": "claude-finale"
-  },
   "S37-WEB-SPEED-RARE": {
     "branch": "feat/web-speed",
     "paths": [
