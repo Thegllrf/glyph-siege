@@ -9,9 +9,9 @@ import shutil
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-MODELS = ["bone/chariot", "bone/horse", "bone/cannon", "bone/elephant", "growth/gear"]
+MODELS = ["bone/chariot", "bone/horse", "bone/cannon", "bone/elephant", "bone/gear"]
 # Not part of the game that is played.
-UNUSED = ["showcase", "bench", "checks", "growth/gear_Obsidian_*"]
+UNUSED = ["showcase", "bench", "checks"]
 BARE = {"meshes/generate_lods": "false", "meshes/create_shadow_meshes": "false"}
 PICTURES = {"import_script/path": '"res://web/slim.gd"', "gltf/embedded_image_handling": "3"}  # As they are. The script makes them small.
 SOUNDS = pathlib.Path(__file__).resolve().parent.parent / "music/web"
