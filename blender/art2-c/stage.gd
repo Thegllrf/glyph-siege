@@ -5,6 +5,7 @@ var folder: String
 var app
 var camera := Camera3D.new()
 var machines := {}
+var evening: Node
 
 const Paint := preload("res://art2/paint.gd")
 
@@ -20,6 +21,8 @@ func _load(name: String, look: String, size: float) -> Node3D:
 	made.set_meta("skins", Paint.dress(made, look))
 	for skin in made.get_meta("skins"):
 		skin.set_shader_parameter("reach", {"chariot": 2.4, "corpse": 1.1, "giant": 5.0}[name])
+		if name == "corpse":
+			skin.set_shader_parameter("scuff", 0.0)
 	made.scale = Vector3.ONE * size
 	return made
 
@@ -75,10 +78,12 @@ func _run() -> void:
 			thing.visible = false
 	for light in root.find_children("*", "Node", true, false):
 		if light.get_script() and light.get_script().resource_path.ends_with("evening.gd"):
-			light.set_hour(4, 0.0)
+			evening = light
+			evening.set_hour(4, 0.0)
 	for i in 3:
 		await process_frame
 	app.process_mode = Node.PROCESS_MODE_DISABLED
+	evening.process_mode = Node.PROCESS_MODE_ALWAYS
 	app.pilot.visible = false
 	root.add_child(camera)
 	camera.current = true
@@ -150,40 +155,88 @@ func _glow(made: Node3D, heat: float, strike: float) -> void:
 		skin.set_shader_parameter("heat", heat)
 		skin.set_shader_parameter("strike", strike)
 
+func _hour(number: int) -> void:
+	evening.set_hour(number, 0.0)
+	for i in 3:
+		await process_frame
+
+## Bends the knees and elbows of 死: stroke -> angle in radians.
+func _fold(made: Node3D, angles: Dictionary) -> void:
+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		var notes: Dictionary = part.get_meta("extras", {})
+		for key: String in angles:
+			if String(part.name).ends_with(key) and notes.has("knee"):
+				part.set_instance_shader_parameter("own_knee", Vector4(notes.knee[1] - notes.at[1], notes.knee[2] - notes.at[2], angles[key], 0))
+
+## Both blades raised like wings.
+func _wings(made: Node3D) -> void:
+	_pose(made, "ArmL", Vector3(10, 30, 0))
+	_pose(made, "ArmR", Vector3(0, -140, 0))
+
+func poses() -> void:
+	for i in 4:
+		_clear()
+		await _hour(2)
+		var made := _add("chariot", Vector3(.35, 0, 8), [12, 18, 24, 38][i])
+		_wings(made)
+		_glow(made, 1.1, 0.08)
+		_look(Vector3(-.5, [.60, .85, .60, .75][i], 13.6), Vector3(-.05, 1.62, 8), 44)
+		await _shot("pose%d" % i)
+
 func hero() -> void:
 	_clear()
-	var made := _add("chariot", Vector3(0, 0, 8), 34)
-	_pose(made, "ArmL", Vector3(0, 14, 6))
-	_pose(made, "ArmR", Vector3(0, -20, 0))
-	_glow(made, 1.1, 0.08)
-	_look(Vector3(.5, .50, 13.6), Vector3(-.30, 1.42, 8), 38)
-	await _shot("hero0")
-	_look(Vector3(-1.4, .62, 13.6), Vector3(-.35, 1.38, 8), 38)
+	await _hour(2)
+	var made := _add("chariot", Vector3(.20, 0, 8), 19)
+	_wings(made)
+	_glow(made, 1.1, 0.0)
+	_look(Vector3(-.5, .92, 13.6), Vector3(.12, 1.72, 8), 46)
 	await _shot("hero1")
+
+## What a player sees when the camera comes near.
+func close() -> void:
+	_clear()
+	await _hour(2)
+	var made := _add("chariot", Vector3(0, 0, 8), 24)
+	_wings(made)
+	_glow(made, 1.1, 0.0)
+	_look(Vector3(-2.6, 1.6, 12.0), Vector3(-.5, 1.9, 8.4), 34)
+	await _shot("close0")
+	_look(Vector3(.6, 2.6, 11.6), Vector3(.1, 1.9, 8), 34)
+	await _shot("close1")
+	_clear()
+	var lord := _add("giant", Vector3(0, 0, 0), -24)
+	_fold(lord, {"stroke2": -.35, "stroke5": -.45, "stroke3": .12, "stroke6": .10})
+	_look(Vector3(-2.0, 3.6, 8.0), Vector3(-.7, 4.1, 0), 34)
+	await _shot("close2")
 
 ## 車 against 死, with its army around its feet.
 func boss() -> void:
 	_clear()
-	var made := _add("chariot", Vector3(-2.5, 0, 6.6), 40)
-	_pose(made, "ArmR", Vector3(0, -30, 0))
+	await _hour(2)
+	var made := _add("chariot", Vector3(-2.9, 0, 6.2), 40)
+	_pose(made, "ArmL", Vector3(28, 8, 0))
+	_pose(made, "ArmR", Vector3(0, -112, 0))
 	_glow(made, 1.1, 0.1)
-	_add("giant", Vector3(1.9, 0, 1.2), -12)
+	var lord := _add("giant", Vector3(1.5, 0, 1.6), -16)
+	lord.scale = Vector3.ONE * 1.25
+	_fold(lord, {"stroke2": -.35, "stroke5": -.45, "stroke3": .12, "stroke6": .10})
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	for i in 46:
 		var angle := dice.randf() * TAU
-		var spot := Vector3(1.9, 0, 0.6) + Vector3(cos(angle) * 1.5, 0, sin(angle)) * dice.randf_range(2.6, 6.8)
-		if spot.distance_to(Vector3(-2.5, 0, 6.6)) < 2.5 or spot.z > 6.5 or absf(spot.x) > 13.0:
+		var spot := Vector3(1.6, 0, 0.6) + Vector3(cos(angle) * 1.6, 0, sin(angle)) * dice.randf_range(3.2, 7.0)
+		if spot.distance_to(Vector3(-3.1, 0, 6.2)) < 3.0 or spot.z > 5.2 or absf(spot.x) > 13.0 or absf(spot.x - 1.5) < 1.9 and spot.z > 0.0:
 			continue
-		_add("corpse", spot, clampf(rad_to_deg(atan2(-2.5 - spot.x, 6.6 - spot.z)) * 0.6, -40, 40))
-	_look(Vector3(-1.2, .75, 13.0), Vector3(.35, 2.55, 2), 46)
-	await _shot("boss0")
-	_look(Vector3(-2.6, .9, 12.4), Vector3(.1, 2.6, 2), 48)
+		_add("corpse", spot, clampf(rad_to_deg(atan2(-3.1 - spot.x, 6.2 - spot.z)) * 0.6, -40, 40))
+	for spot: Vector3 in [Vector3(2.5, 0, 7.6), Vector3(4.7, 0, 6.3), Vector3(6.6, 0, 7.2)]: # Near enough to see their shadows.
+		_add("corpse", spot, -34 - spot.x * 2.0)
+	_look(Vector3(-1.7, 2.25, 13.8), Vector3(.35, 2.75, 2), 49)
 	await _shot("boss1")
 
 ## The fronts of the three on a plain ground of the board's tone. small.py brings each to 170 pixels.
 func small() -> void:
 	_clear()
+	await _hour(4)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	for thing: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		thing.visible = false
@@ -210,6 +263,7 @@ func small() -> void:
 ## Left without all that is not a stroke, right without the strokes.
 func check() -> void:
 	_clear()
+	await _hour(4)
 	for only in [1, 2]:
 		var x := -4.7 if only == 1 else 4.7
 		for thing: Array in [["chariot", Vector3(x - 2.9, 0, 2.6), 24], ["corpse", Vector3(x + 1.0, 0, 7.0), 14], ["giant", Vector3(x + 1.4, 0, .2), -10]]:
@@ -234,7 +288,8 @@ func husk() -> void:
 
 func beast() -> void:
 	_clear()
-	_add("giant", Vector3(0, 0, 0), -24)
+	var lord := _add("giant", Vector3(0, 0, 0), -24)
+	_fold(lord, {"stroke2": -.35, "stroke5": -.45, "stroke3": .12, "stroke6": .10})
 	_look(Vector3(0, 1.0, 9.6), Vector3(0.1, 2.9, 0), 40)
 	await _shot("beast")
 

@@ -4,8 +4,8 @@ extends RefCounted
 const STROKE := preload("res://art2/stroke.gdshader")
 const PART := preload("res://art2/part.gdshader")
 const LOOKS := {
-	"jade": {"face": Color("bfe3d3"), "candy": Color("0b6b5e"), "second": Color("23a68c"), "flank": Color("03403a"), "cut": Color("f0c878"), "light": Color("38ffd6"), "heart": Color("a8ffee"), "power": 1.5},
-	"cinnabar": {"face": Color("b0140c"), "candy": Color("3a0506"), "second": Color("6a0a0a"), "flank": Color("1d0405"), "cut": Color("d9764a"), "light": Color("ff5a14"), "heart": Color("ffa83c"), "power": 2.0, "wear": 0.6, "seam": 1.0, "fill": 0.34},
+	"jade": {"face": Color("86dfc0"), "candy": Color("4cc4a6"), "second": Color("3fcbab"), "flank": Color("148f78"), "cut": Color("f0c878"), "light": Color("38ffd6"), "heart": Color("d8fff4"), "power": 1.6, "wear": 0.0, "scuff": 0.45, "trim": 0.62, "dusk": 0.22},
+	"cinnabar": {"face": Color("b8180c"), "candy": Color("3a0506"), "second": Color("6a0a0a"), "flank": Color("1d0405"), "cut": Color("d9764a"), "light": Color("ff5a14"), "heart": Color("ffa83c"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.60, "scuff": 0.7, "trim": 1.0},
 }
 
 

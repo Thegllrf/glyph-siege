@@ -67,47 +67,47 @@ THIN = ((0, .8), (.25, 1.), (.7, .75), (1, .05))
 def chariot():
     m = Machine()
     m.node('Armor')
-    m.node('Iris', on(0, 2.95, -.85), 'Armor')
+    m.node('Iris', on(0, 2.92, -.40), 'Armor')
     m.node('Cart', (0, 1.60, .40), 'Armor')
     hub, radius = np.array((2.62, 1.60, .40)), 1.60
     both = lambda soup, piece: (soup.merge(piece), soup.merge(piece, MIRROR))
 
     # 1, the shoulders: two wings on the spine, swept back.
     s = m.node('Stroke_1', on(0, 4.62), 'Armor')
-    both(s, plate([on(.10, 4.60, .05), on(1.0, 4.63, .08, .06), on(2.15, 4.86, .0, .62)], .43, .72, out(4.62), ((0, .58), (.62, 1.0), (.84, 1.08), (1, .55)), ((0, .7), (.6, 1), (1, .5)), (.2, -1.1), phase=.5))
+    both(s, plate([on(.10, 4.60, .05), on(1.0, 4.63, .08, .06), on(2.15, 4.86, .0, .62)], .50, .80, out(4.62), ((0, .58), (.62, 1.0), (.84, 1.08), (1, .55)), ((0, .7), (.6, 1), (1, .5)), (.2, -1.1), phase=.5))
     m.soups['Armor'].merge(joint(on(0, 4.60, -.1), (1, 0, 0), .24, .9))
     m.soups['Cart'].merge(joint((0, 1.35, 1.2), (1, 0, 0), .20, 1.6))
     # 2 and 3, the flanks: from the front two uprights, from the side the haunches of the machine.
     for name, e in (('Stroke_2', -1), ('Stroke_3', 1)):
         s = m.node(name, on(1.2*e, 2.9), 'Armor')
         flip = MIRROR if e < 0 else None
-        s.merge(plate([on(1.28, 4.18, .04), on(1.22, 3.0, .12), on(1.17, 1.60, .04)], .37, 2.15, lying, ((0, .52), (.20, 1.0), (.80, 1.02), (1, .62)), ((0, .55), (.20, 1.0), (.55, .86), (1, .30)), (-1.0, .8), crisp=True, rake=-.75), flip)
+        s.merge(plate([on(1.28, 4.18, .04), on(1.22, 3.0, .12), on(1.17, 1.60, .04)], .45, 2.15, lying, ((0, .52), (.20, 1.0), (.80, 1.02), (1, .62)), ((0, .55), (.20, 1.0), (.55, .86), (1, .30)), (-1.0, .8), crisp=True, rake=-.75), flip)
         s.merge(bone([on(1.22, 3.9, -.5), on(1.16, 1.9, -.5)], .16, .35, out(2.9)), flip)
-    m.soups['Stroke_3'].merge(plate([on(-1.0, 3.76, .0), on(0, 3.79, -.02), on(1.02, 3.80, .0)], .27, .85, out(3.75), ((0, .9), (.5, .82), (1, 1.)), skew=(.5, .0), phase=.25))
+    m.soups['Stroke_3'].merge(plate([on(-1.0, 3.76, .0), on(0, 3.79, -.02), on(1.02, 3.80, .0)], .29, .85, out(3.75), ((0, .9), (.5, .82), (1, 1.)), skew=(.5, .0), phase=.25))
     # 4 lies deep in the cage and carries the core, 5 is its lip.
     s = m.node('Stroke_4', on(0, 2.92), 'Armor')
     s.merge(plate([on(-1.0, 2.90, -.22), on(0, 2.92, -.26), on(1.0, 2.90, -.22)], .24, .55, out(2.92), ((0, 1), (.5, .82), (1, 1)), skew=(0, 0), phase=.25))
     s = m.node('Stroke_5', on(0, 2.04), 'Armor')
-    s.merge(plate([on(-1.0, 2.02, .02), on(0, 2.04, .02), on(1.0, 2.02, .02)], .28, .85, out(2.04), ((0, 1), (.5, .84), (1, 1)), skew=(0, 0), phase=.25))
+    s.merge(plate([on(-1.0, 2.02, .02), on(0, 2.04, .02), on(1.0, 2.02, .02)], .30, .85, out(2.04), ((0, 1), (.5, .84), (1, 1)), skew=(0, 0), phase=.25))
     # 6, the axle: the face of the machine with its eyes, and two arms to the hubs.
     s = m.node('Stroke_6', on(0, 1.18), 'Armor')
     c = on(0, 1.18)
-    s.merge(plate([on(-1.12, 1.20, .0, .10), on(0, 1.14, .10), on(1.12, 1.20, .0, .10)], .41, .90, out(1.18), ((0, .72), (.22, 1.05), (.5, .9), (.78, 1.05), (1, .72)), ((0, .7), (.22, 1), (.78, 1), (1, .7)), (-.5, .5), crisp=True, phase=.25))
-    both(s, plate([(1.16, c[1] + .03, c[2] - .14), (1.9, c[1] + .12, c[2] - .42), (2.44, hub[1] - .22, hub[2] + .24)], .41, .80, out(1.18), ((0, .72), (.35, 1.05), (.8, .82), (1, .6)), skew=(-.6, .2)))
+    s.merge(plate([on(-1.12, 1.20, .0, .10), on(0, 1.14, .10), on(1.12, 1.20, .0, .10)], .47, 1.0, out(1.18), ((0, .72), (.22, 1.05), (.5, .9), (.78, 1.05), (1, .72)), ((0, .7), (.22, 1), (.78, 1), (1, .7)), (-.5, .5), crisp=True, phase=.25))
+    both(s, plate([(1.16, c[1] + .03, c[2] - .14), (1.9, c[1] + .12, c[2] - .42), (2.44, hub[1] - .22, hub[2] + .24)], .48, .92, out(1.18), ((0, .72), (.35, 1.05), (.8, .82), (1, .6)), skew=(-.6, .2)))
     both(s, bone([(.9, c[1], c[2] - .3), (1.8, c[1] + .1, c[2] - .5), (2.55, hub[1], hub[2])], .20, .30, out(1.18)))
     # 7, the spine: tail, keel and ram.
     s = m.node('Stroke_7', on(0, 2.6), 'Armor')
-    s.merge(plate([on(0, 5.95, .10, .75), on(0, 5.2, .32, .08), on(0, 4.55, .46), on(0, 3.98, .48)], .33, 1.05, lying, ((0, .02), (.45, .82), (.80, 1.06), (1, .80)), ((0, .1), (.5, .8), (1, 1)), (0, .5), stations=16))
-    s.merge(plate([on(0, 3.90, .50), on(0, 2.9, .50), on(0, 1.72, .50)], .32, .85, lying, ((0, .86), (.2, .96), (.8, 1.06), (1, .90)), ((0, .9), (.5, 1), (1, .95)), (-.5, .5), stations=16))
-    s.merge(plate([on(0, 1.64, .52), on(0, 1.05, .56), on(0, .5, .52), (0, .20, 4.05)], .52, .98, lying, ((0, .66), (.30, 1.06), (.52, .92), (1, .01)), ((0, 1.), (.35, 1.), (1, .03)), (-.5, 0), stations=20))
-    both(s, lamp(on(.07, .60, 1.05), on(.33, 1.32, .94), .05, .05, out(.9)))
+    s.merge(plate([on(0, 5.95, .10, .75), on(0, 5.2, .32, .08), on(0, 4.55, .46), on(0, 3.98, .48)], .37, 1.05, lying, ((0, .02), (.45, .82), (.80, 1.06), (1, .80)), ((0, .1), (.5, .8), (1, 1)), (0, .5), stations=16))
+    s.merge(plate([on(0, 3.90, .50), on(0, 2.9, .50), on(0, 1.72, .50)], .34, .85, lying, ((0, .86), (.2, .96), (.8, 1.06), (1, .90)), ((0, .9), (.5, 1), (1, .95)), (-.5, .5), stations=16))
+    s.merge(plate([on(0, 1.64, .52), on(0, 1.05, .56), on(0, .5, .52), (0, .20, 4.10)], .60, 1.05, lying, ((0, .66), (.30, 1.06), (.52, .92), (1, .01)), ((0, 1.), (.35, 1.), (1, .03)), (-.5, 0), stations=20))
+    both(s, lamp(on(.08, .60, 1.17), on(.42, 1.36, 1.00), .075, .06, out(.9)))
     s.merge(bone([on(0, 4.8, .0), on(0, 3.0, .0), on(0, 1.3, .0)], .15, .5, lying, 12))
 
     # The core sits where 4 and 7 cross.
-    core, face = on(0, 2.92, -.85), out(2.92)
+    core, face = on(0, 2.92, -.40), out(2.92)
     frame = place(core, x=(1, 0, 0), y=np.cross(face, (1, 0, 0)), z=face)
-    m.soups['Iris'].merge(ball(core, .46, CORE, 9, 22))
-    m.soups['Iris'].merge(turn([(.70, .14), (.80, -.02), (.70, -.18), (.58, -.18), (.53, -.02), (.58, .14)], [FLANK, FLANK, CUT, STEEL, LIGHT, CUT], [True]*6, 40, PART), frame)
+    m.soups['Iris'].merge(ball(core, .74, CORE, 16, 36))
+    m.soups['Iris'].merge(turn([(.74, .12), (.81, -.02), (.74, -.16), (.68, -.16), (.65, -.02), (.68, .12)], [FLANK, FLANK, CUT, STEEL, LIGHT, CUT], [True]*6, 56, PART), frame)
 
     for e, side in ((-1, 'L'), (1, 'R')):
         flip = MIRROR if e < 0 else None
@@ -117,14 +117,14 @@ def chariot():
         s = m.node('Wheel' + side, hub*(e, 1, 1), 'Cart')
         r = radius
         rim = turn([(r - .30, -.36), (r - .12, -.40), (r - .02, -.28), (r, -.05), (r - .05, -.03), (r - .05, .03), (r, .05), (r - .02, .28), (r - .11, .37), (r - .16, .37), (r - .23, .26), (r - .33, .20)],
-                   [STEEL, RUBBER, RUBBER, RUBBER, LIGHT, RUBBER, RUBBER, RUBBER, CUT, LACQUER, FLANK, STEEL], [True]*12, 60, PART)
+                   [STEEL, RUBBER, RUBBER, RUBBER, LIGHT, RUBBER, RUBBER, RUBBER, CUT, LACQUER, FLANK, STEEL], [True, False, False, False, True, True, False, False, True, True, False, True], 96, PART)
         w = Soup().merge(rim, seat)
-        w.merge(turn([(r - .34, .05), (r - .34, .15), (r - .40, .15), (r - .40, .05)], [LIGHT]*4, [True]*4, 60, PART), seat)
-        w.merge(turn([(.02, .50), (.10, .50), (.13, .56), (.21, .52), (.25, .40), (.40, .24), (.42, -.40), (.02, -.40)], [LIGHT, STEEL, CUT, FLANK, SECOND, CUT, STEEL, STEEL], [True]*8, 28, PART), seat)
+        w.merge(turn([(r - .34, .05), (r - .34, .15), (r - .40, .15), (r - .40, .05)], [LIGHT]*4, [True]*4, 96, PART), seat)
+        w.merge(turn([(.02, .50), (.10, .50), (.13, .56), (.21, .52), (.25, .40), (.40, .24), (.42, -.40), (.02, -.40)], [LIGHT, STEEL, CUT, FLANK, SECOND, CUT, STEEL, STEEL], [True]*8, 48, PART), seat)
         for i in range(6):      # six falling strokes
             a = i*tau/6
             ray = [(.26, .02, .22), (.60, .20, .20), (.95, .18, .14), (r - .30, -.06, .06)]
-            w.merge(plate([(x*cos(a) - y*sin(a), x*sin(a) + y*cos(a), z) for x, y, z in ray], .24, .26, (0, 0, 1), ((0, .7), (.4, 1.05), (1, .30)), section=lean_tier(), stations=8, phase=PART, skew=(0, -.5), sink=0), seat)
+            w.merge(plate([(x*cos(a) - y*sin(a), x*sin(a) + y*cos(a), z) for x, y, z in ray], .24, .26, (0, 0, 1), ((0, .7), (.4, 1.05), (1, .30)), section=lean_tier(), stations=14, phase=PART, skew=(0, -.5), sink=0, fine=3), seat)
         s.merge(w, flip)
 
         # The blades grow out of the ends of 1 and lie folded back along the tail.
@@ -136,8 +136,8 @@ def chariot():
         s = m.node('Fore' + side, elbow*(e, 1, 1), 'Arm' + side)
         s.merge(sweep([(*(root + (.02, 0, 0)), .13, .13), (*elbow, .16, .16), (*hand, .13, .13)], recolour(limb(fine=1), {LACQUER: STEEL}), (0, 1, 0), 6, phase=PART), flip)
         s = m.node('Rail' + side, hand*(e, 1, 1), 'Fore' + side)
-        s.merge(plate([hand + (-.02, -.02, .10), hand + (.06, .10, -.22), hand + (.16, .24, -.62)], .30, .30, flat, phase=PART, skew=(.5, -.8), stations=6), flip)
-        s.merge(edge_blade(hand + (.13, .19, -.50), hand + unit((.32, .42, -1))*4.7, flat, .46, .10), flip)
+        s.merge(plate([hand + (-.02, -.02, .10), hand + (.06, .10, -.22), hand + (.16, .24, -.62)], .30, .30, flat, phase=PART, skew=(.5, -.8), stations=10, fine=3), flip)
+        s.merge(edge_blade(hand + (.13, .19, -.50), hand + unit((.32, .42, -1))*4.7, flat, .54, .12, count=30), flip)
         s = m.node('Fin' + side, hub*(e, 1, 1), 'Cart')
         s.merge(joint(hub - axis*.44, axis, .33, .30), flip)
     return m
@@ -151,27 +151,30 @@ def corpse():
     lean = radians(24)
     face = np.array((0, sin(lean), cos(lean)))
     q = lambda u, v, lift=0.: np.array((u, .04 + v*cos(lean), .45 - v*sin(lean))) + face*lift
-    a = dict(front=face, section=lean_tier(), sink=0, stations=3, caps=(FLANK, FLANK))
+    a = dict(front=face, section=lean_tier(), sink=0, stations=9, fine=3, caps=(FLANK, FLANK))
     # The ridge of the bars lies low, so that their broad face looks up to the light and the camera.
-    bar = dict(a, section=low_tier(), phase=.25)
+    bar = dict(a, section=low_tier(), phase=.25, fine=4, crown=.11)
     # 1: brow and back with two slanted eyes, then the corner and the short arm.
-    s.merge(plate([q(-.74, 1.36, .0), q(.0, 1.42, .10), q(.62, 1.47, .02)], .20, .75, keys=((0, .5), (.25, 1.), (.75, .92), (1, .8)), thick=((0, .35), (.3, 1), (.8, .9), (1, .5)), skew=(.5, -.3), **bar))
-    s.merge(plate([q(.68, 1.60, .02), q(.68, 1.1, .16), q(.52, .66, .22)], .20, .42, keys=((0, .7), (.3, 1.08), (1, .55)), skew=(-.6, .5), **a))
+    s.merge(plate([q(-.74, 1.36, .0), q(.0, 1.42, .10), q(.62, 1.47, .02)], .225, .74, keys=((0, .5), (.25, 1.), (.75, .95), (1, .8)), thick=((0, .35), (.3, 1), (.8, .95), (1, .5)), skew=(.5, -.3), **bar))
+    s.merge(plate([q(.68, 1.60, .02), q(.68, 1.1, .16), q(.52, .66, .22)], .22, .55, keys=((0, .7), (.3, 1.08), (1, .55)), skew=(-.6, .5), **a))
     for e in (-1, 1):
-        s.merge(lamp(q(.02 + .07*e, 1.35, .42), q(.02 + .34*e, 1.47, .40), .045, .05, face))
-    s.merge(plate([q(-.46, .86, -.02), q(.0, .84, .0), q(.50, .86, -.02)], .15, .45, skew=(0, 0), keys=((0, 1), (.5, .85), (1, 1)), **bar))       # 2: hip
+        s.merge(lamp(q(.02 + .08*e, 1.34, .455), q(.02 + .40*e, 1.50, .41), .055, .05, face, fine=7))
+    s.merge(plate([q(-.46, .86, -.02), q(.0, .84, .0), q(.50, .86, -.02)], .165, .56, skew=(0, 0), keys=((0, 1), (.5, .85), (1, 1)), **bar))       # 2: hip
     # 3: thigh and shin. It stands on it.
-    s.merge(plate([q(-.60, 1.50, .06), q(-.62, 1.1, .20), q(-.64, .70, .22)], .21, .50, keys=((0, .7), (.3, 1.06), (1, .8)), skew=(-.7, .5), **a))
-    s.merge(plate([q(-.65, .66, .20), q(-.71, .30, .10), q(-1.10, -.21, .42)], .21, .44, keys=((0, .75), (.35, 1.04), (1, .02)), thick=((0, .9), (.3, 1), (1, .05)), skew=(-.5, 0), front=face, section=lean_tier(), sink=0, stations=5, caps=(FLANK, FLANK)))
-    small = (np.array([(-1, 0), (0, .8), (1, 0), (0, -.8)]), [FLANK, FLANK, STEEL, STEEL], [True]*4)
-    s.merge(sweep([(*q(.42, .84, -.12), .11, .12), (.66, .70, -.80, .13, .13), (.46, .0, -.55, .015, .02)], small, (0, .3, 1), 6, phase=PART + 1))
-    s.merge(sweep([(*q(-.42, .84, -.12), .11, .12), (-.50, .66, -.90, .13, .13), (-.36, .0, -.72, .015, .02)], small, (0, .3, 1), 6, phase=PART + 2))
+    s.merge(plate([q(-.60, 1.50, .06), q(-.62, 1.1, .20), q(-.64, .70, .22)], .23, .62, keys=((0, .7), (.3, 1.06), (1, .8)), skew=(-.7, .5), **a))
+    s.merge(plate([q(-.65, .66, .20), q(-.71, .30, .10), q(-1.10, -.21, .42)], .21, .44, keys=((0, .75), (.35, 1.04), (1, .02)), thick=((0, .9), (.3, 1), (1, .05)), skew=(-.5, 0), front=face, section=lean_tier(), sink=0, stations=11, fine=3, caps=(FLANK, FLANK)))
+    for e in (-1, 1):       # fangs
+        s.merge(sweep([(*q(.02 + .30*e, 1.25, .16), .075, .07), (*q(.02 + .28*e, 1.14, .22), .05, .05), (*q(.02 + .22*e, 1.04, .24), .004, .004)], (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [CUT]*4, [False]*4), face, 4))
+    # The haunches: knees high beside the back, feet far behind it.
+    leg = (np.array([(cos(t), sin(t)) for t in np.linspace(0, tau, 8, endpoint=False)]), [SECOND]*4 + [FLANK]*4, [False]*8)
+    for e, k in ((1, 1), (-1, 2)):
+        s.merge(sweep([(.40*e, .72, -.10, .15, .17), (.62*e, 1.06, -.50, .21, .23), (.62*e, .84, -.86, .13, .15), (.60*e, .34, -.80, .11, .12), (.62*e, .0, -.52, .012, .02)], leg, (0, .4, 1), 10, phase=PART + k))
     return m
 
 
 # ------------------------------------------------------------ 死
 
-APART = .36     # how far the right half of 死 stands from the left
+APART = .58     # how far the right half of 死 stands from the left
 
 def giant():
     m = Machine()
@@ -184,59 +187,57 @@ def giant():
         m.notes[label] = dict(at=[float(x) for x in at], stage=stage, role=role, **q)
         pieces.append(name)
         return s
-    a = dict(front=front, stations=20)
+    a = dict(front=front, stations=18)
     # 1: the yoke, shoulders and brow in one. Two slanted eyes burn in its middle.
     s = piece('stroke1', (0, 4.95, .5))
-    s.merge(plate([(-1.22, 4.98, .80), (0, 4.88, 1.10), (1.22, 5.00, .80)], .50, 1.10, front, ((0, .70), (.24, 1.0), (.5, .80), (.76, 1.0), (1, .70)), ((0, .75), (.24, 1.), (.76, 1.), (1, .75)), (-.6, .6), crisp=True, phase=.25))
-    yoke = lambda e, y: [(1.10*e, 5.0 + y, .72), (2.15*e, 5.12 + y, .35), (3.45*e, 4.62 + y, -.95)]
+    s.merge(plate([(-1.22, 4.98, .80), (0, 4.88, 1.10), (1.22, 5.00, .80)], .56, 1.10, front, ((0, .74), (.24, 1.0), (.5, .93), (.76, 1.0), (1, .74)), ((0, .75), (.24, 1.), (.76, 1.), (1, .75)), (-.6, .6), crisp=True, phase=.25))
+    yoke = lambda e, y: [(1.10*e, 5.0 + y, .72), (2.15*e, 5.12 + y, .35), (3.62*e, 4.66 + y, -.80)]
     for e, y in ((-1, 0), (1, .04)):
         s.merge(plate(yoke(e, y), .66, 1.20, front, ((0, .62), (.28, 1.04), (.52, 1.0), (1, .03)), ((0, .7), (.28, 1), (.52, .95), (1, .08)), (.5*-e, 0), crisp=True))
         s.merge(plate([(1.55*e, 5.42 + y, .10), (2.3*e, 5.62 + y, -.25), (3.35*e, 6.05 + y, -1.25)], .30, .50, (0, .5, 1), ((0, .5), (.3, 1.), (1, .02)), ((0, .6), (.3, 1), (1, .05)), (.6*-e, 0), crisp=True))
         for k in range(3):
-            c = np.array((e*(1.92 + .24*k), 4.86 + y - .02*k, 1.02 - .16*k))
+            c = np.array((e*(1.92 + .24*k), 4.86 + y - .02*k, 1.09 - .16*k))
             s.merge(lamp(c + (-.05*e, -.16, .0), c + (.07*e, .22, -.02), .045, .06, front, LIGHT, 0.))
     s.merge(bone([(-2.0, 4.9, .1), (0, 4.9, .4), (2.0, 4.95, .1)], .26, .4))
     for e in (-1, 1):
-        s.merge(lamp((.13*e, 4.78, 1.58), (.88*e, 5.06, 1.36), .10, .16, front))
+        s.merge(lamp((.15*e, 4.76, 1.63), (.96*e, 5.10, 1.41), .115, .10, front))
     # 2: the left arm hangs from it and ends in a blade.
-    s = piece('stroke2', (-1.6, 3.7, .7), role='arm', side=-1., pivot=[-.95, 4.6, .3])
+    s = piece('stroke2', (-1.6, 3.7, .7), role='arm', side=-1., pivot=[-.95, 4.6, .3], knee=[-1.40, 3.64, .75])
     s.merge(plate([(-.98, 4.62, .45), (-1.12, 4.1, .70), (-1.40, 3.62, .90)], .42, .72, keys=((0, .74), (.3, 1.05), (1, .78)), crisp=True, **a))
-    s.merge(plate([(-1.40, 3.66, .95), (-1.85, 3.05, 1.25), (-2.95, 2.02, 2.25)], .47, .55, keys=((0, .62), (.22, 1.08), (1, .01)), thick=((0, .9), (.22, 1), (1, .05)), skew=(.5, 0), crisp=True, **a))
+    s.merge(plate([(-1.40, 3.66, .95), (-1.85, 3.05, 1.25), (-2.95, 2.02, 2.25)], .47, .55, keys=((0, .62), (.22, 1.08), (1, .01)), thick=((0, .9), (.22, 1), (1, .05)), skew=(.5, 0), crisp=True, **a).below())
     s.merge(joint((-1.40, 3.64, .75), (.8, .5, 0), .30, .82))
     s.merge(joint((-.98, 4.52, .20), (0, 0, 1), .32, 1.0))
     # 3: the rib from the arm to the hip, the corner, and the left leg.
-    s = piece('stroke3', (-.6, 2, .5), role='leg', side=-1., pivot=[-.1, 3.7, .0])
+    s = piece('stroke3', (-.6, 2, .5), role='leg', side=-1., pivot=[-.1, 3.7, .0], knee=[-.38, 2.28, .62])
     s.merge(plate([(-1.12, 3.40, .30), (-.5, 3.55, .25), (.04, 3.72, .20)], .28, .65, skew=(.6, 0), **a))
-    s.merge(plate([(-.02, 4.08, .25), (-.06, 3.2, .60), (-.36, 2.36, .85)], .50, 1.05, keys=((0, .62), (.30, 1.05), (.7, .92), (1, .72)), skew=(-.7, .5), crisp=True, phase=.5, **a))
-    s.merge(plate([(-.40, 2.24, .92), (-.72, 1.62, .75), (-1.30, .92, .42)], .52, .95, keys=((0, .66), (.24, 1.10), (.6, .90), (1, .56)), skew=(-.5, .5), crisp=True, **a))
-    s.merge(plate([(-1.28, .98, .50), (-1.75, .52, .95), (-2.90, .05, 2.05)], .45, .62, keys=((0, .62), (.24, 1.08), (1, .01)), thick=((0, .9), (.24, 1), (1, .05)), skew=(-.4, 0), crisp=True, **a))
+    s.merge(plate([(-.02, 4.08, .25), (-.06, 3.2, .60), (-.40, 2.36, .85)], .43, 1.05, keys=((0, .62), (.30, 1.05), (.7, .92), (1, .72)), skew=(-.7, .5), crisp=True, phase=.5, **a))
+    s.merge(plate([(-.40, 2.24, .92), (-.72, 1.62, .75), (-1.30, .92, .42)], .52, .95, keys=((0, .66), (.24, 1.10), (.6, .90), (1, .56)), skew=(-.5, .5), crisp=True, **a).below())
+    s.merge(plate([(-1.28, .98, .50), (-1.75, .52, .95), (-2.90, .05, 2.05)], .45, .62, keys=((0, .62), (.24, 1.08), (1, .01)), thick=((0, .9), (.24, 1), (1, .05)), skew=(-.4, 0), crisp=True, **a).below())
     s.merge(joint((-.38, 2.28, .62), (1, .2, 0), .40, 1.16))
-    s.merge(joint((-1.30, .96, .30), (1, .5, .2), .28, .92))
-    s.merge(bone([(0, 3.8, .1), (-.38, 2.28, .5), (-1.3, .96, .3)], .22, .3))
-    s.merge(piston((-.75, 2.9, .35), (-1.02, 1.75, .25), .09))
-    s.merge(piston((.02, 2.95, .1), (-.55, 1.45, .1), .08))
+    s.merge(joint((-1.30, .96, .30), (1, .5, .2), .28, .92).below())
+    s.merge(bone([(0, 3.8, .1), (-.2, 3.0, .4), (-.38, 2.28, .5)], .22, .3))
+    s.merge(bone([(-.38, 2.28, .5), (-.8, 1.6, .45), (-1.3, .96, .3)], .22, .3).below())
     # 4: the dot is the heart. It hangs in the ribs.
     s = piece('stroke4', (-1.05, 2.75, .4))
     s.merge(plate([(-1.50, 3.02, .20), (-1.18, 2.72, .42), (-.80, 2.28, .30)], .30, .42, front, ((0, .02), (.5, 1.), (.75, 1.05), (1, .4)), ((0, .1), (.5, 1), (1, .5)), (0, .5), swap={LACQUER: CORE, FLANK: SHELL}, stations=10))
     # 5: the right arm is raised, heavy as a cleaver at its end.
-    s = piece('stroke5', (1.5 + APART, 3.3, .8), role='arm', side=1., pivot=[.7 + APART, 2.85, .2])
+    s = piece('stroke5', (1.5 + APART, 3.3, .8), role='arm', side=1., pivot=[.7 + APART, 2.85, .2], knee=[1.52 + APART, 3.30, .85])
     s.merge(plate([(.74, 2.86, .45), (1.15, 3.08, .80), (1.55, 3.34, 1.05)], .33, .58, **a))
-    s.merge(plate([(1.50, 3.28, 1.10), (2.15, 3.70, 1.45), (3.0, 4.28, 1.70)], .60, .42, keys=((0, .50), (.30, .82), (.78, 1.12), (1, .72)), thick=((0, 1), (.6, .8), (1, .4)), skew=(.4, -1.1), crisp=True, phase=.5, **a))
+    s.merge(plate([(1.50, 3.28, 1.10), (2.15, 3.70, 1.45), (3.0, 4.28, 1.70)], .60, .42, keys=((0, .50), (.30, .82), (.78, 1.12), (1, .72)), thick=((0, 1), (.6, .8), (1, .4)), skew=(.4, -1.1), crisp=True, phase=.5, **a).below())
     s.merge(joint((1.52, 3.30, .85), (.4, -.8, 0), .27, .78))
     s.merge(joint((.72, 2.84, .20), (0, .3, 1), .33, 1.0))
     # 6: the right leg, the long foot and the hook.
-    s = piece('stroke6', (1.2 + APART, 2.4, .4), role='leg', side=1., pivot=[.6 + APART, 4.2, .0])
-    s.merge(plate([(.66, 4.62, .30), (.64, 3.6, .55), (.62, 2.62, .72)], .47, 1.05, keys=((0, .70), (.28, 1.05), (.7, .92), (1, .72)), skew=(-.5, .5), crisp=True, phase=.5, **a))
-    s.merge(plate([(.62, 2.48, .80), (.64, 1.75, .50), (.76, .98, -.05)], .49, .95, keys=((0, .66), (.24, 1.10), (.6, .92), (1, .62)), skew=(-.5, .5), crisp=True, **a))
-    s.merge(plate([(.62, .78, .05), (1.35, .46, .55), (2.36, .40, 1.15)], .40, .85, keys=((0, .70), (.22, 1.04), (.72, .92), (1, .62)), skew=(.8, -.5), crisp=True, **a))
-    s.merge(plate([(2.30, .36, 1.18), (2.70, .95, 1.35), (2.86, 2.45, .95)], .38, .60, keys=((0, .70), (.26, 1.06), (1, .01)), thick=((0, 1), (.3, .95), (1, .05)), skew=(.6, 0), crisp=True, **a))
+    s = piece('stroke6', (1.2 + APART, 2.4, .4), role='leg', side=1., pivot=[.6 + APART, 4.2, .0], knee=[.63 + APART, 2.55, .45])
+    s.merge(plate([(.66, 4.62, .30), (.64, 3.6, .55), (.62, 2.62, .72)], .43, 1.05, keys=((0, .70), (.28, 1.05), (.7, .92), (1, .72)), skew=(-.5, .5), crisp=True, phase=.5, **a))
+    s.merge(plate([(.62, 2.48, .80), (.64, 1.75, .50), (.76, .98, -.05)], .49, .95, keys=((0, .66), (.24, 1.10), (.6, .92), (1, .62)), skew=(-.5, .5), crisp=True, **a).below())
+    s.merge(plate([(.62, .78, .05), (1.35, .46, .55), (2.36, .40, 1.15)], .40, .85, keys=((0, .70), (.22, 1.04), (.72, .92), (1, .62)), skew=(.8, -.5), crisp=True, **a).below())
+    s.merge(plate([(2.30, .36, 1.18), (2.70, .95, 1.35), (2.86, 2.45, .95)], .38, .60, keys=((0, .70), (.26, 1.06), (1, .01)), thick=((0, 1), (.3, .95), (1, .05)), skew=(.6, 0), crisp=True, **a).below())
     s.merge(joint((.63, 2.55, .45), (1, 0, 0), .40, 1.10))
-    s.merge(joint((.72, .90, -.12), (1, .3, 0), .32, 1.0))
-    s.merge(joint((2.34, .45, 1.0), (.3, .5, 1), .24, .8))
+    s.merge(joint((.72, .90, -.12), (1, .3, 0), .32, 1.0).below())
+    s.merge(joint((2.34, .45, 1.0), (.3, .5, 1), .24, .8).below())
     s.merge(joint((.66, 4.50, .10), (0, 0, 1), .34, 1.2))
-    s.merge(piston((1.0, 3.2, .2), (1.02, 1.85, .05), .09))
-    s.merge(piston((1.0, 1.5, -.05), (1.65, .62, .35), .07))
-    s.merge(bone([(.66, 4.4, .1), (.62, 2.55, .4), (.72, .9, -.1)], .22, .3))
+    s.merge(bone([(.66, 4.4, .1), (.64, 3.5, .3), (.62, 2.55, .4)], .22, .3))
+    s.merge(bone([(.62, 2.55, .4), (.66, 1.7, .2), (.72, .9, -.1)], .22, .3).below())
     for label in ('stroke5', 'stroke6'):
         soup = next(v for k, v in m.soups.items() if k.endswith(label))
         soup.v = [(x + APART, y, z) for x, y, z in soup.v]
