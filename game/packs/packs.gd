@@ -18,7 +18,7 @@ const LIST := {
 	"gear": ["growth/gear.glb"],
 	"馬": ["bone/horse.glb"],
 	"炮": ["bone/cannon.glb"],
-	"象": ["glyph/models/elephant.glb"],
+	"象": ["bone/elephant.glb"],
 	"boss": ["audio/score/pieces/c/walk.ogg", "audio/score/pieces/c/storm.ogg", "audio/score/pieces/c/hymn.ogg", "audio/score/pieces/c/general.ogg"],
 	"snow": ["scene/snow/rim.glb", "scene/snow/pass.glb"],
 	"foundry": ["scene/foundry/rim.glb", "scene/foundry/hall.glb"],
