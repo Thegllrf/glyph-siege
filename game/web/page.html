@@ -4,11 +4,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>{{TITLE}}</title>
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <style>
 :root { --brass: #e0b977; --paper: #f4eedf; --faded: #b1bcb4; --hair: #655b43; --plate: #1e2a2a; --ink: #0d1718; }
 * { box-sizing: border-box; }
@@ -37,6 +42,23 @@ button.main:hover, button.main:focus-visible { background: #ffdfa1; }
 kbd { font: inherit; font-size: 15px; color: var(--brass); border: 1px solid var(--hair); padding: 0 8px; margin-right: 9px; }
 footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #2b3432; font-size: 14px; color: #87938c; }
 footer a { color: var(--faded); }
+/* Phones. See "Phone" below. */
+.touch, .touch body { position: fixed; inset: 0; overscroll-behavior: none; touch-action: none;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.touch #cover { touch-action: pan-y; padding: 14px max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.touch .keys { grid-template-columns: repeat(3, auto); font-size: 15px; }
+.touch button { min-height: 48px; }
+#turn { display: none; position: fixed; inset: 0; z-index: 2; background: #070f10f2; flex-direction: column; align-items: center; justify-content: center; gap: 26px; font-size: 21px; }
+#turn i { width: 62px; height: 110px; border: 3px solid var(--brass); border-radius: 11px; animation: turn 2.6s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { .touch #turn { display: flex; } }
+@media (max-height: 480px) {
+	h1 img { width: min(300px, 44%); }
+	h1 span { font-size: 20px; padding: 6px 5px; }
+	.box { min-height: 104px; margin: 12px 0 10px; gap: 9px; }
+	button.main { font-size: 23px; padding: 9px 58px; }
+	footer { margin-top: 12px; padding-top: 8px; font-size: 12px; line-height: 1.6; }
+}
 @media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
 </style>
 </head>
@@ -58,7 +80,10 @@ footer a { color: var(--faded); }
 			<p id="words"></p>
 			<button id="again"></button>
 		</div>
-		<div class="keys">
+		<div class="keys" id="touches" hidden>
+			<span><kbd>左侧</kbd>拖动移动</span><span><kbd>自动</kbd>瞄准开火</span><span><kbd>滅</kbd>大招</span>
+		</div>
+		<div class="keys" id="keys">
 			<span><kbd>W A S D</kbd>移动</span><span><kbd>空格</kbd>大招</span><span><kbd>F</kbd>切换视角</span>
 			<span><kbd>Tab</kbd>看道具</span><span><kbd>Esc</kbd>暂停</span><span><kbd>M</kbd>静音</span>
 		</div>
@@ -69,6 +94,7 @@ footer a { color: var(--faded); }
 		</footer>
 	</main>
 </div>
+<div id="turn"><i></i><span>请把手机横过来玩</span></div>
 <noscript>请打开浏览器的 JavaScript。</noscript>
 <script>
 'use strict'
@@ -80,7 +106,8 @@ const canvas = find('canvas')
 let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
-window.battle = {pause: null, shown: null, fill, isFull,
+const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '',
 	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, move: null, land: null, fail: null}
 
 function show(box) {
@@ -290,7 +317,7 @@ async function load() {
 		await launch()
 	} catch (error) {
 		console.error(error)
-		notice('游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
+		notice(touch ? '游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。' : '游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
 		return
 	}
 	show('ready')
@@ -334,7 +361,7 @@ async function launch() {
 function start(full) {
 	if (running) return
 	running = true
-	if (full) fill(true)
+	if (full || touch) fill(true)
 	for (const context of contexts) context.resume()
 	find('cover').hidden = true
 	canvas.focus()
@@ -350,6 +377,8 @@ function fill(full) {
 	const root = document.documentElement
 	const answer = full ? (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root) : (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
 	answer?.catch?.((error) => console.warn('full screen:', error.message))
+	// Only in the full screen, and not on an iPhone.
+	if (touch && full) Promise.resolve(answer).then(() => screen.orientation?.lock?.('landscape')).catch((error) => console.warn('landscape:', error.message))
 }
 
 const pause = () => { if (running) window.battle.pause?.() }
@@ -378,6 +407,34 @@ window.addEventListener('keydown', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('webglcontextlost', () => notice('画面中断了，进度已经保存到上一回合。', '重新加载', () => location.reload()))
 
+/* ---- Phone. What the game does with it is in game/touch. ---- */
+
+/** What notch and home bar take: left, top, right and bottom as shares of the height. */
+function measure() {
+	const probe = document.createElement('div')
+	probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+	document.body.append(probe)
+	const style = getComputedStyle(probe)
+	window.battle.edges = ['Left', 'Top', 'Right', 'Bottom'].map((side) => (parseFloat(style['padding' + side]) / innerHeight).toFixed(4)).join(' ')
+	probe.remove()
+}
+
+if (touch) {
+	document.documentElement.classList.add('touch')
+	find('touches').hidden = false
+	find('keys').hidden = true
+	find('full').hidden = true
+	// Three pixels for one are too many for the card of a phone, and nobody sees them.
+	const ratio = Math.min(2, window.devicePixelRatio)
+	Object.defineProperty(window, 'devicePixelRatio', {get: () => ratio})
+	measure()
+	window.addEventListener('resize', () => { measure(); setTimeout(measure, 400) })
+	matchMedia('(orientation: portrait)').addEventListener('change', (event) => { if (event.matches) pause() })
+	for (const name of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(name, (event) => event.preventDefault())
+	// A call or the lock screen stops the sound, and only a touch may start it again.
+	document.addEventListener('touchend', () => { if (running) for (const context of contexts) if (context.state !== 'running') context.resume() }, true)
+}
+
 /* ---- Is this the right machine? ---- */
 
 function webgl2() {
@@ -386,7 +443,7 @@ function webgl2() {
 
 function begin() {
 	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
-		notice('这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
+		notice(touch ? '这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。' : '这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
 	} else {
 		load()
 	}
@@ -394,12 +451,7 @@ function begin() {
 
 find('start').onclick = () => start(false)
 find('full').onclick = () => start(true)
-const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-if (touch) {
-	notice('需要键盘，请用电脑打开。', '已经接了键盘，继续', begin)
-} else {
-	begin()
-}
+begin()
 </script>
 </body>
 </html>
