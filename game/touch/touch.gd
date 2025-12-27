@@ -3,6 +3,7 @@ extends Node
 ## web/bridge.gd adds this node when the page says that the machine is a phone. No other file has to know.
 
 const FRAME := Vector2(1600, 900)
+const Relief := preload("res://core/drive/relief.gd")
 const Pad := preload("res://touch/pad.gd")
 
 static var on := false # Tests switch it.
@@ -16,6 +17,9 @@ var _app: Node
 static func ask(page: JavaScriptObject) -> void:
 	_page = page
 	on = page != null and bool(page.touch)
+	if on: # The page says 1, or 2 where the memory was not enough before.
+		Relief.best = 1 + int(page.lean)
+		Relief.step = Relief.best
 
 
 ## What notch and home bar take, in the units of the picture: left, top, right, bottom.
@@ -40,6 +44,13 @@ func _ready() -> void:
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
 	_process(0.0)
+
+
+## 造字 is a scene of its own and has the frame of the computer.
+func _exit_tree() -> void:
+	var window := get_window()
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 
 
 func _added(node: Node) -> void:

@@ -71,6 +71,7 @@ footer a { color: var(--faded); }
 			<p id="phase">正在下载</p>
 			<div class="bar"><i id="fill"></i></div>
 			<div class="numbers"><span id="percent">0%</span><span id="amount"></span></div>
+			<p id="spared" hidden>上次内存不够，这次用省内存的画面。</p>
 		</div>
 		<div class="box" id="ready" hidden>
 			<button class="main" id="start">点击开始</button>
@@ -107,7 +108,7 @@ let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '',
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '',
 	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, move: null, land: null, fail: null}
 
 function show(box) {
@@ -202,7 +203,7 @@ let hurry = null // Ends the pause between two tries.
 /** One after the other, in the order of the list. What the game wants comes beside that, see want(). */
 async function fetchLater() {
 	for (;;) {
-		const next = [...later].find(([, pack]) => !pack.buffer && !pack.busy)
+		const next = [...later].find(([name, pack]) => !pack.buffer && !pack.busy && !battle.lazy.includes(name))
 		if (!next) return
 		await fetchPack(...next)
 	}
@@ -268,7 +269,13 @@ window.fetch = (address, options) => address === EXECUTABLE + '.wasm' ? program 
 const contexts = []
 for (const name of ['AudioContext', 'webkitAudioContext']) {
 	const Real = window[name]
-	if (Real) window[name] = class extends Real { constructor(...rest) { super(...rest); contexts.push(this); if (!running) this.suspend() } }
+	if (Real) window[name] = class extends Real {
+		constructor(options, ...rest) {
+			super(battle.lean ? {...options, sampleRate: [32000, 24000][battle.lean - 1]} : options, ...rest) // The game keeps every sound unpacked.
+			contexts.push(this)
+			if (!running) this.suspend()
+		}
+	}
 }
 
 function script(address) {
@@ -287,7 +294,7 @@ async function load() {
 	progress()
 	try {
 		if (!window.Engine) await script(EXECUTABLE + '.js')
-		if (FILES.warm) warming ??= warm()
+		if (FILES.warm && !battle.lean) warming ??= warm()
 		// The engine is set up once. A second try only fetches what is missing.
 		if (!engine) program = file(FILES.wasm, 'application/wasm')
 		const pack = file(FILES.pack, 'application/octet-stream')
@@ -405,7 +412,55 @@ window.addEventListener('keydown', (event) => {
 	if (document.activeElement !== canvas) canvas.focus()
 }, true)
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
-canvas.addEventListener('webglcontextlost', () => notice('画面中断了，进度已经保存到上一回合。', '重新加载', () => location.reload()))
+canvas.addEventListener('webglcontextlost', () => {
+	if (touch && !document.hidden) keep(FELL, 1)
+	notice('画面中断了，进度已经保存到上一回合。', '重新加载', () => location.reload())
+})
+
+/* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */
+
+const OPEN = 'battle-open', FELL = 'battle-fell' // Marks in this tab: the game is in front; it was ended there.
+function kept(name) { try { return Number(sessionStorage.getItem(name)) } catch { return 0 } }
+function keep(name, value) { try { sessionStorage.setItem(name, value) } catch {} }
+
+/** Decides how much the game may take: battle.lean is 0 on a computer, 1 on a phone, 2 on one where the page was ended before. */
+function spare() {
+	const fell = kept(OPEN) ? kept(FELL) + 1 : kept(FELL)
+	keep(FELL, fell)
+	keep(OPEN, 1)
+	// Leaving the page, or ending it in the background, is nothing special.
+	window.addEventListener('pagehide', () => keep(OPEN, 0))
+	document.addEventListener('visibilitychange', () => keep(OPEN, document.hidden ? 0 : 1))
+	battle.lean = fell ? 2 : 1
+	battle.lazy = Object.keys(FILES.later ?? {}).filter((name) => !['gear', 'boss'].includes(name)).join(' ') // Only when they are wanted.
+	shrinkPictures(battle.lean)
+	return fell
+}
+
+/** Leaves out the largest sizes of the pictures on the models. A smaller size takes the place of the one before it. */
+function shrinkPictures(steps) {
+	const card = WebGL2RenderingContext.prototype
+	const {bindTexture, texImage2D, deleteTexture} = card
+	const sides = new Map() // Texture -> side of its largest size.
+	let bound = null
+	card.bindTexture = function (target, texture) {
+		if (target === this.TEXTURE_2D) bound = texture
+		return bindTexture.call(this, target, texture)
+	}
+	card.deleteTexture = function (texture) {
+		sides.delete(texture)
+		return deleteTexture.call(this, texture)
+	}
+	card.texImage2D = function (target, level, format, width, height, ...rest) {
+		if (target === this.TEXTURE_2D && rest.length > 3 && bound && [this.RGB8, this.RGBA8].includes(format)) {
+			if (level === 0) sides.set(bound, width === height && width >= 512 && rest[3] ? width : 0)
+			const side = sides.get(bound)
+			// Until then the larger one is there, so that a picture without smaller sizes stays whole.
+			if (side) level = level <= steps ? 0 : level - steps
+		}
+		return texImage2D.call(this, target, level, format, width, height, ...rest)
+	}
+}
 
 /* ---- Phone. What the game does with it is in game/touch. ---- */
 
@@ -425,7 +480,7 @@ if (touch) {
 	find('keys').hidden = true
 	find('full').hidden = true
 	// Three pixels for one are too many for the card of a phone, and nobody sees them.
-	const ratio = Math.min(2, window.devicePixelRatio)
+	const ratio = Math.min(kept(FELL) || kept(OPEN) ? 1 : 2, window.devicePixelRatio)
 	Object.defineProperty(window, 'devicePixelRatio', {get: () => ratio})
 	measure()
 	window.addEventListener('resize', () => { measure(); setTimeout(measure, 400) })
@@ -444,9 +499,13 @@ function webgl2() {
 function begin() {
 	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
 		notice(touch ? '这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。' : '这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
-	} else {
-		load()
+		return
 	}
+	const fell = touch ? spare() : 0
+	if (fell) find('spared').hidden = false
+	// Not again and again without being asked.
+	if (fell > 1) notice('手机内存不够，游戏被浏览器关掉了。请关掉别的网页和应用，再试一次。', '再试一次', load)
+	else load()
 }
 
 find('start').onclick = () => start(false)
