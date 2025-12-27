@@ -11,7 +11,7 @@ const Options := preload("res://setup/options.gd")
 const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_4, KEY_M, KEY_N]
 const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F, KEY_N]
 const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_O, KEY_O, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_ESCAPE, KEY_ESCAPE, KEY_P, KEY_P, KEY_R, KEY_H, KEY_N]
-const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_ENTER, KEY_Q, KEY_E, KEY_E, KEY_O, KEY_O, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_N]
+const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_4, KEY_ENTER, KEY_Q, KEY_E, KEY_E, KEY_O, KEY_O, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_N]
 const SETUP := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_M, KEY_1, KEY_2, KEY_R, KEY_H, KEY_P, KEY_TAB, KEY_ESCAPE, KEY_O]
 const RESULT := [KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1, KEY_E, KEY_E, KEY_E, KEY_N]
 ## Pressed in the moment in which a round ends, a page opens or a game is over.
@@ -78,6 +78,15 @@ func _play() -> void:
 		await physics_frame
 		app = current_scene
 		if app == null or not app.is_node_ready():
+			continue
+		if not "mode" in app: # 造字 has a scene of its own. A visit with some clicks, then back to the title.
+			modes["ZAOZI"] = modes.get("ZAOZI", 0) + 1
+			before = ""
+			setup_in = ""
+			if dice.randf() < 0.1:
+				_click()
+			elif dice.randf() < 0.002:
+				app._leave()
 			continue
 		var mode: String = app.Mode.keys()[app.mode]
 		modes[mode] = modes.get(mode, 0) + 1
