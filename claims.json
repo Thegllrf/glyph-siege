@@ -8,17 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S47-KEEP-RUN-4": {
-    "branch": "feat/keep-run",
-    "paths": [
-      "game/touch/test_zaozi_thumbs.gd",
-      "game/touch/zaozi",
-      "game/web/bridge.gd",
-      "game/zaozi"
-    ],
-    "utc": "2026-12-27T04:14:14.815851+00:00",
-    "worker": "claude-meta"
-  },
   "S47-KEEP-RUN-5": {
     "branch": "feat/keep-run",
     "paths": [
