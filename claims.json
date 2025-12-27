@@ -8,14 +8,6 @@
     "utc": "2026-12-26T16:27:59.343664+00:00",
     "worker": "claude-store"
   },
-  "S37-WEB-PAGE-2": {
-    "branch": "feat/web-page",
-    "paths": [
-      "game/setup/options.gd"
-    ],
-    "utc": "2026-12-26T16:49:35.432603+00:00",
-    "worker": "claude-ready"
-  },
   "S37-WEB-PAGE-3": {
     "branch": "feat/web-page",
     "paths": [
