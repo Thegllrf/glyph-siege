@@ -37,9 +37,71 @@ func _run() -> void:
 		only = OS.get_cmdline_user_args()[1]
 	Options.load_once()
 	Options.best = {"車": [10, 2], "馬": [7, 0], "炮": [0, 0], "象": [0, 0]}
-	if only in "page":
+	if only in ["", "page"]:
 		await _pages()
+	if only in ["", "title"]:
+		await _titles()
+	if only in ["", "report"]:
+		await _reports()
 	quit()
+
+
+func _open() -> Node:
+	paused = false
+	if current_scene:
+		current_scene.queue_free()
+		await process_frame
+	var app: Node = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	app.sfx.muted = true
+	return app
+
+
+func _titles() -> void:
+	_state([0, 0, 0, 0, 0, 0, 0, 0], 0)
+	await _open()
+	await _shot("title-1-new", 0.8)
+	_state([2, 1, 3, 1, 2, 4, 0, 1], 41)
+	await _open()
+	await _shot("title-2-some", 0.8)
+
+
+func _reports() -> void:
+	_state([2, 1, 1, 1, 1, 2, 1, 1], 9)
+	var app := await _open()
+	app.start(app.SIEGE)
+	await _shot("report-0-gift", 0.8)
+	app.siege.prep._choose(0)
+	app.tally.rares = 2
+	app.run.held = 5
+	app.arrival.beaten = {"死": 1}
+	for i in 5:
+		app.siege.bag.add(["ink", "reed", "cartwheel", "tenon", "beads"][i])
+	Options.begin_round("車", 6)
+	await create_timer(0.5).timeout
+	app.run.hurt(99)
+	app.run.invulnerable = 0.0
+	app.run.hurt(99)
+	await _shot("report-1-lost", 4.0)
+	_state([0, 0, 0, 0, 0, 0, 0, 0], 0)
+	app = await _open()
+	Options.best = {"車": [7, 0], "馬": [0, 0], "炮": [0, 0], "象": [0, 0]}
+	Options.higher = {}
+	app.start(app.SIEGE)
+	await create_timer(0.5).timeout
+	app.tally.rares = 3
+	app.arrival.beaten = {"死": 1, "將": 1}
+	app.run.held = 9
+	Options.begin_round("車", 10)
+	app.run.win_siege()
+	await _shot("report-2-won", 4.0)
+	app = await _open()
+	app.start(60)
+	await create_timer(0.5).timeout
+	app.run.elapsed = 37.0
+	app.run.hurt(99)
+	await _shot("report-3-quick", 4.0)
 
 
 func _pages() -> void:

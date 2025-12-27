@@ -13,6 +13,7 @@ const PAPER := Color("f4eedf")
 const FADED := Color("b1bcb4")
 const HAIR := Color("655b43")
 const DARK := Color("0d1718")
+const COLUMNS := [222, 396, 540]
 const COUNT := 0.9 # Seconds in which the number runs up.
 
 var page := preload("res://strokes/page.gd").new()
@@ -99,7 +100,7 @@ func _draw() -> void:
 	draw_string(font, BOX.position + Vector2(64, 95), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED)
 	draw_line(BOX.position + Vector2(206, 20), BOX.position + Vector2(206, 96), HAIR, 1.0)
 	for i in _rows.size():
-		var at := BOX.position + Vector2(222 + i % 3 * 158, (68 if _rows.size() <= 3 else 47) + i / 3 * 42)
+		var at := BOX.position + Vector2(COLUMNS[i % 3], (68 if _rows.size() <= 3 else 47) + i / 3 * 42)
 		draw_string(font, at, _rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED)
 		var wide := font.get_string_size(_rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 		draw_string(font, at + Vector2(wide + 7, 0), "+%d" % _rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, PAPER)
