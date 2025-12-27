@@ -29,14 +29,6 @@
     "utc": "2026-12-26T16:53:50.186736+00:00",
     "worker": "claude-feel"
   },
-  "S38-WEB-SPLIT-FIELDS": {
-    "branch": "feat/web-split",
-    "paths": [
-      "game/scene/fields.gd"
-    ],
-    "utc": "2026-12-26T17:20:00.553043+00:00",
-    "worker": "claude-feel"
-  },
   "S39-WEB-9": {
     "branch": "feat/web-9",
     "paths": [
