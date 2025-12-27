@@ -128,9 +128,10 @@ func _reveal(part: MeshInstance3D) -> void:
 		var through := ShaderMaterial.new()
 		through.shader = THROUGH
 		through.render_priority = 1
-		var skin: BaseMaterial3D = part.get_active_material(0)
-		through.set_shader_parameter(&"paint",skin.albedo_texture)
-		through.set_shader_parameter(&"light",skin.emission_texture)
+		var skin := part.get_active_material(0) as BaseMaterial3D # A machine in lacquer has no textures, all of it counts.
+		if skin:
+			through.set_shader_parameter(&"paint",skin.albedo_texture)
+			through.set_shader_parameter(&"light",skin.emission_texture)
 		part.material_overlay = through
 		# Off before the mech is freed, or the headless renderer looks for materials that are gone.
 		part.tree_exiting.connect(part.set_material_overlay.bind(null),CONNECT_ONE_SHOT)

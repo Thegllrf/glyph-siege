@@ -1,0 +1,497 @@
+"""The kernel of 字骨變形: every stroke is a limb, swept along a curve with a designed cross section.
+
+Coordinates are those of the game: X right, Y up, Z to the viewer. One material for a machine; the paint
+sits in the vertices: UV = (paint, light along the stroke 0..1), UV2 = (across the stroke, phase), COLOR = occlusion.
+"""
+import json
+import struct
+from math import cos, pi, sin, tau
+
+import bpy
+import numpy as np
+
+LACQUER, CUT, STEEL, RUBBER, LIGHT, FLANK, CORE, SHELL, SECOND = range(9)
+
+
+def unit(a):
+    a = np.asarray(a, float)
+    return a/max(np.linalg.norm(a), 1e-9)
+
+
+def curve(keys, count, ease=0.):
+    """Catmull-Rom through rows of numbers, the first three are the place. Even steps along the way."""
+    k = np.array(keys, float)
+    gap = np.maximum(np.linalg.norm(np.diff(k[:, :3], axis=0), axis=1), 1e-6)**.5
+    at = np.concatenate(([0], np.cumsum(gap)))
+    pad = np.vstack((2*k[0] - k[1], k, 2*k[-1] - k[-2]))
+    knots = np.concatenate(([-gap[0]], at, [at[-1] + gap[-1]]))
+
+    def point(t):
+        i = min(max(np.searchsorted(at, t, 'right') - 1, 0), len(k) - 2)
+        p, q = pad[i:i + 4], knots[i:i + 4]
+        lerp = lambda a, b, x, y: (a*(y - t) + b*(t - x))/(y - x)
+        a = [lerp(p[j], p[j + 1], q[j], q[j + 1]) for j in range(3)]
+        b = [lerp(a[j], a[j + 1], q[j], q[j + 2]) for j in range(2)]
+        return lerp(b[0], b[1], q[1], q[2])
+    fine = np.array([point(t) for t in np.linspace(0, at[-1], 400)])
+    way = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(fine[:, :3], axis=0), axis=1))))
+    steps = np.linspace(0, 1, count) if np.isscalar(count) else np.asarray(count)
+    return np.array([np.interp(steps*way[-1], way, fine[:, c]) for c in range(k.shape[1])]).T
+
+
+# ---------------------------------------------------------------- cross sections: points (s, n), the paint of the
+# side that follows each point, and the points with a hard edge. s runs across, n to the viewer.
+
+def limb(ridge=.10, crown=.36, fine=3, deep=1.):
+    """An armour shell with a ridge and polished edges, over a steel bone. Light leaks out between the two."""
+    pts, mats, hard = [], [], []
+
+    def add(s, n, mat, sharp=False):
+        pts.append((s, n)), mats.append(mat), hard.append(sharp)
+    add(-1.0, -.08, CUT)
+    for i in range(fine + 1):       # left face, slightly convex
+        t = i/fine
+        add(-.88 + (ridge + .88)*t, .12 + (crown - .12)*(t + .20*t*(1 - t)*2), LACQUER, i == fine)
+    for i in range(1, fine + 1):
+        t = 1 - i/fine
+        add(.88 - (.88 - ridge)*t, .12 + (crown - .12)*(t + .20*t*(1 - t)*2), LACQUER if i < fine else CUT)
+    add(1.0, -.08, FLANK)
+    add(.93, -.46*deep, STEEL, True)
+    add(.70, -.46*deep, LIGHT, True)
+    add(.64, -.60*deep, STEEL, True)
+    add(.40, -1.0*deep, STEEL)
+    add(-.40, -1.0*deep, STEEL)
+    add(-.64, -.60*deep, LIGHT, True)
+    add(-.70, -.46*deep, STEEL, True)
+    add(-.93, -.46*deep, FLANK, True)
+    return np.array(pts), mats, hard
+
+
+def lite():
+    """The same limb for the crowd."""
+    return (np.array([(-1, -.10), (-.80, .16), (.08, .38), (.82, .16), (1, -.10), (.86, -.55), (.62, -.70), (-.62, -.70), (-.86, -.55)]),
+            [CUT, LACQUER, LACQUER, CUT, FLANK, LIGHT, STEEL, LIGHT, FLANK], [False, False, True, False, False, True, True, True, True])
+
+
+def blade():
+    """A blade: lacquer spine, polished edge, a line of light where the two meet."""
+    return (np.array([(-1, 0), (-.30, .52), (-.22, .56), (.45, .72), (.80, .40), (.80, -.40), (.45, -.72), (-.22, -.56), (-.30, -.52)]),
+            [CUT, LIGHT, LACQUER, LACQUER, FLANK, LACQUER, LACQUER, LIGHT, CUT], [True, True, True, False, True, True, False, True, True])
+
+
+def pod(square=2.6, count=24, front=SHELL, under=STEEL, cut=-.35):
+    """A smooth hull, a superellipse: car paint above, steel below a crisp line."""
+    a = np.linspace(0, tau, count, endpoint=False) + pi/2
+    pts = np.array([(np.sign(cos(t))*abs(cos(t))**(2/square), np.sign(sin(t))*abs(sin(t))**(2/square)) for t in a])
+    mid = (pts[:, 1] + np.roll(pts[:, 1], -1))/2
+    mats = [under if y < cut else front for y in mid]
+    hard = [mats[i] != mats[i - 1] for i in range(count)]
+    return pts, mats, hard
+
+
+# ---------------------------------------------------------------- meshes
+
+class Soup:
+    def __init__(self):
+        self.v, self.f, self.m, self.uv, self.uv2, self.sharp = [], [], [], [], [], set()
+
+    def add(self, verts, faces, mats, uv, uv2, sharp=()):
+        base = len(self.v)
+        self.v += [tuple(p) for p in verts]
+        self.f += [tuple(base + i for i in f) for f in faces]
+        self.m += mats
+        self.uv += uv
+        self.uv2 += uv2
+        self.sharp |= {frozenset((base + a, base + b)) for a, b in sharp}
+        return self
+
+    def merge(self, other, matrix=None):
+        v = np.array(other.v)
+        flip = False
+        if matrix is not None:
+            v = v @ matrix[:3, :3].T + matrix[:3, 3]
+            flip = np.linalg.det(matrix[:3, :3]) < 0
+        base = len(self.v)
+        self.v += [tuple(p) for p in v]
+        self.f += [tuple(base + i for i in (reversed(f) if flip else f)) for f in other.f]
+        self.m += other.m
+        self.uv += [list(reversed(u)) if flip else u for u in other.uv]
+        self.uv2 += [list(reversed(u)) if flip else u for u in other.uv2]
+        self.sharp |= {frozenset(base + i for i in e) for e in other.sharp}
+        return self
+
+
+def sweep(keys, section, front=(0, 0, 1), count=24, skew=(0, 0), cuts=(), caps=(CUT, CUT), phase=0., gap=.05, closed=False, slash=.5, glow=1.):
+    """Keys are rows (x, y, z, half width, depth). `front` is a vector or a function of the place.
+    `skew` slants the two ends as a brush does, `cuts` are slanted joints with light inside."""
+    pts, mats, hard = section
+    steps = list(np.linspace(0, 1, count))
+    marks = {}
+    length = np.sum(np.linalg.norm(np.diff(np.array(keys, float)[:, :3], axis=0), axis=1))
+    for c in cuts:
+        c, wide, slant = c if isinstance(c, tuple) else (c, gap, slash)
+        half = wide*.5/length
+        steps = [s for s in steps if abs(s - c) > half + .012]
+        for k, (off, inner) in enumerate(((-half, 0), (-half + 1e-4, 1), (half - 1e-4, 1), (half, 0))):
+            steps.append(c + off)
+            marks[c + off] = (c, inner, k, slant)
+    steps.sort()
+    rows = curve(keys, steps)
+    place = rows[:, :3]
+    way = np.gradient(place, np.array(steps), axis=0)
+    verts, n = [], len(pts)
+    for i, t in enumerate(steps):
+        tangent = unit(way[i])
+        face = np.asarray(front(place[i], t) if callable(front) else front, float)
+        normal = unit(face - tangent*np.dot(face, tangent))
+        side = np.cross(tangent, normal)
+        w, d = max(rows[i, 3], .004), max(rows[i, 4], .004)
+        p = pts.copy()
+        lean = skew[0]*max(0, 1 - t/.22)**1.5 + skew[1]*max(0, 1 - (1 - t)/.22)**1.5
+        if t in marks:
+            lean = marks[t][3]
+            if marks[t][1]:
+                p = p*np.array((.84, .80))
+        for s, h in p:
+            verts.append(place[i] + side*s*w + normal*h*d + tangent*s*w*lean)
+    faces, paint, uv, uv2, sharp = [], [], [], [], []
+    for i in range(len(steps) - 1):
+        a, b = marks.get(steps[i]), marks.get(steps[i + 1])
+        inside = a and b and a[0] == b[0] and a[2] == 1
+        wall = a and b and a[0] == b[0] and a[2] in (0, 2)
+        for j in range(n):
+            k = (j + 1) % n
+            faces.append((i*n + j, i*n + k, (i + 1)*n + k, (i + 1)*n + j))
+            m = LIGHT if inside else (CUT if wall and mats[j] in (LACQUER, CUT, FLANK) else (STEEL if wall else mats[j]))
+            paint.append(m)
+            g = steps[i]*glow, steps[i + 1]*glow
+            uv.append([(m, g[0]), (m, g[0]), (m, g[1]), (m, g[1])])
+            uv2.append([(j/n, phase), ((j + 1)/n, phase), ((j + 1)/n, phase), (j/n, phase)])
+            if hard[j]:
+                sharp.append((i*n + j, (i + 1)*n + j))
+        if a:
+            sharp += [(i*n + j, i*n + (j + 1) % n) for j in range(n)]
+        if b:
+            sharp += [((i + 1)*n + j, (i + 1)*n + (j + 1) % n) for j in range(n)]
+    last = (len(steps) - 1)*n
+    for cap, base, order in ((caps[0], 0, range(n - 1, -1, -1)), (caps[1], last, range(n))):
+        if cap is None:
+            continue
+        # The cut face is a low roof over its middle, not a flat lid.
+        ring = [base + j for j in range(n)]
+        centre = len(verts)
+        verts.append(np.mean([verts[j] for j in ring], 0) + unit(way[0 if base == 0 else -1])*(-1 if base == 0 else 1)*rows[0 if base == 0 else -1, 3]*.18)
+        order = list(order)
+        for q in range(n):
+            faces.append((base + order[q], base + order[(q + 1) % n], centre))
+            paint.append(cap)
+            uv.append([(cap, 0 if base == 0 else glow)]*3)
+            uv2.append([(.5, phase)]*3)
+        sharp += [(base + j, base + (j + 1) % n) for j in range(n)]
+    soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
+    if volume(soup) < 0:
+        soup.f = [tuple(reversed(f)) for f in soup.f]
+        soup.uv = [list(reversed(u)) for u in soup.uv]
+        soup.uv2 = [list(reversed(u)) for u in soup.uv2]
+    return soup
+
+
+def joint(centre, axis, radius, length, sides=20):
+    """A steel drum with polished rims and a ring of light in the middle."""
+    h, r = length/2, radius
+    s = turn([(.02, h*1.0), (r*.30, h*1.0), (r*.36, h*.70), (r*.52, h*.70), (r*.58, h*1.02), (r*.9, h*1.02), (r, h*.8), (r, h*.14), (r*.90, h*.12), (r*.90, -h*.12), (r, -h*.14), (r, -h*.8), (r*.9, -h*1.02), (r*.58, -h*1.02), (r*.52, -h*.70), (r*.36, -h*.70), (r*.30, -h), (.02, -h)],
+             [STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, STEEL], [True]*18, sides, 10.)
+    z = unit(axis)
+    x = unit(np.cross((0, 1, 0) if abs(z[1]) < .9 else (0, 0, 1), z))
+    return Soup().merge(s, place(centre, x=x, y=np.cross(z, x), z=z))
+
+
+def volume(soup):
+    v, total = np.array(soup.v), 0.
+    for f in soup.f:
+        for i in range(1, len(f) - 1):
+            total += np.dot(v[f[0]], np.cross(v[f[i]], v[f[i + 1]]))
+    return total
+
+
+def turn(profile, mats, hard, count=40, phase=0.):
+    """A closed profile (radius, height) turned about Z."""
+    n = len(profile)
+    verts = [(r*cos(a), r*sin(a), h) for a in np.linspace(0, tau, count, endpoint=False) for r, h in profile]
+    faces, paint, uv, uv2, sharp = [], [], [], [], []
+    for i in range(count):
+        for j in range(n):
+            k, o = (j + 1) % n, (i + 1) % count
+            faces.append((i*n + j, o*n + j, o*n + k, i*n + k))
+            paint.append(mats[j])
+            uv.append([(mats[j], i/count), (mats[j], (i + 1)/count), (mats[j], (i + 1)/count), (mats[j], i/count)])
+            uv2.append([(j/n, phase)]*4)
+            if hard[j]:
+                sharp.append((i*n + j, o*n + j))
+    soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
+    if volume(soup) < 0:
+        soup.f = [tuple(reversed(f)) for f in soup.f]
+        soup.uv = [list(reversed(u)) for u in soup.uv]
+        soup.uv2 = [list(reversed(u)) for u in soup.uv2]
+    return soup
+
+
+def ball(centre, radius, mat=CORE, rows=8, count=16, squash=(1, 1, 1), phase=10.):
+    prof = [(radius*sin(a), radius*cos(a)) for a in np.linspace(.02, pi - .02, rows)]
+    s = turn(prof, [mat]*rows, [False]*rows, count, phase)
+    s.v = [tuple(np.array(p)*squash + centre) for p in s.v]
+    return s
+
+
+def place(at=(0, 0, 0), x=(1, 0, 0), y=(0, 1, 0), z=(0, 0, 1), scale=1.):
+    m = np.eye(4)
+    m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = np.array(x)*scale, np.array(y)*scale, np.array(z)*scale, at
+    return m
+
+
+MIRROR = np.diag((-1., 1, 1, 1))
+
+
+# ---------------------------------------------------------------- Blender
+
+class Machine:
+    def __init__(self):
+        self.soups, self.at, self.parent, self.notes = {}, {}, {}, {}
+
+    def node(self, name, at=(0, 0, 0), parent=None, **notes):
+        self.soups[name], self.at[name], self.parent[name], self.notes[name] = Soup(), np.array(at, float), parent, notes
+        return self.soups[name]
+
+    def triangles(self):
+        return {n: sum(len(f) - 2 for f in s.f) for n, s in self.soups.items()}
+
+
+def build(machine, samples=48, reach=1.6, dim=True):
+    """Blender objects with weighted normals and occlusion in the vertex colours."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    skin = bpy.data.materials.new('Lacquer')
+    made = {}
+    for name, soup in machine.soups.items():
+        mesh = bpy.data.meshes.new(name)
+        origin = machine.at[name]
+        if soup.v:
+            mesh.from_pydata([tuple(np.array(p) - origin) for p in soup.v], [], soup.f)
+            for label, data in (('Paint', soup.uv), ('Along', soup.uv2)):
+                layer = mesh.uv_layers.new(name=label)
+                flat = np.array([c for f in data for c in f], 'f')
+                flat[:, 1] = 1 - flat[:, 1]     # glTF turns V over
+                layer.data.foreach_set('uv', flat.ravel())
+            shade = mesh.color_attributes.new('Shade', 'FLOAT_COLOR', 'CORNER')
+            shade.data.foreach_set('color', np.ones(len(mesh.loops)*4, 'f'))
+            for e in mesh.edges:
+                e.use_edge_sharp = frozenset(e.vertices) in soup.sharp
+            mesh.polygons.foreach_set('use_smooth', [True]*len(mesh.polygons))
+            mesh.validate()
+        mesh.materials.append(skin)
+        thing = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(thing)
+        for k, v in machine.notes[name].items():
+            thing[k] = v
+        made[name] = thing
+        if soup.v:
+            w = thing.modifiers.new('Weighted', 'WEIGHTED_NORMAL')
+            w.keep_sharp, w.weight, w.mode = True, 60, 'FACE_AREA_WITH_ANGLE'
+    for name, up in machine.parent.items():
+        if up:
+            made[name].parent = made[up]
+            made[name].location = machine.at[name] - machine.at[up]
+        else:
+            made[name].location = machine.at[name]
+    if samples:
+        scene = bpy.context.scene
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = samples
+        scene.world = bpy.data.worlds.new('World')
+        scene.world.light_settings.distance = reach
+        scene.render.bake.target = 'VERTEX_COLORS'
+        for thing in made.values():
+            if len(thing.data.vertices):
+                thing.data.color_attributes.active_color = thing.data.color_attributes['Shade']
+                bpy.ops.object.select_all(action='DESELECT')
+                thing.select_set(True)
+                bpy.context.view_layer.objects.active = thing
+                bpy.ops.object.bake(type='AO')
+    return made
+
+
+def save(machine, path, root=None, limit=60000):
+    if root:
+        top = bpy.data.objects.new(root, None)
+        bpy.context.scene.collection.objects.link(top)
+        for name, up in machine.parent.items():
+            if not up:
+                bpy.data.objects[name].parent = top
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_yup=False, export_normals=True, export_tangents=False, export_apply=True,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_extras=True, export_materials='EXPORT', export_animations=False)
+    raw = open(path, 'rb').read()
+    doc = json.loads(raw[20:20 + struct.unpack('<I', raw[12:16])[0]])
+    total = sum(doc['accessors'][p['indices']]['count']//3 for m in doc['meshes'] for p in m['primitives'])
+    print('GLB', path, total, 'triangles', '%.2f MB' % (len(raw)/1e6), machine.triangles())
+    if total > limit:
+        raise ValueError('Too many triangles')
+
+
+# ---------------------------------------------------------------- armour: a stroke is a chain of plates
+
+def tier(ridge=.05, high=.50):
+    """Two layers of armour: a wide shell with a polished edge, a lacquer plate on it, a lit slot behind.
+    Both sides of a polished edge are soft, so that it catches the light like a rounded bevel."""
+    half = [(.60, .36, CUT, 0), (.65, .29, FLANK, 0), (.67, .10, LIGHT, 1), (.73, .12, SECOND, 1), (.94, -.02, CUT, 0), (1., -.10, FLANK, 0), (.94, -.32, FLANK, 1), (.78, -.62, STEEL, 1),
+            (.62, -.64, LIGHT, 1), (.56, -.72, STEEL, 1), (.26, -1., STEEL, 1)]
+    pts = [(ridge, high, LACQUER, 1)] + half
+    pts += [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER, half[i][3]) for i in range(len(half) - 1, -1, -1)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [bool(p[3]) for p in pts], [i for i, p in enumerate(pts) if p[1] > .2]
+
+
+def ease(keys, t):
+    """A smooth curve through the keys that never overshoots."""
+    x, y = np.array([k[0] for k in keys], float), np.array([k[1] for k in keys], float)
+    h, d = np.diff(x), np.diff(y)/np.diff(x)
+    m = np.concatenate(([d[0]], [0 if a*b <= 0 else 2*a*b/(a + b) for a, b in zip(d[:-1], d[1:])], [d[-1]]))
+    t = np.asarray(t, float)
+    i = np.clip(np.searchsorted(x, t, 'right') - 1, 0, len(h) - 1)
+    u = (t - x[i])/h[i]
+    return (2*u**3 - 3*u**2 + 1)*y[i] + (u**3 - 2*u**2 + u)*h[i]*m[i] + (3*u**2 - 2*u**3)*y[i + 1] + (u**3 - u**2)*h[i]*m[i + 1]
+
+
+def lean_tier():
+    pts = [(.05, .44, LACQUER), (.70, .24, CUT), (.90, .0, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.70, .24, LACQUER)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
+
+
+def low_tier(side=1):
+    """As lean_tier, but the ridge lies near one edge: one broad face and one narrow one."""
+    pts = [(-.52, .44, LACQUER), (.74, .16, CUT), (.90, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.74, .26, LACQUER)]
+    if side < 0:
+        flipped = [(-u, v) for u, v, _ in pts]
+        order = [0] + list(range(len(pts) - 1, 0, -1))
+        paints = [p[2] for p in pts]
+        return np.array([flipped[i] for i in order]), [paints[(i - 1) % len(pts)] for i in order], [True]*len(pts), [0, 1, 8]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
+
+
+EDGE = ((0, .70), (.16, 1.06), (.62, .96), (1, .72))       # how the width of a plate swells and falls off
+
+
+def plate(path, w, d, front=(0, 0, 1), keys=EDGE, thick=((0, .7), (.2, 1.), (.7, .95), (1, .65)), skew=(.7, -.7), section=None, stations=18, caps=(CUT, CUT), phase=0., swap=None, sink=.06, crisp=False, rake=0.):
+    """`crisp` keeps flat faces between the keys, for armour that is folded and not drawn. `rake` slants the back of a deep plate."""
+    pts, mats, hard, top = section or tier()
+    mats = [swap.get(x, x) for x in mats] if swap else mats
+    path = [tuple(map(float, p)) for p in path]
+    if len(path) == 2:
+        path = [path[0], tuple((np.array(path[0]) + path[1])/2), path[1]]
+    if crisp:
+        keys = [(t, float(np.interp(t, *zip(*keys)))) for t in sorted({k[0] for k in keys} | {k[0] for k in thick})]
+    corners = sorted({k[0] for k in keys} | {0., 1.})
+    if crisp:
+        stations = 2
+    steps = sorted(set(np.round(np.linspace(0, 1, stations), 4)) | set(corners) | ({sink, 1 - sink} if sink else set()))
+    steps = [t for i, t in enumerate(steps) if t in corners or t in (sink, 1 - sink) or min(abs(t - c) for c in list(corners) + ([sink, 1 - sink] if sink else [])) > .035]
+    grow = (lambda k, t: np.interp(t, *zip(*k))) if crisp else ease
+    place_ = curve(path, steps)
+    way = np.gradient(place_, np.array(steps), axis=0)
+    size = np.maximum(grow(keys, steps), 0)*w
+    deep = np.maximum(grow(thick, steps), 0)*d
+    verts, n = [], len(pts)
+    for i, t in enumerate(steps):
+        tangent = unit(way[i])
+        face = np.asarray(front(place_[i], t) if callable(front) else front, float)
+        normal = unit(face - tangent*np.dot(face, tangent))
+        side = np.cross(tangent, normal)
+        p = pts.copy()
+        if sink and (t == 0 or t == 1):     # the upper plate ends in a slope
+            for j in top:
+                p[j] = p[j]*(.90, .45)
+        lean = skew[0]*max(0, 1 - t/.3) + skew[1]*max(0, 1 - (1 - t)/.3)
+        for s, h in p:
+            verts.append(place_[i] + side*s*max(size[i], .004) + normal*h*max(deep[i], .006) + tangent*(s*max(size[i], .004)*lean + min(h, 0)*rake*deep[i]))
+    faces, paint, uv, uv2, sharp = [], [], [], [], []
+    for i in range(len(steps) - 1):
+        for j in range(n):
+            k = (j + 1) % n
+            faces.append((i*n + j, i*n + k, (i + 1)*n + k, (i + 1)*n + j))
+            m = mats[j]
+            paint.append(m)
+            uv.append([(m, steps[i]), (m, steps[i]), (m, steps[i + 1]), (m, steps[i + 1])])
+            uv2.append([(j/n, phase), ((j + 1)/n, phase), ((j + 1)/n, phase), (j/n, phase)])
+            if hard[j]:
+                sharp.append((i*n + j, (i + 1)*n + j))
+        if (sink and steps[i] in (sink, 1 - sink)) or (crisp and 0 < i and size[i] == max(size)):
+            sharp += [(i*n + j, i*n + (j + 1) % n) for j in range(n)]
+    last = (len(steps) - 1)*n
+    for cap, base, s in ((caps[0], 0, -1), (caps[1], last, 1)):
+        middle = len(verts)
+        verts.append(np.mean(verts[base:base + n], 0) + unit(way[0 if base == 0 else -1])*s*size[0 if base == 0 else -1]*.10)
+        for q in range(n):
+            a, b = base + q, base + (q + 1) % n
+            faces.append((a, b, middle) if s > 0 else (b, a, middle))
+            paint.append(cap)
+            uv.append([(cap, float(s > 0))]*3)
+            uv2.append([(.5, phase)]*3)
+        sharp += [(base + j, base + (j + 1) % n) for j in range(n)]
+    soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
+    if volume(soup) < 0:
+        soup.f = [tuple(reversed(f)) for f in soup.f]
+        soup.uv = [list(reversed(u)) for u in soup.uv]
+        soup.uv2 = [list(reversed(u)) for u in soup.uv2]
+    return soup
+
+
+def bone(path, w, d=None, front=(0, 0, 1), count=6, mat=LIGHT):
+    """The dark core of a limb that shows in its joints."""
+    return sweep([(*p, w, d or w) for p in (path if len(path) > 2 else [path[0], tuple((np.array(path[0]) + path[1])/2), path[1]])],
+                 (np.array([(-1, -.4), (-1, .4), (-.4, 1), (.4, 1), (1, .4), (1, -.4), (.4, -1), (-.4, -1)]), [mat]*8, [True]*8), front, count, caps=(mat, mat))
+
+
+def piston(a, b, r=.07):
+    """A cylinder and its polished rod."""
+    a, b = np.array(a, float), np.array(b, float)
+    ring = (np.array([(cos(t), sin(t)) for t in np.linspace(0, tau, 10, endpoint=False)]), [STEEL]*10, [False]*10)
+    s = sweep([(*a, r, r), (*(a + (b - a)*.3), r, r), (*(a + (b - a)*.58), r, r)], ring, (0, .3, 1), 4, phase=10.)
+    return s.merge(sweep([(*(a + (b - a)*.5), r*.55, r*.55), (*(a + (b - a)*.75), r*.55, r*.55), (*b, r*.55, r*.55)], (ring[0], [CUT]*10, ring[2]), (0, .3, 1), 4, phase=10.))
+
+
+def edge_blade(root, tip, flat, w, d, phase=10., sweep_=.10, count=22):
+    """A long single-edged blade: a straight spine in lacquer, a polished edge that bows out, a slanted point."""
+    root, tip, flat = np.array(root, float), np.array(tip, float), unit(flat)
+    way = unit(tip - root)
+    flat = unit(flat - way*np.dot(flat, way))
+    wide = np.cross(flat, way)
+    long = np.linalg.norm(tip - root)
+    steps = [0, .02, .06, .10] + list(np.linspace(.16, .86, count - 9)) + [.90, .94, .975, 1.]
+    edge = ease([(0, .34), (.06, .40), (.10, .78), (.45, 1.), (.86, .84), (1., .0)], steps)*w
+    back = ease([(0, -.34), (.10, -.36), (.5, -.30), (.86, -.12), (1., .0)], steps)*w
+    lift = ease([(0, 0), (.5, .02), (1, sweep_)], steps)*long
+    # Across: spine, upper face, line of light, bevel, edge.
+    shape = [(0., .0, FLANK), (.04, .9, LACQUER), (.50, 1.0, LIGHT), (.54, .96, CUT), (1., 0., CUT), (.54, -.96, LIGHT), (.50, -1.0, LACQUER), (.04, -.9, FLANK)]
+    n, verts, faces, paint, uv, uv2, sharp = len(shape), [], [], [], [], [], []
+    for t, a, b, h in zip(steps, back, edge, lift):
+        thin = d*(1 - .75*t)
+        for x, y, _ in shape:
+            verts.append(root + way*long*t + wide*(a + (b - a)*x - h) + flat*y*thin*min(1, (b - a)/(w*.3)))
+    for i in range(len(steps) - 1):
+        for j in range(n):
+            k, m = (j + 1) % n, shape[j][2]
+            faces.append((i*n + j, i*n + k, (i + 1)*n + k, (i + 1)*n + j))
+            paint.append(m)
+            uv.append([(m, steps[i]), (m, steps[i]), (m, steps[i + 1]), (m, steps[i + 1])])
+            uv2.append([(.5, phase)]*4)
+            sharp.append((i*n + j, (i + 1)*n + j))
+    faces.append(tuple(range(n)))
+    paint.append(STEEL), uv.append([(STEEL, 0)]*n), uv2.append([(.5, phase)]*n)
+    soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
+    if volume(soup) < 0:
+        soup.f = [tuple(reversed(f)) for f in soup.f]
+        soup.uv, soup.uv2 = [list(reversed(u)) for u in soup.uv], [list(reversed(u)) for u in soup.uv2]
+    return soup
+
+
+def lamp(a, b, w, d, front=(0, 0, 1), mat=CORE, phase=0.):
+    """A slit of light, pointed at both ends."""
+    a, b = np.array(a, float), np.array(b, float)
+    return sweep([(*a, .01, d*.3), (*((a*2 + b)/3), w, d), (*((a + b*2)/3), w*.8, d), (*b, .01, d*.3)], (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [mat]*4, [False]*4), front, 7, caps=(mat, mat), phase=phase)
