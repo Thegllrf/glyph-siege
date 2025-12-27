@@ -4,6 +4,7 @@ extends Control
 signal changed(what: String)
 
 const Options := preload("res://setup/options.gd")
+const Touch := preload("res://touch/touch.gd")
 const FRAME := Vector2(1600, 900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -27,6 +28,7 @@ const NOTES := {
 	"shake": "爆炸、受击和巨型敌人倒下时的震动。", "numbers": "打中敌人、机甲和核心受伤时跳出的数字。",
 	"aim": "手动：鼠标指哪打哪，按住左键开火。战斗中按 T 随时切换。",
 }
+const THUMB := "手动：右手拖动瞄准，推得远一点就开火。" # The note for "aim" on a phone.
 const FIRST := 246.0 # The middle of the first row.
 const PITCH := 60.0
 const VALUES := Rect2(700, 0, 500, 52) # x and width of every control, and its height.
@@ -189,7 +191,8 @@ func _draw() -> void:
 	draw_line(Vector2(400, 214), Vector2(1200, 214), HAIR, 1.5)
 	for i in ROWS.size():
 		_line(i)
-	_label(NOTES[ROWS[_row].id], 400, 680, 21, FADED)
+	var key: String = ROWS[_row].id
+	_label(THUMB if key == "aim" and Touch.on else NOTES[key], 400, 680, 21, FADED)
 	draw_line(Vector2(400, 700), Vector2(1200, 700), HAIR, 1.5)
 	_action(RESET, "恢复默认", "", _under == "reset", false)
 	_action(DONE, "完成", "Esc", _under == "done", true)

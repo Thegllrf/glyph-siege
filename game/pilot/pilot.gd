@@ -22,9 +22,10 @@ const GOLD := Color(1.0, 0.51, 0.065)
 
 @export var fire_interval := 0.36
 @export var move_speed := 7.2
-## By hand it fires so much faster: no hand finds the next enemy as quickly as the automatic.
-static var quick := 1.25
 var gait := 1.0 # 象 is slower than the others.
+## Aimed by hand it fires so much faster: no hand finds the next enemy as quickly as the automatic. 炮 and 象
+## hit many at once and do without.
+var quick := 1.0
 ## How far away the nearest enemy may be for the next shot.
 var reach := func() -> float: return TARGET_RANGE
 ## Where a shot aimed by hand really goes: from the place, and the direction the player points in.
@@ -53,6 +54,7 @@ func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
 	_mount = rig.get_node("Chassis")
 	tint = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
 	gait = 0.9 if glyph == "象" else 1.0
+	quick = {"車": 1.25, "馬": 1.4}.get(glyph, 1.0)
 	_lights.albedo_color = tint
 	_lights.emission = tint
 	_seal.set_shader_parameter("tint", tint)
