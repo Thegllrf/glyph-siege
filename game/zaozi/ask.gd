@@ -7,9 +7,9 @@ const BOX := Rect2(480, 330, 640, 240)
 
 func doors() -> Array[Dictionary]:
 	return [
-		{"id": "stay", "box": Rect2(510, 480, 190, 64), "text": "接着玩  Esc", "strong": true},
-		{"id": "go", "box": Rect2(705, 480, 190, 64), "text": "离开  回车"},
-		{"id": "new", "box": Rect2(900, 480, 190, 64), "text": "重开  R"},
+		{"id": "stay", "box": Rect2(510, 480, 184, 64), "text": "接着玩  Esc", "strong": true},
+		{"id": "go", "box": Rect2(708, 480, 184, 64), "text": "离开  回车"},
+		{"id": "new", "box": Rect2(906, 480, 184, 64), "text": "重开  R"},
 	]
 
 

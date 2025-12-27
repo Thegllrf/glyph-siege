@@ -81,7 +81,7 @@ func _title() -> void:
 
 ## What the title offers beside the ten rounds. The quick mode needs a keyboard.
 func _more() -> Array:
-	return [["zaozi", "造字", Menu.Spelling.told()], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
+	return [["zaozi", "造字", Menu.Spelling.told().get_slice(" 回合", 0) + " 回合" if Menu.Spelling.slot.look() else ""], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
 
 
 func _pause() -> void:

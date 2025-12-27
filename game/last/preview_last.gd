@@ -58,6 +58,15 @@ func _run() -> void:
 	await _shot("pause")
 	Options.tier = 0
 	app.selected = "車"
+	paused = false
+	change_scene_to_file("res://zaozi/zaozi.tscn")
+	await create_timer(0.5).timeout
+	current_scene.game.number = 3
+	current_scene.game.wins = 2
+	current_scene._keep()
+	current_scene.ask.show()
+	await _shot("zaozi-ask")
+	app = current_scene
 	await _open()
 	await _shot("title")
 	app._fresh()
