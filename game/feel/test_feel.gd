@@ -186,6 +186,8 @@ func _radar() -> void:
 	_check(Radar.sign_of(app.waves._swarm.back()) == "炎", "an elite")
 	app.waves._enlist("火", Vector3(-13, 0, 0), false)
 	_check(Radar.sign_of(app.waves._swarm.back()) == "", "the crowd stays dots")
+	for layer: Control in app.radar.get_children():
+		_check(layer.size == app.radar.size, "a layer as large as the radar, else it is not drawn on a phone")
 
 
 func _lights() -> void:
