@@ -107,16 +107,20 @@ def horse():
     at = lambda t, f=0., e=0.: poll + (nose - poll)*t + brow*f + ACROSS*e
     h = m.node('Head', on(-.8, 1.95), 'Stroke_1')
     h.merge(plate([at(-.04, -.02), at(.30, .02), at(.72, .03), at(1.0, .02)], .27, .34, brow, ((0, .62), (.26, 1.10), (.62, .66), (.88, .74), (1, .55)), ((0, .72), (.26, 1.16), (.62, .74), (.88, .72), (1, .42)), (0, 0), section=skull(), phase=.25, tips=(0, .1), stations=14))
+    h.merge(plate([at(-.02, .30), at(.34, .40), at(.84, .27)], .15, .12, brow, ((0, .5), (.35, 1.1), (1, .10)), ((0, .6), (.4, 1), (1, .3)), section=lean_tier(), swap={LACQUER: SECOND}, phase=.25, skew=(0, 0)))
     for e in (-1, 1):
-        h.merge(lamp(at(.12, .27, .20*e), at(.36, .16, .285*e), .05, .05, ACROSS*e + brow*.6))
+        cheek = unit(ACROSS*e + brow*.75)
+        h.merge(lamp(at(.10, .26, .20*e), at(.42, .13, .29*e), .075, .05, cheek))
+        h.merge(plate([at(.06, .33, .17*e), at(.24, .27, .25*e), at(.47, .15, .28*e)], .055, .07, cheek, ((0, .4), (.5, 1.1), (1, .1)), section=lean_tier(), phase=.25, skew=(0, 0), sink=0))     # the brow over the eye
         h.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .125, .16, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
-        h.merge(lamp(at(.85, .16, .15*e), at(.95, .06, .17*e), .03, .03, ACROSS*e))
-        h.merge(sweep([(*at(.74, -.13, .175*e), .016, .03), (*at(.88, -.10, .19*e), .02, .03), (*at(1.01, -.04, .14*e), .016, .03)], (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [LIGHT]*4, [True]*4), ACROSS*e, 6))
+        dark = (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [SHELL]*4, [True]*4)
+        h.merge(sweep([(*at(.72, -.12, .185*e), .012, .02), (*at(.86, -.09, .195*e), .024, .02), (*at(1.02, -.03, .15*e), .024, .02)], dark, ACROSS*e, 6))
+        h.merge(sweep([(*at(.86, .13, .165*e), .01, .02), (*at(.91, .09, .18*e), .035, .02), (*at(.96, .04, .17*e), .01, .02)], dark, ACROSS*e, 6))
 
     # 5, the neck: three plates, broad at the withers, bent to the head.
     s = m.node('Stroke_5', on(.1, .5), 'Armor')
-    for p, q, w, d, ends in (((.36, -.36, .16), (.20, .56, .30), .46, .84, .74), ((.20, .50, .38), (.02, 1.36, .32), .38, .74, .74), ((.03, 1.30, .38), (-.36, 2.26, .12), .33, .62, .42)):
-        s.merge(plate(path(p, q), w, d, UP, ((0, .86), (.3, 1.05), (1, ends)), skew=(-.4, .4), section=armour()))
+    for p, q, w, d, ends in (((.36, -.36, .16), (.20, .56, .30), .46, .84, .74), ((.20, .50, .38), (.02, 1.36, .32), .38, .74, .74), ((.03, 1.30, .38), (-.50, 2.30, .06), .33, .62, .12)):
+        s.merge(plate(path(p, q), w, d, UP, ((0, .86), (.3, 1.05), (1, ends)), ((0, .8), (.3, 1), (1, min(1, ends + .2))), skew=(-.4, .4), section=armour()))
 
     # 2 to 4, bridle and mane.
     for name, v, start, end, w in (('Stroke_2', 1.96, -.96, 2.15, .22), ('Stroke_3', 1.14, -1.24, 1.78, .20), ('Stroke_4', .36, -1.16, 1.42, .18)):
@@ -127,9 +131,9 @@ def horse():
 
     # 6, trunk, croup, tail and hook.
     s = m.node('Stroke_6', on(.2, -.5), 'Armor')
-    s.merge(plate(path((-1.92, -.30, .12), (-1.20, -.56, .28), (-.42, -.60, .18)), .50, 1.0, UP, ((0, .10), (.46, 1.05), (1, .74)), ((0, .25), (.4, 1), (1, .9)), skew=(.5, .4), section=armour()))
+    s.merge(plate(path((-2.06, -.30, .20), (-1.22, -.56, .28), (-.42, -.60, .18)), .50, 1.0, UP, ((0, .01), (.22, .66), (.48, 1.05), (1, .74)), ((0, .02), (.22, .62), (.46, 1), (1, .9)), skew=(0, .4), section=armour(), phase=.5, sink=.03))
     s.merge(plate(path((-.52, -.58, .04), (.1, -.56, .04), (.80, -.52, .04)), .34, .90, UP, ((0, 1.), (.55, .82), (1, .94)), skew=(.4, .4), phase=.25, section=barrel()))
-    s.merge(plate(path((.62, -.52, .14), (1.36, -.46, .30), (2.16, -.54, .0)), .50, 1.0, UP, ((0, .62), (.5, 1.08), (1, .46)), ((0, .8), (.5, 1), (1, .5)), skew=(.4, -.5), section=armour()))
+    s.merge(plate(path((.62, -.52, .14), (1.36, -.46, .30), (2.16, -.54, .0)), .50, 1.0, UP, ((0, .62), (.5, 1.08), (1, .46)), ((0, .8), (.5, 1), (1, .5)), skew=(.4, -.5), section=armour(), phase=.5))
     tail = dict(section=lock_(), crisp=False, skew=(0, 0), tips=(0, 0), phase=.25)
     s.merge(plate(path((1.98, -.42, -.12), (2.42, -.90, -.10), (2.46, -1.60, .0), (2.20, -2.24, .10), (1.80, -2.42, .14), (1.34, -2.02, .12)), .34, .34, UP, ((0, .50), (.25, 1.0), (.62, .92), (.80, .72), (1, .02)), ((0, .7), (.3, 1), (1, .1)), stations=26, **tail))
     s.merge(plate(path((2.10, -.34, -.30), (2.68, -.86, -.34), (2.80, -1.60, -.24), (2.66, -2.44, -.10)), .22, .28, UP, ((0, .5), (.3, 1.0), (.7, .8), (1, .02)), ((0, .7), (.3, 1), (1, .1)), stations=16, **tail))
@@ -150,7 +154,7 @@ def horse():
         g = m.node('Shin_%d' % (7 + i), knee, 'Stroke_%d' % (7 + i))
         g.merge(plate([knee*.94 + ankle*.06, ankle], .17, .30, OUT, ((0, .95), (.2, 1.05), (.75, .74), (1, .95)), skew=(-.3, .3), phase=.25, section=shank()))
         g.merge(joint(ankle, ACROSS, .10, .30, 16))
-        g.merge(plate([ankle + (toe - ankle)*.12, toe], .215, .32, OUT, ((0, .50), (.55, .92), (1, 1.10)), ((0, .6), (1, 1.)), skew=(0, 0), section=shank(), phase=.25, sink=.04))
+        g.merge(plate([ankle + (toe - ankle)*.12, toe], .215, .32, OUT, ((0, .50), (.55, .92), (1, 1.0)), ((0, .6), (1, 1.)), skew=(0, 0), section=shank(), phase=.25, sink=.04))
 
     # The gun on the croup.
     base, pivot = on(1.72, -.12, -.42), on(1.80, .42, -.50)
