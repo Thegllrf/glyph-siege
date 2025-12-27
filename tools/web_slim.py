@@ -69,7 +69,8 @@ def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for name in MODELS:
         change(copy / f"{name}.glb.import", BARE | PICTURES)
-    change(copy / "specials/rare.glb.import", BARE)
+    for name in ["specials/rare", "bone/guests"]:
+        change(copy / f"{name}.glb.import", BARE)
     quieten(copy / "audio")
     kept = characters(copy)
     for name in FONTS:
