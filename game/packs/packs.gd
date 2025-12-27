@@ -31,6 +31,7 @@ static var page: Object ## The object `battle` of the page. Tests put another on
 static var trouble := false ## The connection is broken. The page goes on trying.
 static var _shares := {} # Packs that are not in yet -> how much of them has come.
 static var lazy := PackedStringArray() ## Packs that only come when they are wanted: on a phone.
+static var _news := true ## Something else is to be told on the cards of the mechs.
 static var _landed: Array[String] = []
 static var _mounted: Array[String] = [] # The page gives each of them once.
 static var _calls: Array[JavaScriptObject] = [] # Must live as long as the page.
@@ -73,6 +74,7 @@ static func has(name: String) -> bool:
 static func want(name: String) -> void:
 	if page and not has(name) and not name in _landed:
 		page.want(name)
+		_news = true
 		if name in lazy:
 			lazy.remove_at(lazy.find(name))
 
@@ -115,6 +117,7 @@ static func _move(name: String, part: float) -> void:
 	if _shares.has(name):
 		_shares[name] = clampf(part, 0.0, 1.0)
 	trouble = false
+	_news = true
 
 
 static func _land(name: String) -> void:
@@ -125,6 +128,7 @@ static func _land(name: String) -> void:
 
 static func _fail() -> void:
 	trouble = true
+	_news = true
 
 
 func _init() -> void:
@@ -160,7 +164,8 @@ func release() -> void:
 
 
 func _process(_delta: float) -> void:
-	if main.mode == main.Mode.TITLE and main.menu.is_visible_in_tree() and _shares:
+	if _news and main.mode == main.Mode.TITLE and main.menu.is_visible_in_tree():
+		_news = false
 		main.menu.queue_redraw()
 	if holding():
 		_plate.tell(share(_needs), trouble)
@@ -195,6 +200,7 @@ func _unpack(name: String) -> void:
 			_steps.clear()
 			_landed.erase(name)
 			_shares[name] = 0.0
+			_news = true
 			page.again(name))
 	for file: String in LIST[name]:
 		_steps.append(func() -> void:
