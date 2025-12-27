@@ -52,8 +52,8 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet. 象 is the heavy one: its
-# character is 5 high, so it stands 2.8 m tall.
-const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.0}
+# character is 5.7 high, so it stands 2.9 m tall.
+const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.35}
 const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
@@ -326,7 +326,7 @@ class Rig extends Drive:
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
 	# 象 walks on four legs, in the order in which the feet leave the ground. The forelegs are strokes.
 	const LEGS := [["LegL", "ShinL", "FootL"], ["Stroke_10", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["Stroke_12", "ForeR", "RailR"]]
-	const SKULL := ["Stroke_3", "Stroke_4", "Stroke_5", "Stroke_6", "Stroke_7", "Stroke_8", "Stroke_9", "Stroke_11", "FinL", "FinR"]
+	const SKULL := ["Stroke_1", "Stroke_2", "Stroke_3", "Stroke_4", "Stroke_5", "Stroke_6", "Stroke_7", "Stroke_8", "Stroke_9", "Stroke_11", "FinL", "FinR", "BackL", "BackR"]
 	const NECK := Vector3(0.0, 2.8, -1.0)
 	const PACE := 7.0 # Of its steps, in radians a second.
 	const ALERT := 5.0 # An enemy closer than this, in metres, makes it ready to stamp.
@@ -745,6 +745,9 @@ class Rig extends Drive:
 			elif part.name == &"Stroke_8":
 				own = Basis.from_euler(Vector3(0.03 * slow - 0.08 * trumpet - 0.75 * rear + 0.08 * force, 0.0, lash))
 			part.transform = nod * Transform3D(own, places[part])
+		for i in 2: # The body hangs on the crest and does not nod with it.
+			var crest: Node3D = limbs["Stroke_%d" % (i + 1)]
+			limbs["BackL" if i == 0 else "BackR"].transform = crest.transform.affine_inverse() * Transform3D(Basis.IDENTITY, places[crest])
 		_turn("Trunk_2", Vector3(0.05 * sin(age * 1.3 - 0.5) - 0.18 * trumpet - 0.50 * rear + 0.12 * force, 0.0, 1.3 * lash))
 		_turn("Trunk_3", Vector3(0.06 * sin(age * 1.3 - 0.9) - (0.42 + 0.1 * open) * trumpet - 0.35 * rear, 0.0, 1.3 * lash))
 		_turn("Tail", Vector3(0.06 * slow, 0.0, 0.10 * sin(age * 1.9) + 0.16 * speed * sin(stride)))
