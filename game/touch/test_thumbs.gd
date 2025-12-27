@@ -33,6 +33,7 @@ func _run() -> void:
 	_check(absf(root.get_visible_rect().size.x - 1947.7) < 1.0, "the picture is as wide as the phone, %s" % root.get_visible_rect().size)
 	_check(app.menu.global_position.x > 2000.0 and app.menu.visible, "the page for the computer works out of sight")
 	_check(layer.pad == null, "nothing to steer on the title")
+	_words()
 	await _title()
 	app.waves.set_physics_process(false)
 	await _wait(3)
@@ -67,6 +68,18 @@ func _run() -> void:
 	await _wait(2)
 	print("PASS" if failures == 0 else "FAILED")
 	quit(int(failures > 0))
+
+
+## No text that a phone shows names a key.
+func _words() -> void:
+	var keys := RegEx.create_from_string("按 ?([0-9A-Z]|空格|回车|对应键)|鼠标|空格|回车|右键|左键")
+	for path in ["items/catalog.gd", "bazaar/intel/rounds.gd", "core/main.gd", "specials/peck.gd"]:
+		var code: String = load("res://" + path).source_code
+		for line in code.split("\n"):
+			var part := line.get_slice("#", 0)
+			_check(keys.search(Page.plain(part)) == null, "%s: %s" % [path, part.strip_edges()])
+	for key: String in Page.FINGER:
+		_check(["items/catalog.gd", "bazaar/intel/rounds.gd", "specials/peck.gd"].any(func(path: String) -> bool: return key in load("res://" + path).source_code), "nobody says any more: " + key)
 
 
 ## The page that is open. Never two of them.
