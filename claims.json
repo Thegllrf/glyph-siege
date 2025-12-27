@@ -68,6 +68,15 @@
     "utc": "2026-12-27T00:24:44.580078+00:00",
     "worker": "claude-aim"
   },
+  "S42-AIM-SHOT": {
+    "branch": "feat/aim",
+    "paths": [
+      "game/shot/test_weapon.gd",
+      "game/shot/weapon.gd"
+    ],
+    "utc": "2026-12-27T00:34:00.017386+00:00",
+    "worker": "claude-aim"
+  },
   "S43-PHONE": {
     "branch": "feat/phone",
     "paths": [
