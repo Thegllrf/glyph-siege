@@ -71,6 +71,16 @@
     "utc": "2026-12-27T00:28:47.410751+00:00",
     "worker": "claude-meta"
   },
+  "S41-META-TESTS": {
+    "branch": "feat/strokes",
+    "paths": [
+      "game/fonts",
+      "game/items/test_items.gd",
+      "tools/brush.py"
+    ],
+    "utc": "2026-12-27T00:42:45.291162+00:00",
+    "worker": "claude-meta"
+  },
   "S42-AIM": {
     "branch": "feat/aim",
     "paths": [
