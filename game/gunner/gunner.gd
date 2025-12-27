@@ -67,13 +67,15 @@ var _drift := Vector3.ZERO  # Velocity of the player.
 var _flight := -1.0  # Age of the shell, negative without one.
 var _from := Vector3.ZERO
 var _mark_at := Vector3.ZERO
+var _mount: Node3D
 var _shell := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 var _skin := ShaderMaterial.new()
 
 
 func _init() -> void:
-	add_child(Army.figure("砲"))
+	_mount = Army.figure("砲")
+	add_child(_mount)
 	var shadow := Factory._make_shadow()
 	shadow.name = "Skirt"
 	shadow.scale = Vector3(2.0, 1.0, 2.0)
@@ -90,6 +92,10 @@ func _init() -> void:
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_clear_shell()
 	_pose(0.0)
+
+
+func _ready() -> void:
+	Mold.Hull.board(_mount, self)
 
 
 func deploy(speed: float, health: int) -> void:
