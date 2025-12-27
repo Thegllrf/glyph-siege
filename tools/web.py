@@ -20,19 +20,30 @@ import subprocess
 import sys
 import tempfile
 
+import web_split
 from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PART = 20_000_000  # Bytes.
+IMPORT_SECONDS = 300
 
 
 def godot(project: pathlib.Path, *arguments: str) -> None:
     importing = "--import" in arguments
-    # After an import the editor sometimes crashes while it quits. The next run then has little left to do.
+    # After an import the editor sometimes crashes while it quits, or hangs in its own crash report.
+    # The next run goes on where the last one ended.
     for attempt in range(3 if importing else 1):
-        done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
+        try:
+            done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments],
+                    capture_output=True, text=True, timeout=IMPORT_SECONDS if importing else None)
+        except subprocess.TimeoutExpired:
+            done = None
+            print(f"the import did not end within {IMPORT_SECONDS} s ({attempt + 1} of 3)", flush=True)
+            continue
         if done.returncode == 0:
             break
+    if done is None:
+        sys.exit("the import hangs")
     if done.returncode or ("ERROR" in done.stderr and not importing):
         sys.exit(done.stdout + done.stderr)
 
@@ -53,21 +64,24 @@ def main() -> None:
         godot(small, "--export-release", "Web", str(raw / "index.html"))
         # The shaders that the page has translated before the game starts.
         shutil.copy(ROOT / "game/warm/programs.js", raw)
-        packed = {kind: gzip.compress(path.read_bytes(), 9, mtime=0) for kind, path in {
-            "wasm": raw / "index.wasm", "pack": raw / "index.pck", "warm": ROOT / "game/warm/index.programs.json"}.items()}
+        later = web_split.split(raw / "index.pck", web_split.plan(ROOT / "game/packs/packs.gd"))
+        contents = {"wasm": (raw / "index.wasm").read_bytes(), "pack": later.pop("first"),
+            "warm": (ROOT / "game/warm/index.programs.json").read_bytes()} | later
+        packed = {kind: gzip.compress(content, 9, mtime=0) for kind, content in contents.items()}
         scripts = ["index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "programs.js"]
         mark = hashlib.sha256(b"".join([*packed.values(), *((raw / name).read_bytes() for name in scripts)])).hexdigest()[:10]
         shutil.rmtree(folder, ignore_errors=True)
         data = folder / f"game-{mark}"
         data.mkdir(parents=True)
-        manifest = {"folder": data.name}
+        manifest = {"folder": data.name, "later": {}}
         for kind, content in packed.items():
-            manifest[kind] = []
+            parts = (manifest["later"] if kind in later else manifest)[kind] = []
+            label = f"later{list(later).index(kind)}" if kind in later else kind
             for number, start in enumerate(range(0, len(content), PART)):
                 # A neutral ending: some servers unpack .gz on their own.
-                name = f"{kind}-{number}.bin"
+                name = f"{label}-{number}.bin"
                 (data / name).write_bytes(content[start:start + PART])
-                manifest[kind].append([name, (data / name).stat().st_size])
+                parts.append([name, (data / name).stat().st_size])
         for name in scripts:
             shutil.copy(raw / name, data / name)
         shutil.copy(raw / "index.icon.png", folder / "icon.png")

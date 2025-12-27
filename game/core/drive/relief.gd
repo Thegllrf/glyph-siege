@@ -69,4 +69,7 @@ static func apply(view: Viewport) -> void:
 	var now := fixed if fixed >= 0 else step
 	view.scaling_3d_scale = SCALES[now]
 	# Half the smoothing on the first step, none below.
+	if OS.has_feature("web"): # There another smoothing means that every shader is compiled again, in the fight.
+		view.msaa_3d = Viewport.MSAA_2X
+		return
 	view.msaa_3d = [ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d"), Viewport.MSAA_2X, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED][now]
