@@ -22,6 +22,7 @@ var muted := false
 var selected := 0
 var setup := preload("res://setup/panel.gd").new()
 var tiers := preload("res://setup/tiers.gd").new()
+var strokes := preload("res://strokes/plate.gd").new() # 永字八法
 const GLYPHS := ["車","馬","炮","象"]
 const SPECS := ["双剑剑气","四发连射","重炮轰城","踏地震波"]
 const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
@@ -60,7 +61,9 @@ func _ready() -> void:
 		Options.apply_window()
 	add_child(tiers)
 	tiers.chosen.connect(queue_redraw)
+	add_child(strokes)
 	add_child(setup)
+	add_child(strokes.page)
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -93,6 +96,7 @@ func set_view(pause_mode: bool) -> void:
 	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
 	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
 	tiers.visible = not pausing
+	strokes.visible = not pausing
 	setup.hide()
 	queue_redraw()
 

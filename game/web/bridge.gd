@@ -2,6 +2,8 @@ extends Node
 ## The game in the browser. The page around it is game/web/page.html; both talk through its object `battle`.
 ## main.gd adds this node only in the browser, and everything here that depends on the page then asks `on`.
 
+const Touch := preload("res://touch/touch.gd")
+
 static var on := OS.has_feature("web") # Tests switch it.
 static var _page: JavaScriptObject # None on a page of another kind, such as Godot's own.
 static var _pause: JavaScriptObject # Must live as long as the page may call it.
@@ -15,6 +17,9 @@ func _ready() -> void:
 		if _page != null:
 			_pause = JavaScriptBridge.create_callback(pause)
 			_page.pause = _pause
+			Touch.ask(_page)
+	if Touch.on:
+		_main.add_child(Touch.new())
 	if _page == null:
 		return
 	# The page covers the game until the first picture is there.
