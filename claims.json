@@ -54,21 +54,6 @@
     "utc": "2026-12-27T00:23:50.230720+00:00",
     "worker": "claude-meta"
   },
-  "S41-META-RULES": {
-    "branch": "feat/strokes",
-    "paths": [
-      "game/checks/play_round.gd",
-      "game/core/drive/siege.gd",
-      "game/items/bag.gd",
-      "game/items/catalog.gd",
-      "game/items/stall.gd",
-      "game/prep/panel.gd",
-      "game/save/store.gd",
-      "tools/balance.py"
-    ],
-    "utc": "2026-12-27T00:28:11.968796+00:00",
-    "worker": "claude-meta"
-  },
   "S42-AIM": {
     "branch": "feat/aim",
     "paths": [
