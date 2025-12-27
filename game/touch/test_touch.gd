@@ -2,6 +2,8 @@ extends SceneTree
 ## The phone, tried with fingers: godot --headless --fixed-fps 60 --path game -s res://touch/test_touch.gd
 
 const Touch := preload("res://touch/touch.gd")
+const Options := preload("res://setup/options.gd")
+const Book := preload("res://strokes/book.gd")
 const Aim := preload("res://aim/aim.gd")
 var failures := 0
 var app: Node
@@ -28,9 +30,10 @@ func _run() -> void:
 	app.add_child(layer)
 	await _wait(3)
 	_check(absf(root.get_visible_rect().size.x - 1947.7) < 1.0, "the picture is as wide as the phone, %s" % root.get_visible_rect().size)
-	_check(app.menu.size.is_equal_approx(Touch.FRAME) and absf(app.menu.global_position.x - 173.8) < 1.0, "a page keeps its shape in the middle")
-	_check(layer.sides.visible and layer.pad == null, "nothing to steer on the title")
-	app.start(480)
+	_check(app.menu.global_position.x > 2000.0 and app.menu.visible, "the page for the computer works out of sight")
+	_check(not layer.sides.visible and layer.pad == null, "nothing to steer on the title")
+	_check(layer._credits.size.is_equal_approx(Touch.FRAME) and absf(layer._credits.global_position.x - 173.8) < 1.0, "the names keep their page, in the middle")
+	await _title()
 	app.waves.set_physics_process(false)
 	await _wait(3)
 	var pad: Control = layer.pad
@@ -54,11 +57,151 @@ func _run() -> void:
 	await _strike(pad)
 	await _aim(pad)
 	await _leave(pad)
+	await _between()
+	await _end()
 	app.queue_free()
 	paused = false
 	await _wait(2)
 	print("PASS" if failures == 0 else "FAILED")
 	quit(int(failures > 0))
+
+
+## The page that is open. Never two of them.
+func _page() -> Control:
+	var open: Array = layer.pages.filter(func(page: Control) -> bool: return page.visible)
+	_check(open.size() == 1, "one page, not %d" % open.size())
+	return open[-1] if open else layer.pages[0]
+
+
+## Everything on a page is large enough for a thumb, apart from the others and clear of notch and home bar.
+func _roomy(what: String) -> void:
+	for edge: Vector4 in [Vector4.ZERO, Vector4(136, 0, 136, 48)]:
+		Touch.notch = edge
+		await _wait(3)
+		var page := _page()
+		var safe := Rect2(edge.x, 0, page.size.x - edge.x - edge.z, page.size.y - edge.w)
+		var keys: Array = page._boxes.keys()
+		_check(not keys.is_empty(), what + " can be pressed")
+		for i in keys.size():
+			var box: Rect2 = page._boxes[keys[i]]
+			var least := 60.0 if keys[i].begins_with("item") else 100.0
+			_check(safe.encloses(box) and minf(box.size.x, box.size.y) >= least, "%s: %s %s" % [what, keys[i], box])
+			for j in i:
+				_check(not box.intersects(page._boxes[keys[j]]), "%s: %s and %s" % [what, keys[i], keys[j]])
+	Touch.notch = Vector4.ZERO
+	await _wait(2)
+
+
+func _press(key: String) -> void:
+	await _wait(20) # The pages of the game do not listen in the first quarter of a second.
+	var page := _page()
+	_check(page._boxes.has(key), "there is a button " + key)
+	if page._boxes.has(key):
+		OS.delay_msec(maxi(0, page.GUARD + 20 - (Time.get_ticks_msec() - page._since)))
+		_tap(page._boxes[key].get_center())
+	await _wait(2)
+
+
+func _title() -> void:
+	Book.folder = "" # Nothing is saved.
+	Book.practised(8)
+	Book.earn(100)
+	await _roomy("title")
+	await _press("馬")
+	_check(app.selected == "馬", "another mech")
+	await _press("車")
+	await _press("level")
+	_check(layer.pages[3]._say != "" and Options.tier == 0, "a closed difficulty says why")
+	await _press("setup")
+	_check(_page() == layer.pages[4], "the settings are open")
+	await _roomy("settings")
+	var before: int = Options.values.music
+	var track: Rect2 = _page()._tracks.music
+	OS.delay_msec(320)
+	_tap(Vector2(track.position.x + track.size.x * 0.4, track.get_center().y))
+	await _wait(2)
+	_check(Options.values.music == 40, "a volume follows the finger, %d" % Options.values.music)
+	app.menu.setup._change("music", before)
+	await _press("shake:0")
+	_check(Options.values.shake == 0, "a switch")
+	await _press("shake:1")
+	await _press("credits")
+	_check(layer._credits.visible and layer.sides.visible, "the names")
+	layer._credits.hide()
+	await _wait(2)
+	await _press("done")
+	await _press("strokes")
+	_check(_page() == layer.pages[5], "永字八法 is open")
+	await _roomy("strokes")
+	await _press("捺")
+	var level := Book.level("捺")
+	await _press("learn")
+	_check(Book.level("捺") == level + 1, "a stroke is practised")
+	await _press("back")
+	_check(Book.level("捺") == level, "and taken back")
+	await _press("done")
+	await _press("long")
+	_check(app.siege != null and _page() == layer.pages[1], "the ten rounds begin with a gift for the whole 永")
+	await _roomy("gift")
+	await _press("2")
+	_check(app.siege.bag.owned().size() == 1 and app.mode == app.Mode.RUNNING, "it is taken, and the fight begins")
+
+
+## Upgrades and shop after the first round.
+func _between() -> void:
+	var siege: Node = app.siege
+	siege.track.gain(60)
+	app.forge.credit(3000)
+	for i in 5:
+		app.forge.wheel.gain(i, 6)
+	app.run.elapsed = app.run.Schedule.ends(1) - 0.05
+	await _wait(60)
+	_check(_page() == layer.pages[1], "a level comes first")
+	await _roomy("upgrades")
+	for i in 12:
+		if siege.step != siege.Step.LEVEL:
+			break
+		await _press("0")
+		await _wait(20)
+	_check(siege.step == siege.Step.SHOP and _page() == layer.pages[0], "then the shop")
+	await _roomy("shop")
+	var money: int = app.forge.wallet
+	await _press("buy0")
+	_check(siege.stall.offers[0].sold and app.forge.wallet < money, "something is bought")
+	await _press("lock1")
+	_check(siege.stall.offers[1].locked, "something is kept")
+	await _press("reroll")
+	_check(not siege.stall.offers[0].sold and siege.stall.offers[1].locked, "new offers beside it")
+	await _press("five")
+	await _roomy("elements")
+	var held: int = app.forge.wheel.held[0]
+	await _press("sell0")
+	_check(app.forge.wheel.held[0] == held - 1, "a token is sold")
+	await _press("gear")
+	await _roomy("items")
+	await _press("item0")
+	_check(_page()._item == 0, "an item says what it does")
+	await _press("go")
+	_check(app.mode == app.Mode.RUNNING, "the next round")
+	app._open_shop()
+	await _wait(3)
+	await _press("brief")
+	await _roomy("what comes")
+	await _press("go")
+	_check(app.mode == app.Mode.RUNNING, "back in the fight")
+
+
+func _end() -> void:
+	app.run.win_siege()
+	await _wait(500)
+	_check(_page() == layer.pages[2], "the report")
+	await _roomy("report")
+	await _press("strokes")
+	_check(_page() == layer.pages[5], "永字八法 from the report")
+	await _press("done")
+	_check(_page() == layer.pages[2], "and back")
+	await _press("on")
+	_check(app.run.endless and app.mode in [app.Mode.RUNNING, app.Mode.PREP], "the endless rounds")
 
 
 func _steer(pad: Control) -> void:
@@ -89,7 +232,7 @@ func _strike(pad: Control) -> void:
 	await _wait(2)
 	_finger(7, pad._boxes.strike.get_center(), false)
 	await _wait(2)
-	_check(before == 1 and app.siege.edict.charges == 0, "a second finger releases the strike")
+	_check(before > 0 and app.siege.edict.charges == before - 1, "a second finger releases the strike")
 	_check(Input.is_action_pressed("move_left"), "while the first one goes on steering")
 	_finger(4, Vector2(500, 600), false)
 	await _wait(2)
@@ -134,11 +277,9 @@ func _leave(pad: Control) -> void:
 	_check(pad.visible and app.mode == app.Mode.RUNNING, "back to the fight")
 	_tap(pad._boxes.pause.get_center())
 	await _wait(3)
-	_check(app.mode == app.Mode.PAUSED and layer.sides.visible, "pause")
-	OS.delay_msec(320) # The menu ignores the second tap of a double one.
-	var button: Button = app.menu.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.is_visible_in_tree() and each.name == "resume")[0]
-	_tap(button.get_global_rect().get_center())
-	await _wait(4)
+	_check(app.mode == app.Mode.PAUSED and _page() == layer.pages[3], "pause")
+	await _roomy("pause")
+	await _press("resume")
 	_check(app.mode == app.Mode.RUNNING, "a finger presses the buttons of a page")
 
 

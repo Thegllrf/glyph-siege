@@ -8,7 +8,10 @@ const Book := preload("res://strokes/book.gd")
 
 
 func _open() -> bool:
-	return _app.run != null and _app.run.finished
+	if _app.run == null or not _app.run.finished:
+		return false
+	var paper := Copybook.slip(get_tree())
+	return paper == null or not paper.page.visible
 
 
 func _paint() -> void:

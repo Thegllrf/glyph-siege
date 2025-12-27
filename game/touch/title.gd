@@ -6,6 +6,7 @@ const Options := preload("res://setup/options.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Packs := preload("res://packs/packs.gd")
 const Web := preload("res://web/bridge.gd")
+const Aim := preload("res://aim/aim.gd")
 const Book := preload("res://strokes/book.gd")
 const Names := preload("res://core/names.gd")
 
@@ -65,7 +66,7 @@ func _title() -> void:
 		_text(more[i][1], box.get_center().x, box.position.y + (56 if small else 73), 40, ink, 0.5)
 		if small:
 			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if Book.can_any() else FADED, 0.5)
-	_text("左侧拇指移动，自动瞄准开火", x, 790, SMALL, FADED)
+	_text("左手移动，右手瞄准开火" if Aim.manual else "左手移动，自动瞄准开火", x, 790, SMALL, FADED)
 	_text("v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
 
 
