@@ -46,14 +46,6 @@
     "utc": "2026-12-27T01:11:24.285659+00:00",
     "worker": "claude-finale"
   },
-  "S41-META": {
-    "branch": "feat/strokes",
-    "paths": [
-      "game/strokes"
-    ],
-    "utc": "2026-12-27T00:23:50.230720+00:00",
-    "worker": "claude-meta"
-  },
   "S42-AIM": {
     "branch": "feat/aim",
     "paths": [
