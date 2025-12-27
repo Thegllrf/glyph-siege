@@ -46,6 +46,14 @@
     "utc": "2026-12-27T01:11:24.285659+00:00",
     "worker": "claude-finale"
   },
+  "S40-LEAN-TEST": {
+    "branch": "feat/lean-scripts",
+    "paths": [
+      "game/feel/test_feel.gd"
+    ],
+    "utc": "2026-12-27T01:46:18.187934+00:00",
+    "worker": "claude-finale"
+  },
   "S42-AIM": {
     "branch": "feat/aim",
     "paths": [
