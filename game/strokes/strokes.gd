@@ -19,6 +19,8 @@ const LIST := [
 	{"id": "捺", "way": "磔", "about": "捺要放开，大招攒得更快", "gives": [{"charge": 0.05}, {"charge": 0.05}, {"charge": 0.05}, {"charge": 0.05}, {"charge": 0.05}]},
 ]
 const WHOLE := 40 # All levels of all strokes.
+## Shorter names for a small plate. The others are short already.
+const BRIEF := {"max_hp": "耐久", "mend": "修复", "core_max": "核心耐久"}
 ## 永 with every stroke begins a game with one of three items of this tier.
 const HAND := 3
 const HAND_TIER := 1
@@ -47,9 +49,11 @@ static func sum(id: String, level: int) -> Dictionary:
 
 
 ## "伤害 +4%", for one level or for a sum. Empty without anything.
-static func text(gift: Dictionary) -> String:
+static func text(gift: Dictionary, brief := false) -> String:
 	return "，".join(gift.keys().map(func(key: String) -> String:
-		return Catalog.KEYS[key][0] + " " + Catalog.amount(key, gift[key])))
+		if key == "reroll": # One is all there is.
+			return "免费换货" if brief else "字铺每次歇战免费换一批"
+		return (BRIEF.get(key, Catalog.KEYS[key][0]) if brief else Catalog.KEYS[key][0]) + " " + Catalog.amount(key, gift[key])))
 
 
 ## Three different items for the beginning. The same generator state gives the same three.

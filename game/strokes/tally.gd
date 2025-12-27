@@ -5,6 +5,7 @@ extends Node
 const Book := preload("res://strokes/book.gd")
 const Options := preload("res://setup/options.gd")
 const Tiers := preload("res://round/tiers.gd")
+const Slip := preload("res://strokes/slip.gd")
 
 const ROUND := 4 # For each round held, also of the endless ones.
 const WIN := 30
@@ -106,3 +107,4 @@ func _end(_won: bool) -> void:
 	_pay(sum(list))
 	_sum += sum(list)
 	told.emit(list, level)
+	Slip.new(list, level, _app).lay()

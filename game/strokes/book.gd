@@ -89,6 +89,12 @@ static func can_any() -> bool:
 	return Strokes.ids().any(can)
 
 
+## What the cheapest next level costs more than there is.
+static func short() -> int:
+	var costs := Strokes.ids().map(cost).filter(func(each: int) -> bool: return each >= 0)
+	return maxi(0, costs.min() - ink()) if costs else 0
+
+
 ## False if there is not enough ink or nothing left to learn.
 static func practise(id: String) -> bool:
 	if not can(id):
