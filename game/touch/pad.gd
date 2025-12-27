@@ -59,10 +59,6 @@ func _ready() -> void:
 	var small: Array = [_app.tiles]
 	if _app.siege:
 		small.append_array([_app.siege.bar, _app.siege.meter, _app.forge.belt])
-	for widget: Control in _app.find_children("*", "Control", true, false):
-		if widget.get_script() == preload("res://feel/next.gd"):
-			_next = widget
-			small.append(widget)
 	for widget: Control in small:
 		if widget:
 			widget.reparent(_away, false)
@@ -78,7 +74,16 @@ func _ready() -> void:
 	_quick.draw.connect(_draw_quick)
 	add_child(_quick)
 	visibility_changed.connect(_let_go)
+	_seek()
 	_place()
+
+
+## feel.gd makes it. That is a picture after this page when the start had to wait for files of the web version.
+func _seek() -> void:
+	for widget: Control in _app.find_children("*", "Control", true, false):
+		if widget.get_script() == preload("res://feel/next.gd"):
+			_next = widget
+			widget.reparent(_away, false)
 
 
 func playing() -> bool:
@@ -89,6 +94,8 @@ func _process(delta: float) -> void:
 	visible = playing()
 	if not visible:
 		return
+	if _app.siege and not _next:
+		_seek()
 	for key: String in _flash.keys():
 		_flash[key] -= delta * 5.0
 		if _flash[key] <= 0.0:
