@@ -18,14 +18,6 @@
     "utc": "2026-12-27T00:18:47.306341+00:00",
     "worker": "claude-finale"
   },
-  "S38-CHAOS": {
-    "branch": "feat/web-split",
-    "paths": [
-      "game/checks/chaos.gd"
-    ],
-    "utc": "2026-12-27T00:22:54.098883+00:00",
-    "worker": "claude-feel"
-  },
   "S39-WEB-9": {
     "branch": "feat/web-9",
     "paths": [
