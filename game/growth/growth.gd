@@ -10,6 +10,8 @@ const Body := preload("res://swap/body.gd")
 const GEAR := preload("res://growth/gear.glb")
 const SPROUTS := ["metal", "wood", "water", "fire", "earth"]
 const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
+const RING := [0, 2, 1, 3, 4] # 金 feeds 水 feeds 木 feeds 火 feeds 土 feeds 金.
+const Paint := preload("res://bone/paint.gd")
 const FLIGHT := 0.26 # Seconds of a part from the hatch to its place.
 const SPREAD := 0.42 # Between the first and the last one.
 const JOLT := 0.1
@@ -56,6 +58,7 @@ class Mech:
 	var folded := false
 	var plain := {} # The materials of the body without an element.
 	var skins: Array[ShaderMaterial] = []
+	var paints: Array[ShaderMaterial] = [] # Of a machine in lacquer: all but the strokes, then the strokes.
 
 
 func _init() -> void:
@@ -216,6 +219,7 @@ func _fold(mech: Mech) -> void:
 
 
 func _paint(mech: Mech) -> void:
+	_tint(mech)
 	if fate.kind == Wheel.NONE:
 		for part: MeshInstance3D in mech.plain:
 			part.set_surface_override_material(0, mech.plain[part])
@@ -234,7 +238,24 @@ func _paint(mech: Mech) -> void:
 		skin.set_shader_parameter(&"depth", 1.0 if fate.strong else 0.6)
 
 
+## A machine in lacquer keeps it, its gold and its light change. Two elements: one is in the strokes, the other in all
+## the rest. 混元 runs through all five.
+func _tint(mech: Mech) -> void:
+	for i in mech.paints.size():
+		var at := Vector2i(fate.lead, fate.lead)
+		var blend := 0.0
+		if fate.kind == Wheel.FLOW or fate.kind == Wheel.CLASH:
+			at = Vector2i.ONE * int(fate.second if i else fate.lead)
+		elif fate.kind == Wheel.WHOLE:
+			var turn := fposmod(Time.get_ticks_msec() * 0.0001 + i * 0.4, 1.0) * 5.0
+			at = Vector2i(RING[int(turn)], RING[(int(turn) + 1) % 5])
+			blend = smoothstep(0.55, 1.0, fmod(turn, 1.0))
+		var amount := 0.0 if fate.kind == Wheel.NONE else clampf(_front * 0.5, 0.0, 1.0) * (1.0 if fate.strong else 0.75)
+		Paint.tint(mech.paints[i], "jade", SPROUTS[maxi(0, at.x)], SPROUTS[maxi(0, at.y)], blend, amount)
+
+
 func _prepare(mech: Mech) -> void:
+	mech.paints.assign(mech.unit.drive.paints)
 	for path in ["res://growth/skin.gdshader", "res://growth/stroke.gdshader"]:
 		var skin := ShaderMaterial.new()
 		skin.shader = load(path)
@@ -272,8 +293,11 @@ func _process(delta: float) -> void:
 			sample.queue_free()
 		_samples.clear()
 	if fate.kind != Wheel.NONE:
+		var rising := _front < 2.5
 		_front = minf(9.0, _front + CLIMB * delta)
 		var mech: Mech = _mechs[_rack.glyph]
+		if rising or fate.kind == Wheel.WHOLE:
+			_tint(mech)
 		for skin in mech.skins:
 			skin.set_shader_parameter(&"power", _steel.emission_energy_multiplier)
 			skin.set_shader_parameter(&"front", _front)
