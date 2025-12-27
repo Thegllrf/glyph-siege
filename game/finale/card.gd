@@ -8,6 +8,7 @@ const LEAVE := 1.25
 const BAND := Rect2(452, 112, 736, 138)
 const SEAL := Vector2(492, 181)
 const RADIUS := 86.0
+const LETTER := 110
 const BADGE := Vector2(490, 184) # In boss_bar.gd.
 const BADGE_RADIUS := 24.0
 const INK := Color("091312")
@@ -117,7 +118,9 @@ func _seal(look: Dictionary, landed: float, leave: float) -> void:
 		for i in 24:
 			var ray := Vector2.from_angle(i * TAU / 24.0)
 			draw_line(at + ray * r * .88, at + ray * r * .95, Color(RIM, .7 * landed), 2.0, true)
-	var px := roundi(r * 1.28)
-	var wide := _song.get_string_size(_glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	# One size of letters, and the drawing grows: every size of a font keeps some megabytes for ever.
+	var wide := _song.get_string_size(_glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTER).x
 	var flash := (1.0 - smoothstep(.16, .5, _age)) * landed
-	draw_string(_song, at + Vector2(-wide * .5, px * .36), _glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color((look.glyph as Color).lerp(Color.WHITE, flash), landed))
+	draw_set_transform(at * size / FRAME, 0.0, size / FRAME * r / RADIUS)
+	draw_string(_song, Vector2(-wide * .5, LETTER * .36), _glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, LETTER, Color((look.glyph as Color).lerp(Color.WHITE, flash), landed))
+	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
