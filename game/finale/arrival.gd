@@ -3,7 +3,7 @@ extends Node3D
 ## of light and a mark on the ground. Only a picture. The fight goes on, and nothing here draws from
 ## the random numbers of the game, so the same seed still gives the same game.
 
-## For the music. A 死 can still stand when its round ends, then it leaves unbeaten.
+## For the music. Nobody leaves unbeaten: the round waits for the fall, see siege.gd.
 signal entered(glyph: String)
 signal settled(glyph: String) # The entrance is over, the boss is not.
 signal left(glyph: String, fell: bool)
