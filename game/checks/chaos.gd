@@ -7,13 +7,16 @@ extends SceneTree
 ## The music only runs with a sound driver, muted here: --display-driver headless --audio-driver CoreAudio
 
 const Options := preload("res://setup/options.gd")
+const Strokes := preload("res://strokes/book.gd")
 
 const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_4, KEY_M, KEY_N]
 const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F, KEY_N]
 const PAUSE := [KEY_ESCAPE, KEY_P, KEY_ESCAPE, KEY_P, KEY_O, KEY_O, KEY_ENTER, KEY_1, KEY_TAB, KEY_SPACE, KEY_ESCAPE, KEY_ESCAPE, KEY_P, KEY_P, KEY_R, KEY_H, KEY_N]
-const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_4, KEY_ENTER, KEY_Q, KEY_E, KEY_E, KEY_O, KEY_O, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_N]
+const TITLE := [KEY_1, KEY_2, KEY_2, KEY_2, KEY_3, KEY_4, KEY_ENTER, KEY_Q, KEY_E, KEY_E, KEY_O, KEY_O, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_N, KEY_5]
 const SETUP := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_M, KEY_1, KEY_2, KEY_R, KEY_H, KEY_P, KEY_TAB, KEY_ESCAPE, KEY_O]
-const RESULT := [KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1, KEY_E, KEY_E, KEY_E, KEY_N]
+const RESULT := [KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1, KEY_E, KEY_E, KEY_E, KEY_N, KEY_5, KEY_5]
+## On the page 永字八法.
+const WRITE := [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_DOWN, KEY_ENTER, KEY_ENTER, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_B, KEY_R, KEY_E, KEY_1, KEY_2, KEY_O, KEY_P, KEY_M, KEY_ESCAPE, KEY_5]
 ## Pressed in the moment in which a round ends, a page opens or a game is over.
 const EDGE := [KEY_N, KEY_N, KEY_SPACE, KEY_G, KEY_1, KEY_4, KEY_ESCAPE, KEY_ENTER, KEY_TAB, KEY_Z]
 const LIMITS := {"nodes": 9999, "mobs": 200, "score": 8, "overlay": 40, "arena": 200}
@@ -27,6 +30,8 @@ var problems := {}
 var ends := {}
 var modes := {}
 var setups := 0
+var writes := 0
+var gifts := 0
 var clicks := {}
 var furthest := 0
 var most := {} # The highest counts, by name.
@@ -63,6 +68,10 @@ func _initialize() -> void:
 	Options.load_once()
 	Options.best["車"] = [10, 1] # Opens all difficulties. Nothing is written, see options.gd.
 	Options.higher["車 困难"] = [10, 1]
+	Strokes.load_once()
+	Strokes.earned = 400
+	for id: String in Strokes.Strokes.ids(): # 永 is whole: a siege begins with the page for the gift.
+		Strokes.practise(id)
 	_play.call_deferred()
 
 
@@ -96,6 +105,13 @@ func _play() -> void:
 			_count()
 		elif app.mode == app.Mode.TITLE and rested == 30:
 			_weigh()
+		var page := _strokes()
+		if page:
+			writes += 1
+			if app.mode not in [app.Mode.TITLE, app.Mode.RESULT]:
+				_problem("永字八法 is open in " + mode)
+		if Strokes.ink() < 0:
+			_problem("ink below 0")
 		if setup_in != "" and setup_in != mode:
 			_problem("%s became %s below the settings page" % [setup_in, mode])
 		setup_in = mode if app.menu.setup.is_visible_in_tree() else ""
@@ -124,7 +140,7 @@ func _play() -> void:
 			_problem("40 s without progress in " + mode)
 	for move: String in MOVES:
 		Input.action_release(move)
-	print("ticks ", modes, " settings ", setups, " ends ", ends, " furthest round ", furthest)
+	print("ticks ", modes, " settings ", setups, " strokes ", writes, " gifts ", gifts, " ends ", ends, " furthest round ", furthest)
 	print("most ", most, " clicks ", clicks)
 	OS.remove_logger(ear)
 	for text: String in ear.heard:
@@ -142,6 +158,10 @@ func _act() -> void:
 	if app.menu.setup.is_visible_in_tree():
 		if dice.randf() < 0.1:
 			_press(SETUP[dice.randi_range(0, SETUP.size() - 1)])
+		return
+	if _strokes():
+		if dice.randf() < 0.1:
+			_press(WRITE[dice.randi_range(0, WRITE.size() - 1)])
 		return
 	match app.mode:
 		app.Mode.TITLE:
@@ -204,6 +224,8 @@ func _meddle(siege: Node) -> void:
 
 ## Ends the round before this one, so that it begins with its break.
 func _far(number: int) -> void:
+	if is_instance_valid(app.siege._guest): # Built for the round that is left out, the next one may need another.
+		app.siege._guest.free()
 	app.run.endless = number > app.run.Schedule.count()
 	app.run.held = number - 2
 	app.run.elapsed = app.run.Schedule.ends(number - 1) - 0.05
@@ -231,7 +253,8 @@ func _check(mode: String) -> void:
 		return
 	mode += " " + siege.Step.keys()[siege.step]
 	var pause: bool = app.mode == app.Mode.PREP
-	_same(mode, "level page", siege.prep.visible, pause and siege.step == siege.Step.LEVEL)
+	_same(mode, "level page", siege.prep.visible, pause and siege.step in [siege.Step.LEVEL, siege.Step.GIFT])
+	gifts += int(siege.step == siege.Step.GIFT)
 	_same(mode, "shop", siege.bazaar.visible, app.mode == app.Mode.WORKSHOP or pause and siege.step == siege.Step.SHOP)
 	if fights and siege.step != siege.Step.FIGHT:
 		_problem(mode + ": the fight goes on")
@@ -253,6 +276,16 @@ func _check(mode: String) -> void:
 	app.forge.apply()
 	if not is_equal_approx(damage, app.weapon.damage) or not is_equal_approx(interval, app.pilot.fire_interval):
 		_problem("%s: damage or fire rate drifted" % mode)
+
+
+## The page 永字八法 if it is open, on the title or in the report.
+func _strokes() -> Control:
+	if app.menu.strokes.page.is_visible_in_tree():
+		return app.menu.strokes.page
+	for slip: Node in app.overlay.find_children("Slip", "", true, false):
+		if slip.page.is_visible_in_tree():
+			return slip.page
+	return null
 
 
 ## What a game holds at once. The limits are about twice of what a full round 10 needs.
