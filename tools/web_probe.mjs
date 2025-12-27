@@ -1,5 +1,5 @@
 // Plays an export for the browser in Chrome and prints what the game measures.
-// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--script=file.gd] [--looks] [--gpu] [words for web_probe.gd]
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--mark] [--shot=file.png] [--script=file.gd] [--looks] [--gpu] [words for web_probe.gd]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -251,7 +251,7 @@ const over = new Promise((done) => (finish = done));
 const say = (text) => {
 	seen.set(text, (seen.get(text) ?? 0) + 1);
 	if (seen.get(text) <= 1) console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}  ${text}`);
-	if (text.includes('MARK profile')) send('Profiler.start');
+	if (text.includes('MARK profile') && rest.includes('--mark')) send('Profiler.start');
 	if (text.trim() === 'DONE') finish();
 };
 socket.onmessage = ({ data }) => {
@@ -271,7 +271,7 @@ await send('Profiler.setSamplingInterval', { interval: 500 });
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
-if (flag('profile', '')) {
+if (flag('profile', '') && !rest.includes('--mark')) {
 	await new Promise((done) => setTimeout(done, Number(flag('after', 0)) * 1000));
 	await send('Profiler.start');
 }
