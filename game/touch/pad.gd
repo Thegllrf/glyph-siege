@@ -4,6 +4,7 @@ extends Control
 ## the keys that the game already understands.
 
 const Touch := preload("res://touch/touch.gd")
+const Page := preload("res://touch/page.gd")
 const Stick := preload("res://touch/stick.gd")
 const Aim := preload("res://aim/aim.gd")
 const Wheel := preload("res://five/wheel.gd")
@@ -203,8 +204,11 @@ func _place() -> void:
 
 func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0, seal := false) -> void:
 	var font: Font = _song if seal else get_theme_default_font()
-	x -= font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * align
-	draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+	x -= (Page.span(font, words, px) if seal else font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) * align
+	if seal:
+		Page.brush(self, font, Vector2(x, y), words, px, tint)
+	else:
+		draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
 
 
 func _plate(box: Rect2, fill := INK, edge := EDGE, notch := 14.0) -> void:

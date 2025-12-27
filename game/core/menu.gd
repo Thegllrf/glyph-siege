@@ -122,6 +122,8 @@ func panel(i: int, primary:=false) -> Color:
 	return INK if primary else TEXT
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	var bounds := Rect2(0,0,1600,900)
 	if pausing:
 		draw_rect(bounds,Color("070e10df"))
