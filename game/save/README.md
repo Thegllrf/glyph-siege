@@ -1,6 +1,6 @@
 # `game/save`
 
-`store.gd` reads and writes the files that the game really uses: `progress.json` and `settings.json` in `user://` (the folder `glyph-siege`). `setup/options.gd` calls it, `test_store.gd` tests it.
+`store.gd` reads and writes the files that the game really uses: `progress.json` and `settings.json` in `user://` (the folder `glyph-siege`). `setup/options.gd` calls it, `test_store.gd` tests it. `strokes/book.gd` keeps a file of its own with the same functions, `strokes.json`: the ink and the eight strokes.
 
 The rest of this page describes `profile.gd`, a module from the first round that the game does not load yet.
 
