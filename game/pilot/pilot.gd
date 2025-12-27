@@ -117,11 +117,10 @@ func _target_and_fire(delta: float) -> void:
 	var nearest_sq := TARGET_RANGE * TARGET_RANGE
 	var direction := Vector3.ZERO
 	var girth := 0.0
-	var here := global_position
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.is_queued_for_deletion():
 			continue
-		var offset: Vector3 = mob.global_position - here
+		var offset: Vector3 = mob.global_position - global_position
 		offset.y = 0.0
 		var distance_sq := offset.length_squared()
 		if distance_sq > nearest_sq:
