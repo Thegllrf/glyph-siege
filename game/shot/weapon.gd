@@ -20,7 +20,7 @@ const HARD_STAMP := 4.2
 const THROW := 1.5 # Metres that every third empowered stamp throws the survivors back.
 const PUSH := 0.6 # The other stamps.
 const THROW_TIME := 0.16
-const LEAN := 1.2 # Aimed by hand, 象 stamps so far in front of itself, in metres.
+const LEAN := 0.6 # Aimed by hand, 象 stamps so far in front of itself, in metres.
 ## Aimed by hand, a shot that would hit nobody turns to the enemy beside its way, up to this angle, and the
 ## shell of 炮 reaches for the one who stands at most so many metres outside its ring. No hand is as quick as
 ## the automatic.
