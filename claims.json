@@ -69,5 +69,17 @@
     ],
     "utc": "2026-12-27T04:52:06.005749+00:00",
     "worker": "claude-meta"
+  },
+  "S47-KEEP-RUN-7": {
+    "branch": "feat/keep-run",
+    "paths": [
+      "game/arms/bolt.gd",
+      "game/arms/test_arms.gd",
+      "game/fx/shatter.gd",
+      "game/fx/tests/test_fx.gd",
+      "game/web/test_web.gd"
+    ],
+    "utc": "2026-12-27T05:04:27.141344+00:00",
+    "worker": "claude-meta"
   }
 }
