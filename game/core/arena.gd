@@ -34,9 +34,15 @@ var evening := Evening.new()
 var _court := Node3D.new()
 var _dial: Node3D
 var _view: Node3D # The horizon behind the title.
+var _ready_parts: Array[Resource] = []
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		preload("res://core/drive/relief.gd").apply(get_viewport())
+		# One thread has to load everything there: now, behind the loading picture, and not when the fight starts.
+		for path: String in ["pilot/pilot.tscn", "shot/weapon.tscn", "wave/director.tscn", "round/run.tscn"]:
+			_ready_parts.append(load("res://" + path))
 	environment.background_mode = Environment.BG_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -62,7 +68,7 @@ func _ready() -> void:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-40,-50,0) # From the left, so that shadows show in both views.
 		light.light_specular = .46 if side == 0 else .9
-		light.shadow_enabled = side == 0
+		light.shadow_enabled = side == 0 and not OS.has_feature("web") # A third of all shaders and draw calls.
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		light.directional_shadow_max_distance = 48
 		add_child(light)

@@ -3,6 +3,11 @@ extends Control
 signal select(action: String)
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
+const Web := preload("res://web/bridge.gd")
+const Packs := preload("res://packs/packs.gd")
+const Last := preload("res://last/last.gd") # The siege that waits.
+const Ask := preload("res://last/ask.gd")
+const Spelling := preload("res://zaozi/run.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -10,6 +15,7 @@ const TEXT := Color("F2EEE0")
 const DIM := Color("B0B9B0")
 const INK := Color("101818")
 var pausing := false
+var note := "" # Below the buttons of the pause: what becomes of the siege on the way to the title.
 var buttons: Array[Button] = []
 var song: Font = preload("res://fonts/serif.tres")
 var bold: Font
@@ -20,6 +26,7 @@ var muted := false
 var selected := 0
 var setup := preload("res://setup/panel.gd").new()
 var tiers := preload("res://setup/tiers.gd").new()
+var strokes := preload("res://strokes/plate.gd").new() # 永字八法
 const GLYPHS := ["車","馬","炮","象"]
 const SPECS := ["双剑剑气","四发连射","重炮轰城","踏地震波"]
 const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
@@ -27,6 +34,8 @@ const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四
 const CARD := Vector2(284,54)
 const DRILL := 11
 const SETUP := 12
+const ZAOZI := 13
+const LAST := 14
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -50,13 +59,17 @@ func _ready() -> void:
 		_button(GLYPHS[i],Rect2(Vector2(111+i%2*292,315+i/2*62),CARD))
 	_button("drill",Rect2(414,616,273,73))
 	_button("setup",Rect2())
+	_button("zaozi",Rect2(111,701,576,46))
+	_button("last",Rect2(111,500,372,93))
 	Options.load_once()
 	Options.apply(get_viewport())
-	if Options.values.full:
+	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
 		Options.apply_window()
 	add_child(tiers)
 	tiers.chosen.connect(queue_redraw)
+	add_child(strokes)
 	add_child(setup)
+	add_child(strokes.page)
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -86,9 +99,17 @@ func set_view(pause_mode: bool) -> void:
 	show()
 	for i in buttons.size():
 		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4])==pausing
+	if not pausing: # With a siege that waits, the large button is for that one.
+		var waits := not Last.look().is_empty()
+		buttons[LAST].visible = waits
+		buttons[1].position.x = 495 if waits else 111
+		buttons[1].size.x = 192 if waits else 576
+	else:
+		buttons[LAST].hide()
 	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
 	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
 	tiers.visible = not pausing
+	strokes.visible = not pausing
 	setup.hide()
 	queue_redraw()
 
@@ -114,6 +135,8 @@ func panel(i: int, primary:=false) -> Color:
 	return INK if primary else TEXT
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	var bounds := Rect2(0,0,1600,900)
 	if pausing:
 		draw_rect(bounds,Color("070e10df"))
@@ -122,6 +145,7 @@ func _draw() -> void:
 			var c := panel([2,3,4,SETUP][i],i==0)
 			label(["继续战斗","重新开始","返回主菜单","设置"][i],639,445+i*90,25,c,true)
 			label(["ESC","R","H","O"][i],919,444+i*90,20,c)
+		draw_string(get_theme_default_font(),Vector2(0,786),note,HORIZONTAL_ALIGNMENT_CENTER,1600,21,DIM)
 	else:
 		draw_texture_rect(gradient,bounds,false)
 		# Construct the seal and typeset the title independently from the mech.
@@ -135,18 +159,34 @@ func _draw() -> void:
 		label("Q  /  E    切换",555,295,20,DIM)
 		for i in GLYPHS.size():
 			var tint := panel(i+7,selected==i)
+			var coming := Packs.words(GLYPHS[i])
+			if coming:
+				tint = DIM
 			var at := buttons[i+7].position
 			var center := at+Vector2(34,27)
 			draw_circle(center,21.5,tint,false,1.5,true)
 			draw_string(song,center+Vector2(-15,10.5),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,30,tint)
 			label(SPECS[i],at.x+67,at.y+35,22,tint,true)
-			draw_string(get_theme_default_font(),at+Vector2(160,34),Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
+			draw_string(get_theme_default_font(),at+Vector2(160,34),coming if coming else Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
 		label(HINTS[selected],113,468,22,TEXT)
-		var pen := panel(1,true)
-		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
-		label("守核挑战",141,559,36,pen,true)
-		label("10 回合",330,557,24,pen)
-		label("2   /   ENTER",504,555,21,pen,true)
+		var first := LAST if buttons[LAST].visible else 1
+		var pen := panel(first,true)
+		draw_rect(buttons[first].get_rect().grow(-6),Color("644f3455"),false,1.)
+		if first == LAST:
+			var parts := Ask.told().split(" · ",true,1)
+			label("继续上局",133,545,32,pen,true)
+			label("· "+parts[0],271,544,25,pen)
+			label(parts[1],134,577,20,pen)
+			label("ENTER",398,577,19,pen,true)
+			var c := panel(1)
+			label("新的一局",514,544,25,c,true)
+			label("10 回合",515,577,20,DIM)
+			draw_rect(Rect2(638,553,34,34),GOLD,false,1)
+			label("2",648,578,21,GOLD,true)
+		else:
+			label("守核挑战",141,559,36,pen,true)
+			label("10 回合",330,557,24,pen)
+			label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i
 			var c := panel(0 if i==0 else DRILL)
@@ -154,8 +194,16 @@ func _draw() -> void:
 			label(["60 秒","30 秒"][i],x+138,661,21,DIM)
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
+		var ink := panel(ZAOZI)
+		label("造字",130,733,25,ink,true)
+		draw_rect(Rect2(196,711,52,26),Color("a73a25"))
+		label("试玩",203,731,18,Color("fff4d2"),true)
+		var spelling := Spelling.told()
+		label("接着上局："+spelling if spelling else "拼偏旁成字，摆阵自动对战",264,732,20,GOLD if spelling else DIM)
+		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
+		label("4",642,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动      F  切换视角      Tab  工坊或道具",113,807,21,DIM)
+		label("WASD  移动      F  切换视角      T  手动瞄准      Tab  工坊或道具",113,807,21,DIM)
 		label("空格  大招      ESC  暂停      60 秒模式另有  Z X C V B  切换五行",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	if not pausing:
@@ -165,4 +213,4 @@ func _draw() -> void:
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
 	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))
 	label("M    静音" if not muted else "M    开启声音",1261,82,21,CYAN if buttons[5].is_hovered() else TEXT)
-	label("退出",1463,82,21,CYAN if buttons[6].is_hovered() else TEXT)
+	label("全屏" if Web.on else "退出",1463,82,21,CYAN if buttons[6].is_hovered() else TEXT)

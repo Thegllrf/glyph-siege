@@ -79,7 +79,14 @@ func setup(rack: Node, bag: RefCounted) -> void:
 		_mechs[glyph] = _survey(glyph, bodies[glyph])
 	bag.changed.connect(func() -> void: _due = true)
 	rack.changed.connect(func(_glyph: String) -> void: _settle())
+	rack.joined.connect(_join)
+	_due = not bag.owned().is_empty() # In the browser this may be in the middle of a game.
 	_rehearse()
+
+
+func _join(glyph: String) -> void:
+	_mechs[glyph] = _survey(glyph, _rack.bodies()[glyph])
+	_dress(_mechs[glyph])
 
 
 # Everything is drawn once below the ground, so that the first change does not wait for the graphics card.

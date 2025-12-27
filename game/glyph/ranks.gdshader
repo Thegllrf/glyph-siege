@@ -4,7 +4,7 @@ shader_type spatial;
 uniform float flash = 0.;
 uniform float tempo = 8.5;
 uniform float grounded = 0.;	// 1: the origin of the model is the board, even when the body rises above it.
-instance uniform float pace = 1.;	// 0: it stands.
+uniform float pace = 1.;	// 0: it stands.
 // Machines nearer to the lens than the mech glow less, or the front row hides the fight behind it.
 // The mech stands 13 m away in the low camera. In the high one nothing comes this close.
 uniform float front = .65;

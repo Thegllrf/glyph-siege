@@ -2,6 +2,7 @@ extends RefCounted
 ## The meshes of 卒, modelled in blender/xuan/pawn.py and shared by every wingman: "pawn", "lance" and "flash".
 
 const Cast := preload("res://core/forge/casting.gd")
+const Crowd := preload("res://foes/crowd.gd")
 const JADE := 6
 const PALE := Color("7df2c4")
 const FORGED := preload("res://ally/pawn.glb")
@@ -22,6 +23,7 @@ static func piece(label: String) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = _meshes[label]
 	view.material_override = _skin
+	Crowd.set_apart(view)
 	return view
 
 

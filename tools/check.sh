@@ -5,6 +5,9 @@ set -u
 godot=${1:-${GODOT:-godot}}
 command -v "$godot" > /dev/null || { echo "Godot not found: $godot" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# Two tests of one name would write the same log, and one could hide the other.
+twins=$(find game -name 'test_*.gd' | sed 's|.*/||' | sort | uniq -d)
+test -z "$twins" || { echo "Two tests have the name: $twins" >&2; exit 1; }
 logs=$(mktemp -d)
 "$godot" --headless --path game --import > "$logs/import.log" 2>&1 || { cat "$logs/import.log"; exit 1; }
 run() {
@@ -29,6 +32,13 @@ round 480 idle 1 &
 if grep -q '_select_chassis' game/core/main.gd; then
   for glyph in 馬 炮; do round 480 guard 2 $glyph & round 60 idle 1 $glyph & done
 fi
+# A siege that goes on in a new process after every break stays the same one.
+later() {
+  name=later_$1; shift
+  if python3 -I tools/play_on.py "$godot" "$@" > "$logs/$name.log" 2>&1; then echo "ok    $name"; else echo "FAIL  $name  ($logs/$name.log)"; touch "$logs/failed"; fi
+}
+later 馬 --chassis=馬 --seed=2 --rounds=4 &
+later 象_wild --chassis=象 --seed=3 --tier=2 --wild --rounds=4 &
 wait
 grep -h '^bot=' "$logs"/round*.log
 test ! -e "$logs/failed"

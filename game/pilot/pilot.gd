@@ -16,23 +16,33 @@ var _mount: Node3D
 var _rig: Node3D
 var _clock := 0.0
 var _foes: Array[Node3D] = []
+const Aim := preload("res://aim/aim.gd")
 const CYAN := Color(0.03, 0.76, 1.0)
 const GOLD := Color(1.0, 0.51, 0.065)
 
 @export var fire_interval := 0.36
 @export var move_speed := 7.2
 var gait := 1.0 # 象 is slower than the others.
+## Aimed by hand it fires so much faster: no hand finds the next enemy as quickly as the automatic. 炮 and 象
+## hit many at once and do without.
+var quick := 1.0
 ## How far away the nearest enemy may be for the next shot.
 var reach := func() -> float: return TARGET_RANGE
+## Where a shot aimed by hand really goes: from the place, and the direction the player points in.
+var guide := func(_origin: Vector3, way: Vector3) -> Vector3: return way
 
 @onready var _camera: Camera3D = $Camera
 var _cooldown := 0.0
+var _hand := Vector3.FORWARD # Where the player points, and where the shot goes.
+var _way := Vector3.FORWARD
+var tint := CYAN # Of the mech.
 var _aim := Node3D.new()
 var _lights := StandardMaterial3D.new()
 var _exhaust: Array[GPUParticles3D] = []
 
 
 func _ready() -> void:
+	Aim.rest()
 	_make_indicators()
 	_pivot = global_position
 	_camera.far = 175.
@@ -42,8 +52,9 @@ func _ready() -> void:
 func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
 	_rig = rig
 	_mount = rig.get_node("Chassis")
-	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
+	tint = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
 	gait = 0.9 if glyph == "象" else 1.0
+	quick = {"車": 1.25, "馬": 1.4}.get(glyph, 1.0)
 	_lights.albedo_color = tint
 	_lights.emission = tint
 	_seal.set_shader_parameter("tint", tint)
@@ -108,13 +119,17 @@ func _move(motion: Vector2, delta: float) -> void:
 
 func _target_and_fire(delta: float) -> void:
 	_cooldown -= delta
+	if Aim.manual:
+		_by_hand()
+		return
 	var nearest_sq := TARGET_RANGE * TARGET_RANGE
 	var direction := Vector3.ZERO
 	var girth := 0.0
+	var here := global_position
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.is_queued_for_deletion():
 			continue
-		var offset: Vector3 = mob.global_position - global_position
+		var offset: Vector3 = mob.global_position - here
 		offset.y = 0.0
 		var distance_sq := offset.length_squared()
 		if distance_sq > nearest_sq:
@@ -136,6 +151,27 @@ func _target_and_fire(delta: float) -> void:
 	if _cooldown <= 0.0:
 		_cooldown = maxf(0.0, _cooldown + fire_interval)
 		fire.emit(global_position, direction.normalized())
+
+
+## Aiming by hand: the player gives the direction and holds the trigger, whether an enemy is there or not.
+func _by_hand() -> void:
+	if Aim.hand:
+		_hand = Vector3(Aim.hand.x, 0.0, Aim.hand.y).normalized()
+	_way = guide.call(global_position, _hand)
+	if is_instance_valid(_rig) and _rig.has_method(&"track"):
+		_rig.track(_way * (1.0 if Aim.trigger else 9.0), true) # 象 lifts its foot for what is close.
+	_aim.visible = true
+	_aim.rotation.y = atan2(-_way.x, -_way.z)
+	if not Aim.trigger:
+		_cooldown = maxf(0.0, _cooldown)
+	elif _cooldown <= 0.0:
+		_cooldown = maxf(0.0, _cooldown + fire_interval / quick)
+		fire.emit(global_position, _way)
+
+
+## Where the shot aimed by hand goes.
+func aimed() -> Vector3:
+	return _way
 
 
 func set_evolved() -> void:

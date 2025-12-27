@@ -4,6 +4,7 @@ extends Node
 ## ground, its strokes fly into the next character and the next machine unfolds below them.
 
 signal changed(glyph: String)
+signal joined(glyph: String)
 
 const GLYPHS := ["車", "馬", "炮", "象"]
 const COOLDOWN := 1.5
@@ -15,6 +16,7 @@ const WARM := 0.25 # Seconds at the start in which the light is drawn, empty, to
 const Body := preload("res://swap/body.gd")
 const Flight := preload("res://swap/flight.gd")
 const Stage := preload("res://fx/stage.gd")
+const Packs := preload("res://packs/packs.gd")
 
 var glyph := ""
 var chassis: Node3D
@@ -26,6 +28,9 @@ var pace := 1.0 ## The title shows it slower.
 var ground := 0.045 ## Height of the hatch, in metres. Every warning is above it.
 
 var _mechs := {}
+var _pilot: Node3D
+var _factory: Script
+var _charged := false
 var _moving: Array[Body] = []
 var _flight := Flight.new()
 var _gate := MeshInstance3D.new()
@@ -46,11 +51,11 @@ func _init() -> void:
 
 
 func setup(pilot: Node3D, factory: Script, start: String) -> void:
+	_pilot = pilot
+	_factory = factory
 	for text in GLYPHS:
-		var unit: Node3D = factory.make(text)
-		pilot.add_child(unit)
-		_mechs[text] = Body.new(text, unit)
-		_mechs[text].show(text == start)
+		if Packs.has(text):
+			_build(text).show(text == start)
 	glyph = start
 	chassis = _mechs[start].unit
 	var plane := PlaneMesh.new()
@@ -79,7 +84,26 @@ func adopt(built: Node3D) -> void:
 	_mechs[glyph] = Body.new(glyph, built)
 
 
-## The four machines by their characters. See body.gd.
+func _build(text: String) -> Body:
+	var unit: Node3D = _factory.make(text)
+	_pilot.add_child(unit)
+	_mechs[text] = Body.new(text, unit)
+	return _mechs[text]
+
+
+## One more machine, in the browser, where they come one by one.
+func join(text: String) -> void:
+	if _mechs.has(text) or not is_instance_valid(chassis):
+		return
+	var mech := _build(text)
+	mech.show(false)
+	if _charged:
+		mech.unit.call(&"empower")
+	_unseen.append(mech)
+	joined.emit(text)
+
+
+## The machines by their characters. See body.gd.
 func bodies() -> Dictionary:
 	return _mechs
 
@@ -140,6 +164,7 @@ func cycle(step: int) -> bool:
 
 
 func empower() -> void:
+	_charged = true
 	for mech: Body in _mechs.values():
 		mech.unit.call(&"empower")
 

@@ -5,6 +5,7 @@ extends Node3D
 signal shot(from: Vector3, to: Vector3)
 
 const Pawn := preload("res://ally/pawn.gd")
+const Crowd := preload("res://foes/crowd.gd")
 const Numbers := preload("res://feel/numbers.gd")
 const EDGE := 14.0
 const CORNER := Vector3(EDGE, 0, EDGE)
@@ -239,8 +240,8 @@ func _process(delta: float) -> void:
 	_age += delta
 	var pace := clampf(_velocity.length() / 4.0, 0.0, 1.0)
 	_beat += _velocity.length() * 2.6 * delta
-	_body.set_instance_shader_parameter(&"beat", _beat)
-	_body.set_instance_shader_parameter(&"pace", pace)
+	Crowd.tell(_body, &"beat", _beat)
+	Crowd.tell(_body, &"pace", pace)
 	_mount.position.y = .03 + sin(_age*3.6)*.02 + absf(sin(_beat))*.05*pace
 	_mount.rotation.z = lerpf(_mount.rotation.z, _velocity.x*-.022, 1.0 - exp(-8.0*delta))
 	_draw_gun(delta)
@@ -263,7 +264,7 @@ func _draw_gun(delta: float) -> void:
 	_gun.basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -.28 * back)
 	_gun.position = _shoulder() - _sight * RECOIL * back
 	_mount.rotation.y = .10 * back * signf(_sight.z + .01)
-	_gun.set_instance_shader_parameter(&"heat", back)
+	Crowd.tell(_gun, &"heat", back)
 	var burst := maxf(0.0, _kick * 2.0 - 1.0)
 	_flash.visible = burst > 0.0
 	_flash.scale = Vector3.ONE * (.35 + .65*burst)

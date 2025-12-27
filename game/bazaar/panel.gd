@@ -530,6 +530,8 @@ func _diamond(p: Vector2, r: float, tint: Color, filled := true) -> void:
 
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	modulate.a = 1.0 - _beat("open")
 	_pen()
 	draw_rect(Rect2(Vector2.ZERO, FRAME), Color("030708c8"))
@@ -813,7 +815,7 @@ func _counter() -> void:
 	if shopping:
 		_keycap("R", Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
 	_label("换一批", r.position.x + 58, r.position.y + 33, 25, ink, 90)
-	_label("%d 文" % _state.reroll_price, r.end.x - 14, r.position.y + 33, 25, ink, 100, 1.0)
+	_label("%d 文" % _state.reroll_price if _state.reroll_price else "免费", r.end.x - 14, r.position.y + 33, 25, ink, 100, 1.0)
 	draw_line(Vector2(64, 603), Vector2(1232, 603), HAIR, 1.25)
 	draw_line(Vector2(1245, 112), Vector2(1245, 864), HAIR, 1.25)
 

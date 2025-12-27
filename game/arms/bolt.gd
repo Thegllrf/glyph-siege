@@ -82,7 +82,7 @@ func _middle(center: Vector3, mobs: Array[Node3D], reach: float) -> Vector3:
 func _strike(at: Vector3) -> void:
 	var stage: Stage = arms.stage
 	var tint: int = arms.dye()
-	var sky := at + Vector3(randf_range(-1.6, 1.6), SKY, randf_range(-2.0, 0.0))
+	var sky := at + Vector3(stage.dice.randf_range(-1.6, 1.6), SKY, stage.dice.randf_range(-2.0, 0.0))
 	# The ground flashes, not the picture: the stroke itself is thin and gone at once.
 	arms.strike(0, sky, at + Vector3.UP * 0.1, 1.0, 0.16, tint)
 	stage.dye = tint
