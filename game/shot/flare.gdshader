@@ -19,11 +19,11 @@ const float TAIL = 2.3;
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
 	hue = hue_of(form);
-	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit. For smoke: how much it hides halfway, height of its bow
+	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: 4 + its turn about the shot, 10 more with power. For darts: metres to the first hit. For smoke: how much it hides halfway, height of its bow
 	vec3 beam = MODEL_MATRIX[2].xyz;
 	float age = now - form.y;
 	// The weapon is above the enemies. A shot comes down to them early and then stays level.
-	float drop = look.x < 3.5 ? beam.y : 0.0;
+	float drop = look.x < 3.5 && abs(look.x - 1.0) > 0.5 ? beam.y : 0.0;
 	beam.y -= drop;
 	float span = max(length(beam), 0.01);
 	float alive = step(0.0, age) * step(age, form.z);
@@ -32,33 +32,37 @@ void vertex() {
 	info = vec4(look.x, age, look.y, fract(form.y * 7.31 + abs(look.z)));
 	size = vec3(span, form.x, form.z - FADE);
 	if (look.x < 1.5) {
-		// The plane of the cut holds the shot and leans to the side of the blade, starting from the plane that
-		// the camera sees best. So left and right mirror each other and no wave turns its edge to the camera.
-		float side = sign(look.y);
-		info.z = abs(look.y) - 1.0;
+		// The plane of the cut holds the shot. It is the plane of the blade, but leans only so far from the one that
+		// the camera sees best that it never turns its edge to the camera.
+		info.z = step(9.0, look.y);
+		float turn = look.y - 10.0 * info.z - 4.0;
 		vec3 view = normalize(CAMERA_POSITION_WORLD - at);
 		vec3 up = view - axis * dot(view, axis);
 		up = length(up) > 0.05 ? normalize(up) : vec3(0.0, 1.0, 0.0);
 		vec3 across = cross(axis, up);
 		vec3 right = normalize(cross(axis, vec3(0.0, 1.0, 0.0)));
 		float level = abs(dot(across, right));
-		float lean = side * mix(0.25, 0.92, smoothstep(0.3, 0.95, abs(dot(view, axis))));
-		across = across * cos(lean) + up * sin(lean);
+		vec3 cut = right * cos(turn) + cross(right, axis) * sin(turn);
+		float side = dot(cut, across) < 0.0 ? -1.0 : 1.0;
+		float lean = clamp(atan(dot(cut, up), abs(dot(cut, across))), -0.95, 0.95);
 		vec2 corner = VERTEX.xy * 2.0;
 		if (look.x < 0.5) {
-			across = across * cos(0.42) + axis * sin(0.42) * side; // One tip runs ahead.
+			float head = span * min(1.0, age / size.z);
+			float settled = smoothstep(0.0, min(3.0, span), head);
+			lean *= mix(1.0, 0.4, settled); // It leaves as the blade cuts and flattens to what it hits.
+			across = across * side * cos(lean) + up * sin(lean);
+			across = across * cos(0.42) - axis * sin(0.42); // Where the cut began it runs ahead.
 			float half_length = form.x * mix(0.95, 1.25, level); // On the board as wide as the shot hits.
 			size.y = half_length;
-			float head = span * min(1.0, age / size.z);
 			float ahead = mix(-TAIL - half_length * 0.6, 0.25, VERTEX.y + 0.5);
-			float settled = smoothstep(0.0, min(3.0, span), head);
 			at += right * look.z * (1.0 - settled);
 			at.y += drop * settled;
 			at += (axis * (head + ahead) + across * corner.x * half_length * 1.06) * alive;
 			path = vec2(corner.x * 1.06, ahead);
 		} else {
+			across = across * side * cos(lean) + up * sin(lean);
 			at += (axis * corner.y + across * corner.x) * form.x * 1.15 * alive;
-			path = vec2(corner.x * side, corner.y) * 1.15;
+			path = corner * 1.15;
 		}
 	} else {
 		vec2 reach = vec2(0.0, span);
@@ -114,13 +118,13 @@ vec4 wave(float u, float v) {
 	return over(glow(c, (1.0 - gone) * left), wet * left);
 }
 
-// The cut at the blade: an arc around the mech, drawn from the swinging side to the front and past it.
+// The cut at the blade: an arc around its hand. The shot falls on the middle of the cut, so half of it is there at once.
 vec4 swing(vec2 p) {
 	float t = info.y / (size.z + FADE);
 	float r = length(p);
-	float a = atan(p.x, p.y); // 0 in front, positive on the side of the blade
-	float turn = (1.95 - a) / 2.75; // 0 where the cut begins, 1 where it ends
-	float drawn = 1.0 - smoothstep(0.0, 0.10, turn - t * 3.4);
+	float a = atan(p.x, p.y); // 0 along the shot, positive where the blade goes
+	float turn = (a + 1.15) / 2.4; // 0 where the cut begins, 1 where it ends
+	float drawn = 1.0 - smoothstep(0.0, 0.08, turn - 1.0 + 0.5 * pow(max(0.0, 1.0 - info.y / 0.13), 2.5));
 	float inside = step(0.0, turn) * step(turn, 1.0) * drawn;
 	float hair = noise(vec2(r * 26.0 + info.w * 40.0, a * 1.6));
 	float thick = 0.42 / max(1.4, size.y) * smoothstep(0.0, 0.55, turn) * (1.0 - 0.55 * smoothstep(0.75, 1.0, turn)) + 0.01;

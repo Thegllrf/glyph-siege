@@ -37,5 +37,5 @@ func _play(ticks: int) -> void:
 func _parts() -> Dictionary:
 	var nodes: Array = [app.arms]
 	for arm: Node3D in app.arms.held:
-		nodes.append_array([arm._module, arm._bracket])
+		nodes.append_array([arm._module, arm._joints, arm._bones])
 	return {"again": [], "arms": nodes.map(func(node: Node3D) -> Array: return [node, "visible", false])}
