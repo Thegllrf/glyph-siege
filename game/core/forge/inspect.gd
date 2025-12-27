@@ -50,7 +50,7 @@ func _render() -> void:
 	await _capture("low")
 	pilot.switch_view()
 	# Complete the blend before capturing, so enemies tilt with the pilot.
-	pilot._process(1.0)
+	pilot._follow(1.0)
 	await _capture("court")
 	var cam := Camera3D.new()
 	arena.add_child(cam)
