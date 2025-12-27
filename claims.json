@@ -16,6 +16,15 @@
     "utc": "2026-12-27T00:27:10.957050+00:00",
     "worker": "claude-feel"
   },
+  "S43-PHONE-AWAY": {
+    "branch": "feat/phone-fresh",
+    "paths": [
+      "game/bazaar/panel.gd",
+      "game/prep/panel.gd"
+    ],
+    "utc": "2026-12-27T03:28:59.059497+00:00",
+    "worker": "claude-feel"
+  },
   "S46-WARM-DOC": {
     "branch": "feat/warm-rounds",
     "paths": [
