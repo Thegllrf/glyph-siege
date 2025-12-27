@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 function watch(cold) {
-	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null };
+	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null, round: window.probeRound };
 	window.shaders = count;
 	if (window.probeGpu) {
 		// Milliseconds of the graphics card for each picture, printed after every TIME line of the game.
@@ -76,17 +76,26 @@ function watch(cold) {
 	gl.linkProgram = function (program) {
 		count.links++;
 		const key = JSON.stringify([...program.texts, program.feedback ?? null, program.feedbackMode ?? null]);
-		if (!count.programs.has(key)) count.programs.set(key, { times: 0, rounds: [], draws: new Map() });
+		if (!count.programs.has(key)) count.programs.set(key, { alive: 0, times: 0, rounds: [], draws: new Map() });
 		program.entry = count.programs.get(key);
-		program.entry.alive = (program.entry.alive ?? 0) + 1;
-		program.entry.times = Math.max(program.entry.times, program.entry.alive);
+		program.uses = 0;
+		real.link.call(this, program);
+		if (!window.probeRecords || program.entry.uniforms) return;
+		const each = (what, call) => Array.from({ length: this.getProgramParameter(program, what) }, (_, i) => call(i));
+		program.entry.uniforms = each(this.ACTIVE_UNIFORMS, (i) => this.getActiveUniform(program, i)).map(({ name, type, size }) => `${name} ${type} ${size}`);
+		program.entry.blocks = each(this.ACTIVE_UNIFORM_BLOCKS, (i) => this.getActiveUniformBlockName(program, i));
+	};
+	// The engine uses a program once when it links it. Whether it ever draws with it shows the second time.
+	const use = (program) => {
+		if (!program?.entry || ++program.uses !== 2) return;
+		const { entry } = program;
+		entry.times = Math.max(entry.times, ++entry.alive);
 		// tour=3 of web_probe.gd says which round it plays.
-		if (count.round !== undefined && program.entry.alive > program.entry.rounds.length) program.entry.rounds.push(count.round);
-		return real.link.call(this, program);
+		if (count.round !== undefined && entry.alive > entry.rounds.length) entry.rounds.push(count.round);
 	};
 	const drop = gl.deleteProgram;
 	gl.deleteProgram = function (program) {
-		if (program?.entry) program.entry.alive--;
+		if (program?.uses > 1) program.entry.alive--;
 		return drop.call(this, program);
 	};
 	// The driver finishes a program when it is first drawn with a new vertex layout, blending or kind of target.
@@ -102,7 +111,8 @@ function watch(cold) {
 		};
 	};
 	if (window.probeRecords || window.probeLooks) {
-		after('useProgram', (program) => { now.program = program; });
+		after('useProgram', (program) => { now.program = program; use(program); });
+		after('getAttribLocation', (program) => { program.uses = 1; use(program); }); // One of Emscripten's own.
 		after('bindVertexArray', (layout) => { now.layout = layout; });
 		after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
 		after('enable', (what) => { if (what === 3042) now.blend = true; });
@@ -167,9 +177,9 @@ function watch(cold) {
 	count.list = () => {
 		const lines = new Map();
 		const rows = (text) => text.split('\n').map((line) => lines.get(line) ?? (lines.set(line, lines.size), lines.size - 1));
-		const programs = [...count.programs].map(([key, { times, rounds, draws }]) => {
+		const programs = [...count.programs].map(([key, { times, rounds, uniforms, blocks, draws }]) => {
 			const [vertex, fragment, varyings, mode] = JSON.parse(key);
-			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, rounds: rounds.length ? rounds : undefined, draws: [...draws].map(([draw, round]) => ({ ...JSON.parse(draw), round })) };
+			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, rounds: rounds.length ? rounds : undefined, uniforms: uniforms.flatMap(rows), blocks: blocks.flatMap(rows), draws: [...draws].map(([draw, round]) => ({ ...JSON.parse(draw), round })) };
 		});
 		return JSON.stringify({ attributes: count.attributes, lines: [...lines.keys()], programs });
 	};
@@ -177,13 +187,15 @@ function watch(cold) {
 
 // Adds what this run has seen to the list for game/warm/programs.js.
 function record(file, seen) {
+	const digest = new Function('window', fs.readFileSync(path.join(here, '../game/warm/programs.js'), 'utf8') + '\nreturn digest;')({});
 	const lines = new Map();
 	const all = new Map();
 	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
 		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
-		for (const { vertex, fragment, varyings, mode, times, rounds, draws } of list.programs) {
-			const program = { vertex: rows(vertex), fragment: rows(fragment), varyings, mode };
-			const key = JSON.stringify(program);
+		for (const { vertex, fragment, varyings, mode, times, rounds, uniforms, blocks, draws } of list.programs) {
+			const text = (all) => all.map((row) => list.lines[row]).join('\n');
+			const key = `${digest(text(vertex))} ${digest(text(fragment))} ${varyings ?? ''}`;
+			const program = { key, vertex: rows(vertex), fragment: rows(fragment), varyings, mode, uniforms: rows(uniforms), blocks: rows(blocks) };
 			const old = all.get(key);
 			const looks = new Map();
 			for (const { round, ...draw } of [...(old?.draws ?? []), ...(draws ?? [])]) {
@@ -288,7 +300,7 @@ await send('Profiler.enable');
 await send('Profiler.setSamplingInterval', { interval: 500 });
 // Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
 // browser and of the system, as on the machine of somebody who opens the page for the first time.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeRound = ${words.includes('tour=3') ? 0 : undefined}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
 if (flag('profile', '') && !rest.includes('--mark')) {
