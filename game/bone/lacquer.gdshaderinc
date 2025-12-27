@@ -38,9 +38,9 @@ vec3 studio(vec3 r, float soft) {
 	vec3 seen = mix(ground, sky, smoothstep(-.02 - soft, .02 + soft, r.y));
 	float far = r.y - .07;
 	seen += vec3(1., .66, .38) * exp(-pow(far / ((far < 0. ? .035 : .16) + soft * .5), 2.)) * dusk;
-	vec3 key = normalize(vec3(-.50, .72, .48));
-	vec3 across = normalize(cross(key, vec3(0., 1., 0.)));
-	vec3 rise = cross(across, key);
+	const vec3 key = vec3(-.5003, .7205, .4803);
+	const vec3 across = vec3(-.6925, 0., -.7214);
+	const vec3 rise = vec3(.5198, .6935, -.4990);
 	float ahead = dot(r, key);
 	vec2 at = vec2(dot(r, across), dot(r, rise)) / max(ahead, .05);
 	float edge = .012 + soft;
@@ -50,11 +50,11 @@ vec3 studio(vec3 r, float soft) {
 	float tall = smoothstep(-.10, .05, r.y) * smoothstep(.80, .55, r.y);
 	seen += vec3(.80, .96, 1.) * tall * smoothstep(.10 + edge, .10 - edge * .5, abs(round_ - .95)) * 1.5 / (1. + soft * 4.);
 	seen += vec3(1., .90, .76) * tall * smoothstep(.07 + edge, .07 - edge * .5, abs(round_ + 1.25)) * 1.5 / (1. + soft * 4.);
-	vec3 rim = normalize(vec3(.35, .42, -.85));
-	seen += vec3(.62, .92, 1.) * smoothstep(.80 - soft, .93 + soft * .3, dot(r, rim)) * 2.2;
+	const vec3 rim = vec3(.3463, .4156, -.8411);
+	seen += vec3(.62, .92, 1.) * smoothstep(.80 - soft, .93 + soft * .3, dot(r, rim)) * 1.5;
 	// A wide paper screen behind the camera, so that what looks at the player is never black.
 	// Only the colour coat sees it: in the clear coat it would turn the red into pink.
-	seen += vec3(.86, .92, .95) * smoothstep(.30, 1., dot(r, normalize(vec3(-.10, .30, .95)))) * 1.3 * step(.2, soft);
+	seen += vec3(.86, .92, .95) * smoothstep(.30, 1., dot(r, vec3(-.0999, .2997, .9490))) * 1.3 * step(.2, soft);
 	return seen;
 }
 
@@ -70,6 +70,12 @@ float thunder(vec2 at, float pixel) {
 	return smoothstep(.50, .30, abs(fract(way) - .5) * 2.) * clamp(.10 / pixel, 0., 1.);
 }
 
+// The clear coat. At a flat angle it takes on the colour of the lacquer below, so that no face turns white.
+vec3 clear(vec3 mirrored, float base, float fresnel, vec3 below) {
+	vec3 tint = mix(vec3(1.), below / max(.05, max(below.r, max(below.g, below.b))), .75 * smoothstep(.0, .25, fresnel));
+	return mirrored * (base + .60 * fresnel) * tint * coat;
+}
+
 void fragment() {
 	int paint = int(UV.x + .5);
 	bool part = UV2.y >= 9.5;
@@ -81,36 +87,40 @@ void fragment() {
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.)).xyz;
 	float fresnel = pow(1. - facing, 5.);
 	vec3 pure = light_of(face), side = light_of(candy), glowing = light_of(light);
+	// Two looks into the studio are all that a phone can pay for: a sharp one and a soft one. Everything else lies between them.
+	vec3 sharp = studio(r, .012), broad = studio(r, .30);
+	vec3 brushed = mix(sharp, broad, .35);
 	vec3 base = vec3(.03);
 	vec3 seen = vec3(0.);
+	vec3 upper = pure;	// The lacquer of this place, behind a seam it is another.
 	float metal = 0., rough = .4;
 	if (paint == 0) {
-		base = mix(side, pure, smoothstep(.20, .90, facing)) * .58;
-		metal = .25; rough = .42;
-		seen = studio(r, .012) * (.11 + .80 * fresnel) * coat + base * studio(r, .30) * .9;
+		base = mix(side, pure, smoothstep(.20, .90, facing)) * .48;
+		rough = .6;
+		seen = clear(sharp, .11, fresnel, pure) + base * broad * .9;
 	} else if (paint == 1) {
-		base = light_of(cut); metal = .9; rough = .22;
-		seen = base * studio(r, .10) * .75;
+		base = light_of(cut) * .7; metal = .55; rough = .34;
+		seen = base * brushed * .75;
 	} else if (paint == 8) {
-		base = mix(light_of(flank), light_of(second), smoothstep(.20, .90, facing)) * .85;
-		metal = .5; rough = .34;
-		seen = studio(r, .012) * (.10 + .80 * fresnel) * coat + base * studio(r, .30) * .9;
+		base = mix(light_of(flank), light_of(second), smoothstep(.20, .90, facing)) * .60;
+		rough = .6;
+		seen = clear(sharp, .10, fresnel, light_of(second)) + base * broad * .9;
 	} else if (paint == 5) {
 		base = light_of(flank) * mix(.55, 1., facing);
-		metal = .35; rough = .38;
-		seen = studio(r, .015) * (.09 + .80 * fresnel) * coat + base * studio(r, .4) * .7;
+		rough = .6;
+		seen = clear(sharp, .09, fresnel * .5, base) + base * broad * .9;
 	} else if (paint == 7) {
 		base = light_of(shell);
 		metal = .35; rough = .35;
-		seen = studio(r, .05) * (.05 + .8 * fresnel) * coat + base * studio(r, .4) * .4;
+		seen = clear(sharp, .05, fresnel, base) + base * broad * .4;
 	} else if (paint == 2) {
 		base = vec3(.060, .068, .074); metal = .8; rough = .42;
-		seen = vec3(.30, .33, .35) * min(studio(r, .35), vec3(.9)) * .45;
+		seen = vec3(.30, .33, .35) * min(broad, vec3(.9)) * .45;
 	} else if (paint == 3) {
 		base = vec3(.018); rough = .75;
 		float tread = smoothstep(.40, .55, abs(fract(UV.y * 44. + abs(fract(UV2.x * 2.) - .5) * 2.) - .5) * 2.);
 		base *= mix(.35, 1.5, tread);
-		seen = studio(r, .5) * (.012 + .08 * fresnel) * mix(.3, 1., tread);
+		seen = broad * (.012 + .08 * fresnel) * mix(.3, 1., tread);
 	}
 	float lit = 0.;
 	// All that is drawn on the plates, without geometry: hairlines, a cuff of thunder pattern, the second tone.
@@ -128,9 +138,10 @@ void fragment() {
 			float dressed = step(.05, abs(kind - .25));
 			float seam_at = (UV.y - .70) * size.x - abs(at.y) * .55;
 			float tone = dressed * smoothstep(-pixel, pixel, seam_at);
-			vec3 other = mix(light_of(face), light_of(second), trim) * mix(.55, 1., smoothstep(.20, .90, facing)) * .58;
+			vec3 other = mix(light_of(face), light_of(second), trim) * mix(.55, 1., smoothstep(.20, .90, facing)) * .48;
 			base = mix(base, other, tone);
-			seen = mix(seen, studio(r, .012) * (.11 + .80 * fresnel) * coat + other * studio(r, .30) * .9, tone);
+			seen = mix(seen, clear(sharp, .11, fresnel, light_of(second)) + other * broad * .9, tone);
+			upper = mix(pure, light_of(second), tone * trim);
 			float cutting = dressed * ink(seam_at, .022, pixel);
 			lit = dressed * ink(seam_at, .007, pixel);
 			// A hairline of gold follows the edge, and closes in front of the seam.
@@ -162,13 +173,13 @@ void fragment() {
 			}
 			// The fold in the middle is a narrow bevel of its own and catches the light.
 			float fold = ink(at.y - .05 * size.y, .009, pixel) * smoothstep(.0, .03, UV.y) * smoothstep(1., .97, UV.y);
-			seen += (pure * .55 + vec3(.05)) * fold * (.35 + studio(r, .12)) * step(.05, size.x);
+			seen += (upper * .55 + vec3(.05)) * fold * (.35 + brushed) * step(.05, size.x);
 			// The lacquer is rubbed through where the edge is sharpest.
 			float rubbed = scuff * smoothstep(.026, .0, rim) * smoothstep(.50, .62, speck);
 			gold = max(gold, rubbed);
 			vec3 leaf = light_of(cut);
 			base = mix(base, leaf * .7, gold);
-			seen = mix(seen, leaf * studio(r, .12) * .85, gold);
+			seen = mix(seen, leaf * brushed * .85, gold);
 			metal = mix(metal, .9, gold);
 			base *= 1. - .85 * cutting;
 			seen *= 1. - .85 * cutting;
@@ -184,22 +195,23 @@ void fragment() {
 		// Bare bright metal on the gold edges.
 		float bare = smoothstep(.58, .74, texture(grain, vec2(UV.y * 5., UV2.x * 9.)).r) * scuff;
 		base = mix(base, vec3(.80, .82, .80), bare * .8);
-		seen = mix(seen, vec3(.9, .92, .90) * studio(r, .15) * .8, bare * .8);
+		seen = mix(seen, vec3(.9, .92, .90) * brushed * .8, bare * .8);
 	}
-	if (paint == 0) seen += pure * fill * facing * facing;
+	if (paint == 0) seen += upper * fill * facing * facing;
 	// A shoulder: a light in the lacquer keeps its colour and never turns into a white patch.
-	seen /= 1. + .45 * max(seen.r, max(seen.g, seen.b));
+	// The more so where a face looks up into the sky.
+	seen /= 1. + mix(.45, 1.6, smoothstep(.35, .90, up.y)) * max(seen.r, max(seen.g, seen.b));
 	float ground = mix(.42, 1., smoothstep(0., reach, spot.y));
 	base *= mix(.22, 1., COLOR.r) * ground;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	SPECULAR = paint == 0 || paint == 8 ? .22 : .5;
+	SPECULAR = paint == 0 || paint == 8 || paint == 5 ? .0 : .5;	// The light in the lacquer is written above.
 	AO = COLOR.r;
 	vec3 shine = seen * open * open * ground + glowing * lit * seam * power * (.8 + 1.5 * strike) * heat;
 	if (paint == 4 || paint == 6) {
 		// The light is hottest in the middle and moves slowly along the stroke. A strike sends a wave through it.
 		float run = .82 + .18 * sin(TIME * 2.4 - UV.y * 9.) + 3. * strike * exp(-pow((UV.y - 1.3 + strike * 1.6) * 4., 2.));
-		if (paint == 6 && part) {	// The core burns.
+		if (paint == 6 && (part || COLOR.b > .1)) {	// A core burns, a stroke that is a heart as well. Eyes are slits and shine evenly.
 			vec3 q = spot * 1.1;
 			float flame = texture(grain, q.xy + vec2(q.z, -TIME * .22)).r * .6 + texture(grain, q.xy * 2.3 + vec2(-q.z, -TIME * .45)).r * .5;
 			run *= mix(.16, 1.25, smoothstep(.38, .72, flame));
@@ -207,7 +219,9 @@ void fragment() {
 		vec3 fire = paint == 6 ? mix(glowing, light_of(heart), pow(facing, 3.)) * 1.5 : glowing;
 		base = vec3(0.);
 		METALLIC = 0.;
-		shine = fire * power * heat * run * (1. + 1.5 * strike + state.x + state.y);
+		shine = fire * power * heat * run;
+		// Brighter than this it would lose its hue and turn white. Only a blow may do that for a moment.
+		shine *= min(1., 1.35 / max(.01, max(shine.r, max(shine.g, shine.b)))) * (1. + 1.5 * strike + state.x + state.y);
 	}
 	shine += (flash + max(0., state.z)) * (pure * .5 + .15);
 	// Broken it is cold and grey.

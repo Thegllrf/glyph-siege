@@ -1,6 +1,7 @@
 shader_type spatial;
-// 卒 in obsidian, jade and gold. The vertex channels are those of the army, see blender/xuan/ranks.py:
-// COLOR paint with its shadow, UV metallic and glow, UV2 phase of the step and how planted a foot is.
+stencil_mode write, 2;
+// 卒 in the lacquer of docs/BONE.md. blender/bone/pawn.py: UV2.y is 12 for the left foot, 13 for the right one.
+#include "res://bone/lacquer.gdshaderinc"
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define OWN uniform	// See foes/crowd.gd.
 #else
@@ -8,27 +9,18 @@ shader_type spatial;
 #endif
 OWN float beat = 0.;	// Grows with the way it runs.
 OWN float pace = 0.;	// 0: it stands.
-OWN float heat = 0.;	// 1: it has just shot.
-
-#include "res://scene/renderer.gdshaderinc"
+OWN float fired = 0.;	// 1: it has just shot.
+const float HIP = .46;
 
 void vertex() {
-	// The body leans towards the camera, the feet stay under it on the board.
-	vec3 side = MODEL_MATRIX[0].xyz;
-	float size = max(length(side), .001);
-	vec3 ahead = normalize(cross(side, vec3(0, 1, 0))) * size;
-	vec3 upright = side * VERTEX.x + vec3(0, size * VERTEX.y - MODEL_MATRIX[3].y, 0) + ahead * VERTEX.z;
-	VERTEX = mix(VERTEX, upright * mat3(MODEL_MATRIX) / (size * size), UV2.y);
-	VERTEX.z += sin(beat + UV2.x) * .17 * UV2.y * pace;
-	VERTEX.y += max(0., cos(beat + UV2.x)) * .13 * UV2.y * pace;
-}
-
-void fragment() {
-	float lamp = step(.5, UV.y);
-	// Obsidian would vanish on the dark board: its outline catches the jade light.
-	vec3 rim = vec3(.02, .20, .16) * pow(1. - max(0., dot(NORMAL, VIEW)), 3.) * step(.5, UV.x);
-	ALBEDO = shown(COLOR.rgb * mix(1., .3, lamp) + rim * .4);
-	METALLIC = UV.x * (1. - lamp);
-	ROUGHNESS = .36;
-	EMISSION = shown(COLOR.rgb * UV.y * (1. + lamp * (.6 + 1.6 * heat)) + rim * .5);
+	if (UV2.y > 11.5) {
+		// Two feet run below a body that stays upright, whatever the view does with it.
+		float own = beat + (UV2.y > 12.5 ? PI : 0.);
+		float planted = clamp((HIP - VERTEX.y) / HIP, 0., 1.);
+		VERTEX.z += sin(own) * .16 * planted * pace;
+		VERTEX.y += max(0., cos(own)) * .12 * planted * pace;
+	}
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+	state = vec4(0., fired, 0., 1.);
+	near = 1.;
 }
