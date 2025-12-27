@@ -46,6 +46,14 @@
     "utc": "2026-12-27T01:11:24.285659+00:00",
     "worker": "claude-finale"
   },
+  "S40-LEAN-PILOT": {
+    "branch": "feat/lean-scripts",
+    "paths": [
+      "game/pilot/pilot.gd"
+    ],
+    "utc": "2026-12-27T01:59:38.648305+00:00",
+    "worker": "claude-finale"
+  },
   "S40-LEAN-TEST": {
     "branch": "feat/lean-scripts",
     "paths": [
