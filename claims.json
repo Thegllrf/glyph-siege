@@ -70,15 +70,6 @@
     "utc": "2026-12-27T00:28:11.968796+00:00",
     "worker": "claude-meta"
   },
-  "S41-META-SHOP": {
-    "branch": "feat/strokes",
-    "paths": [
-      "game/bazaar/panel.gd",
-      "game/core/main.gd"
-    ],
-    "utc": "2026-12-27T00:28:47.410751+00:00",
-    "worker": "claude-meta"
-  },
   "S41-META-TESTS": {
     "branch": "feat/strokes",
     "paths": [
