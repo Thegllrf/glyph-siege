@@ -14,7 +14,7 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 		for forged: PackedScene in FORGED:
 			_unpack(forged.instantiate())
 		_parts.erase("giant")
-		_unpack(preload("res://art2/giant.glb").instantiate(), true)
+		_unpack(preload("res://bone/giant.glb").instantiate(), true)
 	return _parts[lord]
 
 

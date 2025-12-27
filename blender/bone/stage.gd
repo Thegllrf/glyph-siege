@@ -1,13 +1,13 @@
 extends SceneTree
 # Pictures of the raw GLBs on the real board, without the import:
-# godot --path game --resolution 1920x1080 -s ../blender/art2-c/stage.gd -- <folder> <shot> ...
+# godot --path game --resolution 1920x1080 -s ../blender/bone/stage.gd -- <folder> <shot> ...
 var folder: String
 var app
 var camera := Camera3D.new()
 var machines := {}
 var evening: Node
 
-const Paint := preload("res://art2/paint.gd")
+const Paint := preload("res://bone/paint.gd")
 
 func _initialize() -> void:
 	folder = OS.get_cmdline_user_args()[0]
@@ -16,7 +16,7 @@ func _initialize() -> void:
 func _load(name: String, look: String, size: float) -> Node3D:
 	var state := GLTFState.new()
 	var reader := GLTFDocument.new()
-	reader.append_from_file(ProjectSettings.globalize_path("res://").path_join("../blender/art2-c/out/%s.glb" % name), state)
+	reader.append_from_file(ProjectSettings.globalize_path("res://").path_join("../blender/bone/out/%s.glb" % name), state)
 	var made := reader.generate_scene(state) as Node3D
 	made.set_meta("skins", Paint.dress(made, look))
 	for skin in made.get_meta("skins"):
@@ -97,13 +97,13 @@ func _run() -> void:
 	quit()
 
 func _clear() -> void:
-	for old in get_nodes_in_group("art2"):
+	for old in get_nodes_in_group("bone"):
 		old.free()
 
 func _add(name: String, at: Vector3, turn := 0.0) -> Node3D:
 	var size: float = {"chariot": 0.56, "corpse": 1.0, "giant": 1.0}[name]
 	var made := _put(_load(name, "jade" if name == "chariot" else "cinnabar", size), at, turn)
-	made.add_to_group("art2")
+	made.add_to_group("bone")
 	if name != "corpse":
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("5dffe0") if name == "chariot" else Color("ff6a1c")

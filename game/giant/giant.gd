@@ -55,9 +55,9 @@ func _init() -> void:
 	_mount.hide()
 	add_child(_mount)
 	_mount.add_child(_body)
-	_skin = preload("res://art2/paint.gd").skin("cinnabar")
+	_skin = preload("res://bone/paint.gd").skin("cinnabar")
 	_skin.set_shader_parameter(&"reach", 5.0)
-	preload("res://art2/paint.gd").lamp(_body, Vector3(-1.1, 2.7, 0.9), Color("ff6a1c"), 5.0, 4.0)
+	preload("res://bone/paint.gd").lamp(_body, Vector3(-1.1, 2.7, 0.9), Color("ff6a1c"), 5.0, 4.0)
 	for part in Plating.parts():
 		var piece := MeshInstance3D.new()
 		piece.mesh = part.mesh

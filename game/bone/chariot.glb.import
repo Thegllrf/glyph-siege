@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://k5x8gr66x1m"
-path="res://.godot/imported/chariot.glb-c2ff93ab4fff1307f3b6d76664b42473.scn"
+path="res://.godot/imported/chariot.glb-f2728d68809abdd38a144c987000ae15.scn"
 
 [deps]
 
-source_file="res://art2/chariot.glb"
-dest_files=["res://.godot/imported/chariot.glb-c2ff93ab4fff1307f3b6d76664b42473.scn"]
+source_file="res://bone/chariot.glb"
+dest_files=["res://.godot/imported/chariot.glb-f2728d68809abdd38a144c987000ae15.scn"]
 
 [params]
 
