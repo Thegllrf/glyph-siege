@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Ranks := preload("res://glyph/ranks.gd")
+const Paint := preload("res://art2/paint.gd")
 
 # The source GLBs retain individual mechanical parts for editing. Battle units
 # share one mesh per glyph with one surface per material, not one per part.
@@ -9,7 +10,7 @@ const SOURCES := {
 	"引": preload("res://glyph/models/draw.glb"),
 }
 const CHESS := {
-	"車": preload("res://glyph/models/chariot.glb"),
+	"車": preload("res://art2/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
@@ -45,8 +46,8 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.85}
-const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
+const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.85}
+const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
@@ -189,6 +190,7 @@ class Drive extends Node:
 	var sockets: Array[Vector3]
 	var hinges: Array[Vector3]
 	var emitters: Array[StandardMaterial3D]
+	var paints: Array[ShaderMaterial] = [] ## Of a machine in lacquer.
 	var age := 0.0
 	var charged := false
 	var deployment := 0.0
@@ -217,6 +219,10 @@ class Drive extends Node:
 
 	# Per-instance energy envelope, shared hard surfaces and geometry.
 	func _power_up() -> void:
+		if model == "車":
+			paints = Paint.dress(hull.get_parent_node_3d(), "jade")
+			Paint.lamp(iris, Vector3(0, 0.3, 0.2), Color("5dffe0"), 2.0, 2.4)
+			return
 		var copies := {}
 		var pieces := hull.find_children("*", "MeshInstance3D", true, false)
 		pieces.append(hull)
@@ -302,7 +308,7 @@ class Rig extends Drive:
 	var since: Array[float] = [9.0, 9.0]
 	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
 	# The cart.
-	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
+	const AXLE := {"車": Vector3(1.0, -0.06, 0.20)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
 	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
@@ -471,6 +477,8 @@ class Rig extends Drive:
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
+		if paints: # Its strokes are the machine: nothing leans with the view.
+			hull.quaternion = (frame.inverse() * Basis(Vector3.UP, steer) * Basis.from_euler(Vector3(0.05 * flow.y - 0.05 * force, 0.0, -0.09 * flow.x))).get_rotation_quaternion()
 		if bones:
 			_pound(delta, open, force)
 			rock = _rock(force)
@@ -499,6 +507,20 @@ class Rig extends Drive:
 		var power := 1.4 + 0.12 * sin(age * 3.1) + 0.4 * open + 2.5 * pulse + 0.8 * kick
 		for glow in emitters:
 			glow.emission_energy_multiplier = power
+		if paints:
+			_split(maxf(0.8 * open, force))
+			for paint in paints:
+				paint.set_shader_parameter(&"heat", power / 1.4)
+				paint.set_shader_parameter(&"strike", force)
+
+	# The strokes come apart at their joints and the light between them shows: at every blow, and for good when it has grown.
+	func _split(wide: float) -> void:
+		if places.is_empty():
+			for i in 7:
+				places[limbs["Stroke_%d" % (i + 1)]] = limbs["Stroke_%d" % (i + 1)].position
+		var ways: Array[Vector3] = [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)]
+		for stroke: MeshInstance3D in places:
+			stroke.position = places[stroke] + ways[int(String(stroke.name).get_slice("_", 1)) - 1] * wide
 
 	# The movement of the unit on the ground, from -1 to 1, and how sharply it changes.
 	func _feel(delta: float) -> void:
@@ -610,14 +632,14 @@ class Rig extends Drive:
 		if turret and direction:
 			stand = Basis(direction.cross(Vector3.UP), 0.02 * force) * stand
 		cart.quaternion = ((frame * leaning).inverse() * stand).get_rotation_quaternion()
-		for stroke: MeshInstance3D in places:
+		for stroke: MeshInstance3D in places if turret else {}:
 			var name_ := String(stroke.name)
 			var swing := (0.36 if name_ in ["Stroke_7", "Stroke_8"] else 0.06) * minf(1.0, flow.length()) * sin(stride + GALLOP[name_])
 			stroke.transform = level_of(stroke) * Transform3D(Basis(ACROSS.normalized(), swing), places[stroke])
 
 	# What brings a stroke on the body of the machine from the leaning plate to the level cart.
 	func level_of(stroke: MeshInstance3D) -> Transform3D:
-		if not places.has(stroke):
+		if not places.has(stroke) or not turret:
 			return Transform3D.IDENTITY
 		return Transform3D(Basis(cart.quaternion), hinge) * Transform3D(Basis.IDENTITY, -hinge)
 
@@ -677,7 +699,8 @@ class Rig extends Drive:
 			_reach(i, side, stroke, frame, open)
 			if model == "馬":
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
-		hull.rotation.y = twist
+		if not paints:
+			hull.rotation.y = twist
 
 	# 象 pounds with its forefeet in turn. One comes down with the shot, then the other is drawn up and
 	# with it the trunk. Without an enemy close by it stands or walks on all four.

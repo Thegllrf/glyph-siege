@@ -90,7 +90,7 @@ const WAVE_LIFE := 2.4
 const OMEN := 1.8 # Seconds.
 const FAR := 9.0
 const EDGE := Color("6fe8d2")
-const EDGE_POWER := 9.0
+const EDGE_POWER := 2.2 # The lacquer has its own rim.
 ## The light per renderer. The colours are matched in renderer.gdshaderinc, all the rest is the same in both.
 ## Compatibility adds the key light with its shadow on top of the finished picture, so it needs less of it.
 ## It also ignores the cull mask of the edge light, which would hit the whole board.
