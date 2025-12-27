@@ -26,6 +26,13 @@ def roof(swap=None):
     return np.array([p[:2] for p in pts]), [(swap or {}).get(p[2], p[2]) for p in pts], [True]*len(pts), [0, 1, 6]
 
 
+def core(path, w, d, front=FRONT, mat=LIGHT):
+    """As bone(), but no part of a stroke."""
+    s = bone(path, w, d, front, 4, mat)
+    s.uv2 = [[(u, PART) for u, _ in face] for face in s.uv2]
+    return s
+
+
 def claw(path, w, d, front=FRONT, phase=PART, mat=CUT):
     """A curved talon of polished metal."""
     return sweep([(*path[0], w, d), (*path[1], w*.72, d*.72), (*path[2], .006, .006)], (np.array([(-1, 0), (-.1, .9), (1, 0), (-.1, -.9)]), [mat, mat, FLANK, FLANK], [True]*4), front, 7, phase=phase)
@@ -58,7 +65,7 @@ def dragon(m):
     wings = ((0, .02), (.13, .90), (.29, 1.08), (.5, .86), (.71, 1.08), (.87, .90), (1, .02))
     deep = ((0, .06), (.13, .8), (.29, .95), (.5, 1.), (.71, .95), (.87, .8), (1, .06))
     s.merge(slab([(-3.20, 5.82, -.85), (-2.42, 5.53, .92), (-1.55, 5.46, 1.42), (-.68, 5.53, .92), (.10, 5.82, -.85)], .32, .98, wings, deep, (0, 0), stations=5, phase=.25, sink=0, caps=(FLANK, FLANK), tips=(0, 0), **full))
-    s.merge(bone([(-1.55, 5.4, .0), (-1.55, 4.7, -.20), (-1.55, 4.0, .0)], .15, .26, mat=FLANK))
+    s.merge(core([(-1.55, 5.4, .0), (-1.55, 4.7, -.20), (-1.55, 4.0, .0)], .15, .26, mat=FLANK))
     for name, e in (('eye_l', -1), ('eye_r', 1)):       # 3 and 4 slant like the eyes of an angry beast, and are its eyes
         s = piece(name, (-1.55 + .60*e, 4.75, .8), **skull)
         s.merge(slab([(-1.55 + 1.02*e, 5.26, .62), (-1.55 + .64*e, 4.78, .98), (-1.55 + .30*e, 4.30, 1.20)], .25, .34, ((0, .08), (.36, 1.), (.72, .86), (1, .10)), ((0, .4), (.5, 1), (1, .5)), (0, 0), stations=7, section=roof({LACQUER: CORE, FLANK: SHELL}), tips=(0, 0), sink=0))
@@ -74,7 +81,7 @@ def dragon(m):
     s.merge(joint((-2.55, 1.88, -.14), (1, 0, 0), .27, .74, 20))
     s = piece('jaw', (-1.4, 3.2, .4))        # 7
     s.merge(slab([(-2.24, 3.20, .62), (-1.4, 3.18, .80), (-.10, 3.22, .62)], .215, .72, skew=(0, -.6), phase=.25, **full))
-    s.merge(bone([(-1.5, 3.9, -.2), (-1.5, 3.2, .0), (-1.5, 2.6, -.6)], .24, .24, mat=FLANK))
+    s.merge(core([(-1.5, 3.9, -.2), (-1.5, 3.2, .0), (-1.5, 2.6, -.6)], .24, .24, mat=FLANK))
     s = piece('claw_r', (-.45, 1.8, .4), role='claw', side=1., pivot=[-.45, 3.2, .2])
     s.merge(slab([(-.42, 3.14, .60), (-.42, 2.5, .42), (-.42, 1.84, .02)], .33, .72, ((0, .66), (.35, 1.05), (1, .74)), skew=(-.7, .5), phase=.75, **full))
     s.merge(slab([(-.42, 1.96, .10), (-.42, 1.2, .52), (-.46, .26, 1.10)], .37, .68, ((0, .62), (.34, 1.05), (1, .72)), skew=(-.5, .7), phase=0., **full))
@@ -135,7 +142,7 @@ UP = (0, 1, 0)
 def link(s, o):
     """A vertebra: an arrow of folded steel over a burning core."""
     o = np.array(o)
-    s.merge(bone([o + (0, -.04, -.62), o + (0, -.02, 0), o + (0, -.04, .66)], .20, .24, UP, 4))
+    s.merge(core([o + (0, -.04, -.62), o + (0, -.02, 0), o + (0, -.04, .66)], .20, .24, UP))
     s.merge(plate([o + (0, .02, .60), o + (0, .06, .05), o + (0, .0, -.66)], .37, .44, UP, ((0, .62), (.32, 1.), (1, .56)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.25, tips=(-.35, .70), swap={LACQUER: SECOND}))
     s.merge(plate([o + (0, -.16, .46), o + (0, -.20, .0), o + (0, -.16, -.50)], .25, .30, (0, -1, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25, tips=(-.3, .5), swap={LACQUER: FLANK}))
     for e in (-1, 1):       # low fins
@@ -165,7 +172,7 @@ def tail(s, o):
     """The last link: it narrows into three blades around a flame."""
     o = np.array(o)
     s.merge(plate([o + (0, .0, .62), o + (0, .04, .0), o + (0, .0, -.86)], .34, .42, UP, ((0, .66), (.3, 1.), (1, .28)), ((0, .8), (.3, 1.), (1, .4)), (0, 0), section=tier(), stations=6, phase=20., tips=(-.3, .4)))
-    s.merge(bone([o + (0, -.04, .7), o + (0, -.02, 0), o + (0, 0, -.7)], .18, .22, UP, 4))
+    s.merge(core([o + (0, -.04, .7), o + (0, -.02, 0), o + (0, 0, -.7)], .18, .22, UP))
     s.merge(edge_blade(o + (0, .10, -.30), o + (0, 1.15, -2.6), (1, 0, 0), .40, .08, phase=20., count=14))
     for e in (-1, 1):
         s.merge(edge_blade(o + (e*.16, .0, -.36), o + (e*1.15, -.16, -2.1), (0, 1, 0), .30*e, .07, phase=20., count=12))
@@ -215,5 +222,8 @@ if __name__ == '__main__':
     whole, loose = share(machine)
     print('GLB of the volume of the character %.0f%% are strokes' % (100*whole/(whole + loose)))
     (trail if show else chain)(machine)
+    if show:
+        whole, loose = share(machine)
+        print('GLB with the tail of 14 links %.0f%%' % (100*whole/(whole + loose)))
     build(machine, 0 if 'draft' in args else 48, 1.6)
     save(machine, str(Path(args[0])/('dragon_show.glb' if show else 'dragon.glb')), None, 90000 if show else 45000)

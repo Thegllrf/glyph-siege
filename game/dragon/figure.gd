@@ -24,7 +24,7 @@ const WRITHE := 1.6
 const EMBER := [Color(1.0, 0.30, 0.08), Color(1.0, 0.36, 0.09), Color(1.0, 0.44, 0.12), Color(1.0, 0.60, 0.25)]
 const GLOW := [0.9, 1.1, 1.3]
 ## How worn the lacquer is and how bright the seams in it are, per stage.
-const WEAR := [0.35, 0.6, 0.85]
+const WEAR := [0.35, 0.5, 0.65]
 const SEAM := [1.0, 1.8, 2.8]
 
 var stage := 0
