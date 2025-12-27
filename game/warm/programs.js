@@ -90,6 +90,7 @@ window.warmPrograms = async function (canvas, url, onProgress) {
 		ready.set(program.key, [...(ready.get(program.key) ?? []), program.twin ?? program]);
 		program.key = null;
 	};
+	answerStates(gl);
 	return total;
 };
 
@@ -231,4 +232,20 @@ async function drawOnce(gl, looks, onLeft) {
 	gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
 	const error = gl.getError();
 	if (error) console.warn('warm: GL error', error);
+}
+
+// Once in every picture Emscripten asks whether the scissor test is on, and the browser passes that on to the
+// graphics card and waits until all drawing is done: 40 % of the working time of a picture. It is known here.
+function answerStates(gl) {
+	const on = new Map([gl.SCISSOR_TEST, gl.BLEND, gl.DEPTH_TEST, gl.STENCIL_TEST, gl.CULL_FACE].map((what) => [what, gl.isEnabled(what)]));
+	const { enable, disable, getParameter } = gl;
+	gl.enable = (what) => {
+		if (on.has(what)) on.set(what, true);
+		enable.call(gl, what);
+	};
+	gl.disable = (what) => {
+		if (on.has(what)) on.set(what, false);
+		disable.call(gl, what);
+	};
+	gl.getParameter = (what) => on.get(what) ?? getParameter.call(gl, what);
 }
