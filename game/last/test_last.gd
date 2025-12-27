@@ -98,6 +98,7 @@ func skip_round() -> void:
 
 
 func _test() -> void:
+	seed(8)
 	check(Last.Slot.folder == "user://" and not Last.open() and Last.Slot.folder == "", "a script never touches the file of the player")
 	await title()
 	await play()
@@ -107,6 +108,9 @@ func _test() -> void:
 	Last.Slot.folder = folder
 	Book.folder = folder
 	await _whole()
+	for name in temp.get_files():
+		if name.begins_with(Book.FILE):
+			temp.remove(name)
 	await _files()
 	await _title()
 	await _ends()
@@ -123,7 +127,7 @@ func _whole() -> void:
 	check(waiting(), "kept in the shop")
 	app.forge.credit(3000)
 	app.siege._show()
-	var first: String = app.siege.stall.offers[0].id
+	app.siege.stall.offers[0] = app.siege.stall._offer("pupil")
 	app.siege._buy(0)
 	app.siege._lock(1)
 	app.siege.stall.offers[2] = app.siege.stall._offer("bolt")
@@ -131,11 +135,14 @@ func _whole() -> void:
 	app.forge.wheel.gain(2, 3)
 	app.siege._sell(2, false)
 	app.siege._reroll()
-	check(app.siege.bag.count(first) > 0 and app.siege.bag.count("bolt") == 1, "bought")
+	check(app.siege.bag.count("pupil") == 1 and app.siege.bag.count("bolt") == 1, "bought")
 	var wallet: int = app.forge.wallet
 	var mine: Dictionary = Last.look().duplicate(true)
 	await again()
 	check(app.mode == app.Mode.TITLE and Last.look().held == 1 and Last.look().mech == "炮", "it waits on the title")
+	Book.earn(500) # Practised on the title: for the next siege, not for this one.
+	for id: String in Book.Strokes.ids():
+		Book.practise(id)
 	app._select_chassis("車")
 	app._go_on()
 	await wait(3)
