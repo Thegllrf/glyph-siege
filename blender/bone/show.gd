@@ -2,6 +2,7 @@ extends SceneTree
 # Any model of blender/bone/out on the real board, without an import:
 # window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
 # Shots: hero side back high low crowd check. `high` and `low` are the two cameras of the game.
+# A model foe_... belongs to the crowd and is shown walking. It has one more shot, `acts`: walk, warn, strike, hit, birth, fall.
 var folder: String
 var model: String
 var look: String
@@ -33,6 +34,8 @@ func _add(at: Vector3, turn := 0.0, only := 0) -> Node3D:
 			var own: AABB = made.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
 			box = own if box.size == Vector3.ZERO else box.merge(own)
 	var size := tall / box.size.y
+	if model.begins_with("foe_"): # In metres already.
+		return _enlist(made, at, turn, only)
 	for skin in Paint.dress(made, look):
 		skin.set_shader_parameter("reach", tall)
 		skin.set_shader_parameter("only", only)
@@ -40,6 +43,24 @@ func _add(at: Vector3, turn := 0.0, only := 0) -> Node3D:
 	made.position = at + Vector3.DOWN * box.position.y * size
 	made.rotation.y = deg_to_rad(turn)
 	return made
+
+func _enlist(crate: Node3D, at: Vector3, turn: float, only: int) -> Node3D:
+	var Army: GDScript = load("res://foes/army.gd")
+	var part: MeshInstance3D = crate.find_children("*", "MeshInstance3D", true, false)[0]
+	var mount: Node3D = Army.Trooper.new()
+	var body := MeshInstance3D.new()
+	body.name = "Armor"
+	body.mesh = Army.forge(part, look)
+	body.mesh.surface_get_material(0).set_shader_parameter(&"only", only)
+	crate.free()
+	mount.add_child(body)
+	mount.add_to_group("bone")
+	mount.position = at
+	mount.rotation.y = deg_to_rad(turn)
+	mount.phase = at.x * 1.7 + at.z
+	mount.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(mount)
+	return mount
 
 func _shot(label: String) -> void:
 	for i in 6:
@@ -129,6 +150,18 @@ func crowd() -> void:
 	camera.rotation = Vector3(deg_to_rad(-44), 0, 0)
 	camera.fov = 40
 	await _shot("crowd")
+
+## Above it walks to the camera, to the side, away, and winds up. Below it strikes, is hurt, is put together, and breaks twice.
+func acts() -> void:
+	evening.set_hour(4, 0.0)
+	var poses := [[Vector4.ZERO, 0.0], [Vector4.ZERO, 1.57], [Vector4.ZERO, 3.14], [Vector4(1, 0, 0, 0), 0.0],
+		[Vector4(0, 1, 0, 0), 0.0], [Vector4(0, 0, 1, 0), 0.0], [Vector4(0, 0, 0, -0.45), 0.0], [Vector4(0, 0, 0, 0.2), 0.0], [Vector4(0, 0, 0, 0.5), 0.0]]
+	for i in poses.size():
+		var mount := _add(Vector3((i % 5 - 2) * tall * 2.2 + (i / 5) * tall * 1.1, 0, 5.0 + (i / 5) * tall * 2.4))
+		mount.act = poses[i][0]
+		mount.gait = Vector3(1.0, poses[i][1], i * 1.3)
+	_look(Vector3(0, tall * 4.0, 5.0 + tall * 7.4), Vector3(0, tall * .3, 5.0 + tall * 1.0), 46)
+	await _shot("acts")
 
 ## Left the strokes alone, right all the rest.
 func check() -> void:
