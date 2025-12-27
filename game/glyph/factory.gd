@@ -13,12 +13,13 @@ const CHESS := {
 	"車": preload("res://bone/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
-	"象": preload("res://glyph/models/elephant.glb"),
+	"象": preload("res://bone/elephant.glb"),
 }
 ## The machines in lacquer, docs/BONE.md: the strokes are the machine, so nothing leans with the view. For each stroke
 ## the way it moves when the joints open, at a blow and for good when the machine has grown. Empty: they stay shut.
 const LACQUER := {
 	"車": [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)],
+	"象": [Vector3(-0.08, 0.18, -0.08), Vector3(0.08, 0.16, -0.08), Vector3(-0.14, 0, 0), Vector3(0.10, 0.06, 0), Vector3.ZERO, Vector3(0, -0.06, 0.04), Vector3(-0.10, 0.02, 0.10), Vector3.ZERO, Vector3(-0.12, 0, 0.14), Vector3.ZERO, Vector3(0.12, 0.05, 0.14), Vector3.ZERO],
 }
 const HEIGHT := {
 	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
@@ -51,7 +52,7 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.85}
+const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.0}
 const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
@@ -322,15 +323,16 @@ class Rig extends Drive:
 	const MANE := Vector2(0.30, 0.95) # To the left the lance of 馬 goes over the neck: how high, and how far the mane lies down for it.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
-	# 象 walks on four legs, in the order in which the feet leave the ground. Its body runs back to the right.
-	const LEGS := [["LegL", "ShinL", "FootL"], ["ArmL", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["ArmR", "ForeR", "RailR"]]
-	const FLANK := Vector3(0.695, 0.0, 0.719)
+	# 象 walks on four legs, in the order in which the feet leave the ground. The forelegs are strokes.
+	const LEGS := [["LegL", "ShinL", "FootL"], ["Stroke_10", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["Stroke_12", "ForeR", "RailR"]]
+	const SKULL := ["Stroke_3", "Stroke_4", "Stroke_5", "Stroke_6", "Stroke_7", "Stroke_8", "Stroke_9", "Stroke_11", "FinL", "FinR"]
+	const NECK := Vector3(0.0, 2.8, -1.0)
 	const PACE := 7.0 # Of its steps, in radians a second.
 	const ALERT := 5.0 # An enemy closer than this, in metres, makes it ready to stamp.
-	const STEP := Vector2(0.75, 0.62) # How far and how high a foot goes.
-	const STAMP: Array[Vector3] = [Vector3(-0.45, 1.25, 0.45), Vector3(0.75, 1.25, 0.30)] # Where a lifted forefoot is, beside the character.
+	const STEP := Vector2(0.50, 0.50) # How far and how high a foot goes.
+	const STAMP: Array[Vector3] = [Vector3(-0.35, 0.92, 0.60), Vector3(0.35, 0.92, 0.60)] # Where a lifted forefoot is: up and towards the player, so that from above the stroke still falls.
 	const REAR := 0.30 # How far it rears up on its hind legs for a strong stamp, in radians.
-	const PAWS: Array[Vector3] = [Vector3(-0.35, 1.15, 0.2), Vector3(0.35, 1.15, 0.2)] # How much farther its forefeet are then.
+	const PAWS: Array[Vector3] = [Vector3(-0.15, 0.95, 0.3), Vector3(0.15, 0.95, 0.3)] # How much farther its forefeet are then.
 	var bones := [] # For each leg: its three parts, the hip, the two bones and the axis of the knee.
 	var raised: Array[float] = [0.0, 0.0] # The forefeet of 象.
 	var trumpet := 0.0 # How high its trunk is.
@@ -342,7 +344,7 @@ class Rig extends Drive:
 	var turret := false
 	var wheels: Array[MeshInstance3D] = []
 	var tracks := {} # Each one with the length of its links.
-	var places := {} # The strokes of 馬 that belong to the body, and where they rest.
+	var places := {} # The strokes of 馬 that belong to the body, or the head of 象, and where they rest.
 	var homes := {} # Where the strokes of a machine in lacquer rest.
 	var travel := 0.0 # In the units of the model.
 	var gear := 1.0
@@ -407,6 +409,8 @@ class Rig extends Drive:
 				var shin: Vector3 = parts[2].position
 				bones.append([parts, parts[0].position, thigh, shin, thigh.cross(shin).normalized()])
 			rump = (bones[0][1] + bones[2][1]) * 0.5
+			for part: String in SKULL:
+				places[limbs[part]] = limbs[part].position
 
 	# The blend shape moves every link to the place of the next one.
 	static func _link(track: ArrayMesh) -> float:
@@ -631,7 +635,7 @@ class Rig extends Drive:
 			var speed := minf(1.0, flow.length())
 			dip = Vector3.DOWN * (0.28 * force + 0.11 * speed * (0.5 + 0.5 * sin(2.0 * stride)))
 			sway = _sway()
-			dip += (rump - Basis(FLANK, -REAR * rear) * rump) # It rises over its hind legs.
+			dip += (rump - Basis(Vector3.RIGHT, -REAR * rear) * rump) # It rises over its hind legs.
 			push = Basis(Vector3.UP, steer) * dip * hull.scale.x
 		var leaning := Basis(hull.quaternion)
 		hull.position = rest + frame.inverse() * (pivot + push) - leaning * pivot
@@ -729,17 +733,23 @@ class Rig extends Drive:
 		var speed := minf(1.0, flow.length())
 		var slow := sin(age * 1.3)
 		var lash := 0.05 * slow + 0.10 * speed * sin(stride)
-		_turn("Trunk_1", Vector3(-0.10 * trumpet, 0.0, lash - 0.12 * trumpet - 0.95 * rear + 0.10 * force)) # Curled up close, so that it hides little. High for a strong stamp.
-		_turn("Trunk_2", Vector3(0.0, 0.0, 1.3 * lash - 0.90 * trumpet + 0.16 * force))
-		_turn("Trunk_3", Vector3(0.0, 0.0, 0.06 * sin(age * 1.3 - 0.9) + 1.3 * lash - (1.30 + 0.2 * open) * trumpet + 0.5 * rear))
-		_turn("Head", Vector3(-0.05 * flow.y - 0.07 * trumpet + 0.12 * force, 0.12 * flow.x, 0.03 * speed * sin(stride)))
+		# The head nods and looks around, and with it goes all that hangs on it. The trunk swings, is drawn up a little
+		# when it is ready and thrown up high for a strong stamp. At the shot the ears clap.
+		var nod := Transform3D(Basis.from_euler(Vector3(0.05 * flow.y - 0.05 * trumpet - 0.10 * rear + 0.10 * force, 0.12 * flow.x, 0.03 * speed * sin(stride))), NECK).translated_local(-NECK)
+		for part: Node3D in places:
+			var own := Basis.IDENTITY
+			if part in fins:
+				var side := 2 * fins.find(part) - 1
+				own = Basis(Vector3.UP, -side * (0.05 + 0.05 * sin(age * 1.7 + side) + 0.08 * speed * sin(stride + side) + 0.35 * force + 0.25 * turning + 0.25 * rear + 0.15 * open))
+			elif part.name == &"Stroke_8":
+				own = Basis.from_euler(Vector3(0.03 * slow - 0.08 * trumpet - 0.75 * rear + 0.08 * force, 0.0, lash))
+			part.transform = nod * Transform3D(own, places[part])
+		_turn("Trunk_2", Vector3(0.05 * sin(age * 1.3 - 0.5) - 0.18 * trumpet - 0.50 * rear + 0.12 * force, 0.0, 1.3 * lash))
+		_turn("Trunk_3", Vector3(0.06 * sin(age * 1.3 - 0.9) - (0.42 + 0.1 * open) * trumpet - 0.35 * rear, 0.0, 1.3 * lash))
 		_turn("Tail", Vector3(0.06 * slow, 0.0, 0.10 * sin(age * 1.9) + 0.16 * speed * sin(stride)))
-		for i in 2:
-			var flap := 0.06 * sin(age * 1.7 + i) + 0.10 * speed * sin(stride + i) + 0.30 * force + 0.25 * turning
-			fins[i].rotation = Vector3(0.0, (2 * i - 1) * flap, 0.0)
 
 	func _sway() -> Basis:
-		return Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
+		return Basis(Vector3.BACK, rock.x) * Basis(Vector3.RIGHT, -rock.y)
 
 	# How the body of 象 rolls and pitches: over the feet that stand, up before the blow, down with it.
 	func _rock(force: float) -> Vector2:

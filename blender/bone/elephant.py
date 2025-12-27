@@ -135,17 +135,19 @@ def elephant():
     m.node('Stroke_9', q(-.10, 2.06), 'Armor').merge(tusk([q(-.02, 2.08, .05), q(-.90, 1.74, .30), q(-1.80, 1.52, .68), q(-2.65, 1.56, 1.15)], .27, .36))
     m.node('Stroke_11', q(.60, 1.96), 'Armor').merge(tusk([q(.60, 1.90, .10), q(1.12, 2.08, .32), q(1.66, 2.34, .68), q(2.15, 2.72, 1.10)], .26, .36))
 
-    # ---- the legs. The upper plate is the stroke, the outer one its shoulder.
-    for name, fore, rail, e, inner, elbow, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (-.10, 1.50, .16), (-1.14, 1.00, .46), (-1.70, .60, .64)),
-                                                     ('Stroke_12', 'ForeR', 'RailR', 1, (.58, 1.72, .12), (1.24, 1.02, .46), (1.84, .58, .64))):
-        hip, inner, elbow, ankle = np.array((.82*e, 2.30, -.55)), np.array(inner), np.array(elbow), np.array(ankle)
+    # ---- the legs. The upper plate is the stroke, the outer one its shoulder. The elbow lies behind the plates and
+    # is bent, so that a step has room.
+    for name, fore, rail, e, inner, bend, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (-.10, 1.50, .16), (-1.14, 1.00, .46), (-1.70, .60, .64)),
+                                                    ('Stroke_12', 'ForeR', 'RailR', 1, (.58, 1.72, .12), (1.24, 1.02, .46), (1.84, .58, .64))):
+        hip, elbow = np.array((.82*e, 2.32, -.22)), np.array((1.18*e, 1.14, -.22))
+        inner, bend, ankle = np.array(inner), np.array(bend), np.array(ankle)
         s = m.node(name, hip, 'Armor')
-        s.merge(tile([inner, (inner + elbow)/2 + (0, .06, .08), elbow + (elbow - inner)*.06], .34, .95, FACE, ((0, .55), (.45, 1.0), (1, .95)), skew=(-.5*e, 0), phase=.0))
-        s.merge(tile([hip + (.30*e, .42, -.06), (hip + elbow)/2 + (.38*e, .10, -.10), elbow + (.10*e, -.12, -.20)], .60, .42, (e, .12, 0), ((0, .62), (.35, 1.05), (1, .66)), swap=BODY, phase=.5))
-        s.merge(bone([hip, (hip + elbow)/2 + (0, .0, -.10), elbow - (0, 0, .15)], .22, .30, FACE, mat=STEEL))
+        s.merge(tile([inner, (inner + bend)/2 + (0, .06, .08), bend + (bend - inner)*.06], .34, .95, FACE, ((0, .55), (.45, 1.0), (1, .95)), skew=(-.5*e, 0), phase=.0))
+        s.merge(tile([hip + (.30*e, .42, -.28), (hip + elbow)/2 + (.36*e, .10, -.20), elbow + (.16*e, -.12, .04)], .60, .42, (e, .12, 0), ((0, .62), (.35, 1.05), (1, .66)), swap=BODY, phase=.5))
+        s.merge(bone([hip, (hip + elbow)/2 + (0, .0, -.06), elbow], .22, .30, FACE, mat=STEEL))
         s = m.node(fore, elbow, name)
-        s.merge(joint(elbow - (0, 0, .10), (1, .3*e, 0), .30, .74, 24))
-        s.merge(tile([elbow + (.02*e, .04, .06), (elbow + ankle)/2 + (.02*e, .04, .08), ankle + (.04*e, -.10, 0)], .40, .95, FACE, ((0, .74), (.4, 1.06), (1, .86)), phase=.0))
+        s.merge(joint(elbow, (1, .3*e, 0), .30, .74, 24))
+        s.merge(tile([bend + (.02*e, .04, .06), (bend + ankle)/2 + (.02*e, .04, .08), ankle + (.04*e, -.10, 0)], .40, .95, FACE, ((0, .74), (.4, 1.06), (1, .86)), phase=.0))
         s = m.node(rail, ankle, fore)
         s.merge(foot((ankle[0] + .12*e, 0, ankle[2] + .02), .50, turn_=38*e))
     for side, e in (('L', -1), ('R', 1)):
