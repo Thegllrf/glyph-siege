@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 
 RED = 'red'
-HOW = dict(frame='coal', bevel=.026, plate='verm', rise=.05)
+HOW = dict(frame='coal', bevel=.026, plate='verm', rear='verm', rise=.05)
 
 
 def drum(m, node, a, b, r, cap='gun', light=None):
@@ -29,6 +29,7 @@ def make():
     m.strokes = ('giant_s',)
     m.scale = 1.15
     m.flank = .50
+    m.lift = 1.
 
     def piece(name, at, stage=0, **notes):
         m.node(name, at)
@@ -36,10 +37,11 @@ def make():
 
     # 1 the shoulder beam: silkworm head, swallow tail.
     piece('giant_s1', (0, 4.45, -.1))
-    limb(m, 'giant_s1', RED, curve([(-2.70, 4.30, -.40), (-1.75, 4.42, -.14), (-.50, 4.46, 0)], 5), (1.42, 1.18, .94, .84), (2.0, 1.85, 1.6, 1.5), (.52,), .10, .26, (-16, 0), (.16, .04), paints=(None, 'blood'), **HOW)
-    limb(m, 'giant_s1', RED, curve([(.50, 4.46, 0), (1.75, 4.46, -.14), (2.78, 4.70, -.44)], 5), (.84, .94, 1.18, 1.46), (1.5, 1.6, 1.85, 2.1), (.48,), .10, .26, (0, 24), (.04, .16), paints=('blood', None), **HOW)
-    m.put('giant_s1', 'coal', box(1.3, .70, 1.30, .04), T(0, 4.46, 0))
-    louvre(m, 'giant_s1', T(0, 4.46, .66), .74, .40, 3, .10, 'soot', 'gun')
+    limb(m, 'giant_s1', 'verm', curve([(-2.70, 4.30, -.40), (-1.75, 4.42, -.14), (-.50, 4.46, 0)], 5), (1.42, 1.18, .94, .84), (2.0, 1.85, 1.6, 1.5), (.52,), .10, .26, (-16, 0), (.16, .04), **HOW)
+    limb(m, 'giant_s1', 'verm', curve([(.50, 4.46, 0), (1.75, 4.46, -.14), (2.78, 4.70, -.44)], 5), (.84, .94, 1.18, 1.46), (1.5, 1.6, 1.85, 2.1), (.48,), .10, .26, (0, 24), (.04, .16), **HOW)
+    m.put('giant_s1', 'coal', box(1.3, .62, 1.24, .04), T(0, 4.46, 0))
+    m.put('giant_s1', 'verm', box(.88, .84, 1.56, .03, cham=.18), T(0, 4.44, 0))        # the beam goes through under the head
+    louvre(m, 'giant_s1', T(0, 4.42, .78), .44, .30, 3, .06, 'soot', 'gun')
     # 2 the left arm.
     arm = dict(role='arm', side=-1, pivot=[-.75, 4.1, .1])
     piece('giant_s2', (-1.45, 3.1, .6), **arm)
@@ -57,17 +59,25 @@ def make():
     piece('giant_s6', (1.2, 1.9, 0), **right)
     limb(m, 'giant_s6', RED, [(.98, 3.74, 0), (.98, 2.00, .05)], (.78, .96), (1.1, 1.3), (), .1, .2, tip=(.05, .04), **HOW)
     limb(m, 'giant_s6', RED, [(.98, 1.88, .05), (.98, .50, .0), (2.04, .50, .16)], (.96, 1.06, .98), (1.3, 1.5, 1.6), (.60,), .10, .22, tip=(.04, .04), **{**HOW, 'plates': ['verm', None]})
-    limb(m, 'giant_s6', RED, [(2.13, .50, .16), (2.44, .54, .16), (2.58, 1.50, .34)], (.98, .92, .44), (1.6, 1.5, .8), (), .1, .19, (0, 26), (.04, .08), **{**HOW, 'plate': None})
+    limb(m, 'giant_s6', RED, [(2.13, .50, .16), (2.44, .54, .16), (2.58, 1.50, .34)], (.98, .92, .44), (1.6, 1.5, .8), (), .1, .19, (0, 26), (.04, .08), **{**HOW, 'plate': None, 'rear': None})
     # 5 the right arm across it.
     fist = dict(role='arm', side=1, pivot=[.98, 2.45, .5])
     piece('giant_s5', (1.5, 2.8, .8), **fist)
     limb(m, 'giant_s5', RED, curve([(.34, 2.10, .98), (1.10, 2.52, 1.02), (1.85, 3.02, 1.06), (2.25, 3.40, 1.10)], 5), (.56, .74, .90, 1.02), (.6, .75, .92, 1.05), (.56,), .11, .17, (0, 0), (.10, .10), paints=('blood', None), **HOW)
 
-    # Claws at the ends of both feet, bolts and vents on the big shells.
-    for x, y, a in ((-1.62, .30, -14), (-2.0, .32, -20), (-1.24, .34, -8)):
-        m.put('giant_s3', 'bone', keel([(-.1, -.14), (-.1, .20), (.40, .16), (1.12, -.26), (.34, -.22)], .28, .10, bevel=.015), T(x, y - .06, .74) @ R('y', a))
-    for x in (1.0, 1.5, 2.0):
-        m.put('giant_s6', 'bone', keel([(-.1, -.18), (-.1, .16), (.40, .12), (1.12, -.32), (.34, -.28)], .30, .10, bevel=.015), T(x, .32, .80) @ R('y', 6*(x - 1.5)))
+    # Feet: three armoured toes, each with its claw, a spur at the heel and a guard over the ankle.
+    toe = [(-.40, -.18), (-.40, .30), (.22, .32), (.60, .06), (.64, -.18)]
+    nail = [(.30, -.17), (.36, .10), (.68, .06), (1.10, -.18)]
+    for node, feet in (('giant_s3', ((-1.20, .30, -6), (-1.68, .24, -14), (-2.14, .24, -24))), ('giant_s6', ((.86, .20, -6), (1.42, .20, 0), (1.98, .20, 8)))):
+        for x, y, a in feet:
+            at = T(x, y, .74) @ R('y', a)
+            m.put(node, 'red', keel(toe, .44, .11, bevel=.02), at)
+            m.put(node, 'bone', keel(nail, .26, .08, bevel=.012), at)
+    for node, at in (('giant_s3', T(-1.62, .40, -.66) @ R('y', 160)), ('giant_s6', T(1.10, .36, -.62) @ R('y', 180))):
+        m.put(node, 'coal', keel([(-.2, -.30), (-.2, .30), (.30, .16), (.44, -.30)], .56, .14, bevel=.02), at)
+        m.put(node, 'bone', keel(nail, .24, .08, bevel=.012), at)
+    m.put('giant_s6', 'blood', keel([(-.1, -.30), (-.1, .34), (.16, .24), (.22, -.22)], .74, .12, bevel=.02), T(.98, 1.42, .72))
+    m.put('giant_s6', 'gun', bolt(.13, .10), T(.98, 1.42, .93))
     for x, y in ((-2.45, 4.62), (-2.35, 4.02), (2.35, 4.98), (2.42, 4.28)):
         m.put('giant_s1', 'gun', bolt(.10, .08), T(x, y, .70 if x < 0 else .72) @ R('y', 10*np.sign(x)))
     # What is not a stroke: drums, pistons, head, fists, claws.
@@ -80,6 +90,16 @@ def make():
     piston(m, 'giant_j1', (-.15, 3.0, -.62), (-.95, 1.0, -.62), .11)
     piece('giant_j2', (.98, 2.45, .9), **fist)
     drum(m, 'giant_j2', (.98, 2.45, .5), (.98, 2.45, 1.46), .34, 'gun', 'amber')
+
+    # Behind: an engine between the shoulder blades with two stacks, and spines down to the hip.
+    m.put('giant_j1', 'coal', keel([(-.62, 4.10), (-.62, 4.80), (-1.00, 4.74), (-1.14, 4.40), (-1.00, 4.10)], .84, .18, bevel=.03))
+    louvre(m, 'giant_j1', T(0, 4.42, -1.11) @ R('y', 180), .48, .40, 3, .10, 'soot', 'gun')
+    for x in (-.60, .60):
+        way = T(x, 4.66, -.92) @ R('x', -146) @ R('y', 10*np.sign(x)) @ S(.78)
+        m.put('giant_j1', 'gun', lathe([(0, -.5), (.25, -.5), (.25, .2), (.31, .28), (.31, .62), (.22, .62), (.20, .3), (0, .3)], 12, .015), way)
+        m.put('giant_j1', 'amber', lathe([(0, .30), (.19, .30), (.12, .36), (0, .37)], 12), way)
+    for y, z in ((3.62, -.66), (3.22, -.62), (2.86, -.58)):
+        m.put('giant_j1', 'bone', keel([(.1, -.18), (.1, .18), (-.26, .10), (-.62, .30), (-.34, -.14)], .22, .06, bevel=.012), T(.42, y, z))
 
     # The head of an ox, deep between the shoulders: one slit, two horns.
     piece('giant_h', (0, 5.2, .2), role='head')

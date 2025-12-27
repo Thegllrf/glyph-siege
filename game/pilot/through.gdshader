@@ -7,7 +7,7 @@ stencil_mode read, write, compare_greater, 1; // Only where it is 0.
 #include "res://scene/renderer.gdshaderinc"
 uniform sampler2D paint : source_color, filter_linear_mipmap; // Of the machine. Its dark parts do not count.
 uniform sampler2D light : source_color, filter_linear_mipmap;
-uniform vec3 jade : source_color = vec3(.72, .84, 1.);
+uniform vec3 jade : source_color = vec3(.70, .92, .88);
 uniform float strength = .50;
 
 void fragment() {

@@ -19,11 +19,11 @@ from mathutils import Matrix, Vector
 # Colour, roughness, metal, light.
 PAINT = {
     'pale': ('B9C3CE', .30, .0, 0),
-    'white': ('E9E3D4', .27, .0, 0), 'cream': ('C9C0AC', .40, .0, 0), 'blue': ('1238A8', .22, .0, 0), 'navy': ('10235F', .36, .0, 0),
-    'yellow': ('FFA812', .27, .0, 0), 'dark': ('30343D', .50, .35, 0), 'black': ('17191E', .62, .1, 0), 'rubber': ('1D1E21', .82, .0, 0),
-    'steel': ('B4BCC6', .28, .85, 0), 'gun': ('5A616C', .36, .75, 0), 'cyan': ('2CCBFF', .3, .0, 1),
-    'red': ('C9241B', .27, .0, 0), 'verm': ('DA3A24', .27, .0, 0), 'blood': ('9A1A17', .34, .0, 0), 'coal': ('2B2C33', .48, .35, 0), 'soot': ('15151A', .62, .1, 0),
-    'bone': ('D3B684', .42, .0, 0), 'amber': ('FF8E10', .3, .0, 1), 'brass': ('D79A32', .32, .75, 0),
+    'white': ('E9E3D4', .27, .0, 0), 'cream': ('C9C0AC', .40, .0, 0), 'teal': ('0C6672', .24, .0, 0), 'ink': ('0B3A44', .36, .0, 0),
+    'copper': ('E08A3C', .30, .45, 0), 'dark': ('30343D', .50, .35, 0), 'black': ('17191E', .62, .1, 0), 'rubber': ('1D1E21', .82, .0, 0),
+    'steel': ('B4BCC6', .28, .85, 0), 'gun': ('5A616C', .36, .75, 0), 'mint': ('1FE8B6', .3, .0, 1),
+    'red': ('C9241B', .27, .0, 0), 'verm': ('E2492C', .27, .0, 0), 'blood': ('B0211A', .34, .0, 0), 'coal': ('2B2C33', .48, .35, 0), 'soot': ('15151A', .62, .1, 0),
+    'bone': ('80603F', .40, .0, 0), 'amber': ('FF8E10', .3, .0, 1), 'brass': ('D79A32', .32, .75, 0),
 }
 I4 = Matrix.Identity(4)
 MIRROR = np.array((-1., 1., 1.))
@@ -179,7 +179,7 @@ def along(path, a, b):
 
 
 def limb(m, node, paint, path, wide, deep, cuts=(), gap=.07, cham=.16, ends=(0, 0), tip=(.05, .05), frame='dark', inner=.74,
-         plate=None, plates=None, rise=.05, bevel=.022, steps=None, seg=2, paints=None, **how):
+         plate=None, plates=None, rise=.05, bevel=.022, steps=None, seg=2, paints=None, rear=None, **how):
     """A stroke as a limb: armour sleeves on a dark frame that shows in the gaps between them, each with a raised
     plate on its front. wide and deep run along the path, cuts are the shares of its length where a gap is."""
     p = np.array(path, float)
@@ -205,6 +205,11 @@ def limb(m, node, paint, path, wide, deep, cuts=(), gap=.07, cham=.16, ends=(0, 
             q[:, 2] += size(deep, t)*k/2 + rise - .12
             lean = [np.degrees(np.arctan(np.tan(radians(e))*.9)) for e in (ends[0] if first else 0, ends[1] if last else 0)]
             m.put(node, show, beam(q, np.maximum(.05, size(wide, t)*k - 2*cham - .06), .24, rise*.8, lean, min(bevel, .012), 1, back=0.001), **how)
+        if rear:
+            edge = .13/total
+            q, t = along(p, a + edge + g, b - edge - g)
+            q[:, 2] -= size(deep, t)*k/2 + rise - .12
+            m.put(node, rear, beam(q, np.maximum(.05, size(wide, t)*k - 2*cham - .06), .24, .001, (0, 0), min(bevel, .012), 1, back=rise*.8), **how)
 
 
 def bolt(r=.07, h=.05):
@@ -296,6 +301,7 @@ def soft_normals(v, tri, over=38):
 
 class Model:
     scale = 1.          # of the wear: 1 for a machine about five units high
+    lift = 0.           # 1: light from above is in the paint itself. Tops are lighter, undersides darker.
     flank = 1.          # The paint of what does not look to the front is that much darker: the character stands out.
 
     def __init__(self, name):
@@ -475,7 +481,12 @@ class Model:
             part = new('ShaderNodeSeparateXYZ')
             link(geo.outputs['True Normal'], part.inputs[0])
             soft = mix(ramp(part.outputs['Z'], .30, .62), c*flank, soft)
-        lit = mix(maths('MULTIPLY', edge, .55*dull), soft, np.minimum(1, c*1.18 + .045))
+        if self.lift and dull:
+            part = new('ShaderNodeSeparateXYZ')
+            link(geo.outputs['True Normal'], part.inputs[0])
+            soft = mix(ramp(part.outputs['Y'], .25, .75), soft, np.minimum(1, c*1.45 + .06))
+            soft = mix(ramp(part.outputs['Y'], -.20, -.70), soft, c*.22)
+        lit = mix(maths('MULTIPLY', edge, .55*dull + .25*self.lift*dull), soft, np.minimum(1, c*(1.18 + .2*self.lift) + .045 + .06*self.lift))
         bare = np.array((.30, .31, .34)) if metal < .2 else np.array((.55, .57, .6))
         worn = mix(maths('MULTIPLY', chips, wear*.75*dull), lit, bare)
         seam = maths('MULTIPLY', ramp(fine, .62, .12), .82*ink*dull)

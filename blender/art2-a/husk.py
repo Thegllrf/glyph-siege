@@ -17,6 +17,7 @@ def make():
     m = Model('尸')
     m.scale = .32
     m.flank = .50
+    m.lift = 1.
     m.strokes = ('Stroke',)
     m.node('Stroke_a')
     m.node('rest')

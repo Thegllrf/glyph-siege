@@ -305,7 +305,7 @@ class Rig extends Drive:
 	var since: Array[float] = [9.0, 9.0]
 	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
 	# The cart.
-	const AXLE := {"車": Vector3(0.944, 0.122, 0.307)} # Of the right wheel.
+	const AXLE := {"車": Vector3(0.934, 0.191, 0.303)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
 	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.

@@ -106,7 +106,7 @@ func _run() -> void:
 		if "hero" in want:
 			_foes([Vector2(4.6, -3.2), Vector2(7.2, -2.0), Vector2(2.2, -4.6), Vector2(6.0, -5.2), Vector2(9.4, -3.6), Vector2(-3.6, -7.0), Vector2(.2, -8.4)])
 			await _play(10)
-			_look(mech + Vector3(-3.7, .55, 5.9), mech + Vector3(.12, 2.33, 0), 44, .07)
+			_look(mech + Vector3(-4.0, .75, 6.1), mech + Vector3(.10, 2.38, 0), 45, .07)
 			await _shot("hero")
 			_look(mech + Vector3(3.9, .55, 5.6), mech + Vector3(.0, 1.95, 0), 45, .07)
 			await _shot("hero3")
@@ -135,7 +135,7 @@ func _run() -> void:
 				await _show(show, giant)
 				for i in 20:
 					await process_frame
-				for view in [["车", mech + Vector3(0, 1.75, 0), 1.95], ["尸", Vector3(5, .80, 4), 1.0], ["死", Vector3(-6, 3.1, 4), 3.45]]:
+				for view in [["车", mech + Vector3(0, 1.85, 0), 2.1], ["尸", Vector3(5, .80, 4), 1.0], ["死", Vector3(-6, 3.1, 4), 3.45]]:
 					for turn in ([0., -.7] if "check" in want else [0.]):
 						eye.position = view[1] + Vector3(sin(turn), .10, cos(turn)) * 12.0
 						eye.look_at(view[1])
@@ -155,7 +155,7 @@ func _run() -> void:
 		app.waves.set_physics_process(false)
 		_huds(false)
 		app.siege.keep.hide()
-		app.pilot.position = Vector3(3.2, 0, 5.4)
+		app.pilot.position = Vector3(3.6, 0, 5.4)
 		var giant := _lord(Vector3(-2.5, 0, 3.4))
 		var spots := []
 		for i in 26:
@@ -164,13 +164,15 @@ func _run() -> void:
 			var p := Vector2(-1.4 + cos(a) * r * 1.7, 3.2 + sin(a) * r * .95)
 			if p.distance_to(Vector2(3.2, 5.4)) > 2.8 and p.distance_to(Vector2(-2.5, 3.4)) > 2.6 and p.y < 8.6:
 				spots.append(p)
-		spots.append_array([Vector2(-5.6, 6.4), Vector2(-7.4, 5.0), Vector2(-6.8, 7.6), Vector2(-.2, 1.0), Vector2(6.6, 3.6)])
 		_foes(spots)
-		await _play(24)
-		_look(Vector3(1.0, .85, 15.2), Vector3(.15, 2.95, 3.4), 40, .05)
+		await _play(26)
+		_foes([Vector2(-4.9, 7.2), Vector2(-6.5, 5.4), Vector2(-5.7, 3.6), Vector2(-7.8, 3.2), Vector2(.35, 7.3), Vector2(-2.1, 6.2), Vector2(-3.6, .4), Vector2(-1.6, .2),
+			Vector2(-5.2, 1.2), Vector2(-7.0, 1.0), Vector2(.7, 1.6), Vector2(7.0, 3.4), Vector2(7.6, 6.2), Vector2(5.4, .6), Vector2(8.4, 1.4)])
+		await _play(8)
+		_look(Vector3(.9, 1.45, 16.0), Vector3(-.05, 2.75, 3.4), 42, .04)
 		for i in 9:
 			await _shot("boss_%d" % i)
-			await _play(12)
+			await _play(2)
 		giant.retire()
 		app.siege.keep.show()
 		_huds(true)
@@ -192,6 +194,10 @@ func _run() -> void:
 		_foes(spots)
 		await _play(75)
 		await _shot("battle")
+		var guest := _lord(Vector3(5.2, 0, .6))
+		await _play(45)
+		await _shot("above")
+		guest.retire()
 		app.pilot.switch_view()
 		await _play(75)
 		await _shot("low")
