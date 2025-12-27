@@ -1,5 +1,5 @@
 extends SceneTree
-## The phone, tried with fingers: godot --headless --fixed-fps 60 --path game -s res://touch/test_touch.gd
+## The phone, tried with fingers: godot --headless --fixed-fps 60 --path game -s res://touch/test_thumbs.gd
 
 const Touch := preload("res://touch/touch.gd")
 const Options := preload("res://setup/options.gd")
@@ -131,6 +131,7 @@ func _title() -> void:
 	for i in 60: # The licences are laid out in a thread.
 		await _wait(1)
 	var box: Rect2 = _page()._boxes.words
+	OS.delay_msec(320)
 	_finger(3, box.get_center(), true)
 	_drag(3, box.get_center() - Vector2(0, 140))
 	await _wait(2)

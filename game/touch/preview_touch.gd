@@ -23,6 +23,9 @@ func _run() -> void:
 	await _shot("1-title", 40)
 	app.menu.setup.open()
 	await _shot("2-settings")
+	layer()._credits.open()
+	await _shot("2-names", 20)
+	layer()._credits.hide()
 	app.menu.setup.hide()
 	Book.folder = ""
 	Book.practised(9)
