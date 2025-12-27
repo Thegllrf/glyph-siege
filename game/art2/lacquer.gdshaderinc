@@ -63,7 +63,7 @@ void vertex() {
 }
 
 // What the paint sees: the dark board, a warm evening on the horizon, two long soft boxes above on the left, upright
-// strips of light on both sides, a cold strip behind. On a bowed panel they run as long gleams.
+// strips of light on both sides, a cold strip behind. The plates are nearly flat, so each takes one tone and a gleam runs along its bevels.
 vec3 studio(vec3 r, float soft) {
 	vec3 sky = mix(vec3(.13, .20, .22), vec3(.02, .035, .05), smoothstep(.05, .9, r.y));
 	vec3 ground = mix(vec3(.030, .040, .046), vec3(.060, .078, .084), smoothstep(-.8, -.05, r.y));
@@ -75,9 +75,9 @@ vec3 studio(vec3 r, float soft) {
 	vec3 rise = cross(across, key);
 	float ahead = dot(r, key);
 	vec2 at = vec2(dot(r, across), dot(r, rise)) / max(ahead, .05);
-	float edge = .035 + soft;
-	float box = smoothstep(.95 + edge, .95 - edge, abs(at.x)) * smoothstep(.13 + edge, .13 - edge, abs(abs(at.y) - .19)) * step(0., ahead);
-	seen += vec3(1., .97, .90) * box * 2.4 / (1. + soft * 3.);
+	float edge = .012 + soft;
+	float box = smoothstep(.95 + edge, .95 - edge, abs(at.x)) * smoothstep(.075 + edge, .075 - edge, abs(abs(at.y) - .15)) * step(0., ahead);
+	seen += vec3(1., .97, .90) * box * 1.7 / (1. + soft * 2.);
 	float round_ = atan(r.x, r.z);
 	float tall = smoothstep(-.10, .05, r.y) * smoothstep(.80, .55, r.y);
 	seen += vec3(.80, .96, 1.) * tall * smoothstep(.10 + edge, .10 - edge * .5, abs(round_ - .95)) * 1.5 / (1. + soft * 4.);
@@ -118,19 +118,19 @@ void fragment() {
 	float metal = 0., rough = .4;
 	if (paint == 0) {
 		base = mix(side, pure, smoothstep(.20, .90, facing)) * .58;
-		metal = .45; rough = .36;
-		seen = studio(r, .03) * (.20 + .80 * fresnel) * coat + base * studio(r, .30) * .9;
+		metal = .25; rough = .42;
+		seen = studio(r, .012) * (.11 + .80 * fresnel) * coat + base * studio(r, .30) * .9;
 	} else if (paint == 1) {
 		base = light_of(cut); metal = .9; rough = .22;
 		seen = base * studio(r, .10) * .75;
 	} else if (paint == 8) {
 		base = mix(light_of(flank), light_of(second), smoothstep(.20, .90, facing)) * .85;
 		metal = .5; rough = .34;
-		seen = studio(r, .03) * (.17 + .82 * fresnel) * coat + base * studio(r, .30) * .9;
+		seen = studio(r, .012) * (.10 + .80 * fresnel) * coat + base * studio(r, .30) * .9;
 	} else if (paint == 5) {
 		base = light_of(flank) * mix(.55, 1., facing);
 		metal = .35; rough = .38;
-		seen = studio(r, .04) * (.15 + .82 * fresnel) * coat + base * studio(r, .4) * .7;
+		seen = studio(r, .015) * (.09 + .80 * fresnel) * coat + base * studio(r, .4) * .7;
 	} else if (paint == 7) {
 		base = light_of(shell);
 		metal = .35; rough = .35;
@@ -162,7 +162,7 @@ void fragment() {
 			float tone = dressed * smoothstep(-pixel, pixel, seam_at);
 			vec3 other = mix(light_of(face), light_of(second), trim) * mix(.55, 1., smoothstep(.20, .90, facing)) * .58;
 			base = mix(base, other, tone);
-			seen = mix(seen, studio(r, .03) * (.20 + .80 * fresnel) * coat + other * studio(r, .30) * .9, tone);
+			seen = mix(seen, studio(r, .012) * (.11 + .80 * fresnel) * coat + other * studio(r, .30) * .9, tone);
 			float cutting = dressed * ink(seam_at, .022, pixel);
 			lit = dressed * ink(seam_at, .007, pixel);
 			// A hairline of gold follows the edge, and closes in front of the seam.
@@ -177,6 +177,24 @@ void fragment() {
 				gold = max(gold, inside * thunder(vec2(beside, cuff), pixel / CELL));
 				gold = max(gold, max(ink((cuff + .16) * CELL, .008, pixel), ink((cuff - 1.16) * CELL, .008, pixel)) * step(.055, rim));
 			}
+			if (abs(kind - .75) < .05) {	// The giant: panels, and four vents that show how large it is.
+				float half_ = .62 * size.y;
+				float across = at.x - size.x * .36 - (at.y > 0. ? .13 : 0.) ;
+				float gap = ink(across, .011, pixel) * step(abs(at.y), half_ - .055);
+				gap = max(gap, ink(at.y, .011, pixel) * step(0., across + .13) * step(across, .13));
+				vec2 vent = vec2(at.x - size.x * .50, at.y + half_ * .50);
+				float number = clamp(floor(vent.x / .085 + 2.), 0., 3.);
+				float slot = vent.x - (number - 1.5) * .085 - vent.y * .5;
+				float cut_ = smoothstep(.019 + pixel, .019, abs(slot)) * smoothstep(half_ * .26 + pixel, half_ * .26, abs(vent.y));
+				lit = max(lit, .6 * cut_ * smoothstep(-.004, .016, slot));
+				gap = max(gap, cut_);
+				base *= 1. - .85 * gap;
+				seen *= 1. - .88 * gap;
+				gold *= 1. - gap;
+			}
+			// The fold in the middle is a narrow bevel of its own and catches the light.
+			float fold = ink(at.y - .05 * size.y, .009, pixel) * smoothstep(.0, .03, UV.y) * smoothstep(1., .97, UV.y);
+			seen += (pure * .55 + vec3(.05)) * fold * (.35 + studio(r, .12)) * step(.05, size.x);
 			// The lacquer is rubbed through where the edge is sharpest.
 			float rubbed = scuff * step(legs, 0.) * smoothstep(.026, .0, rim) * smoothstep(.50, .62, speck);
 			gold = max(gold, rubbed);
@@ -207,7 +225,7 @@ void fragment() {
 	ALBEDO = shown(base * mix(.22, 1., COLOR.r) * ground);
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	SPECULAR = .5;
+	SPECULAR = paint == 0 || paint == 8 ? .22 : .5;
 	AO = COLOR.r;
 	vec3 shine = seen * open * open * ground + glowing * lit * seam * power * (.8 + 1.5 * strike) * heat;
 	if (paint == 4 || paint == 6) {

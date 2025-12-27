@@ -358,8 +358,8 @@ def save(machine, path, root=None, limit=60000):
 
 def tier(ridge=.05, high=.50):
     """Two layers of armour: a wide shell with a polished edge, a lacquer plate on it, a lit slot behind.
-    Both sides of a polished edge are soft, so that it catches the light like a rounded bevel."""
-    half = [(.60, .36, CUT, 0), (.65, .29, FLANK, 0), (.67, .10, LIGHT, 1), (.73, .12, SECOND, 1), (.94, -.02, CUT, 0), (1., -.10, FLANK, 0), (.94, -.32, FLANK, 1), (.78, -.62, STEEL, 1),
+    A polished edge is a narrow bevel of its own, hard on both sides."""
+    half = [(.60, .34, CUT, 1), (.65, .27, FLANK, 1), (.67, .10, LIGHT, 1), (.73, .12, SECOND, 1), (.95, -.02, CUT, 1), (1., -.09, FLANK, 1), (.94, -.32, FLANK, 1), (.78, -.62, STEEL, 1),
             (.62, -.64, LIGHT, 1), (.56, -.72, STEEL, 1), (.26, -1., STEEL, 1)]
     pts = [(ridge, high, LACQUER, 1)] + half
     pts += [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER, half[i][3]) for i in range(len(half) - 1, -1, -1)]
@@ -378,8 +378,8 @@ def ease(keys, t):
 
 
 def lean_tier():
-    pts = [(.05, .44, LACQUER), (.66, .27, CUT), (.90, .0, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.90, .0, CUT), (-.66, .27, LACQUER)]
-    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True, False, False, True, True, True, True, False, False], [0, 1, 8]
+    pts = [(.05, .46, LACQUER), (.70, .22, CUT), (.88, .02, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, FLANK), (-.88, .02, CUT), (-.70, .22, LACQUER)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
 
 
 def low_tier(side=1):
@@ -390,51 +390,56 @@ def low_tier(side=1):
         order = [0] + list(range(len(pts) - 1, 0, -1))
         paints = [p[2] for p in pts]
         return np.array([flipped[i] for i in order]), [paints[(i - 1) % len(pts)] for i in order], [True]*len(pts), [0, 1, 8]
-    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True, False, False, True, True, True, True, False, False], [0, 1, 8]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
 
 
-def refine(section, fine=4, crown=.045):
-    """Panels are bowed like the door of a car: only the edges that were drawn stay hard."""
+def refine(section, w, d, fine=2, bow=.02):
+    """Folded steel: every edge stays hard. A lacquer face is bowed by `bow` of its width, just enough to move a gleam."""
     pts, mats, hard, _ = section
-    made = []
+    made, real = [], np.array((w, d))
     for j, a in enumerate(pts):
         b = pts[(j + 1) % len(pts)]
-        count = {LACQUER: fine, SECOND: max(1, fine//2), FLANK: max(1, fine//2), CUT: max(1, fine//2)}.get(mats[j], 1)
-        out_ = np.array((b[1] - a[1], a[0] - b[0]))
-        out_ = unit(out_ if np.dot(out_, a + b) > 0 else -out_)
-        rise = crown*min(1., np.linalg.norm(b - a)/.5) if mats[j] != CUT else .012
+        count = fine if mats[j] in (LACQUER, SECOND) else 1
+        along = (b - a)*real
+        out_ = np.array((along[1], -along[0]))
+        out_ = unit(out_ if np.dot(out_, (a + b)*real) > 0 else -out_)
         for k in range(count):
             t = k/count
-            made.append((*(a + (b - a)*t + out_*rise*4*t*(1 - t)), mats[j], hard[j] and k == 0))
+            made.append((*(a + (b - a)*t + out_*bow*np.linalg.norm(along)*4*t*(1 - t)/real), mats[j], hard[j] and k == 0))
     return np.array([m[:2] for m in made]), [m[2] for m in made], [m[3] for m in made], [i for i, m in enumerate(made) if m[1] > .2]
 
 
 EDGE = ((0, .70), (.16, 1.06), (.62, .96), (1, .72))       # how the width of a plate swells and falls off
 
 
-def plate(path, w, d, front=(0, 0, 1), keys=EDGE, thick=((0, .7), (.2, 1.), (.7, .95), (1, .65)), skew=(.7, -.7), section=None, stations=18, caps=(CUT, CUT), phase=0., swap=None, sink=.06, crisp=False, rake=0., fine=4, crown=.04):
-    """`crisp` runs straight from key to key and turns in a short round corner, for armour that is folded and not drawn.
+def plate(path, w, d, front=(0, 0, 1), keys=EDGE, thick=((0, .7), (.2, 1.), (.7, .95), (1, .65)), skew=(.7, -.7), section=None, stations=12, caps=(CUT, CUT), phase=0., swap=None, sink=.055, crisp=True, rake=0., fine=2, bow=.02, tips=(.22, .30), bevel=.022):
+    """Armour. `crisp` is folded: flat from key to key, each fold is a narrow bevel (metres). Otherwise it is drawn in one curve.
+    `sink` is the bevel at both ends (metres), `tips` how far the ridge runs in at the start and out at the end.
     `rake` slants the back of a deep plate."""
-    pts, mats, hard, top = refine(section or tier(), fine, crown)
+    pts, mats, hard, top = refine(section or tier(), w, d, fine, bow)
     mats = [swap.get(x, x) for x in mats] if swap else mats
     path = [tuple(map(float, p)) for p in path]
     if len(path) == 2:
         path = [path[0], tuple((np.array(path[0]) + path[1])/2), path[1]]
+    long = float(np.sum(np.linalg.norm(np.diff(np.array(curve(path, np.linspace(0, 1, 24)))[:, :3], axis=0), axis=1)))
+    sink = min(.12, sink/long) if sink else 0
+    folds = sorted({round(k[0], 4) for k in list(keys) + list(thick)} | {0., 1.})
+    inner = [t for t in folds if 0 < t < 1] if crisp else []
+    half = bevel/long
+    rings = {round(t + e*half, 5) for t in inner for e in (-1, 1)}
+    fixed = sorted({0., 1.} | rings | ({round(sink, 5), round(1 - sink, 5)} if sink else set()) | (set() if crisp else set(folds)))
+    steps = sorted(set(fixed) | {round(t, 5) for t in np.linspace(0, 1, stations) if min(abs(t - c) for c in fixed) > .035})
     if crisp:
-        keys = [(t, float(np.interp(t, *zip(*keys)))) for t in sorted({k[0] for k in keys} | {k[0] for k in thick})]
-    corners = sorted({k[0] for k in keys} | {0., 1.})
-    if crisp:
-        corners = sorted({0., 1.} | {round(c + o, 4) for c in corners if 0 < c < 1 for o in (-.034, -.012, .012, .034)})
-    steps = sorted(set(np.round(np.linspace(0, 1, stations), 4)) | set(corners) | ({sink, 1 - sink} if sink else set()))
-    steps = [t for i, t in enumerate(steps) if t in corners or t in (sink, 1 - sink) or min(abs(t - c) for c in list(corners) + ([sink, 1 - sink] if sink else [])) > .035]
-
-    def fold(k, t):
-        t = np.asarray(t, float)
-        reach = np.minimum(.032, np.minimum(t, 1 - t))
-        return np.mean([np.interp(t + o*reach, *zip(*k)) for o in np.linspace(-1, 1, 9)], axis=0)
-    grow = fold if crisp else ease
-    place_ = curve(path, steps)
-    way = np.gradient(place_, np.array(steps), axis=0)
+        turns = [0.] + inner + [1.]
+        grow = lambda k, t: np.interp(t, *zip(*k))
+        corner = np.array(curve(path, turns))
+        place_ = np.stack([np.interp(steps, turns, corner[:, q]) for q in range(3)], 1)
+        bend = np.gradient(corner, np.array(turns), axis=0) if len(turns) > 2 else np.repeat(corner[1:] - corner[:1], 2, 0)
+        way = np.stack([np.interp(steps, turns, bend[:, q]) for q in range(3)], 1)
+    else:
+        grow = ease
+        place_ = curve(path, steps)
+        way = np.gradient(place_, np.array(steps), axis=0)
     size = np.maximum(grow(keys, steps), 0)*w
     deep = np.maximum(grow(thick, steps), 0)*d
     verts, n = [], len(pts)
@@ -446,23 +451,24 @@ def plate(path, w, d, front=(0, 0, 1), keys=EDGE, thick=((0, .7), (.2, 1.), (.7,
         p = pts.copy()
         if sink and (t == 0 or t == 1):     # the upper plate ends in a slope
             for j in top:
-                p[j] = p[j]*(.90, .45)
+                p[j] = p[j]*(.93, .62)
         lean = skew[0]*max(0, 1 - t/.3) + skew[1]*max(0, 1 - (1 - t)/.3)
+        point = tips[0]*max(0, 1 - t/.3) + tips[1]*max(0, 1 - (1 - t)/.3)
         for s, h in p:
-            verts.append(place_[i] + side*s*max(size[i], .004) + normal*h*max(deep[i], .006) + tangent*(s*max(size[i], .004)*lean + min(h, 0)*rake*deep[i]))
+            verts.append(place_[i] + side*s*max(size[i], .004) + normal*h*max(deep[i], .006) + tangent*(s*max(size[i], .004)*lean + (1 - abs(s))*size[i]*point + min(h, 0)*rake*deep[i]))
     faces, paint, uv, uv2, sharp = [], [], [], [], []
     for i in range(len(steps) - 1):
         for j in range(n):
             k = (j + 1) % n
             faces.append((i*n + j, i*n + k, (i + 1)*n + k, (i + 1)*n + j))
-            m = mats[j]
+            m = CUT if sink and i in (0, len(steps) - 2) and mats[j] == LACQUER else mats[j]
             paint.append(m)
             uv.append([(m, steps[i]), (m, steps[i]), (m, steps[i + 1]), (m, steps[i + 1])])
             a_, b_ = .5 + pts[j][0]*.25, .5 + pts[k][0]*.25       # half of it is the middle of the plate
             uv2.append([(a_, phase), (b_, phase), (b_, phase), (a_, phase)])
             if hard[j]:
                 sharp.append((i*n + j, (i + 1)*n + j))
-        if sink and steps[i] in (sink, 1 - sink):
+        if steps[i] in rings or sink and steps[i] in (round(sink, 5), round(1 - sink, 5)):
             sharp += [(i*n + j, i*n + (j + 1) % n) for j in range(n)]
     last = (len(steps) - 1)*n
     for cap, base, s in ((caps[0], 0, -1), (caps[1], last, 1)):
@@ -476,7 +482,6 @@ def plate(path, w, d, front=(0, 0, 1), keys=EDGE, thick=((0, .7), (.2, 1.), (.7,
             uv2.append([(.5, phase)]*3)
         sharp += [(base + j, base + (j + 1) % n) for j in range(n)]
     soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
-    long = float(np.sum(np.linalg.norm(np.diff(place_, axis=0), axis=1)))
     soup.size = [(long, w, 0.)]*len(faces)
     if volume(soup) < 0:
         soup.f = [tuple(reversed(f)) for f in soup.f]

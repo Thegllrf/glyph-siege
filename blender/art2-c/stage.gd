@@ -34,6 +34,9 @@ func _put(what: Node3D, at: Vector3, turn := 0.0) -> Node3D:
 
 ## What the weapon left in the air when the game stopped.
 func _tidy() -> void:
+	for thing: Node3D in root.find_children("*", "Node3D", true, false):
+		if thing.get_script() and thing.get_script().resource_path.get_slice("/", 2) in ["arms", "shot", "fx"]:
+			thing.visible = false
 	for thing: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
 		if thing is MeshInstance3D:
