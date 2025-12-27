@@ -26,6 +26,12 @@ var wheel: RefCounted:
 	set(value):
 		wheel = value
 		wheel.changed.connect(changed.emit)
+## What the player has practised between the games (strokes/book.gd). It counts like the tokens.
+var lasting := {}:
+	set(value):
+		lasting = value
+		if value:
+			changed.emit()
 var _counts := {}
 var _totals := {}
 
@@ -52,7 +58,7 @@ func arms() -> Array:
 
 
 func stat(key: String) -> float:
-	return _totals.get(key, 0.0) + (wheel.stats().get(key, 0.0) if wheel else 0.0)
+	return _totals.get(key, 0.0) + (wheel.stats().get(key, 0.0) if wheel else 0.0) + lasting.get(key, 0.0)
 
 
 ## In the order of the first purchase.
