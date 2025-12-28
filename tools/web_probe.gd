@@ -35,6 +35,13 @@ func _wait(seconds: float) -> void:
 func _keep_alive() -> void:
 	if opt.mode == "zaozi":
 		return
+	if opt.mode in ["write", "train"]:
+		if "rules" in app and not app.run.finished:
+			app.run.hp = app.run.max_hp
+			app.run.invulnerable = 1.0
+			if app.keep:
+				app.keep.repair(99)
+		return
 	if app and app.run and app.mode != app.Mode.TITLE:
 		if app.mode == app.Mode.PAUSED:
 			app._action("resume")
@@ -111,6 +118,10 @@ func _play() -> void:
 	await _wait(float(opt.warm))
 	if opt.mode == "zaozi":
 		await _zaozi()
+		print("DONE")
+		return
+	if opt.mode in ["write", "train"]:
+		await _trial()
 		print("DONE")
 		return
 	app.selected = opt.mech
@@ -326,6 +337,41 @@ func _everyone() -> void:
 		app.waves.add_foe(foe)
 		app.pilot.register_foe(foe)
 		foe.deploy(1.2, 9)
+
+
+## A short game: its stages with everything that it has to show, the five blows, 死 and 將, cards and report.
+func _trial() -> void:
+	watch = true
+	_tell(1)
+	app.selected = opt.mech
+	app._open_trial(opt.mode)
+	while not (current_scene and "rules" in current_scene):
+		await process_frame
+	app = current_scene
+	app.rules.parade()
+	await _measure("parade", float(opt.play))
+	for element: String in app.strikes.LIST:
+		app.strikes.arm(element)
+		app.strikes.strike(element, app.pilot.global_position, Vector3.FORWARD)
+		app.strikes.land(app.pilot.global_position + Vector3(4, 0, 0), 3.0, Color.WHITE)
+		await _measure("blow " + element, 3.0)
+	for i in 10: # What the mech carries grows twice more, and its own shots with it.
+		app.strikes.arm(app.strikes.LIST.keys()[i % 5])
+	await _measure("armed 3", 5.0)
+	app.evolve()
+	for glyph: String in ["死", "將"]:
+		app.send(glyph, 60, app.keep if app.keep else app.pilot)
+		await _measure("giant " + glyph, float(opt.play))
+		app.lord.take_hit(9999)
+		await _measure("fall " + glyph, 4.0)
+	app.run.bound = false
+	app.run.left = 0.0
+	await _measure("cards", 1.5)
+	if app.mode == app.Mode.CARDS:
+		app.choose(0)
+	await _measure("next stage", 2.0)
+	app.run.finish(true)
+	await _measure("report", 1.5)
 
 
 ## 造字: every page, and fights in which all characters take part. play: seconds of each fight.

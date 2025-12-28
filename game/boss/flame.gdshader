@@ -7,6 +7,7 @@ uniform float rise = 2.0;
 uniform float clock = 0.0;
 uniform float front = 99.0;
 uniform float way = 1.0;
+uniform float board = 14.1; // Half its width, nothing burns beyond it.
 uniform vec2 origin;
 uniform float gap = 0.0;
 uniform float half_gap = 0.0;
@@ -33,7 +34,7 @@ float grain(vec2 p) {
 void fragment() {
 	vec2 p = spot - origin;
 	float a = abs(mod(atan(p.y, p.x) - gap + PI, TAU) - PI);
-	if (max(abs(spot.x), abs(spot.y)) > 14.1 || a < half_gap || (front - at.x) * way < 0.0 && front < 90.0) {
+	if (max(abs(spot.x), abs(spot.y)) > board || a < half_gap || (front - at.x) * way < 0.0 && front < 90.0) {
 		discard;
 	}
 	float h = clamp(at.y / rise + .5, 0.0, 1.0);

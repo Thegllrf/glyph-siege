@@ -14,6 +14,7 @@ const Evening := preload("res://scene/evening.gd")
 const Fields := preload("res://scene/fields.gd")
 const Horizon := preload("res://core/drive/horizon.gd")
 const Options := preload("res://setup/options.gd")
+const Board := preload("res://wave/board.gd")
 const SIEGE := preload("res://round/run.gd").SIEGE
 const THROUGH := preload("res://pilot/through.gdshader")
 const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
@@ -170,6 +171,7 @@ func lay(number: int) -> void:
 
 
 func _board() -> void:
+	_court.scale = Vector3(Board.edge / Board.SIEGE,1,Board.edge / Board.SIEGE)
 	var slab := PlaneMesh.new()
 	slab.size = Vector2(28.86,28.86)
 	var stone := _panel(_court,slab,Vector3.DOWN*.02,Fields.ground(field))

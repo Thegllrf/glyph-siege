@@ -28,6 +28,7 @@ const MAGNET := deg_to_rad(12.0)
 const PULL := 1.5
 const BITE := 0.3 # So far inside the ring that one is then.
 const Aim := preload("res://aim/aim.gd")
+const Board := preload("res://wave/board.gd")
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Elements := preload("res://phases/elements.gd")
@@ -37,6 +38,7 @@ const HIT_HEIGHT := Vector3.UP * 0.8
 
 ## A share of a point is the chance of a whole one: 2.35 is 2, and 3 in 35% of the hits.
 @export var damage := 1.0
+var span := RANGE # How far 車, 馬 and 炮 reach. The short modes of trial/ make them fight closer.
 var crit := 0.0 # Chance of double damage.
 var pierce := 0 # More targets for each shot.
 var crowd := false # The ten rounds: every volley of 馬 goes through one more enemy.
@@ -71,7 +73,7 @@ func upgrade() -> void:
 ## How far away the nearest enemy may be for the next shot.
 func reach() -> float:
 	if _glyph != "象":
-		return RANGE
+		return span
 	# Its hits have no limit that `pierce` could raise, so the ring grows instead.
 	return (HARD_STAMP if _upgraded else STAMP) * (1.0 + blast + 0.05 * pierce)
 
@@ -90,7 +92,7 @@ func guide(origin: Vector3, way: Vector3) -> Vector3:
 			continue
 		var offset: Vector3 = (mob.global_position - origin) * Vector3(1, 0, 1)
 		var along := offset.dot(way)
-		if along <= 0.0 or along > RANGE:
+		if along <= 0.0 or along > span:
 			continue
 		if absf(offset.dot(side)) <= maxf(_lane(), _girth(mob)):
 			return way
@@ -105,7 +107,7 @@ func mark(origin: Vector3, way: Vector3) -> Dictionary:
 	match _glyph:
 		"象": return {"length": 0.0, "wide": 0.0, "radius": reach(), "center": origin + way * LEAN}
 		"炮" when Aim.far > 0.0: return {"length": origin.distance_to(_spot(origin, way)), "wide": 0.0, "radius": _burst_radius(_upgraded), "center": _spot(origin, way)}
-	return {"length": RANGE, "wide": _lane(), "radius": 0.0, "center": origin}
+	return {"length": span, "wide": _lane(), "radius": 0.0, "center": origin}
 
 
 ## Half the width of what the shots of 車 and 馬 hit.
@@ -115,7 +117,7 @@ func _lane() -> float:
 
 ## Where the shell of 炮 aimed by hand bursts. It cannot come down closer than it can explode.
 func _spot(origin: Vector3, way: Vector3) -> Vector3:
-	var spot := origin + way * clampf(Aim.far, MIN_BLAST, RANGE)
+	var spot := origin + way * clampf(Aim.far, MIN_BLAST, span)
 	var radius := _burst_radius(_upgraded)
 	var nearest: Node3D
 	var least := radius + PULL
@@ -131,7 +133,7 @@ func _spot(origin: Vector3, way: Vector3) -> Vector3:
 		return spot
 	spot += ((nearest.global_position - spot) * Vector3(1, 0, 1)).normalized() * (least - radius + BITE)
 	var offset := (spot - origin) * Vector3(1, 0, 1)
-	return origin + offset.normalized() * clampf(offset.length(), MIN_BLAST, RANGE)
+	return origin + offset.normalized() * clampf(offset.length(), MIN_BLAST, span)
 
 
 func _burst_radius(powered: bool) -> float:
@@ -175,14 +177,14 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 			continue
 		var offset: Vector3 = mob.global_position - origin
 		var along := offset.dot(aim)
-		if along < 0.0 or along > RANGE or absf(offset.dot(side)) > maxf(half_width, _girth(mob)):
+		if along < 0.0 or along > span or absf(offset.dot(side)) > maxf(half_width, _girth(mob)):
 			continue
 		targets.append(mob)
 	targets.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		return a.global_position.dot(aim) < b.global_position.dot(aim)
 	)
 
-	var end := origin + aim * RANGE
+	var end := origin + aim * span
 	for target in targets:
 		# A prior hit can remove several enemies synchronously.
 		if not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_in_group(&"mobs"):
@@ -247,7 +249,7 @@ func _physics_process(delta: float) -> void:
 		var mob: Variant = flight[0]
 		if is_instance_valid(mob) and mob.is_in_group(&"mobs"):
 			var to: Vector3 = mob.position + flight[1] * minf(delta, flight[2])
-			mob.position = Vector3(clampf(to.x, -14.0, 14.0), to.y, clampf(to.z, -14.0, 14.0))
+			mob.position = Vector3(clampf(to.x, -Board.edge, Board.edge), to.y, clampf(to.z, -Board.edge, Board.edge))
 		flight[2] -= delta
 	_thrown = _thrown.filter(func(flight: Array) -> bool: return flight[2] > 0.0)
 
