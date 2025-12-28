@@ -20,13 +20,13 @@ void fragment() {
 	}
 	float round_ = fract(atan(at.x, -at.y) / TAU);
 	float soft = fwidth(r) * 1.2;
-	float band = smoothstep(.62 - soft, .62, r) * (1. - smoothstep(.72, .72 + soft, r));
+	float band = smoothstep(.70 - soft, .70, r) * (1. - smoothstep(.76, .76 + soft, r));
 	float ring = band * mix(.16, 1., step(round_, own.x));
 	float beat = fract(TIME * 1.3);
 	float call = own.y * (1. - smoothstep(0., .10, abs(r - .30 - beat * .68))) * (1. - beat);
 	float shade = own.z * (1. - smoothstep(.10, .60, r));
 	float light = max(ring, call);
-	ALBEDO = mix(vec3(0.), tint * (1. + own.y * 1.2), step(.01, light));
+	ALBEDO = mix(vec3(0.), tint * (.8 + own.y * .8), step(.01, light));
 	ALPHA = clamp(max(light, shade), 0., 1.);
 	ALPHA = mix(ALPHA, cover(ALBEDO, ALPHA), step(.01, light));
 	ALBEDO = shown(ALBEDO);
