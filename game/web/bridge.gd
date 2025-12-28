@@ -79,6 +79,11 @@ static func is_fresh() -> bool:
 		or Last.look() or _main.Menu.Spelling.slot.look())
 
 
+## Another scene than the main one that can pause: it has Mode.RUNNING and _action("pause") too.
+static func listen(scene: Node) -> void:
+	_main = scene
+
+
 ## The tab was hidden, the window lost the focus, or the player left the full screen.
 static func pause(_arguments: Array = []) -> void:
 	if is_instance_valid(_main) and _main.mode == _main.Mode.RUNNING:

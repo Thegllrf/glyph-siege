@@ -10,6 +10,7 @@ const Names := preload("res://core/names.gd")
 const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const Web := preload("res://web/bridge.gd")
+const Board := preload("res://wave/board.gd")
 const Packs := preload("res://packs/packs.gd")
 const Last := preload("res://last/last.gd") # The siege that waits.
 const PILOT := "res://pilot/pilot.tscn"
@@ -76,6 +77,7 @@ var tally: Node # What this game brings in ink, see strokes/.
 var ending: Node3D
 
 func _ready() -> void:
+	Board.edge = Board.SIEGE # A short game had a larger one.
 	get_window().title = Names.FULL
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	arena.process_mode = Node.PROCESS_MODE_PAUSABLE

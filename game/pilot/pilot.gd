@@ -3,13 +3,14 @@ extends Node3D
 
 signal fire(origin: Vector3, direction: Vector3)
 
-const ARENA_LIMIT := 14.0
+const Board := preload("res://wave/board.gd")
 const TARGET_RANGE := 16.0
 const NEAR := Vector3(0,5.48,12.2)
 const OVERHEAD := Vector3(0,16.8,16.6)
 var _pivot := Vector3.ZERO
 var _blend := 0.0
 var wide := false
+var perch := 1.0 # How much farther away the view from above is.
 var haste := 7.4 # How fast the view changes. specials/peck.gd raises it for a moment.
 var _seal := ShaderMaterial.new()
 var _mount: Node3D
@@ -101,7 +102,7 @@ func _follow(delta: float) -> void:
 
 
 func _place_camera() -> void:
-	_camera.global_position = _pivot + NEAR.lerp(OVERHEAD, _blend)
+	_camera.global_position = _pivot + NEAR.lerp(OVERHEAD * perch, _blend)
 	_camera.rotation.x = deg_to_rad(lerpf(-11.,-44.,_blend))
 	_camera.fov = lerpf(48.,40.,_blend)
 	if _mount:
@@ -111,9 +112,9 @@ func _place_camera() -> void:
 func _move(motion: Vector2, delta: float) -> void:
 	var travel := motion.limit_length() * move_speed * gait * delta
 	global_position = Vector3(
-		clampf(global_position.x + travel.x, -ARENA_LIMIT, ARENA_LIMIT),
+		clampf(global_position.x + travel.x, -Board.edge, Board.edge),
 		0.0,
-		clampf(global_position.z + travel.y, -ARENA_LIMIT, ARENA_LIMIT)
+		clampf(global_position.z + travel.y, -Board.edge, Board.edge)
 	)
 
 

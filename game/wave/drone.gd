@@ -5,6 +5,7 @@ signal contact
 signal strike(amount: int)  # Lands on the core. contact is the player.
 
 const Trooper := preload("res://foes/trooper.gd")
+const Board := preload("res://wave/board.gd")
 const WARNING_TIME := 0.60
 const DASH_TIME := 0.42
 const DASH_SPEED := 18.0
@@ -113,8 +114,8 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 			if _remain <= 0:
 				_phase = Phase.CHASE
 				_rearm = 2.0 if _ring > 0 else 1.2
-	here.x = clampf(here.x, -14.0, 14.0)
-	here.z = clampf(here.z, -14.0, 14.0)
+	here.x = clampf(here.x, -Board.edge, Board.edge)
+	here.z = clampf(here.z, -Board.edge, Board.edge)
 	position = here
 	_pose(delta, offset)
 	if _phase == Phase.RECOIL:

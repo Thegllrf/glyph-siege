@@ -12,7 +12,7 @@ const Drone := preload("res://wave/drone.gd")
 const Encounters := preload("res://wave/encounters.gd")
 const Rare := preload("res://specials/rare.gd")
 const Tiers := preload("res://round/tiers.gd")
-const EDGE := 14.0
+const Board := preload("res://wave/board.gd")
 const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
 const SIEGE_CAP := 120
@@ -75,6 +75,11 @@ var _angle := 0.0
 var _swarm: Array[Node3D] = []
 var _separation_timer := 0.0
 var tier := 0  # Difficulty, set before start.
+## The short modes of trial/ bring rounds of their own, and one of them has no core. Set before start.
+var rounds: Array = ROUNDS
+var grouped := false  # In groups although there is no core.
+var visits: Array = RARE_ROUNDS  # The rounds with a rare one.
+var cast := func(kind: String) -> String: return kind  # Who really comes for an enemy of the plan.
 var _plan: Dictionary = ROUNDS[0]
 var _round := 0
 var _began := 0.0
@@ -110,7 +115,7 @@ func start(player: Node3D, duration: int) -> void:
 	_separation_timer = 0.0
 	_round = 0
 	_ends = 0.0
-	if is_instance_valid(keep):
+	if is_instance_valid(keep) or grouped:
 		schedule.begin_siege()
 		_owed.clear()
 		_angle = randf_range(0.0, TAU)
@@ -133,7 +138,7 @@ func invite(element: String, share: float) -> void:
 
 func begin_round(number: int, seconds: float) -> void:
 	_round = maxi(1, number)
-	_plan = Tiers.plan(ROUNDS, _round, tier)
+	_plan = Tiers.plan(rounds, _round, tier)
 	if _round > ROUNDS.size() and _round % ROUNDS.size() == 1:
 		schedule.begin_siege() # The three rare ones again.
 	_began = _elapsed
@@ -147,7 +152,7 @@ func begin_round(number: int, seconds: float) -> void:
 	var peaks: Array = _plan.crests
 	for i in peaks.size():
 		_crests.append(_elapsed + (seconds - RUSH) * (i + 1) / (peaks.size() + 0.5))
-	schedule.book(_elapsed + seconds * 0.5 if _round % ROUNDS.size() in RARE_ROUNDS else INF)
+	schedule.book(_elapsed + seconds * 0.5 if _round % ROUNDS.size() in visits else INF)
 
 ## The next large formation: its shapes and the seconds until it comes. The last one is the closing rush.
 func outlook() -> Dictionary:
@@ -186,7 +191,7 @@ func dry_up() -> void:
 	_next_beat = INF
 
 func _physics_process(delta: float) -> void:
-	var siege := is_instance_valid(keep)
+	var siege := is_instance_valid(keep) or grouped
 	if not is_instance_valid(_pilot) or (_elapsed >= _duration and not siege):
 		return
 	_elapsed += delta
@@ -221,7 +226,7 @@ func _physics_process(delta: float) -> void:
 	# A signal receiver can kill, pause or remove a unit during this step.
 	var tree := get_tree()
 	var prey := _pilot.global_position
-	var core := keep.global_position if siege else Vector3.INF
+	var core := keep.global_position if is_instance_valid(keep) else Vector3.INF
 	for unit in _swarm.duplicate():
 		if is_instance_valid(unit) and unit.alive and not tree.paused:
 			unit.advance(delta, _heading(unit, prey, core), prey)
@@ -355,11 +360,11 @@ func _shape(form: String, count: int, kind: String) -> void:
 		"front":
 			# A line along one side of the board, never the one where the player stands.
 			var axis := Vector3.RIGHT.rotated(Vector3.UP, roundf(_angle / (PI / 2.0)) * PI / 2.0)
-			if axis.dot(_pilot.global_position) > EDGE - PLAYER_GAP - 1.0:
+			if axis.dot(_pilot.global_position) > Board.edge - PLAYER_GAP - 1.0:
 				axis = -axis
 			for i in count:
-				var place := (i - (count - 1) / 2.0) * minf(1.8, 2.0 * EDGE / count)
-				_order(absf(place) * 0.05, kind, axis * EDGE + axis.cross(Vector3.UP) * place, true)
+				var place := (i - (count - 1) / 2.0) * minf(1.8, 2.0 * Board.edge / count)
+				_order(absf(place) * 0.05, kind, axis * Board.edge + axis.cross(Vector3.UP) * place, true)
 		"lanes":
 			var lanes: int = _plan.lanes
 			for i in lanes:
@@ -389,7 +394,7 @@ func _around(angle: float, delay: float, kind: String) -> void:
 func _room(angle: float) -> float:
 	var axis := Vector3(cos(angle), 0, sin(angle))
 	var here := _pilot.global_position
-	return minf((EDGE - here.x * signf(axis.x)) / maxf(absf(axis.x), 0.001), (EDGE - here.z * signf(axis.z)) / maxf(absf(axis.z), 0.001))
+	return minf((Board.edge - here.x * signf(axis.x)) / maxf(absf(axis.x), 0.001), (Board.edge - here.z * signf(axis.z)) / maxf(absf(axis.z), 0.001))
 
 # A point at the edge, on the other side if the player is close to this one.
 func _entry(angle: float) -> Vector3:
@@ -398,11 +403,11 @@ func _entry(angle: float) -> Vector3:
 
 func _edge_point(angle: float) -> Vector3:
 	var axis := Vector3(cos(angle), 0, sin(angle))
-	return axis * EDGE / maxf(absf(axis.x), absf(axis.z))
+	return axis * Board.edge / maxf(absf(axis.x), absf(axis.z))
 
 func _order(delay: float, kind: String, point: Vector3, marches: bool) -> void:
-	point.x = clampf(point.x, -EDGE, EDGE)
-	point.z = clampf(point.z, -EDGE, EDGE)
+	point.x = clampf(point.x, -Board.edge, Board.edge)
+	point.z = clampf(point.z, -Board.edge, Board.edge)
 	_orders.append({"at": _elapsed + delay, "kind": kind, "point": point, "marches": marches})
 
 # At most one unit per step, so that a large group costs no visible hitch.
@@ -412,7 +417,7 @@ func _release() -> void:
 		if order.at <= _elapsed:
 			_orders.remove_at(i)
 			if _swarm.size() < max_alive - SPARE:
-				_enlist(order.kind, order.point, order.marches)
+				_enlist(cast.call(order.kind), order.point, order.marches and is_instance_valid(keep))
 			return
 
 func _enlist(kind: String, point: Vector3, marches: bool) -> void:
@@ -440,9 +445,9 @@ func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
 	origin.y = 0.0
 	var point := origin + Vector3(cos(angle), 0, sin(angle)) * distance
 	# At an edge, reflect the spawn direction instead of spawning on the player.
-	if absf(point.x) > EDGE:
+	if absf(point.x) > Board.edge:
 		point.x = origin.x - (point.x - origin.x)
-	if absf(point.z) > EDGE:
+	if absf(point.z) > Board.edge:
 		point.z = origin.z - (point.z - origin.z)
 	_deploy(point, knife, elite)
 

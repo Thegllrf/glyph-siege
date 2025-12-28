@@ -25,7 +25,7 @@ const Pose := Figure.Pose
 const HEALTH := 260
 ## Half width of the body for a shot line.
 const GIRTH := 1.9
-const EDGE := 14.0
+const Board := preload("res://wave/board.gd")
 const QUARRY_RADIUS := 1.7
 ## Half extents of the feet.
 const FOOT := Vector2(2.4, 0.6)
@@ -358,7 +358,7 @@ func _gap() -> float:
 	for aside: float in [first, -first, first * 0.6, -first * 0.6]:
 		var way := Vector2.from_angle(angle + aside) * maxf(3.0, Vector2(offset.x, offset.z).length())
 		var spot := global_position + Vector3(way.x, 0, way.y)
-		if maxf(absf(spot.x), absf(spot.z)) < EDGE - 0.5:
+		if maxf(absf(spot.x), absf(spot.z)) < Board.edge - 0.5:
 			return angle + aside
 	return angle
 
@@ -477,7 +477,7 @@ func _pose(delta: float) -> void:
 
 
 func _settle(at: Vector3) -> void:
-	var bound := Vector2(EDGE - FOOT.x, EDGE - FOOT.y)
+	var bound := Vector2(Board.edge - FOOT.x, Board.edge - FOOT.y)
 	global_position = Vector3(clampf(at.x, -bound.x, bound.x), 0, clampf(at.z, -bound.y, bound.y))
 
 
