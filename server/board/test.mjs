@@ -408,7 +408,7 @@ test("the shelf of Cloudflare: a list is kept for a moment, a new result clears 
 	const { env, send, submit, list, post } = world();
 	await submit(1, "siege");
 	const first = await send(`${BOARD}?mode=siege&x=1`, { headers: { Origin: PAGE } });
-	assert.equal(first.headers.get("Cache-Control"), "public, max-age=0, s-maxage=15");
+	assert.equal(first.headers.get("Cache-Control"), "no-store"); // Cloudflare makes four hours of a "max-age=0".
 	assert.deepEqual([...kept.keys()], [`${BOARD}?mode=siege`]);
 	assert.equal(kept.get(`${BOARD}?mode=siege`).headers.get("Access-Control-Allow-Origin"), null);
 	env.DB.base.exec("UPDATE results SET name = '背后'");
