@@ -27,6 +27,7 @@ from web_slim import slim
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://renxijituan.com" # Where the page lies. Pictures in link previews need a full address.
 BOARD = "https://board.renxijituan.com" # The world board, see server/board. Tests put their own address into the page.
+HALL = "https://play.renxijituan.com/" # The owner's hall of games: the way back out of the game leads there.
 ABOUT = "笔画就是机甲的身体。守住太极核心，浏览器里直接玩，手机电脑都行。"
 PART = 20_000_000  # Bytes.
 IMPORT_SECONDS = 300
@@ -92,14 +93,14 @@ def main() -> None:
             shutil.copy(raw / name, data / name)
         shutil.copy(raw / "index.icon.png", folder / "icon.png")
     shutil.copy(ROOT / "game/core/title.png", folder / "title.png")
-    for name in ("cover.jpg", "share.jpg", "studio.mp4", "studio.webp"): # The pictures are drawn by store/capsule.gd, sizes page and share. The film is the owner's, the second time as a moving picture for phones.
+    for name in ("cover.jpg", "share.jpg", "studio.mp4", "studio.webp", "studio-logo.webp"): # The pictures are drawn by store/capsule.gd, sizes page and share. The film is the owner's, the second time as a moving picture for phones.
         shutil.copy(ROOT / "store/web" / name, folder / name)
     (folder / "licences").mkdir()
     shutil.copy(ROOT / "licences/godot.txt", folder / "licences/godot.txt")
     shutil.copy(ROOT / "game/fonts/OFL.txt", folder / "licences/fonts.txt")
     names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
     page = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
-    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{BOARD}}", BOARD).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
+    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{BOARD}}", BOARD).replace("{{HALL}}", HALL).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
     (folder / "index.html").write_text(page, encoding="utf-8")
     files = sorted((path for path in folder.rglob("*") if path.is_file()), key=lambda path: -path.stat().st_size)
     for path in files:

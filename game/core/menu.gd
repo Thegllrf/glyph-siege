@@ -39,6 +39,7 @@ const ZAOZI := 13
 const LAST := 14
 const WRITE := 15 # The two short games, see trial/.
 const TRAIN := 16
+const HALL := 17 # Only in the browser: out of the game, to the page with all games.
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_button("last",Rect2(111,500,372,93))
 	_button("write",Rect2(111,616,281,73))
 	_button("train",Rect2(406,616,281,73))
+	_button("hall",Rect2())
 	Options.load_once()
 	Options.apply(get_viewport())
 	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
@@ -98,12 +100,23 @@ func _button(action: String, box: Rect2) -> void:
 	add_child(b)
 	buttons.append(b)
 
+## The buttons of the pause from top to bottom, and where the first one begins.
+func _rows() -> Array[int]:
+	var rows: Array[int] = [2,3,4,SETUP]
+	if Web.on:
+		rows.append(HALL)
+	return rows
+
+func _top() -> int:
+	return 353 if Web.on else 398
+
 func set_view(pause_mode: bool) -> void:
 	pausing=pause_mode
 	shown_at=Time.get_ticks_msec()
 	show()
 	for i in buttons.size():
-		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4])==pausing
+		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4,HALL])==pausing
+	buttons[HALL].visible = pausing and Web.on
 	if not pausing: # With a siege that waits, the large button is for that one.
 		var waits := not Last.look().is_empty()
 		buttons[LAST].visible = waits
@@ -111,8 +124,13 @@ func set_view(pause_mode: bool) -> void:
 		buttons[1].size.x = 192 if waits else 576
 	else:
 		buttons[LAST].hide()
-	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
-	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
+	buttons[SETUP].position = Vector2(1092,51)
+	buttons[SETUP].size = Vector2(148,50)
+	if pausing:
+		var rows := _rows()
+		for i in rows.size():
+			buttons[rows[i]].position = Vector2(597,_top()+i*90)
+			buttons[rows[i]].size = Vector2(406,74)
 	tiers.visible = not pausing
 	strokes.visible = not pausing
 	setup.hide()
@@ -145,12 +163,14 @@ func _draw() -> void:
 	var bounds := Rect2(0,0,1600,900)
 	if pausing:
 		draw_rect(bounds,Color("070e10df"))
-		label("战斗暂停",672,315,62,TEXT,true)
-		for i in 4:
-			var c := panel([2,3,4,SETUP][i],i==0)
-			label(["继续战斗","重新开始","返回主菜单","设置"][i],639,445+i*90,25,c,true)
-			label(["ESC","R","H","O"][i],919,444+i*90,20,c)
-		draw_string(get_theme_default_font(),Vector2(0,786),note,HORIZONTAL_ALIGNMENT_CENTER,1600,21,DIM)
+		var top := _top()
+		var rows := _rows()
+		label("战斗暂停",672,top-83,62,TEXT,true)
+		for i in rows.size():
+			var c := panel(rows[i],i==0)
+			label(["继续战斗","重新开始","返回主菜单","设置","返回仁熙宇宙"][i],639,top+47+i*90,25,c,true)
+			label(["ESC","R","H","O","←"][i],919,top+46+i*90,20,c)
+		draw_string(get_theme_default_font(),Vector2(0,top+28+rows.size()*90),note,HORIZONTAL_ALIGNMENT_CENTER,1600,21,DIM)
 	else:
 		draw_texture_rect(gradient,bounds,false)
 		# Construct the seal and typeset the title independently from the mech.

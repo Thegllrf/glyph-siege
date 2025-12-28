@@ -336,14 +336,18 @@ func _action(what: String) -> void:
 				mode = Mode.PAUSED
 				get_tree().paused = true
 				page.open()
+				Web.stand("pause")
 		"resume":
 			if mode == Mode.PAUSED:
+				Web.stand("")
 				mode = _before
 				get_tree().paused = mode == Mode.CARDS
 		"again":
 			_go("")
 		"leave":
 			_go(TITLE)
+		"hall":
+			Web.hall()
 		"sound":
 			sfx.muted = not sfx.muted
 			load(MAIN).muted = sfx.muted

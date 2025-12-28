@@ -5,6 +5,7 @@ extends "res://zaozi/paper.gd"
 
 const Touch := preload("res://touch/touch.gd")
 const Stick := preload("res://touch/stick.gd")
+const Web := preload("res://web/bridge.gd")
 const MOVES := [&"move_left", &"move_right", &"move_up", &"move_down"]
 const DEAD := 0.14
 const CINNABAR := Color("a53c28")
@@ -107,9 +108,9 @@ func doors() -> Array[Dictionary]:
 	match app.mode:
 		app.Mode.PAUSED:
 			var made: Array[Dictionary] = []
-			for i in 4:
-				made.append({"id": ["resume", "again", "sound", "leave"][i], "box": Rect2(x - 260, 260 + i * 126, 520, 108), "px": 38,
-					"text": ["接着打", "重新开始", "开声音" if app.sfx.muted else "静音", "回到标题"][i] + ("" if phone else ["　Esc", "　R", "　M", "　H"][i]), "strong": i == 0})
+			for i in 5 if Web.on else 4: # The last one leads out of the game, to the page with all games.
+				made.append({"id": ["resume", "again", "sound", "leave", "hall"][i], "box": Rect2(x - 260, (222 if Web.on else 260) + i * 126, 520, 108), "px": 38,
+					"text": ["接着打", "重新开始", "开声音" if app.sfx.muted else "静音", "回到标题", "返回仁熙宇宙"][i] + ("" if phone else ["　Esc", "　R", "　M", "　H", "　←"][i]), "strong": i == 0})
 			return made
 		app.Mode.RESULT:
 			return [{"id": "again", "box": Rect2(x - 420, 728, 460, 116), "text": "再来一局" + ("" if phone else "　空格"), "strong": true, "px": 42},
@@ -157,7 +158,7 @@ func _draw() -> void:
 		app.Mode.CARDS: _cards()
 		app.Mode.PAUSED:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(NIGHT, 0.86))
-			words(Rect2(0, 110, size.x, 110), "先歇一下", 72, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+			words(Rect2(0, 90 if Web.on else 110, size.x, 110), "先歇一下", 72, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 			draw_doors()
 		app.Mode.RESULT: _report()
 

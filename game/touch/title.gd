@@ -35,11 +35,16 @@ func _paint() -> void:
 func _title() -> void:
 	draw_texture_rect(_app.menu.gradient, Rect2(Vector2.ZERO, size), false)
 	var x := _left + 12
-	draw_texture_rect(Menu.WORD, Rect2(Vector2(x - 6, 22), Menu.WORD.get_size() * 0.5), false)
-	draw_rect(Rect2(x + 610, 74, 50, 92), CINNABAR)
-	draw_rect(Rect2(x + 614, 78, 42, 84), Color("f6ce98"), false, 1.5)
+	# In the browser the way back stands in the corner, and the name beside it: smaller where the screen is not wide enough.
+	var beside := maxf(x, Touch.corner(size.y) + 26.0)
+	var big := minf(1.0, (_right - 528.0 - beside) / 660.0)
+	draw_set_transform(Vector2(beside, 22 + 91 * (1.0 - big)), 0.0, Vector2(big, big))
+	draw_texture_rect(Menu.WORD, Rect2(Vector2(-6, 0), Menu.WORD.get_size() * 0.5), false)
+	draw_rect(Rect2(610, 52, 50, 92), CINNABAR)
+	draw_rect(Rect2(614, 56, 42, 84), Color("f6ce98"), false, 1.5)
 	for i in 2:
-		_text(Names.SUBTITLE[i], x + 635, 116 + i * 37, 34, PAPER, 0.5, true)
+		_text(Names.SUBTITLE[i], 635, 94 + i * 37, 34, PAPER, 0.5, true)
+	draw_set_transform(Vector2.ZERO)
 	for i in Menu.GLYPHS.size():
 		var glyph: String = Menu.GLYPHS[i]
 		var box := Rect2(x + i * 214, 222, 200, 172)
@@ -105,9 +110,10 @@ func _more() -> Array:
 
 func _pause() -> void:
 	_veil(0.86)
-	_text("战斗暂停", size.x * 0.5, 172, 78, PAPER, 0.5, true)
-	for i in 4:
-		_button(["resume", "retry", "menu", "setup"][i], Rect2(size.x * 0.5 - 290, 232 + i * 138, 580, 120), ["继续战斗", "重新开始", "返回主菜单", "设置"][i], i == 0, true, 44)
+	_text("战斗暂停", size.x * 0.5, 128 if Web.on else 172, 78, PAPER, 0.5, true)
+	for i in 5 if Web.on else 4: # The last one leads out of the game, to the page with all games.
+		var row := Rect2(size.x * 0.5 - 290, 172 + i * 126, 580, 112) if Web.on else Rect2(size.x * 0.5 - 290, 232 + i * 138, 580, 120)
+		_button(["resume", "retry", "menu", "setup", "hall"][i], row, ["继续战斗", "重新开始", "返回主菜单", "设置", "返回仁熙宇宙"][i], i == 0, true, 44)
 	_text(_app.menu.note, size.x * 0.5, 826, 32, FADED, 0.5)
 
 
