@@ -76,7 +76,7 @@ footer a { color: var(--faded); }
 	h1 img { width: min(190px, 70%); }
 	h1 span { font-size: 17px; padding: 5px 4px; outline-offset: -3px; letter-spacing: 1px; }
 	.box { min-height: 50px; max-width: 340px; margin: 0 0 3px; gap: 3px; font-size: 14px; line-height: 1.35; }
-	#ready { justify-content: flex-start; }
+	#ready { justify-content: flex-start; gap: 12px; }
 	button.main { font-size: 21px; padding: 7px 38px; }
 	#cover .keys { font-size: 13px; line-height: 1.5; }
 	#cover .hints { margin-top: 1px; font-size: 12px; line-height: 1.5; }
@@ -107,8 +107,9 @@ footer a { color: var(--faded); }
 #nick:focus { border-color: var(--brass); }
 #sheet #send { background: var(--brass); border-color: var(--brass); color: var(--ink); font-weight: 600; font-size: 18px; }
 #sheet button:disabled { opacity: .5; }
-#placed { font-size: 24px; line-height: 1.4; color: var(--brass); }
-#placed small { margin-left: 12px; font-size: 15px; color: var(--faded); }
+#placed { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; font-size: 24px; line-height: 1.4; color: var(--brass); }
+#placed span:empty { display: none; }
+#placed small { font-size: 15px; color: var(--faded); }
 #trouble { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: #ffb39c; }
 #rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; margin: 0; padding: 0; list-style: none; border-top: 1px solid #2b3432; font-size: 16px; line-height: 1.5; }
 #rows:empty { display: none; }
@@ -127,6 +128,7 @@ footer a { color: var(--faded); }
 .touch #sheet button { min-height: 44px; }
 .touch #sheet footer button { min-height: 34px; }
 .touch #sheet.tight header, .touch #sheet.tight footer { display: none; }
+@media (orientation: portrait) { .touch #sheet, .touch #sheet::backdrop { display: none; } } /* It would lie over the words of #turn. */
 @media (max-width: 560px) { #sheet header { flex-wrap: wrap; } #sheet nav { order: 1; width: 100%; } #sheet nav button { flex: 1; padding: 5px 4px; } #rows li { flex-wrap: wrap; } #rows em { width: 100%; padding-left: 46px; } }
 #info { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: 4px; z-index: 3; max-width: 70%; padding: 1px 7px; background: #070f10cc; color: var(--paper);
 	font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; overflow-wrap: anywhere; }
@@ -180,7 +182,7 @@ footer a { color: var(--faded); }
 		<input id="nick" type="text" placeholder="起个名字，最多 12 个字" aria-label="名字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
 		<button id="send">上榜</button>
 	</form>
-	<p id="placed" role="status" hidden></p>
+	<p id="placed" role="status" hidden><span></span><small></small></p>
 	<p id="trouble" role="alert" hidden><span id="why"></span><button id="retry" type="button">再试一次</button></p>
 	<ol id="rows"></ol>
 	<footer><span id="small">只提交昵称和这局成绩</span><button id="rename" type="button">改名字</button><button id="off" type="button">从榜上撤下我</button><button id="stay" type="button">留着</button></footer>
@@ -680,9 +682,8 @@ function part(...ids) {
 	find('off').disabled = find('send').disabled = false
 }
 function place(words, small = '') {
-	const more = document.createElement('small')
-	more.textContent = small
-	find('placed').replaceChildren(words, more)
+	find('placed').firstChild.textContent = words
+	find('placed').lastChild.textContent = small
 }
 function trouble(error, action) {
 	find('why').textContent = error.words
