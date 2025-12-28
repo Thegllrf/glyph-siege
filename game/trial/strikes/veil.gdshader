@@ -240,7 +240,7 @@ vec4 column(float t, float age) {
 	float strands = smoothstep(.50, .72, n + .15 * (1.0 - face.y));
 	vec3 hue = HUES[int(room.z)];
 	float light = (1.0 - smoothstep(.35, 1.0, t)) * (1.0 - face.y) * smoothstep(0.0, .05, face.y);
-	return glow(hue * (.30 + 1.3 * strands) + vec3(1.1) * strands * strands * .35 * (1.0 - t), light);
+	return glow(hue * (.10 + .75 * strands), light);
 }
 
 vec4 ribbon() {

@@ -32,11 +32,11 @@ static func sword() -> ArrayMesh:
 	return made.commit()
 
 
-## It bends towards +x and has a few small thorns of its own.
-static func thorn() -> ArrayMesh:
+## It bends towards +x and has a few small thorns of its own, a `bare` one has none.
+static func thorn(bare := false) -> ArrayMesh:
 	var made := _begin()
 	_spike(made, Vector3.ZERO, Vector3(0.10, 1.0, 0), 0.13, 0.34, RINGS)
-	for i in 5:
+	for i in 0 if bare else 5:
 		var y := 0.14 + 0.15 * i
 		var turn := 2.4 * i
 		var root := Vector3(0.10 * y + 0.34 * y * y, y, 0)
