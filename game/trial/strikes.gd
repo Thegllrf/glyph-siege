@@ -7,6 +7,7 @@ const Words := preload("res://zaozi/words.gd")
 const Numbers := preload("res://feel/numbers.gd")
 const Board := preload("res://wave/board.gd")
 const Blows := preload("res://trial/strikes/blows.gd")
+const Carry := preload("res://trial/strikes/carry.gd")
 const WOUND := 0.62 # Turns the next one of a rain by the golden angle, so that they come down all over the place.
 const FLING := 13.0 # Metres a second at which a survivor begins to slide.
 ## shape: ring = around `at`, lane = from `at` along `toward`, rain = on the densest crowd within `far`.
@@ -23,15 +24,28 @@ var app: Node3D
 var worn := {} # Element -> {level, wait}: what the mech carries itself.
 var power := 1.0 # Factor on all damage from here.
 var art := Blows.new()
+var gear := Carry.new() # What the mech shows of its weapons.
 var _clock := 0.0
-var _due: Array[Array] = [] # Blows on their way: when, enemy, damage, slide, hold.
+var _due: Array[Array] = [] # Blows on their way: when, enemy, damage, slide, hold, the way it goes.
+var _wind := Wind.new()
 var _slides: Array[Array] = [] # Enemy, way that is left, speed. The fallen ones slide too.
 var _held := {} # Enemy -> [until when, where].
 
 
+## Stands behind the one who is hit while he is hit: what breaks flies away from the one who struck, see fx/shatter.gd.
+class Wind extends Node3D:
+	var gun: Node3D # The mech. The light at its muzzle stays there.
+
+	func muzzle() -> Vector3:
+		return gun.muzzle() if is_instance_valid(gun) else Vector3.ZERO
+
+
 func _ready() -> void:
+	add_child(_wind)
 	add_child(art)
 	art.setup(app)
+	add_child(gear)
+	gear.setup(app, art)
 
 
 ## Gives how many enemies were hit. `size` is a factor on the area. The damage comes with the picture, at most half a second later.
@@ -65,7 +79,7 @@ func strike(element: String, at: Vector3, toward := Vector3.FORWARD, strength :=
 		if plan.has("push") and not _girth(mob):
 			slide = (way if plan.shape == "lane" else off.normalized()) * plan.push * sqrt(size)
 		targets.append([mob.global_position * Vector3(1, 0, 1), late])
-		_due.append([_clock + late, mob, amount, slide, 0.0 if _girth(mob) else plan.get("hold", 0.0)])
+		_due.append([_clock + late, mob, amount, slide, 0.0 if _girth(mob) else plan.get("hold", 0.0), way if plan.shape == "lane" else off])
 	art.blow(element, at, way, reach, far, targets)
 	return hits.size()
 
@@ -82,6 +96,7 @@ func arm(element: String) -> void:
 		worn[element].level += 1
 	else:
 		worn[element] = {"level": 1, "wait": 0.6}
+	gear.wear(element, mini(3, worn[element].level))
 
 
 ## Cards for `count` weapons, new ones first.
@@ -109,6 +124,7 @@ func _physics_process(delta: float) -> void:
 			var foe: Node3D = closest(app.pilot.global_position, 9.0)
 			if foe:
 				mine.wait = LIST[element].every
+				gear.cast(element)
 				strike(element, app.pilot.global_position, foe.global_position - app.pilot.global_position, 1.0 + 0.6 * (mine.level - 1), 1.0 + 0.15 * (mine.level - 1))
 
 
@@ -123,7 +139,11 @@ func _hit() -> void:
 			continue
 		if blow[3]:
 			_slides.append([mob, blow[3], FLING])
+		_wind.global_position = mob.global_position - blow[5]
+		_wind.gun = art.stage.gunner
+		art.stage.gunner = _wind
 		harm([mob], blow[2])
+		art.stage.gunner = _wind.gun
 		if blow[4] > 0.0 and is_instance_valid(mob) and mob.is_in_group(&"mobs"):
 			_held[mob] = [_clock + blow[4], mob.position]
 
