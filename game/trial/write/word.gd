@@ -13,7 +13,7 @@ const CHEST := Vector3.UP * 1.6
 
 var glyph: String
 var at: Vector2
-var big: bool # Of three parts.
+var big: bool
 var element: String
 var left: float
 var full: float
@@ -31,7 +31,7 @@ func _init(rules: Node3D, word: String, place: Vector2, stays: float) -> void:
 	_app = rules.app
 	glyph = word
 	at = place
-	big = Book.WORDS[word].has("of")
+	big = Book.big(word)
 	element = Book.WORDS[word].element
 	left = stays
 	full = stays
@@ -92,11 +92,6 @@ func act() -> void:
 				_rules.wave(_rules.here(), 2.4, color)
 			else:
 				kick = 0.0
-		"圭":
-			if _app.run.shields < 2:
-				_app.run.shields += 1
-				_beam(_app.pilot.global_position, 0)
-				_rules.wave(_rules.here(), 2.6, color)
 		"呆":
 			var met: Array = strikes.near(place(), reach())
 			_rules.grip.hold(met, 1.9)
@@ -135,10 +130,10 @@ func act() -> void:
 		"焱": _blow(2.0, 1.75)
 		"品": _blow(2.0, 1.4)
 		"众": _blow(2.0, 1.3)
-		"垚": _blow(2.0, 1.9)
+		"圭": _blow(2.0, 1.7)
 
 
-## The great blow when a third part has come down: the whole neighbourhood.
+## The great blow when a large one has come down: the whole neighbourhood.
 func burst() -> void:
 	match element:
 		"水": # In all directions.
@@ -147,6 +142,9 @@ func burst() -> void:
 		"金":
 			for i in 3:
 				hits += _app.strikes.strike(element, place(), Vector3.FORWARD, 3.0, 1.9)
+		"土": # It also covers the mech.
+			_app.run.shields = maxi(_app.run.shields, 2)
+			hits += _app.strikes.strike(element, place(), Vector3.FORWARD, 3.0, 2.4)
 		_:
 			hits += _app.strikes.strike(element, place(), Vector3.FORWARD, 3.0, 2.4)
 

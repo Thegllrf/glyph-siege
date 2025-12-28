@@ -9,10 +9,11 @@ const FIRST := ["木", "口", "人"] # In the deck from the beginning. The other
 const BAG := {"木": 3, "口": 3, "人": 2, "火": 3, "土": 2} # How many of each before the deck is shuffled again.
 const NAMES := {Vector2.UP: "上边", Vector2.DOWN: "下边", Vector2.LEFT: "左边", Vector2.RIGHT: "右边"}
 ## parts: two in the order in which they are read. row: side by side, otherwise the first stands over the second.
-## of: grows from this character with a third equal part. does: at most four characters, shown before it is written.
+## of: grows from this character with a third equal part. Those are the large ones, and 圭, which comes from a card.
+## does: at most four characters, shown before it is written.
 ## every: seconds between two deeds. reach: metres.
 const WORDS := {
-	"杏": {"parts": "木口", "element": "木", "does": "补核心", "every": 3.0, "reach": 4.5},
+	"杏": {"parts": "木口", "element": "木", "does": "修核心", "every": 3.0, "reach": 4.5},
 	"呆": {"parts": "口木", "element": "水", "does": "定住", "every": 3.4, "reach": 6.0},
 	"林": {"parts": "木木", "row": true, "element": "木", "does": "缠住", "every": 3.6, "reach": 5.5},
 	"休": {"parts": "人木", "row": true, "element": "土", "does": "回耐久", "every": 1.8, "reach": 4.2},
@@ -21,13 +22,12 @@ const WORDS := {
 	"炎": {"parts": "火火", "element": "火", "does": "烧一圈", "every": 2.6, "reach": 5.5},
 	"伙": {"parts": "人火", "row": true, "element": "火", "does": "帮你射", "every": 0.4, "reach": 10.0},
 	"灶": {"parts": "火土", "row": true, "element": "火", "does": "催邻字", "every": 2.0, "reach": 8.0},
-	"圭": {"parts": "土土", "element": "土", "does": "加护盾", "every": 7.0, "reach": 4.5},
 	"吐": {"parts": "口土", "row": true, "element": "水", "does": "吐大浪", "every": 2.8, "reach": 12.0},
 	"森": {"of": "林木", "element": "木", "does": "万木缠身", "every": 3.2, "reach": 10.0},
 	"品": {"of": "吕口", "element": "金", "does": "剑雨", "every": 2.2, "reach": 12.0},
 	"众": {"of": "从人", "element": "水", "does": "人潮", "every": 2.4, "reach": 13.0},
 	"焱": {"of": "炎火", "element": "火", "does": "火海", "every": 2.6, "reach": 9.5},
-	"垚": {"of": "圭土", "element": "土", "does": "山崩", "every": 3.2, "reach": 9.0},
+	"圭": {"parts": "土土", "big": true, "element": "土", "does": "山崩", "every": 3.2, "reach": 9.0},
 }
 
 
@@ -48,6 +48,10 @@ static func sides(hand: String, lying: String) -> Dictionary:
 		if pair == lying + hand:
 			found[Vector2.RIGHT if row else Vector2.DOWN] = word
 	return found
+
+
+static func big(word: String) -> bool:
+	return WORDS[word].has("of") or WORDS[word].has("big")
 
 
 static func fits(one: String, two: String) -> bool:
