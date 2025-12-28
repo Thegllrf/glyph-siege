@@ -39,6 +39,7 @@ func _do(words: PackedStringArray) -> void:
 				await process_frame
 			await create_timer(1.0).timeout
 			if words[0] == "siege":
+				app.deeds.counts = {"chick": 1, "granny": 1, "pecked": 2} # For the strip in the pictures.
 				_finish(app.run, words)
 		"on":
 			app.run.go_on()
