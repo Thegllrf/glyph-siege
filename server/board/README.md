@@ -23,10 +23,10 @@
 
 前提：`renxijituan.com` 的 DNS 在这个 Cloudflare 账号里。按钮的名字可能略有不同。
 
-1. **数据库**：Storage & Databases → D1 → Create，名字 `glyph-board`。
+1. **数据库**：Storage & Databases → D1 → Create，名字 `hanzi-board`。
 2. **数据表**：打开它的 Console，贴入 `schema.sql` 的全部内容，执行。报错就从上到下一条一条贴。再执行 `SELECT * FROM totals;`，应当有三行，都是 0。
-3. **Worker**：Workers & Pages → Create → 从 Hello World 开始，名字 `glyph-board`，Deploy。再点 Edit code，全部删掉，贴入 `worker.mjs`，Deploy。
-4. **绑定**：Worker 的 Settings → Bindings → Add → D1 database，变量名必须是 `DB`，选 `glyph-board`，Deploy。
+3. **Worker**：Workers & Pages → Create → 从 Hello World 开始，名字 `hanzi-board`，Deploy。再点 Edit code，全部删掉，贴入 `worker.mjs`，Deploy。
+4. **绑定**：Worker 的 Settings → Bindings → Add → D1 database，变量名必须是 `DB`，选 `hanzi-board`，Deploy。
 5. **日志**：Settings → Observability，关掉 Logs。它可能记下访问者的地址，而我们说过不存。
 6. **域名**：Settings → Domains & Routes → Add → Custom domain，填 `board.renxijituan.com`。证书要等一两分钟。
 7. **检查**：打开 `https://board.renxijituan.com/api/board?mode=siege`，应当看到 `{"ok":true,"mode":"siege","total":0,"rows":[]}`。看到 `"error":"server"`，就是第 2 步或第 4 步没做好。
