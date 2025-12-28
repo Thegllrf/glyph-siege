@@ -12,7 +12,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "chick", "says": "雨变成鸡", "unit": "只", "glyph": "雨", "tint": Color("65d8ff")},
 	{"id": "granny", "says": "打爆奶奶", "unit": "次", "glyph": "奶", "tint": Color("ffd36a")},
 	{"id": "imp", "says": "熙炸出区", "unit": "个", "glyph": "熙", "tint": Color("ff8fbc")},
-	{"id": "pecked", "says": "被鸡啄晕", "unit": "次", "glyph": "鸡", "tint": Color("ffdd80")},
+	{"id": "pecked", "says": "鸡双视角", "unit": "次", "glyph": "鸡", "tint": Color("ffdd80")},
 ]
 
 static var slot := Slot.new(FILE, VERSION, fits)
