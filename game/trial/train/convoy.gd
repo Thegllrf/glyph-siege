@@ -25,6 +25,7 @@ func _ready() -> void:
 	plane.material = skin
 	_layer("mark", plane, false, true)
 	_layer("arrow", Letters.arrow())
+	_layer("rod", Letters.rod())
 	clear()
 	show_all()
 
@@ -64,6 +65,16 @@ func mark(at: Vector3, reach: float, color: Color, full := 1.0, pulse := 0.0, sh
 
 func arrow(at: Vector3, size: float) -> void:
 	_put("arrow", Transform3D(Basis.from_scale(Vector3.ONE * size), at), Color(0.6, 0, 1, 0))
+
+
+## What couples two of them, a hand above the ground.
+func rod(from: Vector3, to: Vector3) -> void:
+	var way := (to - from) * Vector3(1, 0, 1)
+	if way.length() < 0.2:
+		return
+	var turned := Basis.looking_at(way)
+	turned.z *= way.length()
+	_put("rod", Transform3D(turned, (from + to) * 0.5 * Vector3(1, 0, 1) + Vector3(0, 0.3, 0)), Color(0.1, 0, 1, 0))
 
 
 func _put(id: String, at: Transform3D, own: Color) -> int:

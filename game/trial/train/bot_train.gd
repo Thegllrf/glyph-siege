@@ -18,8 +18,13 @@ func _initialize() -> void:
 
 
 ## For tuning: --plan="2 speed:3.0 crowd:50;3 health:[5,5,6,9]" changes the stages, --boss=500 the health of 將.
+## --phone=1: the wide picture and the sizes of the phone. --parade=1: what the browser build draws beforehand.
 func _open() -> void:
+	load("res://touch/touch.gd").on = given.has("phone")
 	await super()
+	if given.has("parade"):
+		await process_frame
+		app.rules.parade()
 	for line: String in given.get("plan", "").split(";", false):
 		var words := line.split(" ", false)
 		for word in words.slice(1):
