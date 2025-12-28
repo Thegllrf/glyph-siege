@@ -1,9 +1,10 @@
 extends "res://trial/bot.gd"
 ## Plays 边走边写. --walk=writer goes to the side that writes something, toucher walks into the nearest part from
 ## anywhere, look only keeps away from the enemies, random does not look at all.
-## It proves that the rules reward looking, not that they are fun.
+## --phone: with the picture of a phone. It proves that the rules reward looking, not that they are fun.
 
 const Book := preload("res://trial/write/book.gd")
+const Touch := preload("res://touch/touch.gd")
 
 var _bored := 0.0 # The toucher stands on a part and nothing happens.
 var _until := 0.0
@@ -11,6 +12,14 @@ var _by_stage: Array[String] = []
 var _stage := 1
 var _hurt := 0
 var _hp := 0
+var _core: Array[int] = [] # Every ten seconds of the last stage.
+
+
+func _initialize() -> void:
+	if "--phone" in OS.get_cmdline_user_args():
+		Touch.on = true
+		Touch.widen(root)
+	super()
 
 
 func _process(delta: float) -> bool:
@@ -18,6 +27,8 @@ func _process(delta: float) -> bool:
 		if app.run.hp < _hp:
 			_hurt += _hp - app.run.hp
 		_hp = app.run.hp
+		if app.run.number == app.rules.stages().size() and 60.0 - app.run.left >= 10.0 * _core.size():
+			_core.append(app.keep.hp)
 		if app.run.number != _stage or app.run.finished and _by_stage.size() < _stage:
 			_by_stage.append("%d:%d/%d" % [app.rules.written.size(), _hurt, app.keep.hp])
 			_stage = app.run.number
@@ -108,5 +119,5 @@ func pick(cards: Array) -> int:
 func tell() -> String:
 	var rules: Node = app.rules
 	var c: Dictionary = rules.count
-	return "%s words=%d thirds=%d stuck=%.0f%% swaps=%d sky=%d lost=%d hurt=%d stages=%s kinds=%s" % [super(), rules.written.size(), c.thirds,
-		100.0 * c.stuck / maxf(1.0, c.carried), c.swaps, c.sky, c.lost, _hurt, "|".join(_by_stage), "".join(rules.written)]
+	return "%s words=%d thirds=%d stuck=%.0f%% swaps=%d sky=%d lost=%d hurt=%d stages=%s last=%s kinds=%s" % [super(), rules.written.size(), c.thirds,
+		100.0 * c.stuck / maxf(1.0, c.carried), c.swaps, c.sky, c.lost, _hurt, "|".join(_by_stage), "/".join(_core), "".join(rules.written)]
