@@ -1,0 +1,247 @@
+extends Node3D
+## Rough test: the characters of fallen enemies lie on the board, whoever drives over them couples them on.
+## Three of a kind at the end of the train become one word at its head. The train is the health.
+const Wuxing := preload("res://wuxing/wuxing.gd")
+const Numbers := preload("res://feel/numbers.gd")
+const Pawn := preload("res://ally/pawn.gd")
+const WORD := {"木": "森", "火": "焱", "水": "淼", "金": "鑫", "土": "垚"}
+const LIFE := 6.0
+const SCATTER_LIFE := 5.0
+const TOUCH := 1.15
+const GAP := 1.75
+const LOSS := 3
+const MOST := 8
+
+class Car extends Node3D:
+	var figure := Vector4.ZERO
+	var heading := 0.0
+	var kind := ""
+	var wait := 0.0
+	var left := 0.0
+	var big := false
+	var level := 1
+	var age := 0.0
+
+var pilot: Node3D
+var run: Node
+var waves: Node
+var weapon: Node
+var factory: Script
+var tail: Array[Car] = []
+var words: Array[Car] = []
+var lying: Array[Car] = []
+var path := PackedVector3Array()
+var clock := 0.0
+var bite := 0.0
+var log_ := {"dropped": 0, "picked": 0, "words": 0, "hits": 0, "bites": 0, "bare": 0.0, "first": -1.0, "time": 0.0, "waiting": 0.0, "wanted_near": 0.0, "sum": 0.0, "longest": 0, "broke": 0, "back": 0, "expired": 0, "pushed": 0, "kinds": 0}
+var word_times: Array[float] = []
+var dead_at := -1.0
+var bites_on := true
+
+func setup(scene: Node) -> void:
+	pilot = scene.pilot
+	run = scene.run
+	waves = scene.waves
+	weapon = scene.weapon
+	factory = scene.factory
+	waves.player_hit.disconnect(run.hurt)
+	waves.player_hit.connect(_hit)
+	waves.spawned.connect(_watch)
+	for i in 2:
+		var car := _car(waves.trio[0])
+		car.position = pilot.global_position
+		car.scale = Vector3.ONE * 1.25
+		tail.append(car)
+
+func _watch(body: Node3D, glyph: String) -> void:
+	if glyph in WORD:
+		body.destroyed.connect(func() -> void: _drop(body.global_position, glyph, LIFE), CONNECT_ONE_SHOT)
+		body.destroyed.connect(func() -> void: log_.dropped += 1, CONNECT_ONE_SHOT)
+
+func _car(kind: String) -> Car:
+	var car := Car.new()
+	car.kind = kind
+	add_child(car)
+	car.add_child(factory.make(kind))
+	return car
+
+func _drop(at: Vector3, kind: String, life: float) -> void:
+	var car := _car(kind)
+	car.position = Vector3(clampf(at.x, -13.4, 13.4), 0.02, clampf(at.z, -13.4, 13.4))
+	car.left = life
+	car.scale = Vector3.ONE * 1.25
+	var ring := MeshInstance3D.new()
+	ring.mesh = Pawn.ring()
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(ring)
+	lying.append(car)
+
+func wanted() -> String:
+	var n := tail.size()
+	return tail[-1].kind if n >= 2 and tail[-1].kind == tail[-2].kind else ""
+
+func _hit(_amount: int) -> void:
+	if run.finished or run.invulnerable > 0.0:
+		return
+	run.invulnerable = 1.2
+	log_.hits += 1
+	var spill: Array[String] = []
+	if tail:
+		for i in mini(LOSS, tail.size()):
+			var car: Car = tail.pop_back()
+			spill.append(car.kind)
+			car.queue_free()
+	elif words:
+		var car: Car = words.pop_back()
+		log_.kinds -= 1
+		log_.broke += 1
+		for i in 3:
+			spill.append(car.kind)
+		car.queue_free()
+	else:
+		dead_at = clock
+		run.hp = 0
+		run._finish(false)
+		return
+	for i in spill.size():
+		var a := randf() * TAU
+		_drop(pilot.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.6, 3.8), spill[i], SCATTER_LIFE)
+		lying[-1].age = -0.4
+	run.hurt_feedback.emit(false)
+
+func _near(at: Vector3, reach: float) -> Array:
+	var found := []
+	for mob: Node3D in get_tree().get_nodes_in_group(&"mobs"):
+		if mob.has_method(&"take_hit") and not mob.is_queued_for_deletion():
+			var d := Vector2(mob.global_position.x - at.x, mob.global_position.z - at.z).length()
+			if d <= reach:
+				found.append([d, mob])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return found
+
+func _strike(at: Vector3, radius: float, amount: int) -> void:
+	for pair: Array in _near(at, radius):
+		if is_instance_valid(pair[1]) and pair[1].is_in_group(&"mobs"):
+			Numbers.tell(pair[1], amount)
+			pair[1].take_hit(amount)
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(pilot) or run.finished:
+		return
+	clock += delta
+	bite -= delta
+	var here := pilot.global_position * Vector3(1, 0, 1)
+	if path.is_empty() or path[path.size() - 1].distance_to(here) > 0.15:
+		path.append(here)
+		if path.size() > 400:
+			path = path.slice(path.size() - 300)
+	# Pick up.
+	for car: Car in lying.duplicate():
+		car.age += delta
+		car.left -= delta
+		if car.age > 0.0 and car.position.distance_to(here) < TOUCH:
+			lying.erase(car)
+			car.left = 0.0
+			car.figure.w = 0.0
+			car.scale = Vector3.ONE * 1.25
+			tail.append(car)
+			if tail.size() > MOST:
+				tail.pop_front().queue_free()
+				log_.pushed += 1
+			log_.picked += 1
+			_join()
+		elif car.left <= 0.0:
+			lying.erase(car)
+			log_.expired += 1
+			car.queue_free()
+	# Follow.
+	var all: Array[Car] = []
+	all.append_array(words)
+	all.append_array(tail)
+	var goal := 0.9
+	for i in all.size():
+		goal += GAP * (1.25 if all[i].big else 1.0)
+		var spot := _along(goal)
+		var old := all[i].position
+		all[i].position = old.lerp(spot, 1.0 - exp(-14.0 * delta))
+		var move := all[i].position - old
+		if move.length() > 0.004:
+			all[i].heading = 0.0
+		_act(all[i], delta)
+	# Whoever touches the tail takes the last one off.
+	if bites_on and bite <= 0.0 and tail:
+		for car in tail:
+			if _near(car.position, 0.7):
+				bite = 1.2
+				log_.bites += 1
+				var last: Car = tail.pop_back()
+				_drop(last.position, last.kind, SCATTER_LIFE)
+				lying[-1].age = -0.5
+				last.queue_free()
+				break
+	log_.time += delta
+	log_.sum += (tail.size() + 3 * words.size()) * delta
+	log_.longest = maxi(log_.longest, tail.size() + words.size())
+	if not tail and not words:
+		log_.bare += delta
+	if wanted():
+		log_.waiting += delta
+		for car in lying:
+			if car.kind == wanted() and car.position.distance_to(here) < 8.0:
+				log_.wanted_near += delta
+				break
+
+func _along(far: float) -> Vector3:
+	var at := pilot.global_position * Vector3(1, 0, 1)
+	for i in range(path.size() - 1, -1, -1):
+		var step := at.distance_to(path[i])
+		if step >= far:
+			return at.lerp(path[i], far / step)
+		far -= step
+		at = path[i]
+	return at
+
+func _join() -> void:
+	var n := tail.size()
+	if n < 3 or tail[n - 1].kind != tail[n - 2].kind or tail[n - 2].kind != tail[n - 3].kind:
+		return
+	var kind := tail[n - 1].kind
+	for i in 3:
+		tail.pop_back().queue_free()
+	log_.words += 1
+	word_times.append(clock)
+	if log_.first < 0.0:
+		log_.first = clock
+	_strike(pilot.global_position, 4.0, 4)
+	weapon.exploded.emit(4.0)
+	for old in words:
+		if old.kind == kind:
+			old.level = mini(3, old.level + 1)
+			return
+	log_.kinds += 1
+	var car := _car(kind)
+	car.big = true
+	# Three machines stand as one word: one behind, two in front.
+	car.scale = Vector3.ONE * 1.05
+	car.get_child(0).position = Vector3(0, 0.0, -0.65)
+	for side in [-0.75, 0.75]:
+		var twin: Node3D = factory.make(kind)
+		car.add_child(twin)
+		twin.position = Vector3(side, 0, 0.6)
+	car.position = pilot.global_position * Vector3(1, 0, 1)
+	words.append(car)
+
+func _act(car: Car, delta: float) -> void:
+	car.wait -= delta
+	if car.wait > 0.0:
+		return
+	var near := _near(car.position, 6.0 if car.big else 4.0)
+	if near.is_empty():
+		return
+	car.wait = 1.5 if car.big else 1.4
+	car.figure.y = 1.0
+	if car.big:
+		_strike(near[0][1].global_position, 1.3 + 0.5 * car.level, 1 + car.level)
+	else:
+		Numbers.tell(near[0][1], 1)
+		near[0][1].take_hit(1)
