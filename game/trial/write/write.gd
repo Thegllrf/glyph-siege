@@ -524,7 +524,7 @@ func _process(delta: float) -> void:
 		_ink.solid(hand, _shoulder(), 1.6, Book.color(hand))
 	# Even in its own colour the mech gets lost between a hundred others.
 	_ink.sheet(Ink.HERE, me, 1.7, JADE)
-	_ink.solid("▼", app.pilot.global_position + Vector3(0, (5.3 if hand else 3.7) + 0.18 * sin(_ink.now * 5.0), 0), 0.9, JADE)
+	_ink.solid("▼", app.pilot.global_position + Vector3(0, 4.9 if hand else 3.0, 0), 0.6, JADE) # It stands still: moving, it would say "go down".
 	if _alarm > 0.0 and _alarm < INF:
 		_alarm -= delta
 		var hop := 0.4 * absf(sin(_ink.now * 6.0))
