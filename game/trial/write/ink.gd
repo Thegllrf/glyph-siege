@@ -125,6 +125,12 @@ func _take(text: String) -> MeshInstance3D:
 	return nodes[used]
 
 
+## Makes the bodies of these before the fight, or each one costs a moment when it is first written.
+func prepare(texts: Array) -> void:
+	for text: String in texts:
+		_mesh(text).get_aabb()
+
+
 ## One metre tall.
 func _mesh(text: String) -> TextMesh:
 	if not _meshes.has(text):

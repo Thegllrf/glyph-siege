@@ -72,6 +72,7 @@ func stages() -> Array:
 func setup() -> void:
 	add_child(grip)
 	add_child(_ink)
+	_ink.prepare(Book.PARTS.keys() + Book.WORDS.keys() + Book.WORDS.values().map(func(word: Dictionary) -> String: return word.does))
 	app.keep.grow(CORE)
 	app.pilot.position = Vector3(-6.5, 0, 5.0)
 	# The very first walk writes a character: 木 lies ahead, and behind it 口, whose upper square is on the way.
@@ -588,6 +589,12 @@ func _show_way(me: Vector2) -> void:
 
 func parade() -> void:
 	_parade = true
+	var word := Word.new(self, "伙", here() + Vector2(3, 0), stays)
+	for tint in 3:
+		word._beam(app.pilot.global_position, tint)
+	word._dart(app.pilot)
+	for glyph in ["林", "伙", "圭"]: # The way down, the pedestal and the first deed.
+		_write(glyph, here() + Vector2(4, 4), [["木", _shoulder()]])
 
 
 ## For the shaders: every kind of sheet, every character, both ways to write it.
