@@ -130,11 +130,19 @@ footer a { color: var(--faded); }
 .touch #sheet.tight header, .touch #sheet.tight footer { display: none; }
 @media (orientation: portrait) { .touch #sheet, .touch #sheet::backdrop { display: none; } } /* It would lie over the words of #turn. */
 @media (max-width: 560px) { #sheet header { flex-wrap: wrap; } #sheet nav { order: 1; width: 100%; } #sheet nav button { flex: 1; padding: 5px 4px; } #rows li { flex-wrap: wrap; } #rows em { width: 100%; padding-left: 46px; } }
+#top { outline: none; }
+/* The studio's film, over everything while the download begins behind it. Upright it stands wider than the screen, or its name would be tiny. */
+#studio { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #050b20; cursor: pointer; transition: opacity .35s; }
+#studio.gone { opacity: 0; pointer-events: none; }
+#studio video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-aspect-ratio: 1/1) { #studio video { left: -50vw; top: calc(50% - 56.25vw); width: 200vw; height: 112.5vw;
+	-webkit-mask-image: linear-gradient(transparent, #000 12%, #000 90%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 90%, transparent); } }
 #info { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: 4px; z-index: 3; max-width: 70%; padding: 1px 7px; background: #070f10cc; color: var(--paper);
 	font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
+<div id="studio"><video src="studio.mp4" muted autoplay playsinline preload="auto" disablepictureinpicture aria-label="美硕帮工作室"></video></div>
 <div id="info" hidden></div>
 <canvas id="canvas" hidden></canvas>
 <button id="rank" hidden></button>
@@ -218,6 +226,35 @@ function notice(words, button, action) {
 	find('cover').hidden = false
 	show('notice')
 }
+
+/* ---- The studio's film. The download runs behind it, so it costs nobody time: a click or a key ends it, and so does any trouble. ---- */
+
+let skip // Ends it.
+const seen = new Promise((next) => {
+	const box = find('studio'), film = box.firstElementChild
+	skip = () => {
+		skip = () => {}
+		box.classList.add('gone')
+		setTimeout(() => {
+			film.removeAttribute('src') // A phone needs the memory for the game.
+			film.load()
+			box.remove()
+		}, 400)
+		next()
+	}
+	const end = () => skip()
+	box.onclick = end
+	window.addEventListener('keydown', end, {once: true})
+	film.onended = film.onerror = end
+	/** A page in the background plays nothing, so it starts when somebody looks. */
+	const play = () => {
+		if (document.hidden) return document.addEventListener('visibilitychange', play, {once: true})
+		film.play().catch(end) // An iPhone that saves power plays nothing by itself.
+		setTimeout(() => { if (!film.currentTime) end() }, 2500)
+		setTimeout(end, 6000)
+	}
+	play()
+})
 
 /* ---- Download ---- */
 
@@ -421,6 +458,7 @@ async function load() {
 		notice(touch ? '游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。' : '游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
 		return
 	}
+	await seen
 	// The page on the home screen has a store of its own. Nobody is led away from what is here.
 	find('home').hidden = !(iphone && navigator.standalone === false && battle.fresh)
 	show('ready')
@@ -905,10 +943,12 @@ function webgl2() {
 
 function begin() {
 	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
+		skip()
 		notice(touch ? '这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。' : '这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
 		return
 	}
 	const fell = touch ? spare() : 0
+	if (fell || location.hash === '#board') skip()
 	if (fell) find('spared').hidden = false
 	// Not again and again without being asked.
 	if (fell > 1) notice('手机内存不够，游戏被浏览器关掉了。请关掉别的网页和应用，再试一次。', '再试一次', load)
