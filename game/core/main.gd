@@ -18,6 +18,7 @@ const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
 const ROUND := "res://round/run.tscn"
 const FACTORY := "res://glyph/factory.gd"
+const TRIAL := "res://trial/trial" # The scene of the short games and its script.
 const ZAOZI := "res://zaozi/zaozi.tscn" # The other mode, a scene of its own. It comes back to this one.
 
 static var pending_duration := 0
@@ -515,6 +516,16 @@ func _open_zaozi() -> void:
 		mode = Mode.LEAVING
 		get_tree().change_scene_to_file.call_deferred(ZAOZI)
 
+## A short game, "write" or "train". Everything that it may show has to be here: its scene has no `packs`.
+func _open_trial(kind: String) -> void:
+	if mode != Mode.TITLE or packs and packs.hold([selected,"gear","boss"],_open_trial.bind(kind)):
+		return
+	mode = Mode.LEAVING
+	var trial: GDScript = load(TRIAL+".gd")
+	trial.kind = kind
+	trial.mech = selected
+	get_tree().change_scene_to_file.call_deferred(TRIAL+".tscn")
+
 func _reload(seconds: int) -> void:
 	if mode == Mode.LEAVING:
 		return
@@ -540,6 +551,7 @@ func _action(action: String) -> void:
 		"last": _go_on()
 		"drill": start(30)
 		"zaozi": _open_zaozi()
+		"write","train": _open_trial(action)
 		"pause":
 			if mode in [Mode.RUNNING,Mode.PREP] and not (packs and packs.holding()):
 				if mode == Mode.PREP:
@@ -642,6 +654,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			start(30)
 		elif key in [KEY_4,KEY_KP_4]:
 			_open_zaozi()
+		elif key in [KEY_6,KEY_KP_6]:
+			_open_trial("write")
+		elif key in [KEY_7,KEY_KP_7]:
+			_open_trial("train")
 		elif key in [KEY_Q,KEY_E]:
 			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),Menu.GLYPHS.size())])
 	elif key in [KEY_ESCAPE,KEY_P]:
