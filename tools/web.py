@@ -25,6 +25,8 @@ import web_split
 from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SITE = "https://renxijituan.com" # Where the page lies. Pictures in link previews need a full address.
+ABOUT = "笔画就是机甲的身体。守住太极核心，浏览器里直接玩，手机电脑都行。"
 PART = 20_000_000  # Bytes.
 IMPORT_SECONDS = 300
 
@@ -89,12 +91,14 @@ def main() -> None:
             shutil.copy(raw / name, data / name)
         shutil.copy(raw / "index.icon.png", folder / "icon.png")
     shutil.copy(ROOT / "game/core/title.png", folder / "title.png")
+    for picture in ("cover.jpg", "share.jpg"): # Drawn by store/capsule.gd, sizes page and share.
+        shutil.copy(ROOT / "store/web" / picture, folder / picture)
     (folder / "licences").mkdir()
     shutil.copy(ROOT / "licences/godot.txt", folder / "licences/godot.txt")
     shutil.copy(ROOT / "game/fonts/OFL.txt", folder / "licences/fonts.txt")
     names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
     page = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
-    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{MANIFEST}}", json.dumps(manifest))
+    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
     (folder / "index.html").write_text(page, encoding="utf-8")
     files = sorted((path for path in folder.rglob("*") if path.is_file()), key=lambda path: -path.stat().st_size)
     for path in files:

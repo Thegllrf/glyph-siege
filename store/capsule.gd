@@ -18,9 +18,10 @@ const SIZES := {
 	"library": Vector2i(600, 900), "library_header": Vector2i(920, 430), "hero": Vector2i(3840, 1240), "background": Vector2i(1438, 810),
 	"logo": Vector2i(1280, 720), "icon": Vector2i(512, 512), "app_icon": Vector2i(184, 184),
 	"title": Vector2i(1184, 364), # For the title screen of the game, core/title.png.
+	"page": Vector2i(2400, 1100), "share": Vector2i(1200, 630), # For the page around the browser version, store/web/cover.jpg and share.jpg.
 }
 const CLEAR := ["logo", "title"] # Only letters, nothing behind them.
-const BARE := ["hero", "background", "icon", "app_icon"] # Without any text.
+const BARE := ["hero", "background", "icon", "app_icon", "page"] # Without any text.
 const CINNABAR := Color("a8321f")
 
 var opt := {"plan": "a,b,c", "size": "main,small", "sub": Names.SUBTITLE, "en": Names.ENGLISH, "fit": "1"}
@@ -281,6 +282,8 @@ func _view_d1(kind: String, wide: float) -> void:
 			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.75, 0), 43.0)
 		"background":
 			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 50.0)
+		"page": # The words and buttons of the page stand below the figures.
+			_look(Vector3(0, 1.9, 14.2), Vector3(0, 0.55, 0), 56.0)
 		"vertical":
 			_look(Vector3(0.1, 1.8, 16.2), Vector3(0.1, 2.55, 0), 51.0)
 		"library":
@@ -346,7 +349,7 @@ func _view_d3(kind: String, wide: float) -> void:
 const PLACES := {
 	"a": {"main": [0.5, 0.70, 0.70], "small": [0.5, 0.50, 0.93]},
 	"b": {"main": [0.5, 0.21, 0.74, 1, 0.885], "small": [0.5, 0.50, 0.93]},
-	"d1": {
+	"d1": {"share": [0.5, 0.74, 0.58], 
 		"main": [0.5, 0.765, 0.58], "small": [0.5, 0.50, 0.93], "header": [0.5, 0.755, 0.50],
 		"vertical": [0.5, 0.80, 0.88], "library": [0.5, 0.80, 0.90],
 	},
