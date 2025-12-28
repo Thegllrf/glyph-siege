@@ -19,6 +19,12 @@ for mech in 馬 炮; do
 done
 play --phone tour=3 mode=zaozi play=4
 play mode=zaozi play=6
+# The short games, each mech in each of them once.
+for mech in 車 馬 炮 象; do
+	case $mech in 車|炮) mode=write;; *) mode=train;; esac
+	play --phone mode=$mode mech=$mech play=6
+	play mode=$([ $mode = write ] && echo train || echo write) mech=$mech play=6
+done
 # Everything the game can show, for computers.
 for tier in 0 1 2; do for from in 1 6 11; do play tour=1 tier=$tier from=$from to=$((from + 4)) aim=$((tier % 2)); done; done
 export site
