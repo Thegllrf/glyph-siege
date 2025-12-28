@@ -613,11 +613,11 @@ func _show_all() -> void:
 
 ## The part in hand, the three that come next and the last characters.
 func paint(page: Control, box: Rect2) -> void:
-	var at := box.position + Vector2(8, 0)
+	var at := box.position + Vector2(170, 0)
 	at.x = _shelf(page, at, "扛着", [hand], 1, 96.0)
 	at.x = _shelf(page, at, "接着来", queue.slice(0, 3), 3, 76.0)
 	if written:
-		_shelf(page, at, "写成 %d" % written.size(), written.slice(-5), mini(5, written.size()), 76.0)
+		page.outlined(Rect2(at + Vector2(0, 44), Vector2(220, 76)), "写成 %d" % written.size(), 38, page.GOLD)
 
 
 func _shelf(page: Control, at: Vector2, title: String, glyphs: Array, places: int, side: float) -> float:
