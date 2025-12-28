@@ -14,7 +14,7 @@ const Blows := preload("res://trial/strikes/blows.gd")
 const Shapes := preload("res://trial/strikes/shapes.gd")
 const Writing := preload("res://trial/strikes/writing.gd")
 const NAMES := {"金": "metal", "木": "wood", "水": "water", "火": "fire", "土": "earth"}
-const TALL := {"車": 3.7, "馬": 3.7, "炮": 4.7, "象": 4.1} # Where the character stands behind it.
+const TALL := {"車": 4.4, "馬": 3.8, "炮": 4.8, "象": 4.4} # Where the character stands behind it.
 const SIZE := {"車": 1.0, "馬": 0.95, "炮": 1.12, "象": 1.10} # Of what goes around each mech.
 const LARGE := [1.35, 1.35, 1.7] # The parts on the machine, for each level.
 const LONGER := [1.10, 1.18, 1.28] # Its own weapon.
@@ -270,8 +270,9 @@ func _shot(origin: Vector3, direction: Vector3) -> void:
 				goal = hits[0] * Vector3(1, 0, 1)
 			if goal.distance_to(from) > 3.0: # It must not cover the machine.
 				_shell(element, from + way * 1.6, goal, size * 1.2)
-			for i in 4 + 2 * level:
-				_ray(element, goal, way.rotated(Vector3.UP, TAU * i / (4 + 2 * level)) * (1.6 + 0.35 * level), size * 0.9, 0.17)
+			var rays := 5 if element == "火" else 4 + 2 * level # Flames are wide: more of them hide whom they hit.
+			for i in rays:
+				_ray(element, goal, way.rotated(Vector3.UP, TAU * i / rays) * (1.6 + 0.35 * level), size * (0.68 if element == "火" else 0.9), 0.17)
 		"象":
 			var count := 5 + 2 * level
 			for i in count:
