@@ -1,5 +1,3 @@
-shader_type spatial;
-render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 // What lies on the board: the squares of an exercise book, arrows, rings. One MultiMesh for all, see ink.gd.
 #include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
@@ -36,7 +34,7 @@ vec4 paper(vec2 p, float share) {
 	float cross = max(band(p.x, 0.012), band(p.y, 0.012)) * step(0.5, fract(d * 7.0));
 	float slant = max(band(p.x - p.y, 0.014), band(p.x + p.y, 0.014)) * step(0.5, fract(d * 7.0));
 	float inside = step(d, 0.92);
-	return over(glow(tint, frame + (cross + slant * 0.6) * 0.3 * inside), vec4(INK * 2.0, 1.0) * 0.72 * inside);
+	return over(glow(tint, frame + (cross + slant * 0.6) * 0.3 * inside), vec4(INK * 2.0, 1.0) * 0.82 * inside);
 }
 
 // Come here: a square that calls, with an arrow over the edge to the part.
@@ -47,7 +45,7 @@ vec4 goal(vec2 p, float near) {
 	float corner = band(d - 0.9, 0.05) * mix(step(0.55, min(q.x, q.y)), 1.0, near);
 	float fill = step(d, 0.9) * (0.10 + 0.10 * beat + 0.18 * near);
 	float ray = step(d, 0.9) * smoothstep(0.55, 0.9, d) * 0.25 * beat;
-	return over(glow(tint, corner * (1.0 + 0.5 * beat) + fill + ray), vec4(INK, 1.0) * 0.35 * step(d, 0.9));
+	return over(glow(tint, corner * (1.0 + 0.5 * beat) + fill + ray), vec4(INK, 1.0) * 0.62 * step(d, 0.9));
 }
 
 vec4 arrow(vec2 p) {
@@ -93,6 +91,14 @@ vec4 ground(vec2 p, float left) {
 	return over(glow(tint, (rim * 0.7 + veins * body * 0.22 + body * 0.08) * left), vec4(INK * 3.0, 1.0) * body * 0.12 * left);
 }
 
+// Where the mech stands, for it is easily lost in the crowd.
+vec4 here(vec2 p) {
+	float r = length(p);
+	float turn = fract(atan(p.x, -p.y) / TAU + now * 0.12);
+	float dash = smoothstep(0.02, 0.06, abs(fract(turn * 4.0) - 0.5));
+	return over(glow(tint, band(r - 0.86, 0.06) * dash * 1.2), vec4(INK, 1.0) * 0.55 * band(r - 0.86, 0.12));
+}
+
 void fragment() {
 	vec4 c;
 	int kind = int(own.x + 0.5);
@@ -103,6 +109,7 @@ void fragment() {
 		case 3: c = clock_ring(face, own.y); break;
 		case 4: c = reach(face); break;
 		case 5: c = wave(face, own.y); break;
+		case 7: c = here(face); break;
 		default: c = ground(face, own.y); break;
 	}
 	c *= own.z;

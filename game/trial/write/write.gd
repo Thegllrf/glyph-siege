@@ -26,6 +26,8 @@ const VIEW := 11.0 # Metres: what the player surely sees.
 const YARD := 11.5 # Metres around the core in which parts come to lie: what is written there protects it.
 const CORE := 50 # Health of the core on top of what it has.
 const BLOW := 4.8 # How far a character throws everybody back when it comes down.
+const JADE := Color("7dffd2")
+const GOLD := Color("ffd873")
 const STAGES := [
 	{"seconds": 45.0, "crowd": 40, "beat": 1.5, "group": 9, "core": 0.5, "raiders": 9, "lanes": 1, "forms": ["file", "arc"],
 		"crests": [{"arc": 14}, {"ring": 16}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [2, 2, 3, 5]},
@@ -60,6 +62,7 @@ var _alone := 0.0 # Seconds with a part in hand and nothing to write with it.
 var _lock := 0.0
 var _target := {} # The only part that shows its squares and that can be written with: the one with the nearest square.
 var _sent := false
+var _alarm := INF # Seconds that 守住 still stands over the core. INF: nobody has come there yet.
 var _taught := {} # Characters whose deed was told in this game.
 var _told := {} # The last page.
 var _parade := false
@@ -72,7 +75,7 @@ func stages() -> Array:
 func setup() -> void:
 	add_child(grip)
 	add_child(_ink)
-	_ink.prepare(Book.PARTS.keys() + Book.WORDS.keys() + Book.WORDS.values().map(func(word: Dictionary) -> String: return word.does))
+	_ink.prepare(["▼", "▶", "◀", "守住"] + Book.PARTS.keys() + Book.WORDS.keys() + Book.WORDS.values().map(func(word: Dictionary) -> String: return word.does))
 	app.keep.grow(CORE)
 	app.pilot.position = Vector3(-6.5, 0, 5.0)
 	# The very first walk writes a character: 木 lies ahead, and behind it 口, whose upper square is on the way.
@@ -106,6 +109,7 @@ func step(delta: float) -> void:
 		if part.left <= 0.0:
 			parts.erase(part)
 			count.lost += 1
+	_warn()
 	_target = _aim()
 	_touch()
 	_make_room(delta)
@@ -117,6 +121,14 @@ func step(delta: float) -> void:
 		_sent = true
 		app.send("死", LORD_HEALTH, app.keep)
 		app.tell("巨型「死」来了")
+
+
+## Once, when the first enemies reach the core: that is what has to be kept.
+func _warn() -> void:
+	if _alarm == INF and here().length() < 10.0 and not app.strikes.near(Vector3.ZERO, 4.0).is_empty():
+		_alarm = 3.5
+		for i in 3:
+			wave(Vector2.ZERO, 4.5, GOLD, 0.8, i * 0.6)
 
 
 func here() -> Vector2:
@@ -349,6 +361,8 @@ func _write(glyph: String, at: Vector2, from: Array) -> void:
 		var small := words.filter(func(one: Word) -> bool: return not one.big)
 		_leave(small[0] if small else words[0])
 	words.append(word)
+	if written.is_empty():
+		app.notice_time = 0.0 # What it said is done.
 	app.strikes.land(word.place(), BLOW * (1.6 if word.big else 1.0), Book.color(glyph), Word.MERGE)
 	written.append(glyph)
 	if not album.look().get("words", {}).has(glyph) and not fresh.has(glyph):
@@ -407,7 +421,7 @@ func offer(number: int) -> Array:
 	var boosts := [
 		{"glyph": "久", "name": "字立得更久", "text": "多立 12 秒", "take": func() -> void: stays += 12.0},
 		{"glyph": "力", "name": "字更有力", "text": "字的伤害 +50%", "take": func() -> void: app.strikes.power += 0.5},
-		{"glyph": "甲", "name": "机甲整修", "text": "耐久修满再 +2", "take": func() -> void:
+		{"glyph": "甲", "name": "机甲整修", "text": "修满机甲再 +2", "take": func() -> void:
 			app.run.max_hp += 2
 			app.run.heal(99)},
 	]
@@ -506,11 +520,22 @@ func _process(delta: float) -> void:
 			_ink.solid(carriers[foe], foe.global_position + Vector3(0, 1.9 + 0.12 * sin(_ink.now * 5.0), 0), 1.5, tint)
 	for word in words:
 		_show_word(word)
-	for mob: Variant in grip.held:
-		if is_instance_valid(mob):
-			_ink.sheet(Ink.GROUND, _flat(mob), 0.8, Color("9fe8ff"), minf(1.0, grip.held[mob][1] * 2.0), 0.8)
 	if hand:
 		_ink.solid(hand, _shoulder(), 1.6, Book.color(hand))
+	# Even in its own colour the mech gets lost between a hundred others.
+	_ink.sheet(Ink.HERE, me, 1.7, JADE)
+	_ink.solid("▼", app.pilot.global_position + Vector3(0, (5.3 if hand else 3.7) + 0.18 * sin(_ink.now * 5.0), 0), 0.9, JADE)
+	if _alarm > 0.0 and _alarm < INF:
+		_alarm -= delta
+		var hop := 0.4 * absf(sin(_ink.now * 6.0))
+		var lens := get_viewport().get_camera_3d()
+		if lens and lens.unproject_position(Vector3(0, 5, 0)).y < 130.0: # At the upper edge there is no room above it.
+			var side := -1.0 if me.x > 0.0 else 1.0
+			_ink.solid("▶" if side < 0.0 else "◀", Vector3(side * (3.0 + hop), 0.6, 0), 1.3, GOLD)
+			_ink.solid("守住", Vector3(side * 5.4, 0.6, 0), 1.7, GOLD)
+		else:
+			_ink.solid("守住", Vector3(0, 4.0, 0), 1.7, GOLD)
+			_ink.solid("▼", Vector3(0, 2.6 + hop, 0), 1.3, GOLD)
 	_show_way(me)
 	_ink.end()
 
@@ -525,7 +550,7 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 	if fly < 1.0:
 		_ink.solid(part.piece, at, 1.9, tint)
 	elif ends > 2.5 or fmod(ends, 0.4) > 0.13: # It blinks before it is gone.
-		_ink.flat(part.piece, part.at, 1.9, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x), 1.0, true)
+		_ink.flat(part.piece, part.at, 1.9, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x))
 	if not hand or not is_same(part, _target):
 		return
 	var found := Book.sides(hand, part.piece)
@@ -533,7 +558,7 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 		var spot: Vector2 = part.at + side * STEP
 		var color := Book.color(found[side])
 		_ink.sheet(Ink.GOAL, spot, HALF, color, clampf(1.6 - me.distance_to(spot) / 3.5, 0.0, 1.0))
-		_ink.flat(found[side], spot + Vector2(0, -0.42), 1.55, color)
+		_ink.flat(found[side], spot + Vector2(0, -0.42), 1.55, color.lightened(0.55))
 		_ink.flat(Book.WORDS[found[side]].does, spot + Vector2(0, 0.78), 0.78, Color.WHITE)
 
 
@@ -563,7 +588,7 @@ func _show_word(word: Word) -> void:
 	var next := Book.grown(word.glyph, hand)
 	if next: # The big one that would come out, in front of it.
 		_ink.sheet(Ink.GOAL, word.at + Vector2(0, STEP + 1.0), 1.6, Book.color(next), 1.0)
-		_ink.flat(next, word.at + Vector2(0, STEP + 1.0), 2.5, Book.color(next))
+		_ink.flat(next, word.at + Vector2(0, STEP + 1.0), 2.5, Book.color(next).lightened(0.55))
 
 
 ## An arrow at the feet of the mech, as long as nobody has understood it yet and when the next thing is far away.
@@ -602,8 +627,8 @@ func _show_all() -> void:
 	var i := 0
 	for word: String in Book.WORDS.keys() + Book.PARTS.keys():
 		var at := here() + Vector2(i % 7 - 3, i / 7 - 2) * 2.6
-		_ink.sheet(i % 7, at, 1.2, Book.color(word), 0.5)
-		_ink.solid(word, Vector3(at.x, 0.1, at.y), 1.6, Book.color(word))
+		_ink.sheet(i % 8, at, 1.2, Book.color(word), 0.5)
+		_ink.solid(word, Vector3(at.x, 0.1, at.y), 1.6, Book.color(word), 1.0, 0.0, ["", "木"][i % 2])
 		_ink.stone(Vector3(at.x, 0, at.y), 0.8, "木")
 		_ink.flat(word, at + Vector2(0, 1.0), 0.8, Book.color(word))
 		i += 1
