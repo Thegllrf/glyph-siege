@@ -29,6 +29,10 @@ const MERGE := 80 # What each new great one takes from 將.
 const OVERTIME := 7 # So often one brings a character when only 將 is left to beat.
 const CROWD := 90 # More do not come at once then.
 const MORE := "再收一个「%s」"
+const APART := "要三个挨着才并"
+const LIFELINE := "队伍就是命"
+const LAST := "再挨一下就输"
+const FLY := 0.22 # Seconds that one flies from the board to its square in the strip.
 const BACK := "快收回来！"
 const GOLD := Color("ffcf3a")
 const JADE := Color("66f2cd")
@@ -47,6 +51,11 @@ class Car:
 	var kick := 0.0 # 1 when it has just struck.
 	var roll := 0.0
 	var yaw := 0.0
+	var spilt := false # Knocked off the tail.
+	var fly := 1.0 # 0 when it has just been coupled, 1 when it has reached its square in the strip.
+	var jolt := 0.0 # 1 when it has just been covered up.
+	var tile := Rect2() # Its square in the strip.
+	var taken := Vector3.ZERO # Where it lay when it was coupled.
 
 	func _init(what: String, where: Vector3) -> void:
 		kind = what
@@ -69,6 +78,12 @@ var longest := 0
 var missing := "" # What the player has waited for since the last great one.
 var told := {"first": -1.0, "hits": 0, "broken": 0, "picked": 0, "lost": 0, "back": 0, "pushed": 0} # For the bots.
 var convoy := Convoy.new()
+var merged: Array[Car] = [] # Three that have just become one: the strip still shows them.
+var merged_for := 0.0
+var lost: Array[Car] = [] # Just knocked off the tail.
+var lost_for := 0.0
+var broke := "" # The great one that has just lost a level.
+var _said := {} # Hints that come once.
 var _ghosts: Array[Car] = [] # Three that are becoming one.
 var _links: Array[Vector2] = [] # Where the rows of the train are.
 var _turn := 0
@@ -156,12 +171,32 @@ func step(delta: float) -> void:
 	_follow(here, delta)
 	_strike(delta)
 	_general(delta)
+	_fade(delta)
 	longest = maxi(longest, tail.size() + greats.size())
 	if wanted(): # Remembered when it is lost, for the report.
 		missing = wanted()
 	elif app.notice == MORE % kinds[0]: # Covered up: it is no longer true.
 		app.notice = ""
+	if greats.is_empty() and tail.is_empty():
+		if app.notice == LAST or app.notice_time <= 0.0:
+			app.tell(LAST, 0.4)
+	elif app.notice == LAST:
+		app.notice = ""
 	_show(here)
+
+
+## What only the strip shows.
+func _fade(delta: float) -> void:
+	merged_for = maxf(0.0, merged_for - delta)
+	lost_for = maxf(0.0, lost_for - delta)
+	if merged_for == 0.0:
+		merged.clear()
+	if lost_for == 0.0:
+		lost.clear()
+		broke = ""
+	for car: Car in tail + merged:
+		car.fly = minf(1.0, car.fly + delta / FLY)
+		car.jolt = move_toward(car.jolt, 0.0, delta / 0.4)
 
 
 # ---- What lies on the board ----
@@ -236,6 +271,12 @@ func _couple(car: Car, here: Vector3) -> void:
 	if app.notice == BACK: # Understood.
 		app.notice = ""
 	var fits := tail.size() > 0 and tail[-1].kind == car.kind
+	merged.clear()
+	if not fits:
+		_explain(car.kind)
+	car.fly = 0.0
+	car.taken = car.spot
+	car.tile = Rect2()
 	car.kick = 1.0
 	car.age = 1.0
 	tail.append(car)
@@ -244,6 +285,17 @@ func _couple(car: Car, here: Vector3) -> void:
 		tail.pop_front()
 		told.pushed += 1
 	_join(here)
+
+
+## A pair is covered up, or there are two of a kind that do not stand side by side: said once, shown always.
+func _explain(kind: String) -> void:
+	var pair := wanted() != ""
+	if pair:
+		for i in _need(tail[-1].kind) - 1:
+			tail[-1 - i].jolt = 1.0
+	if (pair or tail.any(func(car: Car) -> bool: return car.kind == kind)) and not _said.has(APART):
+		_said[APART] = true
+		app.tell(APART, 3.0)
 
 
 ## Three equal ones at the end are one great one.
@@ -256,6 +308,8 @@ func _join(here: Vector3) -> void:
 		var ghost: Car = tail.pop_back()
 		ghost.age = 0.0
 		_ghosts.append(ghost)
+		merged.push_front(ghost)
+	merged_for = 0.5
 	made += 1
 	missing = ""
 	if told.first < 0.0:
@@ -360,8 +414,12 @@ func hit(_amount: int) -> bool:
 	told.hits += 1
 	var here: Vector3 = app.pilot.global_position
 	var spilt: Array[String] = []
+	lost.clear()
+	merged.clear()
+	lost_for = 0.6
 	for i in mini(loss, tail.size()):
-		spilt.append(tail.pop_back().kind)
+		lost.push_front(tail.pop_back())
+		spilt.append(lost[0].kind)
 	if spilt.is_empty(): # No singles left: the last great one breaks.
 		if greats.is_empty():
 			app.run.finish(false)
@@ -370,15 +428,17 @@ func hit(_amount: int) -> bool:
 		told.broken += 1
 		for i in 3:
 			spilt.append(last.kind)
+		broke = last.kind
 		last.level -= 1
 		if last.level == 0:
 			greats.pop_back()
 	_shove(here)
 	if told.hits <= 2:
-		app.tell(BACK, SPILL)
+		app.tell(LIFELINE if told.hits == 1 else BACK, 2.0 if told.hits == 1 else SPILL)
 	var turn := randf() * TAU
 	for i in spilt.size():
 		_drop(spilt[i], here + Vector3.RIGHT.rotated(Vector3.UP, turn + TAU * i / spilt.size()) * randf_range(4.5, 7.0), SPILL, here)
+		lying[-1].spilt = true
 	return true
 
 
@@ -513,7 +573,7 @@ func _show(here: Vector3) -> void:
 			if good:
 				convoy.mark(body.global_position, 1.4, GOLD, 1.0, 1.0, 0.0, true)
 				convoy.arrow(over + Vector3(0, 1.75 + 0.3 * beat, 0), 0.9)
-	convoy.me(app.pilot.global_position + Vector3(0, 3.6, -0.6))
+	convoy.me(app.pilot.global_position + Vector3(0, 3.5, -0.5))
 	convoy.show_all()
 
 
@@ -539,13 +599,14 @@ func _show_lying(car: Car, want: String, beat: float) -> void:
 	else:
 		at.y += 0.25 + 0.12 * sin(car.age * 5.0) if good else 0.0
 	var late := car.left < 1.6 and fmod(car.left, 0.3) < 0.13
+	var flash := 0.5 if late else 0.22 + 0.22 * sin(car.age * 14.0) if car.spilt else 0.0
 	# Flat on the board, those of the train stand upright.
 	var place := _stand(car, at, 1.2 if good else 1.0)
 	place.basis *= Basis(Vector3.RIGHT, -0.75 if car.age >= 0.0 else 0.0)
 	place.origin += Vector3(0, 0.2, 0.55) if car.age >= 0.0 else Vector3.ZERO
-	convoy.letter(car.kind, place, beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6, Convoy.OVER)
+	convoy.letter(car.kind, place, beat if good else 0.0, flash, 1.0 if good or car.spilt or not want else 0.6, Convoy.OVER)
 	var color: Color = GOLD if good else Letters.LOOKS[car.kind][1]
-	convoy.mark(car.spot, 1.9 if good else 1.45, color, minf(1.0, car.left / LIFE), 1.0 if good else 0.0, 0.8, true)
+	convoy.mark(car.spot, 1.9 if good else 1.45, color, minf(1.0, car.left / (SPILL if car.spilt else LIFE)), 1.0 if good else 0.0, 0.8, true)
 	if good:
 		convoy.arrow(at + Vector3(0, 2.5 + 0.35 * beat, 0), 1.3)
 

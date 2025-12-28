@@ -26,7 +26,7 @@ func _ready() -> void:
 	plane.material = skin
 	_layer("mark", plane, false)
 	_layer("arrow", Letters.arrow())
-	_layer("me", Letters.arrow(Color("1fe0a8")), false)
+	_layer("me", Letters.arrow(Color("1fe0a8"), false), false)
 	_layer("rod", Letters.rod())
 	clear()
 	show_all()
@@ -73,7 +73,7 @@ func arrow(at: Vector3, size: float) -> void:
 
 ## Over the mech: here I am.
 func me(at: Vector3) -> void:
-	_put("me", Transform3D(Basis.from_scale(Vector3(1.5, 1.1, 1.5)), at), Color(0.12, 0, 1, OVER))
+	_put("me", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1.35)), at), Color(0.12, 0, 1, OVER))
 
 
 ## What couples two of them, a hand above the ground.
