@@ -70,6 +70,23 @@ static func rock() -> ArrayMesh:
 	return made.commit()
 
 
+## A piece of the board, one wide, its top at the origin: five corners, one of them broken off. Its top is paint 2, the broken sides 0 and 1.
+static func slab() -> ArrayMesh:
+	var made := _begin()
+	const THICK := 0.24
+	var rim: Array[Vector3] = [Vector3(-0.5, 0, -0.47), Vector3(0.49, 0, -0.5), Vector3(0.5, 0, 0.26), Vector3(0.24, 0, 0.5), Vector3(-0.48, 0, 0.49)]
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var low_a := a * 0.82 + Vector3.DOWN * THICK
+		var low_b := b * 0.90 + Vector3.DOWN * THICK
+		_face(made, [Vector3.ZERO, a, b], 2, Vector3.UP)
+		_face(made, [a, b, low_a], i % 2, a + b)
+		_face(made, [b, low_b, low_a], (i + 1) % 2, a + b)
+		_face(made, [Vector3.DOWN * THICK * 1.3, low_a, low_b], 1, Vector3.DOWN)
+	return made.commit()
+
+
 ## A sheet of `wide` times `high` fields, x from -0.5 to 0.5, y from 0 to 1. The shader bends it.
 static func sheet(wide: int, high: int) -> ArrayMesh:
 	var points := PackedVector3Array()

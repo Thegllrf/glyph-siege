@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures of the great blows in a crowd that stands ready. Without a window: tools/quiet.py.
 ## godot --path game --fixed-fps 60 -s res://trial/strikes/preview_strikes.gd -- --shots=<folder> --what=blow --element=火
 ## what: blow, land, arm (the element comes at once, `--level` times, then the mech fights), rush (three blows in a second, again
-## and again), cost (frame time without and with blows, no pictures). --view=low is the camera behind the mech.
+## and again), cost (frame time without and with blows, no pictures; with --fixed-fps the frames follow each other without a pause). --view=low is the camera behind the mech.
 
 const Trial := preload("res://trial/trial.gd")
 const Drone := preload("res://wave/drone.gd")
@@ -77,6 +77,8 @@ func _go() -> void:
 	if opt.view == "low":
 		app.pilot.switch_view()
 	await _play(40)
+	if opt.what == "cost":
+		opt.health = "99999" # As many at the end as at the start.
 	_crowd(int(opt.foes))
 	await _play(30)
 	match opt.what:
@@ -129,23 +131,30 @@ func _rush() -> void:
 
 
 func _cost() -> void:
-	opt.health = "9999"
-	app.pilot.fire_interval = 99.0
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
-	for blows in [false, true, false, true]:
+	app.strikes.harm(get_nodes_in_group(&"mobs").slice(0, 3), 1) # The first number of all takes its time, that is not ours.
+	await _play(20)
+	var calls := {} # Microseconds in strike() itself, with all that it puts on the stage.
+	for blows in [false, true, false, true, false, true]:
 		var spent: Array[float] = []
 		var drawn: Array[float] = []
 		var here: Vector3 = app.pilot.global_position
 		var begin := Time.get_ticks_usec()
 		for i in 360:
 			if blows and i % 20 == 0:
+				var before := Time.get_ticks_usec()
 				app.strikes.strike(ORDER[i / 20 % 5], here + Vector3(dice.randf_range(-6, 6), 0, dice.randf_range(-5, 5)), Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU), 0.01)
+				calls.get_or_add(ORDER[i / 20 % 5], []).append(Time.get_ticks_usec() - before)
 			await _play(1)
 			var now := Time.get_ticks_usec()
 			spent.append((now - begin) * 0.001)
 			begin = now
 			drawn.append(RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+		var worst := spent.find(spent.max())
 		spent.sort()
 		drawn.sort()
-		print("COST blows=%s foes=%d frame median %.2f ms, 95%% %.2f, worst %.2f; render median %.2f ms; draw calls %d" % [blows, get_nodes_in_group(&"mobs").size(), spent[180], spent[342], spent[359], drawn[180],
+		print("COST blows=%s foes=%d frame median %.2f ms, 95%% %.2f, worst %.2f in picture %d; render median %.2f ms; draw calls %d" % [blows, get_nodes_in_group(&"mobs").size(), spent[180], spent[342], spent[359], worst, drawn[180],
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	for element: String in calls:
+		calls[element].sort()
+		print("COST strike(%s) first or worst %d us, median %d us" % [element, calls[element][-1], calls[element][calls[element].size() / 2]])

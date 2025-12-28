@@ -26,6 +26,8 @@ const vec3 PALE = vec3(1.25, 1.10, .72);
 const vec3 INK = vec3(.004, .008, .010);
 const vec3 HUES[6] = { vec3(.95, 1.1, 1.0), vec3(1.30, .86, .20), vec3(.18, 1.10, .10), vec3(.10, .55, 1.35), vec3(1.35, .62, .10), vec3(1.15, .62, .18) };
 
+const vec3 INKS[6] = { vec3(.7, .9, .8), vec3(.98, .60, .10), vec3(.10, .80, .06), vec3(.10, .55, 1.35), vec3(1.0, .34, .03), vec3(.95, .46, .10) };
+
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
 	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, seed
@@ -104,7 +106,7 @@ vec4 water(vec2 p, float age, float t) {
 	float dry = 1.0 - smoothstep(.45, 1.0, t);
 	float shine = smoothstep(.10, .0, abs(fine.r - .47)) * .55 + smoothstep(.06, .0, abs(n.g - .5)) * .35;
 	float rim = smoothstep(.10, .0, abs(side - .90)) * wet;
-	vec3 c = vec3(.02, .16, .36) * .55 * inside + vec3(.25, .80, 1.25) * shine * .5 * inside + vec3(.75, 1.05, 1.2) * rim * .55;
+	vec3 c = vec3(.02, .16, .36) * .55 * inside + vec3(.25, .80, 1.25) * shine * .22 * inside + vec3(.75, 1.05, 1.2) * rim * .55;
 	return over(glow(c, dry), vec4(vec3(.002, .02, .045), 1.0) * inside * dry * .72);
 }
 
@@ -177,14 +179,16 @@ vec4 earth(vec2 p, float age, float t) {
 vec4 word(vec2 p, float age, float t) {
 	vec3 n = cloud(p * room.x + vec2(0.0, -age * .8));
 	vec3 fine = cloud(p * room.x * 2.6 + vec2(age * .9, -age * 1.4));
-	float d = written(p / .92, int(room.z)) + (n.g - .5) * .07 + (fine.r - .45) * .05;
+	float d = written(p / .86, int(room.z)) + (n.g - .5) * .030 + (fine.r - .45) * .022 + (int(room.w) == 5 ? .022 : .004); // The lying strokes are thin.
 	float open = smoothstep(0.0, .10, age);
 	float gone = smoothstep(.35, 1.0, t);
-	float body = smoothstep(-.012, .012, d - gone * .10) * open;
+	float body = smoothstep(-.012, .012, d - gone * .055 + .010) * open;
 	float lace = smoothstep(.40 + .5 * gone, .52 + .5 * gone, fine.g + .3 * n.r);
-	vec3 hue = HUES[int(room.w)];
-	vec3 c = mix(hue * .75, vec3(1.0, 1.15, 1.2), lace) * body * (1.0 - .6 * gone);
-	c += hue * .35 * exp(-max(-d, 0.0) * 16.0) * open * (1.0 - body);
+	int element = int(room.w);
+	vec3 hue = element == 3 ? HUES[3] : INKS[element];
+	float core = element == 3 ? lace : smoothstep(.004, .034, d) * (.65 + .35 * lace) * (1.0 - gone); // Colour at the edge, light in the middle.
+	vec3 c = mix(hue * .75, element == 3 ? vec3(1.0, 1.15, 1.2) : hue * .55 + .42, core) * body * (1.0 - .6 * gone);
+	c += hue * .35 * exp(-max(-d, 0.0) * 16.0) * open * (1.0 - body) * smoothstep(1.0, .82, max(abs(p.x), abs(p.y)));
 	return vec4(c * (1.0 - smoothstep(.7, 1.0, t)), body * .85 * (1.0 - smoothstep(.7, 1.0, t)));
 }
 
