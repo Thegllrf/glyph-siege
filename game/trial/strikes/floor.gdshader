@@ -26,6 +26,8 @@ const vec3 PALE = vec3(1.25, 1.10, .72);
 const vec3 INK = vec3(.004, .008, .010);
 const vec3 HUES[6] = { vec3(.95, 1.1, 1.0), vec3(1.30, .86, .20), vec3(.18, 1.10, .10), vec3(.10, .55, 1.35), vec3(1.35, .62, .10), vec3(1.15, .62, .18) };
 
+const vec3 INKS[6] = { vec3(.7, .9, .8), vec3(.98, .60, .10), vec3(.10, .80, .06), vec3(.10, .55, 1.35), vec3(1.0, .34, .03), vec3(.95, .46, .10) };
+
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
 	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, seed
@@ -84,10 +86,10 @@ vec4 fire(vec2 p, float age, float t) {
 	vec3 c = mix(FLAME, HEART, core * (1.0 - .8 * smoothstep(.1, .55, t))) * body * mix(1.0, .25 + veins, smoothstep(.15, .5, t)) * (1.0 - cool);
 	c += FLAME * .40 * exp(-max(-d, 0.0) * 11.0) * (1.0 - body) * lit * (1.0 - smoothstep(.10, .70, t));
 	float front = min(age * 11.0, 1.0);
-	float coal = smoothstep(.62, .80, fine.g + .18 * n.r) * smoothstep(1.0, .55, r) * step(r, front) * (1.0 - smoothstep(.25, .85, t));
+	float coal = smoothstep(.62, .80, fine.g + .18 * n.r) * (1.0 - smoothstep(.55, 1.0, r)) * step(r, front) * (1.0 - smoothstep(.25, .85, t));
 	c += FLAME * .85 * coal;
-	c *= smoothstep(1.0, .78, r);
-	float soot = smoothstep(1.02, .45, r + (n.r - .45) * .7) * smoothstep(0.0, .08, age) * (1.0 - smoothstep(.55, 1.0, t));
+	c *= (1.0 - smoothstep(.78, 1.0, r));
+	float soot = (1.0 - smoothstep(.45, 1.02, r + (n.r - .45) * .7)) * smoothstep(0.0, .08, age) * (1.0 - smoothstep(.55, 1.0, t));
 	return over(glow(c, 1.0), vec4(INK, 1.0) * soot * .84);
 }
 
@@ -100,11 +102,11 @@ vec4 water(vec2 p, float age, float t) {
 	vec3 n = cloud(m + vec2(0.0, -age * 1.1));
 	vec3 fine = cloud(m * 2.3 + vec2(age * .5, age * -2.0));
 	float side = abs(p.x) + (n.r - .45) * .22;
-	float inside = smoothstep(.96, .84, side) * wet;
+	float inside = (1.0 - smoothstep(.84, .96, side)) * wet;
 	float dry = 1.0 - smoothstep(.45, 1.0, t);
-	float shine = smoothstep(.10, .0, abs(fine.r - .47)) * .55 + smoothstep(.06, .0, abs(n.g - .5)) * .35;
-	float rim = smoothstep(.10, .0, abs(side - .90)) * wet;
-	vec3 c = vec3(.02, .16, .36) * .55 * inside + vec3(.25, .80, 1.25) * shine * .5 * inside + vec3(.75, 1.05, 1.2) * rim * .55;
+	float shine = (1.0 - smoothstep(.0, .10, abs(fine.r - .47))) * .55 + (1.0 - smoothstep(.0, .06, abs(n.g - .5))) * .35;
+	float rim = (1.0 - smoothstep(.0, .10, abs(side - .90))) * wet;
+	vec3 c = vec3(.02, .16, .36) * .55 * inside + vec3(.25, .80, 1.25) * shine * .22 * inside + vec3(.75, 1.05, 1.2) * rim * .55;
 	return over(glow(c, dry), vec4(vec3(.002, .02, .045), 1.0) * inside * dry * .72);
 }
 
@@ -117,13 +119,13 @@ vec4 wood(vec2 p, float age, float t) {
 	float grown = age * 5.5 - r + (n.r - .5) * .3;
 	float lit = smoothstep(0.0, .12, grown);
 	float gone = 1.0 - smoothstep(.72, 1.0, t);
-	float young = exp(-5.0 * max(age - r * .18, 0.0));
+	float young = exp(-7.0 * max(age - r * .18, 0.0));
 	float body = smoothstep(-.02, .015, d) * lit;
-	float edge = smoothstep(.045, .0, abs(d)) * lit;
+	float edge = (1.0 - smoothstep(.0, .045, abs(d))) * lit;
 	float a = atan(p.y, p.x) / 6.28318 * 13.0 + (n.r - .5) * 2.6 + n.g * .8;
 	float root_ = smoothstep(.14 - .08 * r, .02, abs(fract(a) - .5)) * step(r, .97) * lit * smoothstep(.05, .2, r);
-	vec3 c = vec3(.18, 1.05, .10) * (edge * (.50 + 1.2 * young) + body * (.10 + .9 * young) + root_ * (.16 + 1.1 * young));
-	float dark = max(body * .85, max(root_ * .7, smoothstep(1.0, .55, r) * lit * .30));
+	vec3 c = vec3(.18, 1.05, .10) * (edge * (.50 + 1.2 * young) + body * (.06 + .9 * young) + root_ * (.16 + 1.1 * young));
+	float dark = max(body * .85, max(root_ * .7, (1.0 - smoothstep(.55, 1.0, r)) * lit * .30));
 	return over(glow(c, gone), vec4(vec3(.006, .022, .006), 1.0) * dark * gone);
 }
 
@@ -134,18 +136,18 @@ vec4 metal(vec2 p, float age, float t) {
 	float close = 1.0 + .5 * (1.0 - smoothstep(0.0, .12, age));
 	float q = r * close;
 	float turn = a + age * .10;
-	float line_ = smoothstep(.014, .004, abs(q - .965)) + .7 * smoothstep(.009, .003, abs(q - .915));
-	float marks = step(.5, fract(turn * 24.0)) * smoothstep(.020, .012, abs(q - .88));
+	float line_ = (1.0 - smoothstep(.004, .014, abs(q - .965))) + .7 * (1.0 - smoothstep(.003, .009, abs(q - .915)));
+	float marks = step(.5, fract(turn * 24.0)) * (1.0 - smoothstep(.012, .020, abs(q - .88)));
 	float d = written(p * close / .80, 3);
 	float gone = 1.0 - smoothstep(.55, 1.0, t);
 	float flash = exp(-7.0 * max(age - .10, 0.0));
 	vec3 n = cloud(p * room.x);
 	float body = smoothstep(-.008, .010, d);
-	float edge = smoothstep(.030, .004, abs(d));
+	float edge = (1.0 - smoothstep(.004, .030, abs(d)));
 	vec3 c = GOLD * (line_ * .9 + marks * .5 + edge * .9) + mix(GOLD, PALE, .5) * body * (.22 + 1.0 * flash) + GOLD * .30 * exp(-max(-d, 0.0) * 14.0) * flash;
 	c *= smoothstep(0.0, .05, age);
 	c *= mix(1.0, smoothstep(.3, .6, n.g + .4 * gone), smoothstep(.4, .7, t));
-	float dark = smoothstep(1.0, .94, q) * .50 + body * .3;
+	float dark = (1.0 - smoothstep(.94, 1.0, q)) * .50 + body * .3;
 	return over(glow(c, gone), vec4(INK, 1.0) * dark * gone * smoothstep(0.0, .06, age));
 }
 
@@ -161,14 +163,14 @@ vec4 earth(vec2 p, float age, float t) {
 	float ray = abs(fract(a * 9.0 + (n.r - .5) * 1.5 + info.w) - .5) * r * 1.1;
 	float net = texture(grain, m * .17 + info.w).b;
 	float width_ = max(.050 * (1.0 - r / max(reach, .01)), 0.0);
-	float crack = smoothstep(width_, width_ * .35, ray) * step(.12, r) + smoothstep(.075, .02, net) * step(r, reach) * smoothstep(1.0, .5, r / max(reach, .01));
+	float crack = (1.0 - smoothstep(width_ * .35, width_, ray)) * step(.12, r) + (1.0 - smoothstep(.02, .075, net)) * step(r, reach) * (1.0 - smoothstep(.5, 1.0, r / max(reach, .01)));
 	crack = clamp(crack, 0.0, 1.0);
 	float body = smoothstep(-.010, .012, d) * open * room.z; // Without power there is no character.
-	float rim = smoothstep(.040, .008, abs(d)) * open * room.z;
+	float rim = (1.0 - smoothstep(.008, .040, abs(d))) * open * room.z;
 	float gone = 1.0 - smoothstep(.55, 1.0, t);
 	float hot = exp(-3.2 * age);
 	vec3 c = vec3(1.35, .66, .13) * (crack * (.30 + 1.2 * hot) + rim * (.45 + .9 * hot) + body * .8 * hot) + vec3(.9, .8, .6) * body * exp(-14.0 * age);
-	float dust = smoothstep(1.0, .3, r + (n.r - .5) * .5) * .30;
+	float dust = (1.0 - smoothstep(.3, 1.0, r + (n.r - .5) * .5)) * .30;
 	float dark = max(max(crack * .95, body * .80), dust);
 	return over(glow(c, gone), vec4(vec3(.010, .006, .003), 1.0) * dark * gone);
 }
@@ -177,14 +179,16 @@ vec4 earth(vec2 p, float age, float t) {
 vec4 word(vec2 p, float age, float t) {
 	vec3 n = cloud(p * room.x + vec2(0.0, -age * .8));
 	vec3 fine = cloud(p * room.x * 2.6 + vec2(age * .9, -age * 1.4));
-	float d = written(p / .92, int(room.z)) + (n.g - .5) * .07 + (fine.r - .45) * .05;
+	float d = written(p / .86, int(room.z)) + (n.g - .5) * .030 + (fine.r - .45) * .022 + (int(room.w) == 5 ? .022 : .004); // The lying strokes are thin.
 	float open = smoothstep(0.0, .10, age);
 	float gone = smoothstep(.35, 1.0, t);
-	float body = smoothstep(-.012, .012, d - gone * .10) * open;
+	float body = smoothstep(-.012, .012, d - gone * .055 + .010) * open;
 	float lace = smoothstep(.40 + .5 * gone, .52 + .5 * gone, fine.g + .3 * n.r);
-	vec3 hue = HUES[int(room.w)];
-	vec3 c = mix(hue * .75, vec3(1.0, 1.15, 1.2), lace) * body * (1.0 - .6 * gone);
-	c += hue * .35 * exp(-max(-d, 0.0) * 16.0) * open * (1.0 - body);
+	int element = int(room.w);
+	vec3 hue = element == 3 ? HUES[3] : INKS[element];
+	float core = element == 3 ? lace : smoothstep(.004, .034, d) * (.65 + .35 * lace) * (1.0 - gone); // Colour at the edge, light in the middle.
+	vec3 c = mix(hue * .75, element == 3 ? vec3(1.0, 1.15, 1.2) : hue * .55 + .42, core) * body * (1.0 - .6 * gone);
+	c += hue * .35 * exp(-max(-d, 0.0) * 16.0) * open * (1.0 - body) * (1.0 - smoothstep(.82, 1.0, max(abs(p.x), abs(p.y))));
 	return vec4(c * (1.0 - smoothstep(.7, 1.0, t)), body * .85 * (1.0 - smoothstep(.7, 1.0, t)));
 }
 
@@ -215,7 +219,9 @@ void fragment() {
 	} else if (kind == EARTH) {
 		c = earth(face, info.z, t);
 	} else if (kind == SHADOW) {
-		c = vec4(vec3(0.0), smoothstep(1.0, .55, length(face)) * room.z * smoothstep(0.0, .5, t));
+		float q = length(face);
+		float rim = room.w < .5 ? 0.0 : (1.0 - smoothstep(.008, .040, abs(q - .94))) * t; // It closes in as the thing comes down.
+		c = vec4(HUES[int(room.w)] * rim * .8, (1.0 - smoothstep(.62, 1.0, q)) * room.z * smoothstep(0.0, .4, t));
 	} else if (kind == WORD) {
 		c = word(face, info.z, t);
 	} else {
