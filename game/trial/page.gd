@@ -221,7 +221,8 @@ func _how_to_move(strength: float) -> void:
 		draw_circle(middle, 116, Color(NIGHT, 0.45 * strength))
 		draw_arc(middle, 116, 0, TAU, 48, Color(TEXT, 0.8 * strength), 4.0, true)
 		draw_circle(middle + Vector2(74 * push, 0), 52, Color(GOLD, 0.9 * strength))
-		outlined(Rect2(middle + Vector2(-200, 130), Vector2(400, 60)), "按住拖动", 36, Color(TEXT, strength), HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(Rect2(middle + Vector2(-100, 132), Vector2(200, 58)), Color(NIGHT, 0.8 * strength))
+		outlined(Rect2(middle + Vector2(-200, 130), Vector2(400, 60)), "按住拖动", 38, Color(TEXT, strength), HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	for i in 4:
 		var box := Rect2(middle + [Vector2(-36, -80), Vector2(-114, 0), Vector2(-36, 0), Vector2(42, 0)][i], Vector2(72, 72))
