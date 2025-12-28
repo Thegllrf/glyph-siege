@@ -253,7 +253,7 @@ func land(at: Vector3, reach: float, color: Color, late := 0.0) -> void:
 	at = Vector3(at.x, 0.0, at.z)
 	var element := _closest_hue(color)
 	if late > 0.0:
-		_shadow(at, reach * 0.8, late, 0.75)
+		_shadow(at, reach * 0.8, late, 0.92, element)
 	else:
 		_shadow(at, reach * 0.8, 0.12, 0.6)
 	for i in 5: # The air behind it.
@@ -336,8 +336,8 @@ func _claw(at: Vector3, out: Vector3, far: float, thick: float, tall: float, lat
 	put(thorns, THORN, at + out * far, thick, 1.75, "木", tall, (Vector3.UP - out * 0.28).normalized(), maxf(0.0, late), fposmod(atan2(out.z, -out.x) / TAU, 1.0))
 
 
-func _shadow(at: Vector3, reach: float, life: float, dark: float) -> void:
-	put(boards, SHADOW, at + Vector3.UP * 0.045, reach, life, "", dark, Vector3.FORWARD)
+func _shadow(at: Vector3, reach: float, life: float, dark: float, rim := "") -> void:
+	put(boards, SHADOW, at + Vector3.UP * 0.045, reach, life, rim, dark, Vector3.FORWARD)
 
 
 func _shock(at: Vector3, reach: float, element: String, late: float, life: float, power: float) -> void:

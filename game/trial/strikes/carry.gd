@@ -270,8 +270,9 @@ func _shot(origin: Vector3, direction: Vector3) -> void:
 				goal = hits[0] * Vector3(1, 0, 1)
 			if goal.distance_to(from) > 3.0: # It must not cover the machine.
 				_shell(element, from + way * 1.6, goal, size * 1.2)
-			for i in 4 + 2 * level:
-				_ray(element, goal, way.rotated(Vector3.UP, TAU * i / (4 + 2 * level)) * (1.6 + 0.35 * level), size * 0.9, 0.17)
+			var rays := 5 if element == "火" else 4 + 2 * level # Flames are wide: more of them hide whom they hit.
+			for i in rays:
+				_ray(element, goal, way.rotated(Vector3.UP, TAU * i / rays) * (1.6 + 0.35 * level), size * (0.68 if element == "火" else 0.9), 0.17)
 		"象":
 			var count := 5 + 2 * level
 			for i in count:
