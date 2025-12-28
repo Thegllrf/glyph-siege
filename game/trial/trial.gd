@@ -309,6 +309,7 @@ func _core_struck(_amount: int, left: int) -> void:
 
 func _end(won: bool) -> void:
 	Tally.add(kind, won)
+	Web.ended(kind, mech, 0, won, run.number, run.kills, run.clock)
 	mode = Mode.RESULT
 	if lord:
 		bar.hide()
@@ -316,6 +317,8 @@ func _end(won: bool) -> void:
 	sfx.cue("evolve" if won else "end")
 	_play("win" if won else "defeat", "calm" if won else "")
 	page.open()
+	if Web.result:
+		Web.stand("report")
 
 
 ## The music looks at the main scene for what to play, and this scene has nothing of what it looks for.
@@ -350,6 +353,7 @@ func _go(scene: String) -> void:
 	if mode == Mode.LEAVING:
 		return
 	mode = Mode.LEAVING
+	Web.leave()
 	# Deferred, because this comes from a page that will be freed.
 	(func() -> void:
 		get_tree().paused = false
