@@ -1,0 +1,446 @@
+extends "res://checks/play_round.gd"
+# Trial of "write by walking": enemies carry parts, the mech carries one part, touching a second one writes a
+# character. Where the second part lies, seen from the mech, is where it goes. Nothing of the game is changed.
+# --walk=writer (goes for the side that makes a character), greedy (goes to the nearest part, any side),
+# look (play_round's own bot, does not know of parts), random (never looks).
+# --gap=4 seconds between two carriers. --stay=20 seconds a character stands. --most=3 of them. --off: no writing.
+# --shop=none: no cards, no tokens, no shop.  --reach=16  --shots=<folder>
+const Words := preload("res://zaozi/words.gd")
+const SERIF := preload("res://fonts/serif.otf")
+const TOUCH := 1.4
+const LIFE := 10.0
+const WALL := 11.5
+var walk := "writer"
+var gap := 4.0
+var stay := 20.0
+var most := 3
+var off := false
+var noshop := false
+var reach := 0.0
+var shots := ""
+var bag := ["木","木","木","口","口","火","火","人","人","土"]
+## Real characters that 造字 does not know yet: [first, second, side by side].
+const MORE := {"吕": ["口","口",false], "杜": ["木","土",true], "伙": ["人","火",true], "吐": ["口","土",true]}
+var more := true
+var partner := true # Every other part goes with the one in hand, or with one on the ground.
+var might := 0.0
+var rest_at := 0.0
+var deck: Array = []
+var held := ""
+var ground: Array = []   # {piece, at, left, node}
+var carriers := {}       # enemy -> piece
+var standing: Array = [] # {word, at, left, cd, n, node}
+var next_at := 1.5
+var t := 0.0
+var way := Vector2.ZERO
+var lock := 0.0
+var c := {"carried": 0, "dropped": 0, "picked": 0, "written": 0, "third": 0, "swapped": 0, "rotted": 0, "word_kills": 0}
+var words := {}
+var first_word := -1.0
+var last_word := 0.0
+var waits: Array = []
+var per_round := []
+var seen_words := 0
+var seen_hits := 0
+var fights := {}
+var layer: Node3D
+var brisk := 0.0     # The first rounds with more health and larger groups, see _brisk().
+var force := 0.05    # What every written character adds to the damage of the mech, a third part twice of it.
+var options := [0, 0, 0, 0] # How many different characters could be written, sampled while something is carried.
+var threat := {}     # Round: [frames, with an enemy within 6 m]
+var lag: Array = []  # From picking up the first part to the character.
+var picked_at := 0.0
+var ghost: MeshInstance3D
+var brush: MeshInstance3D
+var shot_n := 0
+var until := 0.0
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		var v: String = arg.get_slice("=", 1)
+		if arg.begins_with("--walk="): walk = v
+		elif arg.begins_with("--gap="): gap = float(v)
+		elif arg.begins_with("--stay="): stay = float(v)
+		elif arg.begins_with("--most="): most = int(v)
+		elif arg == "--off": off = true
+		elif arg == "--shop=none": noshop = true
+		elif arg.begins_with("--reach="): reach = float(v)
+		elif arg.begins_with("--shots="): shots = v
+		elif arg.begins_with("--brisk="): brisk = float(v)
+		elif arg.begins_with("--force="): force = float(v)
+		elif arg.begins_with("--until="): until = float(v)
+		elif arg == "--old": 
+			more = false
+			partner = false
+	super()
+
+func hook() -> bool:
+	var ok := super()
+	if ok and siege:
+		run.connect("round_over", func(n: int) -> void:
+			per_round.append("R%d words=%d hits=%d core=%d/%d hp=%d" % [n, c.written + c.third - seen_words, hits - seen_hits, siege.keep.hp, siege.keep.max_hp, run.hp])
+			seen_words = c.written + c.third
+			seen_hits = hits
+			for p in ground: _free(p)
+			ground.clear()
+			carriers.clear())
+		if shots:
+			layer = Node3D.new()
+			current_scene.arena.add_child(layer)
+	return ok
+
+# ---- rules
+
+func pair(one: String, two: String, side: Vector2) -> String:
+	# side: from the first part to the second, in the axes of the screen (y down).
+	var row := absf(side.x) > absf(side.y)
+	for word: String in Words.WORDS:
+		var data: Dictionary = Words.WORDS[word]
+		if data.has("frame"):
+			continue
+		var rows: Array = data.rows
+		if row and rows.size() == 1 and rows[0].length() == 2:
+			if rows[0] == (one + two if side.x > 0 else two + one): return word
+		if not row and rows.size() == 2 and rows[0].length() == 1 and rows[1].length() == 1:
+			if rows[0] + rows[1] == (one + two if side.y > 0 else two + one): return word
+	if more:
+		for word: String in MORE:
+			var d: Array = MORE[word]
+			if d[2] == row:
+				var ahead: bool = side.x > 0 if row else side.y > 0
+				if (one == d[0] and two == d[1] and ahead) or (one == d[1] and two == d[0] and not ahead): return word
+	return ""
+
+func goes(one: String, two: String) -> bool:
+	for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if pair(one, two, side): return true
+	return false
+
+func grown(word: String, piece: String) -> String:
+	return {"林木": "森", "炎火": "焱", "从人": "众", "吕口": "品"}.get(word + piece, "")
+
+## Rounds 1 to 3 in the direction that the review of the pacing has tried: more health, larger groups, faster.
+func _brisk() -> void:
+	var plan: Dictionary = director._plan
+	if brisk <= 0.0 or plan.has("brisk") or run.held > 2: return
+	plan = plan.duplicate(true)
+	plan.brisk = true
+	plan.health = [2, 2, 3, 5]
+	plan.group = roundi(plan.group * (1.0 + 0.5 * brisk))
+	plan.crowd = roundi(plan.crowd * (1.0 + 0.5 * brisk))
+	plan.speed = plan.speed * (1.0 + 0.4 * brisk)
+	director._plan = plan
+
+func _sample() -> void:
+	var here := flat(pilot)
+	var row: Array = threat.get_or_add(run.held + 1, [0, 0])
+	row[0] += 1
+	for mob: Node in get_nodes_in_group("mobs"):
+		if flat(mob).distance_to(here) < 6.0:
+			row[1] += 1
+			break
+	if held and frames % 30 == 0:
+		var can := {}
+		for p: Dictionary in ground:
+			for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				can[pair(held, p.piece, side)] = true
+		for w: Dictionary in standing: can[grown(w.word, held)] = true
+		can.erase("")
+		options[mini(3, can.size())] += 1
+
+func step(delta: float) -> void:
+	t += delta
+	_brisk()
+	_sample()
+	if noshop: weapon.damage = 1.0 + might
+	lock -= delta
+	var here := flat(pilot)
+	if siege and noshop:
+		siege.track.pending = 0
+		for i in 5: current_scene.forge.stock[i] = 0
+	if t >= next_at:
+		next_at = t + gap
+		_load()
+	for foe: Variant in carriers.keys():
+		if not is_instance_valid(foe): carriers.erase(foe)
+	for p: Dictionary in ground.duplicate():
+		p.left -= delta
+		if p.left <= 0.0:
+			c.rotted += 1
+			ground.erase(p)
+			_free(p)
+	if lock <= 0.0:
+		_touch(here)
+	for w: Dictionary in standing.duplicate():
+		w.left -= delta
+		w.cd -= delta
+		if w.left <= 0.0:
+			standing.erase(w)
+			_free(w)
+		elif w.cd <= 0.0:
+			w.cd = 1.0
+			_act(w)
+
+func _touch(here: Vector2) -> void:
+	for p: Dictionary in ground:
+		if here.distance_to(p.at) > TOUCH: continue
+		lock = 0.35
+		if held == "":
+			held = p.piece
+			picked_at = t
+			c.picked += 1
+			ground.erase(p)
+			_free(p)
+			return
+		var word := pair(held, p.piece, p.at - here)
+		ground.erase(p)
+		_free(p)
+		if word:
+			held = ""
+			c.written += 1
+			_stand(word, p.at, 2)
+		else:
+			var old := held
+			held = p.piece
+			c.swapped += 1
+			lock = 0.5
+			_lay(old, here + (here - p.at).normalized() * 3.0) # Behind the mech, out of its reach.
+		return
+	if held:
+		for w: Dictionary in standing:
+			var next := grown(w.word, held)
+			if next and here.distance_to(w.at) < TOUCH + 0.6:
+				held = ""
+				standing.erase(w)
+				_free(w)
+				c.third += 1
+				if c.third == 1: print("TRIPLE %s %.1f round %d" % [next, t, run.held + 1])
+				_stand(next, w.at, 3)
+				return
+
+func _load() -> void:
+	var list := get_nodes_in_group("mobs").filter(func(m: Node) -> bool: return m.has_method("attune") and not carriers.has(m) and not m.is_queued_for_deletion())
+	if list.is_empty() or ground.size() >= 6:
+		next_at = t + 0.3
+		return
+	list.sort_custom(func(a: Node3D, b: Node3D) -> bool: return flat(a).distance_to(flat(pilot)) < flat(b).distance_to(flat(pilot)))
+	var foe: Node3D = list[list.size() / 2]
+	if deck.is_empty():
+		deck = bag.duplicate()
+		for i in range(deck.size() - 1, 0, -1): # Shuffled with the dice of the bot.
+			var j := chance.randi_range(0, i)
+			var x: String = deck[i]
+			deck[i] = deck[j]
+			deck[j] = x
+	if partner and c.carried % 2: # Looks for one that goes with what is there.
+		var there: Array = [held] if held else ground.map(func(p: Dictionary) -> String: return p.piece)
+		for i in range(deck.size() - 1, -1, -1):
+			if there.any(func(one: String) -> bool: return goes(one, deck[i])):
+				deck.append(deck.pop_at(i))
+				break
+	var piece: String = deck.pop_back()
+	carriers[foe] = piece
+	c.carried += 1
+	foe.destroyed.connect(func() -> void:
+		if carriers.get(foe) == piece:
+			carriers.erase(foe)
+			c.dropped += 1
+			_lay(piece, flat(foe)), CONNECT_ONE_SHOT)
+	if layer:
+		var tag := solid(piece, 1.15, tint(piece))
+		tag.position.y = 2.1
+		foe.add_child(tag)
+
+func _lay(piece: String, at: Vector2) -> void:
+	at = at.clamp(Vector2.ONE * -WALL, Vector2.ONE * WALL)
+	if at.length() < 3.4: at = (at.normalized() if at.length() > 0.1 else Vector2.DOWN) * 3.4 # Not in the core.
+	var p := {"piece": piece, "at": at, "left": LIFE, "node": null}
+	if layer:
+		p.node = solid(piece, 1.7, tint(piece))
+		p.node.position = Vector3(at.x, 0.1, at.y)
+		layer.add_child(p.node)
+	ground.append(p)
+
+func _stand(word: String, at: Vector2, n: int) -> void:
+	words[word] = words.get(word, 0) + 1
+	if first_word < 0.0: first_word = t
+	waits.append(t - last_word)
+	lag.append(t - picked_at)
+	might += force * (n - 1)
+	if word == "圭": run.shields = mini(2, run.shields + 1)
+	last_word = t
+	var w := {"word": word, "at": at, "left": stay, "cd": 0.6, "n": n, "node": null}
+	if layer:
+		w.node = solid(word, 2.6 if n == 2 else 3.6, Words.color(Words.WORDS[word].element if Words.WORDS.has(word) else "土"))
+		w.node.position = Vector3(at.x, 0.1, at.y)
+		layer.add_child(w.node)
+		current_scene.shake.kick(0.6 if n == 2 else 1.0)
+	standing.append(w)
+	if standing.size() > most:
+		var gone: Dictionary = standing.pop_front()
+		_free(gone)
+	# It strikes everybody around it once.
+	var wide := 4.5 if n == 2 else 8.0
+	hurt(at, wide, 99, power(n) * 2)
+	for mob: Node in get_nodes_in_group("mobs"): # And throws the others back.
+		if mob is Node3D and flat(mob).distance_to(at) < wide and not &"GIRTH" in mob:
+			var out := (flat(mob) - at).normalized() * 2.5
+			mob.position += Vector3(out.x, 0, out.y)
+
+func power(n: int) -> int:
+	return roundi((1.0 + run.held * 0.45) * (1.0 if n == 2 else 2.0))
+
+func _act(w: Dictionary) -> void:
+	hurt(w.at, 6.0 if w.n == 2 else 9.0, 3 if w.n == 2 else 8, power(w.n))
+	if w.word in ["杏", "森", "林"]: siege.keep.repair(1)
+	if w.word in ["休", "杏", "森"] and t >= rest_at and flat(pilot).distance_to(w.at) < 6.0 and run.hp < run.max_hp:
+		rest_at = t + 4.0
+		run.hp += 1
+
+func hurt(at: Vector2, radius: float, count: int, amount: int) -> void:
+	var list := get_nodes_in_group("mobs").filter(func(m: Node) -> bool: return m is Node3D and m.has_method("take_hit") and not m.is_queued_for_deletion() and flat(m).distance_to(at) <= radius)
+	list.sort_custom(func(a: Node3D, b: Node3D) -> bool: return flat(a).distance_to(at) < flat(b).distance_to(at))
+	for mob: Variant in list.slice(0, count):
+		if is_instance_valid(mob) and mob.is_in_group("mobs"):
+			mob.take_hit(amount)
+			if not is_instance_valid(mob) or not mob.is_in_group("mobs"): c.word_kills += 1
+
+# ---- bots
+
+func flat(n: Node3D) -> Vector2:
+	return Vector2(n.global_position.x, n.global_position.z)
+
+func steer() -> void:
+	if paused or not is_instance_valid(pilot): return
+	if reach > 0.0: pilot.reach = func() -> float: return reach
+	if not off: step(1.0 / 60.0)
+	if layer: _show()
+	if walk == "look":
+		super()
+		return
+	steer_wait -= 1
+	if walk == "random":
+		if steer_wait <= 0:
+			steer_wait = chance.randi_range(24, 72)
+			way = Vector2.from_angle(chance.randf_range(0.0, TAU))
+		_go(way)
+		return
+	if steer_wait > 0: return
+	steer_wait = chance.randi_range(9, 16) # 0.15 to 0.27 s: a person who steers has the goal in the eye already.
+	var here := flat(pilot)
+	var push := Vector2.ZERO
+	for mob: Node in get_nodes_in_group("mobs"):
+		var away := here - flat(mob)
+		var d := maxf(away.length(), 0.2)
+		if d < 4.0: push += away / d * (3.0 / (d * d))
+	push += goal(here)
+	push -= here * maxf(here.length() - 11.0, 0.0) * 0.05
+	_go(push.normalized().rotated(chance.randf_range(-0.25, 0.25)))
+
+func _go(push: Vector2) -> void:
+	set_axis("move_left", "move_right", push.x)
+	set_axis("move_up", "move_down", push.y)
+
+func goal(here: Vector2) -> Vector2:
+	var best := INF
+	var to := Vector2.ZERO
+	if held and walk == "writer":
+		for w: Dictionary in standing:
+			if grown(w.word, held) and w.left > 1.0 and here.distance_to(w.at) * 0.8 < best:
+				best = here.distance_to(w.at) * 0.8
+				to = (w.at - here).normalized()
+	for p: Dictionary in ground:
+		if held == "" or walk == "greedy":
+			if here.distance_to(p.at) < best:
+				best = here.distance_to(p.at)
+				to = (p.at - here).normalized()
+			continue
+		for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			if pair(held, p.piece, side) == "": continue
+			var from: Vector2 = p.at - side * 2.6 # Come from here.
+			var off_by := absf((here - p.at).angle_to(-side))
+			var cost := here.distance_to(p.at) + off_by * 2.0
+			if cost < best:
+				best = cost
+				if off_by < 0.5: to = (p.at - here).normalized()
+				elif here.distance_to(p.at) < 3.4: # Around it.
+					var turn := signf((here - p.at).angle_to(-side))
+					to = ((here - p.at).normalized().rotated(turn * 1.35)) - (here - p.at).normalized() * (here.distance_to(p.at) - 2.6) * 0.5
+				else: to = (from - here).normalized()
+	if best == INF: # Nothing to do: near the core.
+		return (Vector2(0, 4.0) - here).limit_length(1.0) * 0.4
+	return to
+
+func shop() -> void:
+	if not noshop:
+		super()
+		return
+	page_frames += 1
+	if page_frames > 20 and page_frames % 6 == 0:
+		press(KEY_ENTER if siege.step == 2 else (KEY_0 + pick) as Key)
+
+func judge() -> void:
+	super()
+	for line: String in per_round: print("  ", line)
+	waits.sort()
+	lag.sort()
+	print("MORE options=%s lag=%.1f threat=%s damage=%.2f" % [options, lag[lag.size() / 2] if lag else -1.0, threat.keys().map(func(k: int) -> String: return "R%d %.0f%%" % [k, 100.0 * threat[k][1] / threat[k][0]]), weapon.damage])
+	print("WRITE walk=%s chassis=%s seed=%d gap=%.1f reach=%.0f won=%s held=%d fight=%.0f hits=%d kills=%d core=%d/%d lost=%s first=%.1f wait=%.1f %s %s" % [walk, chassis, chance.seed, gap, reach, results[0], run.held, t, hits, kills, siege.keep.hp, siege.keep.max_hp, "none" if results[0] else ("core" if run.core_lost else "mech"), first_word, waits[waits.size() / 2] if waits else -1.0, JSON.stringify(c), JSON.stringify(words)])
+
+# ---- pictures
+
+func tint(piece: String) -> Color:
+	return Words.color(Words.PIECES[piece].element)
+
+func solid(text: String, high: float, color: Color) -> MeshInstance3D:
+	var mesh := TextMesh.new()
+	mesh.font = SERIF
+	mesh.text = text
+	mesh.font_size = 48
+	mesh.pixel_size = high / 48.0
+	mesh.depth = high * 0.16
+	mesh.curve_step = 3.0
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = color
+	skin.emission_enabled = true
+	skin.emission = color
+	skin.emission_energy_multiplier = 0.35
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = skin
+	node.rotation.x = -0.6
+	node.position.y = high * 0.5
+	var hold := MeshInstance3D.new()
+	hold.add_child(node)
+	return hold
+
+func _free(d: Dictionary) -> void:
+	if d.node: d.node.queue_free()
+
+func _show() -> void:
+	if until > 0.0 and t > until: quit()
+	if ghost: ghost.queue_free()
+	ghost = null
+	if brush and brush.get_meta("piece") != held:
+		brush.queue_free()
+		brush = null
+	if held and not brush:
+		brush = solid(held, 1.3, tint(held))
+		brush.set_meta("piece", held)
+		brush.position = Vector3(0, 3.0, 0)
+		pilot.add_child(brush)
+	var here := flat(pilot)
+	if held:
+		for p: Dictionary in ground:
+			var d: float = here.distance_to(p.at)
+			if d < 4.0:
+				var word := pair(held, p.piece, p.at - here)
+				if word:
+					ghost = solid(word, 2.4, Color("fff1c9"))
+					ghost.position = Vector3(p.at.x, 1.9, p.at.y)
+					layer.add_child(ghost)
+				break
+	if frames % 45 == 0 and (held or standing):
+		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [shots, shot_n], 0.85)
+		print("SHOT %d t=%.1f held=%s ghost=%s ground=%s standing=%s mobs=%d" % [shot_n, t, held, ghost != null, ground.map(func(p: Dictionary) -> String: return p.piece), standing.map(func(w: Dictionary) -> String: return w.word), get_nodes_in_group("mobs").size()])
+		shot_n += 1

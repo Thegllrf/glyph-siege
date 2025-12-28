@@ -1,0 +1,97 @@
+--- a/game/pilot/pilot.gd
++++ b/game/pilot/pilot.gd
+@@ -4,7 +4,7 @@
+ signal fire(origin: Vector3, direction: Vector3)
+ 
+ const ARENA_LIMIT := 14.0
+-const TARGET_RANGE := 16.0
++const TARGET_RANGE := 6.0
+ const NEAR := Vector3(0,5.48,12.2)
+ const OVERHEAD := Vector3(0,16.8,16.6)
+ var _pivot := Vector3.ZERO
+--- a/game/shot/weapon.gd
++++ b/game/shot/weapon.gd
+@@ -7,7 +7,7 @@
+ signal countered(point: Vector3)
+ signal landed(target: Node3D, dealt: int) # After the hit, so the target may be down.
+ 
+-const RANGE := 16.0
++const RANGE := 7.0
+ const HALF_WIDTH := 0.55
+ const WIDE_BEAM := 1.1 # As wide as the sword wave looks.
+ const BURST_RADIUS := 2.0
+--- a/game/wave/director.gd
++++ b/game/wave/director.gd
+@@ -25,26 +25,16 @@
+ ## knives: 刀 per group. kin: share of the groups with an element. elites: 炎 or 森 per group.
+ ## speed: the slowest 口 in metres per second. health: of 口, 五行, 刀 and the elites.
+ const ROUNDS := [
+-	{"news": "尸群列队逼近，守住太极核心", "crowd": 14, "beat": 2.1, "group": 4, "core": 0.4, "raiders": 4, "lanes": 1, "forms": ["file"],
+-		"crests": [{"arc": 7}], "knives": 0.0, "kin": 0.25, "elites": 0.0, "speed": 1.3, "health": [1, 1, 2, 4]},
+-	{"news": "「刀」加入，看到红线就横移", "crowd": 20, "beat": 2.1, "group": 5, "core": 0.4, "raiders": 5, "lanes": 1, "forms": ["file", "arc"],
+-		"crests": [{"arc": 12}], "knives": 0.3, "kin": 0.35, "elites": 0.0, "speed": 1.25, "health": [1, 1, 2, 4]},
+-	{"news": "五行敌人来袭，打倒它们收集令牌", "crowd": 29, "beat": 2.0, "group": 6, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["arc", "file"],
+-		"crests": [{"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.0, "speed": 1.25, "health": [1, 2, 2, 5]},
+-	{"news": "精英「炎」「森」压阵，两翼夹击", "crowd": 35, "beat": 2.0, "group": 7, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["file", "pincer"],
+-		"crests": [{"pincer": 16}, {"front": 8}], "knives": 0.3, "kin": 0.4, "elites": 0.1, "speed": 1.3, "health": [1, 2, 3, 6]},
+-	{"news": "尸群合围，从缺口冲出去", "crowd": 42, "beat": 2.0, "group": 7, "core": 0.3, "raiders": 5, "lanes": 1, "forms": ["arc", "file"],
+-		"crests": [{"ring": 18}, {"ring": 20}], "knives": 0.3, "kin": 0.4, "elites": 0.08, "speed": 1.35, "health": [2, 3, 3, 7]},
+-	{"news": "两路同时进攻核心", "crowd": 52, "beat": 1.9, "group": 8, "core": 0.5, "raiders": 6, "lanes": 2, "forms": ["file", "arc"],
+-		"crests": [{"pincer": 20}, {"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.08, "speed": 1.4, "health": [2, 3, 4, 8]},
+-	{"news": "刀阵突袭，别停在原地", "crowd": 62, "beat": 1.8, "group": 8, "core": 0.35, "raiders": 5, "lanes": 2, "forms": ["arc", "pincer"],
+-		"crests": [{"knives": 3, "arc": 14}, {"ring": 22}], "knives": 0.5, "kin": 0.5, "elites": 0.08, "speed": 1.5, "health": [2, 4, 4, 10]},
+-	{"news": "五行大军压境", "crowd": 74, "beat": 1.8, "group": 9, "core": 0.4, "raiders": 5, "lanes": 2, "forms": ["file", "pincer", "arc"],
+-		"crests": [{"front": 8}, {"ring": 24}], "knives": 0.4, "kin": 0.75, "elites": 0.08, "speed": 1.55, "health": [2, 4, 5, 12]},
+-	{"news": "合围与正面强攻同时到来", "crowd": 82, "beat": 1.7, "group": 10, "core": 0.4, "raiders": 5, "lanes": 2, "forms": ["pincer", "arc", "file"],
+-		"crests": [{"ring": 20, "front": 8}, {"pincer": 28}], "knives": 0.4, "kin": 0.6, "elites": 0.08, "speed": 1.6, "health": [3, 5, 5, 14]},
+-	{"news": "最后一阵，「將」亲自出战", "crowd": 82, "beat": 1.7, "group": 10, "core": 0.3, "raiders": 4, "lanes": 2, "forms": ["file", "arc", "pincer"],
+-		"crests": [{"ring": 24}, {"knives": 3, "front": 8}], "knives": 0.4, "kin": 0.6, "elites": 0.06, "speed": 1.65, "health": [3, 6, 6, 16]},
++	{"news": "x", "crowd": 14, "beat": 1.8, "group": 4, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 7}], "knives": 0.0, "kin": 0.12, "elites": 0.0, "speed": 1.9, "health": [1, 2, 2, 6]},
++	{"news": "x", "crowd": 20, "beat": 1.8, "group": 5, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 10}], "knives": 0.3, "kin": 0.12, "elites": 0.0, "speed": 2.2, "health": [1, 3, 3, 6]},
++	{"news": "x", "crowd": 30, "beat": 1.8, "group": 6, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 13}, {"ring": 18}], "knives": 0.5, "kin": 0.12, "elites": 0.0, "speed": 2.5, "health": [2, 4, 4, 6]},
++	{"news": "x", "crowd": 44, "beat": 1.8, "group": 8, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 16}, {"ring": 21}], "knives": 1.0, "kin": 0.12, "elites": 0.0, "speed": 2.8, "health": [3, 6, 5, 6]},
++	{"news": "x", "crowd": 60, "beat": 1.8, "group": 9, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 19}, {"ring": 24}], "knives": 1.5, "kin": 0.12, "elites": 0.0, "speed": 3.1, "health": [5, 8, 7, 6]},
++	{"news": "x", "crowd": 76, "beat": 1.8, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 22}, {"ring": 27}], "knives": 2.0, "kin": 0.12, "elites": 0.0, "speed": 3.4, "health": [7, 11, 9, 6]},
++	{"news": "x", "crowd": 90, "beat": 1.8, "group": 12, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 25}, {"ring": 30}], "knives": 2.0, "kin": 0.12, "elites": 0.0, "speed": 3.7, "health": [9, 14, 11, 6]},
++	{"news": "x", "crowd": 100, "beat": 1.8, "group": 13, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 28}, {"ring": 33}], "knives": 2.0, "kin": 0.12, "elites": 0.0, "speed": 4.0, "health": [11, 17, 13, 6]},
++	{"news": "x", "crowd": 108, "beat": 1.8, "group": 14, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 31}, {"ring": 36}], "knives": 2.0, "kin": 0.12, "elites": 0.0, "speed": 4.3, "health": [13, 20, 15, 6]},
++	{"news": "x", "crowd": 110, "beat": 1.8, "group": 16, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 34}, {"ring": 39}], "knives": 2.0, "kin": 0.12, "elites": 0.0, "speed": 4.6, "health": [15, 23, 17, 6]},
+ ]
+ const RARE_ROUNDS := [3, 6, 8]
+ const OPENING := 1.0
+@@ -72,6 +62,7 @@
+ var _next_beat := 0.0
+ var _beat := 0
+ var _angle := 0.0
++var trio := ["木", "火", "水"]
+ var _swarm: Array[Node3D] = []
+ var _separation_timer := 0.0
+ var tier := 0  # Difficulty, set before start.
+@@ -133,6 +124,9 @@
+ 
+ func begin_round(number: int, seconds: float) -> void:
+ 	_round = maxi(1, number)
++	trio = Array(Wuxing.ELEMENTS).duplicate()
++	trio.shuffle()
++	trio.resize(3)
+ 	_plan = Tiers.plan(ROUNDS, _round, tier)
+ 	if _round > ROUNDS.size() and _round % ROUNDS.size() == 1:
+ 		schedule.begin_siege() # The three rare ones again.
+@@ -304,7 +298,7 @@
+ 		_breed = _guests if randf() < _pull else Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()]
+ 	_beat += 1
+ 	_angle += DRIFT
+-	var kind := _breed if _due("kin", maxf(plan.kin, 0.6 * _pull)) else "口"
++	var kind := "口"
+ 	var raiders := mini(plan.group, plan.raiders - _raiders())
+ 	var rest := 0.0
+ 	if not _crests.is_empty() and _elapsed >= _crests[0]:
+@@ -417,6 +411,8 @@
+ 
+ func _enlist(kind: String, point: Vector3, marches: bool) -> void:
+ 	var plan := _plan
++	if kind == "口" and randf() < plan.kin:
++		kind = trio[randi() % trio.size()]
+ 	if point.distance_to(_pilot.global_position) < PLAYER_GAP:
+ 		point = _entry(atan2(point.z, point.x)) # The player ran towards it.
+ 	var drone := Drone.new()
