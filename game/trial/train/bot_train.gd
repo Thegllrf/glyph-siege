@@ -29,47 +29,71 @@ func _open() -> void:
 
 
 func way(here: Vector2) -> Vector2:
-	if not walk in ["wait", "greedy"]:
+	if walk in ["random", "idle"]:
 		return super(here)
+	return _dodge(here, _wish(here) if walk != "flee" else Vector2.ZERO).rotated(chance.randf_range(-0.2, 0.2))
+
+
+## Where it wants to go, and how much: 1 is the one that it waits for.
+func _wish(here: Vector2) -> Vector2:
 	var rules: Node3D = app.rules
 	var last: String = rules.tail[-1].kind if rules.tail else ""
 	var want: String = rules.wanted()
 	var best := 0.0
 	var to := Vector2.ZERO
-	var fear := away(here, 3.6)
 	for car: Object in rules.lying:
 		var off := Vector2(car.spot.x, car.spot.z) - here
 		var far := off.length()
 		if far > SIGHT or far / 6.5 > car.left:
 			continue
-		var worth := 1.0
+		var worth := 0.7
 		if walk == "wait":
-			worth = 8.0 if car.kind == want or car.kind == rules.WILD else 0.0 if want else 3.0 if car.kind == last or not last else 0.6
-		var crowd := 0
-		for mob: Node3D in get_nodes_in_group(&"mobs"):
-			crowd += int(Vector2(mob.global_position.x, mob.global_position.z).distance_to(here + off) < 1.8)
-		worth /= (1.5 + far) * (1.0 + crowd)
-		if worth > best:
-			best = worth
-			to = off.normalized()
-		if walk == "wait" and want and car.kind != want and car.kind != rules.WILD and far < 2.4:
-			fear -= off.normalized() * 0.4
+			worth = 1.0 if car.kind == want or car.kind == rules.WILD else 0.0 if want else 0.8 if car.kind == last or not last else 0.25
+		var near := worth / (2.0 + far)
+		if near > best:
+			best = near
+			to = off.normalized() * worth
 	if walk == "wait" and to == Vector2.ZERO: # Towards an enemy that carries it, as far as the gun reaches.
 		for body: Node3D in rules.carriers:
 			var off := Vector2(body.global_position.x, body.global_position.z) - here
-			if rules.carriers[body] == (want if want else last) and off.length() < SIGHT and off.length() > 4.5:
-				to = off.normalized() * 0.6
-	var lord: Node3D = app.lord
-	if is_instance_valid(lord) and lord.alive and lord.threatens(Vector3(here.x, 0, here.y), 0.3, 0.3):
-		var out := Vector2.ZERO
-		for i in 16:
-			var step_ := Vector2.from_angle(TAU * i / 16) * 2.5
-			if not lord.threatens(Vector3(here.x + step_.x, 0, here.y + step_.y), 0.2, 0.3):
-				out += step_
-		fear += out.normalized() * 2.0
-	var home := -here * maxf(here.length() - Trial.EDGE + 5.0, 0.0) * 0.08
-	fear = fear.limit_length(1.0) if to else fear
-	return (fear + to + home).rotated(chance.randf_range(-0.25, 0.25))
+			if rules.carriers[body] == (want if want else last) and off.length() < SIGHT and off.length() > 5.0:
+				to = off.normalized() * 0.5
+	return to
+
+
+## Looks a second ahead in sixteen directions, as a person does who plays well: where is room, and does it lead there?
+func _dodge(here: Vector2, wish: Vector2) -> Vector2:
+	var foes: Array[Vector2] = []
+	for mob: Node3D in get_nodes_in_group(&"mobs"):
+		var at := Vector2(mob.global_position.x, mob.global_position.z)
+		if at.distance_to(here) < 11.0:
+			foes.append(at)
+	var lord: Node3D = app.lord if is_instance_valid(app.lord) and app.lord.alive else null
+	var best := Vector2.ZERO
+	var least := INF
+	for i in 17:
+		var course := Vector2.from_angle(TAU * i / 16) if i < 16 else Vector2.ZERO
+		var cost := -3.0 * course.dot(wish) - 0.3 * course.dot(_way)
+		for ahead: float in [0.3, 0.7, 1.2]:
+			var at := here + course * 7.0 * ahead
+			if maxf(absf(at.x), absf(at.y)) > Trial.EDGE:
+				cost += 1.5
+				at = at.clampf(-Trial.EDGE, Trial.EDGE)
+			cost += maxf(0.0, maxf(absf(at.x), absf(at.y)) - 13.0) * 0.12 # An edge is half a trap.
+			for foe in foes:
+				var off := at - foe
+				var room := off.length() - 3.0 * ahead * 0.6 # It comes closer too.
+				cost += 4.0 * maxf(0.0, 1.0 - maxf(room, 0.0) / 1.7) + 0.25 * maxf(0.0, 1.0 - maxf(room, 0.0) / 5.0)
+			if walk == "wait" and app.rules.wanted(): # Around what would cover the pair.
+				for car: Object in app.rules.lying:
+					if car.kind != app.rules.wanted() and car.kind != app.rules.WILD and at.distance_to(Vector2(car.spot.x, car.spot.z)) < 1.7:
+						cost += 0.8
+			if lord and lord.threatens(Vector3(at.x, 0, at.y), 0.4, 0.3):
+				cost += 4.0
+		if cost < least:
+			least = cost
+			best = course
+	return best
 
 
 func _process(delta: float) -> bool:
