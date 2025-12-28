@@ -21,7 +21,7 @@
 - 已经上线：<https://thegllrf.github.io/hanzi-mecha/>。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取。提交用 GitHub 的 noreply 地址，不要写出邮箱。
 - 线上是第十三版（2026-12-27 01:18，主线 71f236d）：先下 20 MB 就能开局，其余边玩边下，全部约 31 MB。有「造字」「永字八法」、手动瞄准、手机大字版页面；守核和造字进字铺时自动存，标题「继续上局」。第七版用户的朋友玩过，没有反馈大问题；用的什么电脑还不知道。真手机、Safari、Firefox、Windows 浏览器都没有人试过。用户用 iPhone。
 - 第七到第九版在 Chrome 里没有声音，第十版修好：音乐和音效的总线写在 `game/default_bus_layout.tres` 里。游戏运行时不要再加总线，Godot 的网页版会因此全部静音。
-- 上线前先跑 `node tools/web_sound.mjs <文件夹>`。加了新着色器、材质或灯光要重录：`sh tools/web_record.sh <文件夹>`，约一小时。
+- 上线前先跑 `node tools/web_sound.mjs <文件夹>`。加了新着色器、材质或灯光要重录：`sh tools/web_record.sh <文件夹>`，四路同时录，约十分钟。
 - 存档在 `game/last/last.gd`：已存脚本里新加的变量会自动进存档，改了旧变量的含义要把 `VERSION` 加一，见 `game/save/README.md`。特效不能用全局随机数，要用自己的，否则读档后的对局会变，有测试守着。
 - 着色器在加载时先编译好，战斗中没有超过 200 毫秒的停顿（本机 Chrome，空缓存，三个难度，普通和炼狱还测了第 15 回合的「龍」）。第一次打开要先编译着色器，本机约 15 秒，慢的电脑会更久。弱显卡、Safari、Firefox 和 Windows 的浏览器还没有测过。
 - 浏览器里有些脚本错误会让整个游戏停掉，例如访问空对象，桌面版只会报错。控制台必须干净。
@@ -33,7 +33,7 @@
 - 需要同版本的 Web 导出模板和 `pip install fonttools`。
 - `tools/web_slim.py` 在项目的副本里缩小模型贴图、字体和声音，桌面版不变。字体只留游戏文件里出现的字，少一个字就停止打包。
 - 改了 `game/audio` 里的声音，先重跑 `music/web_ogg.py`（用 Blender），否则打包会停。
-- 改了着色器、材质、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `sh tools/web_record.sh build/web`，需要 Chrome，约一小时，不开窗口。清单记着每个程序第几回合才用到：电脑开始前全部准备，手机只备第一回合和「造字」，其余在商店里备。查漏用 `node tools/web_probe.mjs build/web --hidden --uncapped --phone --cold tour=3 to=5`，「not warm」应当是 0。
+- 改了着色器、材质、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `sh tools/web_record.sh build/web`，需要 Chrome，约十分钟，不开窗口。清单记着每个程序第几回合才用到：电脑开始前全部准备，手机只备第一回合和「造字」，其余在商店里备。查漏用 `node tools/web_probe.mjs build/web --hidden --uncapped --phone --cold tour=3 to=5`，「not warm」应当是 0。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 - 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。
