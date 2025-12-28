@@ -58,6 +58,7 @@ var _waves: Array[Dictionary] = []
 var _wait := 2.5 # Until the next carrier.
 var _alone := 0.0 # Seconds with a part in hand and nothing to write with it.
 var _lock := 0.0
+var _target := {} # The only part that shows its squares and that can be written with: the one with the nearest square.
 var _sent := false
 var _taught := {} # Characters whose deed was told in this game.
 var _told := {} # The last page.
@@ -104,6 +105,7 @@ func step(delta: float) -> void:
 		if part.left <= 0.0:
 			parts.erase(part)
 			count.lost += 1
+	_target = _aim()
 	_touch()
 	_make_room(delta)
 	for word in words.duplicate():
@@ -259,6 +261,20 @@ func _clear_side() -> Vector2:
 
 # ---- Writing ----
 
+## One question at a time: with squares around every part nobody could read them.
+func _aim() -> Dictionary:
+	var best := {}
+	var least := VIEW + STEP
+	if hand:
+		for part in parts:
+			for side: Vector2 in Book.sides(hand, part.piece):
+				var far := here().distance_to(part.at + side * STEP)
+				if far < least:
+					least = far
+					best = part
+	return best
+
+
 func _touch() -> void:
 	if _lock > 0.0:
 		return
@@ -284,7 +300,7 @@ func _touch() -> void:
 				return
 			continue
 		var found := Book.sides(hand, part.piece)
-		for side: Vector2 in found:
+		for side: Vector2 in found if is_same(part, _target) else {}:
 			var along := off.dot(side)
 			if along > 1.0 and along < STEP + 0.4 and absf(off.dot(side.orthogonal())) < HALF:
 				parts.erase(part)
@@ -509,8 +525,7 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 		_ink.solid(part.piece, at, 1.9, tint)
 	elif ends > 2.5 or fmod(ends, 0.4) > 0.13: # It blinks before it is gone.
 		_ink.flat(part.piece, part.at, 1.9, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x), 1.0, true)
-	var far: float = me.distance_to(part.at)
-	if not hand or far > VIEW + 1.0:
+	if not hand or not is_same(part, _target):
 		return
 	var found := Book.sides(hand, part.piece)
 	for side: Vector2 in found:
@@ -556,6 +571,8 @@ func _show_way(me: Vector2) -> void:
 	for part in parts:
 		var spots: Array = [part.at]
 		if hand:
+			if _target and not is_same(part, _target):
+				continue
 			spots = Book.sides(hand, part.piece).keys().map(func(side: Vector2) -> Vector2: return part.at + side * STEP)
 		for spot: Vector2 in spots:
 			if me.distance_to(spot) < me.distance_to(goal):
