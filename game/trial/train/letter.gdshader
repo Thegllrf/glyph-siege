@@ -23,6 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 paint = pow(COLOR.rgb, vec3(2.2)); // No renderer decodes the colour of a vertex.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	paint = pow(paint, vec3(1.35)) * .75; // It adds up the lamps in sRGB, and every lacquer turns pale.
+#endif
 	paint = mix(vec3(dot(paint, vec3(.3, .5, .2))) * .5, paint, own.z);
 	float edge = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.);
 	ALBEDO = shown(paint * .8);
