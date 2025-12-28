@@ -1,1 +1,10 @@
-{}
+{
+  "TRIAL": {
+    "branch": "feat/trial",
+    "paths": [
+      "game/trial"
+    ],
+    "utc": "2026-12-28T05:20:58.718992+00:00",
+    "worker": "lead"
+  }
+}
