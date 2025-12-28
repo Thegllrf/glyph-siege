@@ -74,6 +74,9 @@ func _run() -> void:
 	await _shot("8-items-brief", 5)
 	app._close_shop()
 	app.arrival.beaten = {"死": 2, "將": 1}
+	app.deeds.slot.load_once()
+	app.deeds.slot._state = {"chick": 126, "granny": 118, "imp": 97, "pecked": 341}
+	app.deeds.counts = {"chick": 12, "granny": 1, "pecked": 14}
 	app.run.win_siege()
 	await _shot("9-result", 400)
 	layer().pages[2]._act("strokes")
