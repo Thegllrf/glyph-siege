@@ -26,7 +26,7 @@ static func owners(app: Node) -> Dictionary:
 	var all := {"run": app.run, "bag": siege.bag, "wheel": app.forge.wheel, "track": siege.track, "stall": siege.stall,
 		"forge": app.forge, "touch": app.forge.touch, "siege": siege, "keep": siege.keep, "edict": siege.edict,
 		"escort": siege.escort, "barrage": siege.barrage, "waves": app.waves, "schedule": app.waves.schedule,
-		"weapon": app.weapon, "pilot": app.pilot, "arms": app.arms, "peck": app.peck, "tally": app.tally}
+		"weapon": app.weapon, "pilot": app.pilot, "arms": app.arms, "peck": app.peck, "tally": app.tally, "deeds": app.deeds}
 	for i: int in siege.wings.size():
 		all["wing %d" % i] = siege.wings[i]
 	for arm: Node3D in app.arms.held:

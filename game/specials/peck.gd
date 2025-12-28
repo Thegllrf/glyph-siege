@@ -2,6 +2,8 @@ extends Node3D
 ## 鸡 pecks the player dizzy: its landing hits, and the view swings to the other camera. F does nothing for a
 ## while after that. A child of the arena: it stands still with the game, and a new run starts without it.
 
+signal pecked
+
 const LOCK := 3.0 # Seconds without F.
 const REST := 5.0 # Seconds between two forced changes.
 const SWING := 0.25
@@ -51,6 +53,7 @@ func _hurt(blocked: bool) -> void:
 		return
 	_lock = LOCK
 	_rest = REST
+	pecked.emit()
 	_swing = SWING
 	_pilot.haste = 20.0
 	_pilot.switch_view()

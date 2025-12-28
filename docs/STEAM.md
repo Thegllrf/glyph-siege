@@ -149,7 +149,7 @@
 - **手柄和 Steam Deck：** 只支持键盘和鼠标也能发售。Deck 的评级不影响发售 [31]。要拿到「已验证」，得能全程用手柄、按键提示跟着变、文字至少 9 像素高、在 800p 下有 30 帧 [31]。我们现在没有手柄支持，拿不到。
 - **存档在哪：** 固定的文件夹 `glyph-siege`，以后改游戏名也不会变。
   - Windows：`%APPDATA%\glyph-siege\`，Mac：`~/Library/Application Support/glyph-siege/`
-  - `progress.json` 是进度（难度、纪录），`strokes.json` 是「永字八法」的墨和笔画，云存档同步这两个。`settings.json` 是这台电脑的画质、全屏和音量。
+  - `progress.json` 是进度（难度、纪录），`strokes.json` 是「永字八法」的墨和笔画，`deeds.json` 是结算页上的趣味累计（雨变成鸡、打爆奶奶），云存档同步这三个。`settings.json` 是这台电脑的画质、全屏和音量。
   - 0.9.0 和更早的 `setup.json` 会在第一次启动时读进来，旧文件原样留着。
   - 用编辑器启动的（测试、自动对局、F5）写在另一个文件夹 `glyph-siege-dev`，碰不到玩家的进度。
 
@@ -240,7 +240,7 @@
 | 手柄和 Steam Deck | 没有 | 大 | agent，要有真机 |
 | 分辨率和宽屏 | 固定按 1600 × 900 画再放大，其他比例大概会有黑边，没有实测 | 中 | agent |
 | 报错日志 | **已完成**：设置页里的「打开日志文件夹」。Godot 存最近 5 份 [32] | | |
-| 云存档 | 没有。只同步 `progress.json` 和 `strokes.json` | 小 | agent 写配置，你在网页上填 |
+| 云存档 | 没有。只同步 `progress.json`、`strokes.json` 和 `deeds.json` | 小 | agent 写配置，你在网页上填 |
 | 成就 | 没有 | 中 | agent |
 
 **已经够用的：** 标题页有「退出」按钮。审核要求能从游戏菜单里正常退出 [4]。
