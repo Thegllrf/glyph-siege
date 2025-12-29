@@ -50,6 +50,9 @@ static func paint(view: Control, center: Vector2, orbit: float, seal: float, cou
 		rows = Say.rows(Elements.song(), word, px, orbit)
 	for i in rows.size():
 		var y := center.y + orbit * 0.13 + (i - (rows.size() - 1) * 0.5) * px
+		if Say.code != "zh": # A longer word lies on the arrows, so it gets a dark edge.
+			var wide := Elements.song().get_string_size(rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			view.draw_string_outline(Elements.song(), Vector2(center.x - wide * 0.5, y), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, INK)
 		view._label(rows[i], center.x, y, px, RED if fate.kind == Wheel.CLASH else PAPER, orbit, 0.5, true)
 
 

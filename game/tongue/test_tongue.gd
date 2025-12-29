@@ -41,6 +41,12 @@ func _values() -> void:
 	_check(Say.put("第 %d 回合 · %s", [3, "馬"]) == "Horse, round 3", "The values do not change places: " + Say.put("第 %d 回合 · %s", [3, "馬"]))
 	_check(Say.put("守住 %d", 4) == "4 held", "One value")
 	_check(Say.of("馬") == "馬" and Say.word("馬") == "Horse", "A single character is a picture, unless it is asked for as a word")
+	Say.table = {"价钱 %d": "R$ %d", "绝": "絕", "三选": "三選"}
+	_check(Say.put("价钱 %d", 5) == "R$ 5", "A sign for money is taken for a number of a value")
+	_check(Say.sign_of("绝") == "绝", "Readers of no characters get another picture")
+	Say.code = "zh-Hant"
+	_check(Say.sign_of("绝") == "絕" and Say.sign_of("三选") == "三選", "The seals are not in the traditional form")
+	Say.code = "xx"
 	Say.noting = true
 	Say.of("没有这一句")
 	_check(Say.missed.has("没有这一句") and Say.missed.size() == 1, "What is missing is not noted")

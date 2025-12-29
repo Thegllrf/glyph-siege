@@ -218,7 +218,7 @@ func _draw() -> void:
 	draw_rect(Rect2(seal, 131, 33, 58), CINNABAR)
 	draw_rect(Rect2(seal + 3, 134, 27, 52), Color("f6ce98"), false, 1)
 	for i in 2:
-		_label("调校"[i], seal + 16.5, 156 + i * 24, 21, PAPER, 0.5, true)
+		_label(Say.sign_of("调校")[i], seal + 16.5, 156 + i * 24, 21, PAPER, 0.5, true)
 	_label("上下选择  ·  左右调整", 1200, 176, 21, FADED, 1.0, false, 1160 - seal, 2)
 	draw_line(Vector2(400, 214), Vector2(1200, 214), HAIR, 1.5)
 	for i in ROWS.size():

@@ -77,6 +77,14 @@ static func word(text: String) -> String:
 	return text
 
 
+## Characters that are a picture, such as a red seal, in the form that readers of characters are used to: 絕 for 绝.
+static func sign_of(text: String) -> String:
+	if not code in ["zh-Hant", "ja"]:
+		return text
+	var said := word(text)
+	return said if said.length() == text.length() else text
+
+
 static func put(text: String, values: Variant) -> String:
 	if code == "zh":
 		return text % values
@@ -85,7 +93,7 @@ static func put(text: String, values: Variant) -> String:
 		if given[i] is String:
 			given[i] = word(given[i])
 	var frame := word(text)
-	if "$" in frame:
+	if "$" in frame and _order.search(frame): # A lone $ is the sign for money.
 		var turned := []
 		for one in _order.search_all(frame):
 			turned.append(given[int(one.get_string(1)) - 1])

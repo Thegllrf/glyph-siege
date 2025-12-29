@@ -17,7 +17,7 @@ func _open() -> bool:
 func _paint() -> void:
 	_veil(0.97)
 	_text("设置", _left, 76, 68, PAPER, 0.0, true)
-	_stamp("调校", Vector2(_left + maxf(158, _wide("设置", 68, true) + 22), 14))
+	_stamp(Say.sign_of("调校"), Vector2(_left + maxf(158, _wide("设置", 68, true) + 22), 14))
 	draw_line(Vector2(_left, 100), Vector2(_right, 100), HAIR, 2)
 	# On a phone the page around the game has the full screen.
 	var rows: Array = Setup.ROWS.filter(func(row: Dictionary) -> bool: return row.id != "full")

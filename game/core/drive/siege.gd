@@ -332,6 +332,8 @@ func _greeting() -> String:
 func _retell() -> void:
 	var page: Control = {Step.LEVEL: prep, Step.SHOP: bazaar}.get(step)
 	if page:
+		for offer: Dictionary in stall.offers: # Its lines were written when it was dealt.
+			offer.lines = Catalog.lines(offer.id, offer.owned)
 		var seen := page.visible
 		reopen()
 		page.visible = seen

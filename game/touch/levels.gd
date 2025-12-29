@@ -17,7 +17,7 @@ func _paint() -> void:
 	var gift: bool = prep._step == prep.GIFT # For the whole 永, before the first round.
 	_text(prep.STEPS[prep._step], _left, 84, 68, PAPER, 0.0, true)
 	var x := _left + maxf(156, _wide(prep.STEPS[prep._step], 68, true) + 20)
-	_stamp("三选", Vector2(x, 20))
+	_stamp(Say.sign_of("三选"), Vector2(x, 20))
 	var room := _room((_right - x - 100) * 0.5)
 	_text("永字八法  ·  八笔齐全" if gift else Say.put("升到 %d 级", prep._round), x + 70, 74, 40, BRASS, 0.0, false, room, 88)
 	_text("选一项，立即生效", _right, 74, 34, FADED, 1.0, false, room, 80)

@@ -314,8 +314,8 @@ func _draw_head() -> void:
 	# Longer words push the dots together.
 	var step := 26 if dense() else 22
 	if dense():
-		words(Rect2(330, 26, 40, 48), "胜", 22, DIM)
-		words(Rect2(650, 26, 40, 48), "败", 22, DIM)
+		words(Rect2(330, 26, 40, 48), Say.sign_of("胜"), 22, DIM)
+		words(Rect2(650, 26, 40, 48), Say.sign_of("败"), 22, DIM)
 	else:
 		words(Rect2(318, 26, 82, 48), Say.word("胜"), 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 		words(Rect2(630, 26, 82, 48), Say.word("败"), 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT)

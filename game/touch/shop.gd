@@ -51,8 +51,8 @@ func _paint() -> void:
 	var go := Rect2(_right - 380, y, 380, 124)
 	_button("go", go, "", true)
 	if shopping and far():
-		_text("迎战", go.get_center().x, y + 64, 54, INK, 0.5, true, 344)
-		_text(Say.put("第 %d 回合", _state.round + 1), go.get_center().x, y + 104, 32, INK, 0.5, false, 344)
+		_text("迎战", go.get_center().x, y + 60, 52, INK, 0.5, true, 344)
+		_text(Say.put("第 %d 回合", _state.round + 1), go.get_center().x, y + 108, 30, INK, 0.5, false, 344)
 	elif shopping:
 		_text("迎战", go.position.x + 34, go.get_center().y + 24, 66, INK, 0.0, true, 190)
 		_text(Say.put("第 %d 回合", _state.round + 1), go.end.x - 24, go.get_center().y + 12, 32, INK, 1.0, false, _room(150))

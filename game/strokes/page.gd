@@ -267,7 +267,12 @@ func _paper() -> void:
 		for strength: float in Ink.PASSES[i + 1]:
 			draw_rect(box.grow(-5), Color(Ink.tone(i + 1), strength))
 		draw_rect(box, HAIR, false, 1.0)
-		_label(Strokes.TONES[i], x + 47, 844, 27, FADED, 0.0, true)
+		if Flow.han() or Say.code == "ja":
+			_label(Say.sign_of(Strokes.TONES[i]), x + 47, 844, 27, FADED, 0.0, true)
+		else:
+			var tone := Say.word(Strokes.TONES[i])
+			var font := get_theme_default_font()
+			draw_string(font, Vector2(x + 44, 840), tone, HORIZONTAL_ALIGNMENT_LEFT, -1, Say.fit(font, tone, 18, 46, 10), FADED)
 	_label("墨分五色，一层比一层深", SHEET.position.x, 843, 23, FADED, 0.0, false, 0.0, 2, 272)
 
 
@@ -319,7 +324,7 @@ func _stroke(i: int) -> void:
 	_plate(r, Color("22302d") if here else Color("1a2728") if hot else PANEL, BRASS if here or hot else HAIR, 10.0, 2.5 if here else 1.5)
 	var a := r.position
 	if Flow.han():
-		_label(id, a.x + 48, a.y + 55 if id.length() == 1 else a.y + 52, 42 if id.length() == 1 else 30, PAPER if level else FADED, 0.5, true)
+		_label(Say.sign_of(id), a.x + 48, a.y + 55 if id.length() == 1 else a.y + 52, 42 if id.length() == 1 else 30, PAPER if level else FADED, 0.5, true)
 	else: # The stroke as it is written, and what it is called.
 		draw_string(SONG, a + Vector2(4, 45 if id.length() == 1 else 40), id, HORIZONTAL_ALIGNMENT_CENTER, 86, 38 if id.length() == 1 else 28, PAPER if level else FADED)
 		Flow.write(self, get_theme_default_font(), Say.word(id), a + Vector2(47, 73), 16, 80, PAPER if level else FADED, 0.5, 2, 11)

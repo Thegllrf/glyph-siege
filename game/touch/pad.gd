@@ -416,8 +416,8 @@ func _strike() -> void:
 	if breath > 0.0:
 		draw_arc(middle, STRIKE, -PI * 0.5, -PI * 0.5 + TAU * breath, 64, GOLD, 8, true)
 	if Page.far(): # What it does stands below the character.
-		_text("滅", middle.x, middle.y + 2, 72, PAPER if ready else Color(FADED, 0.6), 0.5, true)
-		_text(Say.word("滅"), middle.x, middle.y + 34, 28, PAPER if ready else Color(FADED, 0.8), 0.5, false, 170)
+		_text("滅", middle.x, middle.y - 6, 68, PAPER if ready else Color(FADED, 0.6), 0.5, true)
+		_text(Say.word("滅"), middle.x, middle.y + 32, 28, PAPER if ready else Color(FADED, 0.8), 0.5, false, 170)
 	else:
 		_text("滅", middle.x, middle.y + (22 if ready else 30), 88, PAPER if ready else Color(FADED, 0.6), 0.5, true)
 	if ready:
