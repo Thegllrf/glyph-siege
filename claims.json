@@ -1,1 +1,13 @@
-{}
+{
+  "NO-XI": {
+    "branch": "fix/no-xi",
+    "paths": [
+      "docs/HANDOFF.md",
+      "game/tongue",
+      "game/web",
+      "store/web"
+    ],
+    "utc": "2026-12-29T21:07:26.483797+00:00",
+    "worker": "claude-xin"
+  }
+}
