@@ -5,6 +5,7 @@ extends RefCounted
 ## Once for each gain that reached a new level, after `level`, `xp` and `pending` are final.
 signal levelled(level: int)
 
+const Say := preload("res://tongue/say.gd")
 ## One or two levels in each of the ten rounds. They are spent when the round is over.
 const FIRST_COST := 30
 const COST_STEP := 9
@@ -70,6 +71,11 @@ func deal(seed_source: RandomNumberGenerator, hurt: bool, core_hurt := true) -> 
 	return hand
 
 
+## The same cards with their texts in the language of now: a hand can be kept in a file.
+func faces(hand: Array) -> Array:
+	return hand.map(func(card: Dictionary) -> Dictionary: return _face(card.id))
+
+
 ## Uses up one pending choice. Ignored without one, for an unknown id and at the maximum rank.
 func take(id: String) -> void:
 	if pending == 0 or not CARDS.has(id) or rank(id) >= CARDS[id].get("max", INF):
@@ -92,8 +98,9 @@ func bonus(stat: String) -> float:
 	return total
 
 
+## Its texts are in the language of now, `faces` makes them anew.
 func _face(id: String) -> Dictionary:
 	var card: Dictionary = CARDS[id]
 	var number := "%d%%" % roundi(card.amount * 100) if card.stat in PERCENT else str(card.amount)
-	var status := "等级 %d / %d" % [rank(id), card.max] if card.has("max") else "不限次数"
-	return {"id": id, "glyph": card.glyph, "title": card.title, "detail": card.detail % number, "status": status, "enabled": true}
+	var status := Say.put("等级 %d / %d", [rank(id), card.max]) if card.has("max") else "不限次数"
+	return {"id": id, "glyph": card.glyph, "title": card.title, "detail": Say.put(card.detail, number), "status": status, "enabled": true}

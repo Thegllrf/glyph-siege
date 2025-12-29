@@ -3,6 +3,7 @@ extends Control
 
 const Elements := preload("res://phases/elements.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Say := preload("res://tongue/say.gd")
 const INK := Color("101a19")
 const RIM := Color("90774f")
 const GOLD := Color("e2bf7e")
@@ -48,8 +49,11 @@ func _frame(rect: Rect2, fill: Color, edge: Color, cut := 7.0) -> void:
 	draw_polyline(poly, edge, 1.4, true)
 
 
-func _text(value: String, x: float, y: float, px: int, color: Color, seal := false) -> void:
+func _text(value: String, x: float, y: float, px: int, color: Color, seal := false, room := 0.0) -> void:
 	var font: Font = _song if seal else get_theme_default_font()
+	value = Say.of(value)
+	if room and Say.code != "zh":
+		px = Say.fit(font, value, px, room, 11)
 	var width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	draw_string(font, Vector2(roundf(x - width * 0.5), y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
@@ -69,7 +73,7 @@ func _slot(i: int) -> void:
 	draw_circle(center, 21.0, tint if chosen else Color(tint, 0.52), false, 1.2, true)
 	_text(Elements.GLYPHS[i], center.x, 48, 32, tint, true)
 	if counters:
-		_text("克" + Wuxing.COUNTERS[Elements.GLYPHS[i]], x + 24, 44, 18, PEARL if chosen else MUTED)
+		_text(("克" if Say.code == "zh" else "> ") + Wuxing.COUNTERS[Elements.GLYPHS[i]], x + 24, 44, 18, PEARL if chosen else MUTED)
 	var keybox := Rect2(x - 34, 63, 26, 24)
 	if chosen:
 		draw_rect(keybox, tint)
@@ -90,8 +94,8 @@ func _draw() -> void:
 	draw_circle(coin, 11, GOLD, true, -1, true)
 	draw_circle(coin, 8.5, Color("996739"), false, 1, true)
 	draw_rect(Rect2(coin - Vector2(3, 3), Vector2(6, 6)), INK)
-	var money := "%d 文" % _wallet
+	var money := "%d 文" % _wallet if Say.code == "zh" else str(_wallet) # The coin says the rest.
 	_text(money, 580, 44, 21 if money.length() < 6 else 17, GOLD)
 	draw_rect(Rect2(520, 61, 42, 25), RIM, false, 1.0)
 	_text("Tab", 541, 80, 17, PEARL)
-	_text("道具" if counters else "工坊", 591, 81, 21, PEARL)
+	_text("道具" if counters else "工坊", 591, 81, 21, PEARL, false, 57)

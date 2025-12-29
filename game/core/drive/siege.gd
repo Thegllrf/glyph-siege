@@ -12,6 +12,7 @@ const Wing := preload("res://ally/wing.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Sheet := preload("res://core/drive/sheet.gd")
 const Tiers := preload("res://round/tiers.gd")
+const Say := preload("res://tongue/say.gd")
 const Options := preload("res://setup/options.gd")
 const Book := preload("res://strokes/book.gd")
 const MAX_WINGS := 4
@@ -59,6 +60,7 @@ var escort := preload("res://core/drive/escort.gd").new()
 var _given := {}
 var _most := {} # The highest that every stat of ONCE has been.
 var _message := ""
+var _spoken := Say.code # The language of the message, which is kept in the file of the siege too.
 var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
@@ -101,7 +103,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	keep.struck.connect(_core_struck)
 	keep.fallen.connect(run.lose_core)
 	keep.fallen.connect(cue.emit.bind("core_lost"))
-	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
+	keep.grown.connect(func(level: int) -> void: run.announce(Say.put("太极核心升至 %d 级", level)))
 	waves.keep = keep
 	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH) * Tiers.late(_run.held + 1))))
 	forge.touch.mended.connect(keep.repair)
@@ -129,7 +131,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 		body.destroyed.connect(forge.on_kill.bind(body), CONNECT_ONE_SHOT))
 	waves.enemy_down.connect(track.gain.bind(1))
 	track.levelled.connect(func(level: int) -> void:
-		run.announce("升到 %d 级，回合结束后选强化" % level)
+		run.announce(Say.put("升到 %d 级，回合结束后选强化", level))
 		cue.emit("level_up"))
 	forge.tuned.connect(func(index: int) -> void: keep.tint(Elements.COLORS[index]))
 	keep.tint(Elements.COLORS[forge.active])
@@ -238,7 +240,7 @@ func _overtime() -> void:
 	escort.stop()
 	if _free_at < INF: # It is falling already.
 		return
-	_run.announce("时间到！击倒「%s」才能过关" % Tiers.lord(_run.held + 1))
+	_run.announce(Say.put("时间到！击倒「%s」才能过关", Tiers.lord(_run.held + 1)))
 	cue.emit("core_low")
 
 func _giant_down(words: String) -> void:
@@ -320,8 +322,19 @@ func intermission() -> void:
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))
 	stall.open(_run.held)
-	_message = "第 %d 回合守住了。令牌留着加属性，卖掉换道具。" % _run.held
+	_message = _greeting()
 	_next()
+
+func _greeting() -> String:
+	return Say.put("第 %d 回合守住了。令牌留着加属性，卖掉换道具。", _run.held)
+
+## The language changed on the settings page, over a page of the break.
+func _retell() -> void:
+	var page: Control = {Step.LEVEL: prep, Step.SHOP: bazaar}.get(step)
+	if page:
+		var seen := page.visible
+		reopen()
+		page.visible = seen
 
 ## First the levels that were reached in the fight, then the shop.
 func _next() -> void:
@@ -336,9 +349,12 @@ func _next() -> void:
 ## The page of the break. Also of a game that goes on after a while, see last/state.gd.
 func reopen() -> void:
 	if step == Step.LEVEL:
+		_hand = track.faces(_hand)
 		prep.present(prep.LEVEL, track.level - track.pending + 1, _hand, INF)
 		noted.emit()
 	else:
+		if _spoken != Say.code:
+			_message = _greeting()
 		_show()
 
 func _learn(index: int) -> void:
@@ -377,10 +393,11 @@ func cover(hidden: bool) -> void:
 
 ## The same page as in the break, but only to look at.
 func look() -> void:
-	_message = "战斗已暂停。回合结束后才能买卖。"
+	_message = Say.of("战斗已暂停。回合结束后才能买卖。")
 	_show()
 
 func _show() -> void:
+	_spoken = Say.code
 	_run.balance = _forge.wallet
 	var owned: Array = bag.owned()
 	for item: Dictionary in owned:
@@ -405,7 +422,7 @@ func _sell(index: int, all: bool) -> void:
 	if step != Step.SHOP:
 		return
 	var earned: int = _forge.trade(index, all)
-	_message = "卖出「%s」  +%d 文" % [_forge.ELEMENTS[index], earned] if earned else "没有可出售的「%s」" % _forge.ELEMENTS[index]
+	_message = Say.put("卖出「%s」  +%d 文", [_forge.ELEMENTS[index], earned]) if earned else Say.put("没有可出售的「%s」", _forge.ELEMENTS[index])
 	cue.emit("coin" if earned else "hit")
 	_show()
 
@@ -417,9 +434,9 @@ func _turn(index: int) -> void:
 	var before: int = _forge.stock[index]
 	var price: int = _forge.turn(index)
 	if price < 0:
-		_message = "还差 %d 文" % (_forge.wheel.turn_price() - _forge.wallet) if before else "没有「%s」可以转化" % from
+		_message = Say.put("还差 %d 文", _forge.wheel.turn_price() - _forge.wallet) if before else Say.put("没有「%s」可以转化", from)
 	else:
-		_message = "%d 枚%s化成了%s  −%d 文" % [before - _forge.stock[index], from, to, price]
+		_message = Say.put("%d 枚%s化成了%s  −%d 文", [before - _forge.stock[index], from, to, price])
 	cue.emit("hit" if price < 0 else "evolve")
 	_show()
 
@@ -428,11 +445,11 @@ func _call(index: int) -> void:
 		return
 	var price: int = _forge.call_in(index)
 	if price >= 0:
-		_message = "下回合会来更多「%s」敌人，掉的也多是%s  −%d 文" % [_forge.ELEMENTS[index], _forge.ELEMENTS[index], price]
+		_message = Say.put("下回合会来更多「%s」敌人，掉的也多是%s  −%d 文", [_forge.ELEMENTS[index], _forge.ELEMENTS[index], price])
 	elif _forge.wheel.called >= 0:
-		_message = "每次歇战只能引一种敌人"
+		_message = Say.of("每次歇战只能引一种敌人")
 	else:
-		_message = "还差 %d 文" % (_forge.wheel.call_price() - _forge.wallet)
+		_message = Say.put("还差 %d 文", _forge.wheel.call_price() - _forge.wallet)
 	cue.emit("hit" if price < 0 else "coin")
 	_show()
 
@@ -442,11 +459,11 @@ func _buy(index: int) -> void:
 	var offer: Dictionary = stall.offers[index].duplicate()
 	var paid: int = stall.buy(index, _forge.wallet)
 	if paid < 0:
-		_message = "已经卖出了" if offer.sold else "还差 %d 文，可以先卖出五行" % (offer.price - _forge.wallet)
+		_message = Say.of("已经卖出了") if offer.sold else Say.put("还差 %d 文，可以先卖出五行", offer.price - _forge.wallet)
 		cue.emit("hit")
 	else:
 		_forge.pay(paid)
-		_message = "「%s」已装上  −%d 文" % [offer.title, paid]
+		_message = Say.put("「%s」已装上  −%d 文", [offer.title, paid])
 		cue.emit("evolve")
 	_show()
 
@@ -455,11 +472,11 @@ func _reroll() -> void:
 		return
 	var paid: int = stall.reroll(_forge.wallet)
 	if paid < 0:
-		_message = "还差 %d 文才能换货" % (stall.reroll_price() - _forge.wallet)
+		_message = Say.put("还差 %d 文才能换货", stall.reroll_price() - _forge.wallet)
 		cue.emit("hit")
 	else:
 		_forge.pay(paid)
-		_message = "换了一批新货  −%d 文" % paid if paid else "换了一批新货，这次免费"
+		_message = Say.put("换了一批新货  −%d 文", paid) if paid else Say.of("换了一批新货，这次免费")
 		cue.emit("coin")
 	_show()
 
