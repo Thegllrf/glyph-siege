@@ -4,6 +4,8 @@ extends CanvasLayer
 signal answered(what: String) # "last", "long" or "" for back to the title.
 const Last := preload("res://last/last.gd")
 const Touch := preload("res://touch/touch.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const BRASS := Color("e0b977")
 const TEXT := Color("f2eee0")
 const DIM := Color("b0b9b0")
@@ -22,7 +24,7 @@ var _age := 0.0
 ## "第 8 回合 · 炮 · 炼狱": the siege that waits.
 static func told() -> String:
 	var last := Last.look()
-	return "第 %d 回合 · %s · %s" % [last.held + 1, last.mech, Last.State.Tiers.LEVELS[last.tier].name] if last else ""
+	return Say.put("第 %d 回合 · %s · %s", [last.held + 1, last.mech, Last.State.Tiers.LEVELS[last.tier].name]) if last else ""
 
 
 func _ready() -> void:
@@ -95,7 +97,7 @@ func _draw_sheet() -> void:
 	_sheet.draw_rect(box.grow(-8), Color(BRASS, 0.25), false, line * 0.7)
 	var bold := _sheet.get_theme_font("bold", "Menu")
 	_line(bold, "开新的一局？", middle.y - 125, 56, TEXT)
-	_line(_sheet.get_theme_default_font(), "上局停在" + told(), middle.y - 55, 34, BRASS)
+	_line(_sheet.get_theme_default_font(), Say.put("上局停在%s", told()), middle.y - 55, 34, BRASS)
 	_line(_sheet.get_theme_default_font(), "开了新局，上局就没有了。", middle.y - 5, 32, DIM)
 	for what: String in DOORS:
 		var plate := Rect2(middle + DOORS[what].position, DOORS[what].size)
@@ -109,10 +111,18 @@ func _draw_sheet() -> void:
 		var words: String = WORDS[what]
 		var keys: String = "" if Touch.on else {"last": "回车", "long": "2"}[what]
 		var ink := INK if strong else TEXT
-		_sheet.draw_string(bold, Vector2(plate.position.x, plate.position.y + (74 if keys == "" else 62)), words, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 42, ink)
+		var y := plate.position.y + (74 if keys == "" else 62)
+		if Flow.han():
+			_sheet.draw_string(bold, Vector2(plate.position.x, y), Say.of(words), HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 42, ink)
+		else:
+			Flow.write(_sheet, bold, Say.of(words), Vector2(plate.get_center().x, y), 42, plate.size.x - 36, ink, 0.5)
 		if keys:
-			_sheet.draw_string(_sheet.get_theme_default_font(), Vector2(plate.position.x, plate.position.y + 97), keys, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 22, Color(ink, 0.75))
+			_sheet.draw_string(_sheet.get_theme_default_font(), Vector2(plate.position.x, plate.position.y + 97), Say.of(keys), HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 22, Color(ink, 0.75))
 
 
 func _line(font: Font, words: String, y: float, px: int, tint: Color) -> void:
-	_sheet.draw_string(font, Vector2(_sheet.size.x * 0.5 + BOX.position.x, y), words, HORIZONTAL_ALIGNMENT_CENTER, BOX.size.x, px, tint)
+	words = Say.of(words)
+	if Flow.han():
+		_sheet.draw_string(font, Vector2(_sheet.size.x * 0.5 + BOX.position.x, y), words, HORIZONTAL_ALIGNMENT_CENTER, BOX.size.x, px, tint)
+	else:
+		Flow.write(_sheet, font, words, Vector2(_sheet.size.x * 0.5, y), px, BOX.size.x - 60, tint, 0.5, 1 if px > 40 else 2)

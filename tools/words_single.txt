@@ -85,3 +85,14 @@
 淼	meaning: flood
 垚	meaning: high mountains
 活	meaning: alive; the wild card
+点	stroke of a character: dot
+横	stroke: horizontal
+竖	stroke: vertical
+钩	stroke: hook
+提	stroke: rise
+捺	stroke: right-fall
+清	shade of ink, the palest of five: "next level, %s ink"
+淡	shade of ink: light, second of five
+重	shade of ink: dark, third of five
+浓	shade of ink: thick, fourth of five
+焦	shade of ink: scorched, the darkest

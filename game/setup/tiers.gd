@@ -5,6 +5,8 @@ signal chosen
 
 const Options := preload("res://setup/options.gd")
 const Tiers := preload("res://round/tiers.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const PLATE := Vector2(150, 27)
 const PITCH := 33.0
 const BRASS := Color("e0b977")
@@ -66,11 +68,20 @@ func _draw() -> void:
 		draw_rect(box, BRASS if active else Color("2d3938") if hot and open else Color("121d1eeb"))
 		draw_rect(box, BRASS if active or hot and open else HAIR, false, 1.5)
 		var ink := INK if active else TEXT if open else Color(DIM, 0.6)
-		draw_string(font, box.position + Vector2(14, 20), Tiers.LEVELS[i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+		var han := Flow.han()
+		if han:
+			draw_string(font, box.position + Vector2(14, 20), Say.of(Tiers.LEVELS[i].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+		else:
+			Flow.write(self, font, Say.of(Tiers.LEVELS[i].name), box.position + Vector2(14, 20), 18, PLATE.x - 62, ink)
 		if not open:
-			var need := "通关%s后开放" % Tiers.LEVELS[i - 1].name
+			var need := Say.put("通关%s后开放", Tiers.LEVELS[i - 1].name)
 			if hot or i == _asked:
 				draw_string(font, box.position + Vector2(PLATE.x + 12, 20), need, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, BRASS)
-			draw_string(font, box.position + Vector2(0, 19), "未开放", HORIZONTAL_ALIGNMENT_RIGHT, PLATE.x - 12, 14, ink)
+			if han:
+				draw_string(font, box.position + Vector2(0, 19), Say.of("未开放"), HORIZONTAL_ALIGNMENT_RIGHT, PLATE.x - 12, 14, ink)
+			else: # No room for words: a lock.
+				var lock := box.position + Vector2(PLATE.x - 21, 15)
+				draw_rect(Rect2(lock + Vector2(-6, -2), Vector2(12, 9)), ink)
+				draw_arc(lock + Vector2(0, -2), 4.0, PI, TAU, 9, ink, 1.6, true)
 		elif active:
 			draw_string(font, box.position + Vector2(0, 20), "↑ ↓", HORIZONTAL_ALIGNMENT_RIGHT, PLATE.x - 12, 16, ink)
