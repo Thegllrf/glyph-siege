@@ -96,3 +96,7 @@
 重	shade of ink: dark, third of five
 浓	shade of ink: thick, fourth of five
 焦	shade of ink: scorched, the darkest
+凡	rarity of an item: common
+良	rarity of an item: fine
+珍	rarity of an item: rare
+绝	rarity of an item: the best, peerless

@@ -66,6 +66,7 @@ static func forget_letters() -> void:
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	Page.point()
 	forget_letters()
 	_app = get_parent()
 	widen(get_window())
@@ -113,7 +114,13 @@ func _fit(control: Control) -> void:
 	control.offset_bottom = FRAME.y * 0.5
 
 
+## After the language has changed.
+func _retell() -> void:
+	Page.point()
+
+
 func _process(_delta: float) -> void:
+	Page.point()
 	if pad == null and _app.run:
 		pad = Pad.new(_app)
 		_app.overlay.add_child(pad)
