@@ -1,13 +1,1 @@
-{
-  "VISITS": {
-    "branch": "feat/visits",
-    "paths": [
-      "docs/HANDOFF.md",
-      "game/web/page.html",
-      "tools/web.py",
-      "tools/web_board.mjs"
-    ],
-    "utc": "2026-12-29T14:50:57.956285+00:00",
-    "worker": "claude-visits"
-  }
-}
+{}
