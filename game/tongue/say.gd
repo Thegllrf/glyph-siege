@@ -163,6 +163,7 @@ static func _dress() -> void:
 		_own = [text.fallbacks[0], bold.fallbacks[0], SONG.base_font]
 	var plain: Array[Font] = [_own[0]]
 	var heavy: Array[Font] = [_own[1]]
+	var behind: Array[Font] = [_own[2]] # A font asks its own fallbacks, never those of its base font.
 	if FONTS.has(code):
 		var own: Font = load(FONTS[code])
 		var thick := FontVariation.new()
@@ -170,8 +171,9 @@ static func _dress() -> void:
 		thick.variation_embolden = 0.55
 		plain.push_front(own)
 		heavy.push_front(thick)
+		behind.push_front(thick)
 	text.fallbacks = plain
 	bold.fallbacks = heavy
 	var song := SONG as FontVariation
 	song.base_font = bold if code in PLAIN else _own[2]
-	song.fallbacks = [_own[2]] as Array[Font] if code in PLAIN else [] as Array[Font]
+	song.fallbacks = behind if code in PLAIN else [] as Array[Font]
