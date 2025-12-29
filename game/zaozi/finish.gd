@@ -5,6 +5,7 @@ signal again()
 signal leave()
 
 const Run := preload("res://zaozi/run.gd")
+const Say := preload("res://tongue/say.gd")
 var run: Run
 var ink := 0 # What it brought for 永字八法.
 var _best := []
@@ -52,15 +53,15 @@ func _draw() -> void:
 	var won := run.wins >= Run.WINS
 	draw_rect(Rect2(Vector2.ZERO, size), NIGHT)
 	words(Rect2(0, 40, 1600, 90), "十胜，字阵大成" if won else "五败，这一局到此为止", 60, GOLD if won else BAD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	words(Rect2(0, 130, 1600, 40), "打了 %d 回合，赢 %d 场，输 %d 场%s" % [run.number, run.wins, run.losses, "　　墨 +%d" % ink if ink else ""], 26, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	words(Rect2(0, 130, 1600, 40), Say.put("打了 %d 回合，赢 %d 场，输 %d 场%s", [run.number, run.wins, run.losses, Say.put("　　墨 +%d", ink) if ink else ""]), 26, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	small_board(run.board, Vector2(250, 200), 124)
-	words(Rect2(910, 200, 440, 40), "这一局出力最多的字", 26, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	words(Rect2(910, 200, 440 if dense() else 640, 40), "这一局出力最多的字", 26, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	for i in _best.size():
 		var word: String = _best[i][0]
 		var y := 256 + i * 84.0
 		glyph(Vector2(944, y + 36), word, 62, Words.color(Words.WORDS[word].element))
-		words(Rect2(1000, y, 380, 36), Words.recipe(word), 20, TEXT)
-		words(Rect2(1000, y + 34, 380, 32), "伤害、回血、加盾一共 %d" % _best[i][1], 18, DIM)
+		named(Rect2(1000, y, 380 if dense() else 550, 36), word, Words.recipe(word), 20, TEXT, TEXT)
+		words(Rect2(1000, y + 34, 380 if dense() else 550, 32), Say.put("伤害、回血、加盾一共 %d", _best[i][1]), 18, DIM)
 	words(Rect2(250, 712, 1100, 28), "阵型码（以后可以发给朋友对战）", 18, DIM)
 	words(Rect2(250, 738, 1100, 34), run.board.to_text(), 22, TEXT)
 	draw_doors()

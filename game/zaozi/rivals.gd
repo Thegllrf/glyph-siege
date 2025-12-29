@@ -3,6 +3,7 @@ extends RefCounted
 ## in the same shop, with the same money; tests/test_zaozi.gd counts that money again.
 
 const Board := preload("res://zaozi/board.gd")
+const Say := preload("res://tongue/say.gd")
 const BOARDS := [
 	[ # 1
 		"字1:日火人2/1日月2/5/5",
@@ -114,4 +115,4 @@ static func meet(text: String) -> Dictionary:
 		if unit.word and unit.price > most:
 			most = unit.price
 			face = unit.word
-	return {"text": text, "main": Board.main_element(units), "face": face, "name": "「%s」字营" % face if face else "无字营"}
+	return {"text": text, "main": Board.main_element(units), "face": face, "name": Say.put("「%s」字营", face) if face else Say.of("无字营")}
