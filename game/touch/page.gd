@@ -4,6 +4,7 @@ extends Control
 ## 11 px of text on a phone 340 px high are 29 units here, 40 px of button are 106.
 
 const Touch := preload("res://touch/touch.gd")
+const Say := preload("res://tongue/say.gd")
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
 const FADED := Color("b1bcb4")
@@ -131,6 +132,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _wide(words: String, px: int, seal := false) -> float:
+	words = Say.of(plain(words))
 	return span(_song, words, px) if seal else get_theme_default_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
@@ -148,7 +150,7 @@ static func plain(words: String) -> String:
 
 ## One line. It gets smaller, at most down to `SMALL`, when it is longer than `room`.
 func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0, seal := false, room := INF) -> void:
-	words = plain(words)
+	words = Say.of(plain(words))
 	var wide := _wide(words, px, seal)
 	if wide > room:
 		px = maxi(mini(px, SMALL - 2), floori(px * room / wide))
@@ -171,7 +173,7 @@ static func brush(view: CanvasItem, font: Font, at: Vector2, words: String, px: 
 ## As many lines as it needs. Returns the height below the last one.
 func _lines(words: String, x: float, y: float, px: int, tint: Color, room: float, align := 0.0) -> float:
 	var row := ""
-	for word in _words(plain(words)):
+	for word in _words(Say.of(plain(words))):
 		if row and _wide(row + word, px) > room:
 			_text(row.strip_edges(), x, y, px, tint, align)
 			y += px * 1.3
@@ -183,6 +185,8 @@ func _lines(words: String, x: float, y: float, px: int, tint: Color, room: float
 
 ## Parts that stay together: numbers and Latin words, and a sign with what stands before it.
 static func _words(words: String) -> PackedStringArray:
+	if Say.code != "zh":
+		return Say.parts(words)
 	var parts := PackedStringArray()
 	var word := ""
 	for i in words.length():
