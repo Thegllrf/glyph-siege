@@ -657,7 +657,7 @@ func paint(page: Control, box: Rect2) -> void:
 
 
 func _shelf(page: Control, at: Vector2, title: String, glyphs: Array, places: int, side: float) -> float:
-	page.outlined(Rect2(at, Vector2(side * places + 22, 34)), title, 28, page.TEXT)
+	page.outlined(Rect2(at, Vector2(side * places + 8, 34)), title, 28, page.TEXT)
 	for i in places:
 		var box := Rect2(at + Vector2(i * side, 38), Vector2(side - 6, 92))
 		var glyph: String = glyphs[i] if i < glyphs.size() else ""
