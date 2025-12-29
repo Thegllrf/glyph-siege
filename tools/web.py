@@ -30,6 +30,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://renxijituan.com" # Where the page lies. Pictures in link previews need a full address.
 BOARD = "https://board.renxijituan.com" # The world board, see server/board. Tests put their own address into the page.
 HALL = "https://play.renxijituan.com/" # The owner's hall of games: the way back out of the game leads there.
+COUNTER = "https://static.cloudflareinsights.com/beacon.min.js" # Cloudflare Web Analytics.
+VISITS = "7cd86314b0b84292a322fbe5cbcfd619" # The number of the site in Cloudflare Web Analytics, the same as in the hall of games. Not a secret: every visitor's browser gets it.
 ABOUT = "笔画就是机甲的身体。守住太极核心，浏览器里直接玩，手机电脑都行。"
 PART = 20_000_000  # Bytes.
 IMPORT_SECONDS = 300
@@ -69,7 +71,7 @@ def page(manifest: dict) -> str:
         return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     if ABOUT not in keys:
         sys.exit("the page does not translate ABOUT")
-    for name, value in {"TITLE": f"{names['TITLE']} {names['SUBTITLE']}", "SITE": SITE, "BOARD": BOARD, "HALL": HALL, "ABOUT": ABOUT, "MANIFEST": json.dumps(manifest),
+    for name, value in {"TITLE": f"{names['TITLE']} {names['SUBTITLE']}", "SITE": SITE, "BOARD": BOARD, "HALL": HALL, "COUNTER": COUNTER, "VISITS": VISITS, "ABOUT": ABOUT, "MANIFEST": json.dumps(manifest),
             "SCRIPTLESS": scriptless, "TONGUES": script(tongues), "WORDS": script({code: table for code, table in tables.items() if table})}.items():
         text = text.replace("{{" + name + "}}", value)
     return text

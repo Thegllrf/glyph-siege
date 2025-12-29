@@ -51,6 +51,7 @@
 - **回游戏厅的三个入口**（用户 2026-12-28 要求，只在网页版）：左上角「← 返回游戏厅」和旁边的美硕帮标志（页面里的 `#way`，封面、标题、暂停时显示，战斗中收起来，免得误点和挡住血条），暂停菜单最后一项「返回仁熙宇宙」。都去 `tools/web.py` 里的 `HALL`（<https://play.renxijituan.com/>，游戏厅的 `/universe/` 也转到那里）。标志图 `store/web/studio-logo.webp` 就是游戏厅左上角那张。
 - 打开网页先放「美硕帮工作室」的片头 `store/web/studio.mp4`（用户给的，2.6 秒，无声），手机上放同样内容的动图 `studio.webp`，因为省电模式和一些应用的内置浏览器可能不许视频自动播放（微信里没有实测过）。游戏同时在后面下载。点一下或按键跳过；放不出来、从 `#board` 进来、或手机连着两次因内存不够重开，都直接跳过。「点击开始」等片头结束才出现，所以检查脚本不用改。
 - 世界榜的按钮、名字和榜单都在 `game/web/page.html`，游戏只告诉网页这一局的结果（`game/web/bridge.gd` 的 `ended` 和 `stand`）。榜单地址是 `tools/web.py` 里的 `BOARD`。打包后用 `node tools/web_board.mjs build/web` 从头走一遍，它自己开本机的榜单服务器，需要 Chrome，不开窗口。
+- **访客统计**（用户 2026-12-29 要求）：用 Cloudflare Web Analytics，不放 cookie。代码在 `game/web/page.html` 最后，编号是 `tools/web.py` 里的 `VISITS`，和游戏厅同一个。只在正式网址上、页面全部加载完以后才取，所以本机测试不计数，取不到也不影响游戏。计数发到游戏厅的 `/cdn-cgi/rum`：这个编号是自动安装的，发到文档写的 `cloudflareinsights.com` 会被拒收（404，控制台报 CORS）。改了这一段，上线后要看线上页面发出的计数是不是回 204。看数字：Cloudflare → Analytics → Web analytics → `renxijituan.com`，按 Host 分开看主站和 `play`。`/xixi/` 和 `/climb/` 的统计代码在 `renxi-universe` 的 `scripts/visits.mjs`。主站算所有访客，游戏厅由 Cloudflare 自动装，设置里不算欧盟、英国、瑞士的访客。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。
 - 上传前运行 `node tools/web_sound.mjs <文件夹>`：它听标题和战斗实际输出的声音，没有声音或循环反复重来就失败。再在 Chrome 里打完一整局，看控制台。换了打包内容就算新的一版，要重新测。
 
