@@ -2,6 +2,7 @@ extends RefCounted
 ## Everything the shop between two rounds can sell. Texts come from `stats`, so they always match
 ## the effect.
 
+const Say := preload("res://tongue/say.gd")
 const Roster := preload("res://arms/roster.gd")
 
 ## All stat keys: name in texts, unit after the number. "%" marks a share (0.1 is 10%).
@@ -127,7 +128,7 @@ static func lines(id: String, owned := 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var stats: Dictionary = ITEMS[id].stats
 	for key: String in stats:
-		var text := KEYS[key][0] as String
+		var text := Say.of(KEYS[key][0])
 		if KEYS[key][1] != null: # Otherwise the words say it all.
 			text += " " + amount(key, stats[key])
 		result.append({"text": text, "good": stats[key] > 0})
@@ -143,4 +144,4 @@ static func effect(id: String, owned: int) -> Array[Dictionary]:
 static func amount(key: String, value: float) -> String:
 	var unit: String = KEYS[key][1]
 	var number := roundi(absf(value) * (100 if unit == "%" else 1))
-	return ("−" if value < 0 else "+") + str(number) + unit
+	return ("−" if value < 0 else "+") + str(number) + Say.of(unit)
