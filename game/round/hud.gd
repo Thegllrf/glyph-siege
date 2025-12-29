@@ -41,11 +41,13 @@ const WEAPONS := {
 const Tiers := preload("res://round/tiers.gd")
 const Options := preload("res://setup/options.gd")
 const Report := preload("res://finale/report.gd")
+const Say := preload("res://tongue/say.gd")
 
 @onready var run = get_parent()
 var _replay: Button
 var _menu: Button
 var _endless: Button
+var _toast := [] # The message that is shown, its size and its lines.
 var facts := {} # What the player did in the ten rounds, for the report.
 
 
@@ -99,11 +101,17 @@ func refresh_buttons() -> void:
 	queue_redraw()
 
 
-func _text(message: String, x: float, y: float, px: int, color: Color, centered := false) -> void:
+## A translation that is wider than `room` gets smaller. Returns the width.
+func _text(message: String, x: float, y: float, px: int, color: Color, centered := false, room := 0.0) -> float:
 	var font := get_theme_default_font()
+	message = Say.of(message)
+	if room and Say.code != "zh":
+		px = Say.fit(font, message, px, room, maxi(11, roundi(px * 0.66)))
+	var wide := font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if centered:
-		x -= font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
+		x -= wide * 0.5
 	draw_string(font, Vector2(x, y), message, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	return wide
 
 
 func _panel(rect: Rect2, bg: Color, line: Color, notch := 13.0) -> void:
@@ -133,13 +141,13 @@ func _draw() -> void:
 ## Which round it is. After the victory there is no total any more.
 func stage() -> String:
 	if run.duration != run.SIEGE:
-		return "彩蛋演练" if run.duration == 30 else "快速出击"
+		return Say.of("彩蛋演练" if run.duration == 30 else "快速出击")
 	var rounds: int = run.Schedule.count()
 	if run.held >= rounds:
-		return "无尽  第 %d 回合" % (run.held + 1)
+		return Say.put("无尽  第 %d 回合", run.held + 1)
 	if Options.tier:
-		return "%s  %d / %d" % [Tiers.LEVELS[Options.tier].name, run.held + 1, rounds]
-	return "第 %d / %d 回合" % [run.held + 1, rounds]
+		return Say.put("%s  %d / %d", [Tiers.LEVELS[Options.tier].name, run.held + 1, rounds])
+	return Say.put("第 %d / %d 回合", [run.held + 1, rounds])
 
 
 func _playing() -> void:
@@ -158,45 +166,65 @@ func _playing() -> void:
 	_panel(Rect2(35, 28, 326, 67), INK, EDGE)
 	draw_circle(Vector2(76,61),26.,accent,false,1.6,true)
 	_text(run.current_glyph,76,74,35,accent,true)
-	_text("耐久",122,58,20,WHITE)
+	var label := _text("耐久",122,58,20,WHITE,false,76 if run.shields > 0 else 146)
 	_text("%d / %d" % [run.hp,run.max_hp],277,58,21,hp_color)
 	var pip: float = 215.0 / run.max_hp
 	for i in run.max_hp:
 		draw_rect(Rect2(123+i*pip,69,pip-(4 if run.max_hp < 12 else 2),9), hp_color if i < run.hp else EDGE)
 	if run.shields > 0:
-		_text("护盾" if run.shields == 1 else "护盾×%d" % run.shields,178,58,19,CYAN)
+		var x := 178.0 if Say.code == "zh" else 130.0 + label
+		_text("护盾" if run.shields == 1 else Say.put("护盾×%d", run.shields),x,58,19,CYAN,false,270-x)
 	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
-	_text(stage(),732,65,(17 if run.held >= rounds else 19) if siege else 21,GOLD,true)
+	var late: bool = run.bound and remaining <= 0
+	_text(stage(),732 if Say.code == "zh" or not late else 723,65,(17 if run.held >= rounds else 19) if siege else 21,GOLD,true,114 if late else 130)
 	var extra: int = floori(run.extra())
-	if run.bound and remaining <= 0:
-		_text("加时",824,67,22,RED,true)
+	if late:
+		_text("加时",824,67,22,RED,true,76)
 		_text("+%d" % extra,892,70,31,RED,true)
 	else:
 		_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
 		draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
 	_panel(Rect2(1360,28,205,67),INK,EDGE)
-	_text("击破",1385,69,21,MUTED)
+	_text("击破",1385,69,21,MUTED,false,76)
 	_text("%03d" % run.kills,1499,75,38,WHITE,true)
 	if run.duration == 30:
 		_panel(Rect2(1190,28,157,67),INK,EDGE)
-		_text("金币",1208,68,20,MUTED)
+		_text("金币",1208,68,20,MUTED,false,66)
 		_text(str(run.coins),1296,72,30,GOLD,true)
 	if siege:
 		if run.lives > 0:
-			_text("备用机甲 × %d" % run.lives, 326, 848, 20, WHITE)
+			_text(Say.put("备用机甲 × %d", run.lives), 326, 848, 20, WHITE, false, 154)
 	else:
 		_weapon(weapon, accent)
 	if not run.skill_hint.is_empty():
 		_panel(Rect2(541,730,518,42),INK,EDGE,7.)
-		_text(run.skill_hint,800,759,21,WHITE,true)
+		_text(run.skill_hint,800,759,21,WHITE,true,490)
 	# Keep temporary messages above the action instead of covering the pilot.
 	var message: String = run.notice
 	if message.is_empty() and run.evolution_time > 0.0:
 		message = weapon.notice
 	if not message.is_empty():
-		var width := clampf(get_theme_default_font().get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+68,274,700)
-		_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
-		_text(message,800,144,23,GOLD,true)
+		_say(Say.of(message))
+
+
+## A translation that is too long for one line gets two smaller ones in the same panel.
+func _say(message: String) -> void:
+	var font := get_theme_default_font()
+	if _toast.is_empty() or _toast[0] != message:
+		var px := 23 if Say.code == "zh" else Say.fit(font,message,23,632,19)
+		var rows := PackedStringArray([message])
+		if Say.code != "zh" and font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 632:
+			px = 18
+			rows = Say.rows(font,message,px,650)
+		_toast = [message,px,rows]
+	var width := 0.0
+	for row: String in _toast[2]:
+		width = maxf(width,font.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,_toast[1]).x)
+	width = clampf(width+68,274,700)
+	_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
+	var first := 144.0 if _toast[2].size() == 1 else 131.0
+	for i in _toast[2].size():
+		_text(_toast[2][i],800,first+i*22,_toast[1],GOLD,true)
 
 
 func _weapon(weapon: Dictionary, accent: Color) -> void:
@@ -206,12 +234,13 @@ func _weapon(weapon: Dictionary, accent: Color) -> void:
 	var title_text: String = weapon.title[tier]
 	if run.duration == 30 and run.chassis == "馬":
 		title_text = "快速连射"
-	_text(title_text, 71, 825, 24, accent)
-	_text(weapon.detail[tier], 71, 853, 20, WHITE)
+	var edge := 407.0 # Where the text at the right begins.
 	if run.duration == 30:
-		_text("目标  %d / 3" % run.kills, 315, 824, 19, MUTED, true)
+		edge = 303.0 - 0.5 * _text(Say.put("目标  %d / 3", run.kills), 315, 824, 19, MUTED, true, 184)
 	elif not run.upgraded:
-		var progress := "击破 %d/%d 或存活 %d 秒" % [run.kills, run.EVOLVE_KILLS, run.EVOLVE_SECONDS]
-		_text(progress, 307, 824, 18, MUTED, true)
+		var progress := Say.put("击破 %d/%d 或存活 %d 秒", [run.kills, run.EVOLVE_KILLS, run.EVOLVE_SECONDS])
+		edge = 295.0 - 0.5 * _text(progress, 307, 824, 18, MUTED, true, 200)
 	elif run.lives > 0:
-		_text("备用机甲 × %d" % run.lives, 324, 824, 19, MUTED, true)
+		edge = 312.0 - 0.5 * _text(Say.put("备用机甲 × %d", run.lives), 324, 824, 19, MUTED, true, 166)
+	_text(title_text, 71, 825, 24, accent, false, edge - 71)
+	_text(weapon.detail[tier], 71, 853, 20, WHITE, false, 336)

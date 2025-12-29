@@ -7,6 +7,7 @@ const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
 const RarePanel := preload("res://core/rare_panel.gd")
 const Names := preload("res://core/names.gd")
+const Say := preload("res://tongue/say.gd")
 const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const Web := preload("res://web/bridge.gd")
@@ -80,7 +81,7 @@ var ending: Node3D
 
 func _ready() -> void:
 	Board.edge = Board.SIEGE # A short game had a larger one.
-	get_window().title = Names.FULL
+	_retell()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(arena)
@@ -108,6 +109,12 @@ func _ready() -> void:
 		_select_chassis(selected)
 	if Web.on:
 		add_child(Web.new())
+
+## Everything here that is said once, in the language of now.
+func _retell() -> void:
+	get_window().title = Say.of(Names.TITLE) + " " + Say.of(Names.SUBTITLE)
+	if mode == Mode.PAUSED:
+		menu.note = _leave_note()
 
 func _select_chassis(glyph: String) -> void:
 	if mode != Mode.TITLE or not glyph in Menu.GLYPHS:
@@ -273,7 +280,7 @@ func start(seconds: int, last := {}) -> void:
 			siege.begin()
 			Options.begin_round(selected,1)
 		arena.mood(1,0.0)
-		run.announce("第 1 回合  ·  " + NEWS[0]) # Silent while the choice is open.
+		run.announce(Say.of("第 1 回合  ·  ") + Say.of(NEWS[0])) # Silent while the choice is open.
 	sfx.cue("round_start" if siege else "start")
 	sfx.music(2 if seconds == 60 else 1)
 
@@ -316,7 +323,7 @@ func _collect() -> void:
 		run.collect_fee()
 		if forge and run.coins>before:
 			forge.credit(run.coins-before)
-			run.announce("医药费 +%d 文，已入账" % run.coins)
+			run.announce(Say.put("医药费 +%d 文，已入账", run.coins))
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
@@ -377,7 +384,7 @@ func _toughen(glyph: String) -> void:
 ## The other mechs need an item from the shop.
 func _change(glyph: String) -> void:
 	if siege.bag.count("type") and not Packs.has(glyph):
-		run.announce("「%s」%s" % [glyph,Packs.words(glyph)])
+		run.announce("「%s」%s" % [glyph,Packs.words(glyph)] if Say.code == "zh" else "%s · %s" % [Say.word(glyph),Say.of(Packs.words(glyph))])
 	elif siege.bag.count("type"):
 		rack.swap(glyph)
 	elif glyph != rack.glyph and _refused < 2:
@@ -462,7 +469,7 @@ func _next_round() -> void:
 	var news: String = NEWS[run.held] if run.held < NEWS.size() else siege.Tiers.news(run.held+1)
 	if siege.bag.count("type") and not tiles.open: # Bought just now.
 		news = "按 1 到 4 换机甲"
-	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,news])
+	run.announce(Say.put("第 %d 回合开始  ·  %s",[run.held+1,news]))
 	sfx.cue("round_start")
 	sfx.music(1 + mini(2,run.held/3))
 
@@ -513,7 +520,7 @@ func _fresh() -> void:
 func _leave_note() -> String:
 	if not siege or not Last.open():
 		return ""
-	return "返回主菜单以后，可以从第 %d 回合前的铺子继续。重新开始就没有了。" % (Last.look().held+1) if Last.look() else "第 1 回合打完才有存档，现在返回就没有这一局了。"
+	return Say.put("返回主菜单以后，可以从第 %d 回合前的铺子继续。重新开始就没有了。",Last.look().held+1) if Last.look() else Say.of("第 1 回合打完才有存档，现在返回就没有这一局了。")
 
 ## Deferred like _swap: the button that was pressed goes with this scene.
 func _open_zaozi() -> void:

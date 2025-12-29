@@ -3,6 +3,7 @@ extends Node3D
 
 signal collected()
 
+const Say := preload("res://tongue/say.gd")
 const MIN_DISPLAY := 1.2
 const MAGNET_RADIUS := 4.0
 const AUTO_PULL := 3.0
@@ -101,6 +102,13 @@ func _ticket_stack() -> void:
 	var title := Label3D.new()
 	title.text = "医药费"
 	title.font_size = 72
+	if Say.code != "zh": # In two lines when it is long.
+		var font := Say.THEME.default_font
+		var rows := Say.rows(font, Say.of("医药费"), 50, 225)
+		title.text = "\n".join(rows)
+		title.font_size = 72 if rows.size() == 1 else 50
+		for row in rows:
+			title.font_size = Say.fit(font, row, title.font_size, 225, 24)
 	title.pixel_size = 0.006
 	title.outline_size = 0
 	title.modulate = Color("542009")

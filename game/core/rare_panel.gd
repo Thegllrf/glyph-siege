@@ -2,6 +2,7 @@ extends Control
 ## Track the current rare even when the player moves to the opposite edge.
 const COLORS := {"奶奶":"FFD36A","熙":"FF8FBC","区":"B4ED85","雨":"65D8FF","鸡":"FFDD80"}
 const LABELS := {"奶奶":"金币怪","熙":"精英外甲","区":"逃逸机体","雨":"精英外甲","鸡":"跳跃机体"}
+const Say := preload("res://tongue/say.gd")
 const INK := Color("0e1a1bf2")
 const TEXT := Color("f6ecd5")
 
@@ -45,9 +46,14 @@ func _draw() -> void:
 		Vector2(1562,605), Vector2(1548,619), Vector2(1183,619)])
 	draw_colored_polygon(box,INK)
 	draw_rect(Rect2(1193,559,4,41),accent)
-	draw_string(font,Vector2(1210,587),glyph,HORIZONTAL_ALIGNMENT_CENTER,72,30,accent)
-	var status: String = "短暂保护" if unit.guarded else LABELS[glyph]
-	draw_string(font,Vector2(1297,575),status,HORIZONTAL_ALIGNMENT_LEFT,-1,22,TEXT)
+	var called := Say.word(glyph)
+	if called == glyph:
+		draw_string(font,Vector2(1210,587),glyph,HORIZONTAL_ALIGNMENT_CENTER,72,30,accent)
+	else: # Its name below the character.
+		draw_string(font,Vector2(1204,579),glyph,HORIZONTAL_ALIGNMENT_CENTER,84,27,accent)
+		draw_string(font,Vector2(1204,603),called,HORIZONTAL_ALIGNMENT_CENTER,84,Say.fit(font,called,17,84,11),accent)
+	var status := Say.of("短暂保护" if unit.guarded else LABELS[glyph])
+	draw_string(font,Vector2(1297,575),status,HORIZONTAL_ALIGNMENT_LEFT,-1,22 if Say.code == "zh" else Say.fit(font,status,22,166,14),TEXT)
 	draw_string(font,Vector2(1434,575),"%02d / 03" % number,HORIZONTAL_ALIGNMENT_RIGHT,100,18,accent)
 	var width: float = 238.0 / unit.max_hp
 	for i in unit.max_hp:
