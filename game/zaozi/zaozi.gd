@@ -39,7 +39,7 @@ static func _page(id: String) -> Control:
 
 
 func _ready() -> void:
-	get_window().title = Names.FULL
+	get_window().title = Say.of(Names.FULL)
 	if Touch.on:
 		Touch.widen(get_window())
 	Options.load_once()

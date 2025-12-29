@@ -75,7 +75,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	get_window().title = Say.of(Names.TITLE) + " " + Say.of(Names.SUBTITLE)
+	get_window().title = Say.of(Names.FULL)
 	process_mode = PROCESS_MODE_ALWAYS
 	Options.load_once()
 	if Touch.on:

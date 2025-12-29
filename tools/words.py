@@ -70,7 +70,8 @@ def words() -> dict[str, list[str]]:
 
 
 def specs(text: str) -> list[str]:
-    return sorted(part[1] or part[2] for part in SPECS.findall(text))
+    """The places for values. %% is only a sign, and a translation may write "30%%" where the Chinese says 三成."""
+    return sorted(part[1] or part[2] for part in SPECS.findall(text) if part[1] != "%")
 
 
 def read(language: str) -> dict[str, str]:
@@ -88,6 +89,8 @@ def wrong(language: str, text: str, said: str) -> str:
         return "empty"
     if specs(text) != specs(said):
         return f"{specs(text)} became {specs(said)}"
+    if any(part.startswith("%") for part in specs(text)) and "%" in SPECS.sub("", said):
+        return "a single % where values are put in, write %%"
     turned = [part[0] for part in SPECS.findall(said) if part[0]]
     if turned and len(turned) != len([part for part in SPECS.findall(said) if not part[2] and part[1] != "%"]):
         return "either all of the values have a number or none"
