@@ -6,6 +6,7 @@ const Book := preload("res://strokes/book.gd")
 const Options := preload("res://setup/options.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Slip := preload("res://strokes/slip.gd")
+const Say := preload("res://tongue/say.gd")
 
 const ROUND := 4 # For each round held, also of the endless ones.
 const WIN := 30
@@ -46,26 +47,26 @@ func setup(app: Node) -> void:
 ## Name and amount of everything that the ten rounds brought.
 static func rows(facts: Dictionary, tier := 0) -> Array:
 	var result := [
-		["守住 %d 回合" % facts.held, facts.held * ROUND],
-		["守核胜利", facts.won * WIN],
-		["击倒敌将", facts.lords * LORD],
-		["稀有敌人", facts.rares * RARE],
-		["新纪录", facts.record * RECORD],
+		[Say.put("守住 %d 回合", facts.held), facts.held * ROUND],
+		[Say.of("守核胜利"), facts.won * WIN],
+		[Say.of("击倒敌将"), facts.lords * LORD],
+		[Say.of("稀有敌人"), facts.rares * RARE],
+		[Say.of("新纪录"), facts.record * RECORD],
 	].filter(func(row: Array) -> bool: return row[1] > 0)
 	var more := floori(sum(result) * SHARE[tier])
 	if more:
-		result.append([Tiers.LEVELS[tier].name + "难度", more])
+		result.append([Say.put("%s难度", Tiers.LEVELS[tier].name), more])
 	return result
 
 
 ## The quick game: only the time counts.
 static func quick(seconds: float) -> Array:
-	return [["坚持 %d 秒" % floori(seconds + 0.01), floori((seconds + 0.01) / PACE)]]
+	return [[Say.put("坚持 %d 秒", floori(seconds + 0.01)), floori((seconds + 0.01) / PACE)]]
 
 
 ## 造字: every fight that was won, and more for the tenth.
 static func spelling(wins: int, all: bool) -> Array:
-	return [["赢 %d 场" % wins, wins * 3], ["十胜", int(all) * 10]].filter(func(row: Array) -> bool: return row[1] > 0)
+	return [[Say.put("赢 %d 场", wins), wins * 3], [Say.of("十胜"), int(all) * 10]].filter(func(row: Array) -> bool: return row[1] > 0)
 
 
 static func sum(list: Array) -> int:
@@ -105,7 +106,7 @@ func _end(_won: bool) -> void:
 		list = _news(facts)
 		_said = facts
 	if sum(list) == 0:
-		list = [["出战", LEAST]]
+		list = [[Say.of("出战"), LEAST]]
 	_pay(sum(list))
 	_sum += sum(list)
 	told.emit(list, level)
