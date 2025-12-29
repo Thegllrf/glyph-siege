@@ -219,7 +219,8 @@ func _page() -> void:
 	var text := FileAccess.get_file_as_string("res://web/page.html")
 	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "touch, edges", "lean: 0", "battle.info", "上次内存不够", "请把手机横过来", "添加到主屏幕。那边的进度从头算", "关掉静音模式", "navigator.storage.persist()", "battle.fresh", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
 		_check(text.contains(word), "the page has " + word)
-	_check(not text.contains("://") and text.count("{{BOARD}}") == 1, "the page asks no other address but the world board")
+	_check(not text.contains("://") and text.count("{{BOARD}}") == 1 and text.count("{{COUNTER}}") == 1, "the page asks no other address but the world board and the counter of visits")
+	_check(text.contains("if (location.origin === '{{SITE}}') addEventListener('load', () => {\n\tconst tag") and text.contains("spa: false"), "visits are counted at the real address only, after everything else, and once")
 	_check(text.count("{{HALL}}") == 3 and text.contains("← 返回游戏厅") and text.contains("studio-logo.webp"), "the way back: the words, the sign of the studio and the pause")
 	for word: String in ["上世界榜", "世界榜", "从榜上撤下我", "只提交昵称和这局成绩", "再试一次", "PATIENCE = 8000", "stand, hall, move"]:
 		_check(text.contains(word), "the world board has " + word)
