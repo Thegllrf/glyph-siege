@@ -58,7 +58,7 @@ def characters() -> set[str]:
             for cell in range(0x40, 0xFF):
                 kept.update(bytes([row, cell]).decode(codec, "ignore"))
     for path in GAME.rglob("*"):
-        if path.suffix in TEXTS and ".godot" not in path.parts:
+        if path.suffix in TEXTS and ".godot" not in path.parts and path.name != "xx.json":
             kept.update(path.read_text(encoding="utf-8"))
     return kept
 
