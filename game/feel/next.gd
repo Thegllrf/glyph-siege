@@ -2,6 +2,7 @@ extends Control
 ## What comes next, beside the clock: the name of the next large formation and the seconds until then.
 ## While the board is empty Enter calls it at once.
 
+const Say := preload("res://tongue/say.gd")
 const NAMES := {"arc": "弧阵", "pincer": "夹击", "ring": "合围", "front": "强攻", "knives": "刀阵"}
 const LAST := "收尾"
 const FRAME := Vector2(1600, 900)
@@ -85,19 +86,27 @@ func _draw() -> void:
 	draw_colored_polygon(path, INK)
 	draw_polyline(path, BRASS if open else EDGE, 1.5, true)
 	if _seen[3]:
-		_text("清场即收兵", 1072, 65, 22, PAPER, true)
+		_text(Say.of("清场即收兵"), 1072, 65, 22, PAPER, 208, true)
 	elif open:
 		draw_rect(Rect2(970, 42, 54, 30), BRASS)
-		_text("回车", 997, 64, 19, Color("0d1718"), true)
-		_text("提前收兵" if left <= 0 else "提前收尾" if _seen[0] == LAST else "叫" + _seen[0], 1036, 65, 22, PAPER)
+		_text(Say.of("回车"), 997, 64, 19, Color("0d1718"), 48, true)
+		var order := Say.of("提前收兵" if left <= 0 else "提前收尾") if left <= 0 or _seen[0] == LAST else Say.put("叫%s", names())
+		_text(order, 1036, 65, 22, PAPER, 144)
 	else:
-		_text("下一波", 972, 52, 15, FADED)
-		_text(_seen[0], 972, 75, 20, BRASS)
-		_text(str(left), 1160, 69, 32, HOT if left <= SOON else PAPER, true)
+		_text(Say.of("下一波"), 972, 52, 15, FADED, 160)
+		_text(names(), 972, 75, 20, BRASS, 160)
+		_text(str(left), 1160, 69, 32, HOT if left <= SOON else PAPER, 60, true)
 
 
-func _text(text: String, x: float, y: float, px: int, tint: Color, centered := false) -> void:
+## The formations in the language of the player.
+func names() -> String:
+	return "·".join(Array(_seen[0].split("·")).map(Say.of))
+
+
+func _text(text: String, x: float, y: float, px: int, tint: Color, room: float, centered := false) -> void:
 	var font := get_theme_default_font()
+	if Say.code != "zh":
+		px = Say.fit(font, text, px, room, 11)
 	if centered:
 		x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
 	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)

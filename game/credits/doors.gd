@@ -2,12 +2,15 @@ extends Control
 ## Two small buttons at the foot of the settings page: 制作名单 and 打开日志文件夹.
 
 const Page := preload("res://credits/page.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const BRASS := Color("e3bf7c")
 const HAIR := Color("655b43")
 const PAGE_BUTTON := Rect2(636, 727, 118, 42)
 const LOG_BUTTON := Rect2(766, 727, 160, 42)
 
 var page := Page.new()
+var _doors := {} # Button -> its Chinese text.
 
 
 func _ready() -> void:
@@ -17,6 +20,18 @@ func _ready() -> void:
 	if not OS.has_feature("web"): # The browser has no folder to open.
 		_button("打开日志文件夹", LOG_BUTTON, open_logs)
 	add_child(page)
+	_retell()
+
+
+## The words on the buttons, in the language of now.
+func _retell() -> void:
+	for button: Button in _doors:
+		var made := [19, PackedStringArray([Say.of(_doors[button])])]
+		if not Flow.han():
+			made = Flow.lay(button.get_theme_font("font"), made[1][0], 19, button.size.x - 12, 2, 12)
+		button.text = "\n".join(made[1])
+		button.add_theme_font_size_override("font_size", made[0])
+		button.add_theme_constant_override("line_spacing", -4 if made[1].size() > 1 else 0)
 
 
 ## The last five starts are kept there. Players can send the files when something goes wrong.
@@ -28,10 +43,8 @@ func open_logs() -> void:
 func _button(text: String, box: Rect2, action: Callable) -> void:
 	var button := Button.new()
 	button.name = text
-	button.text = text
 	button.focus_mode = FOCUS_NONE
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", 19)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, BRASS)
 	for state: String in ["normal", "hover", "pressed"]:
@@ -44,3 +57,4 @@ func _button(text: String, box: Rect2, action: Callable) -> void:
 	button.size = box.size
 	button.pressed.connect(action)
 	add_child(button)
+	_doors[button] = text

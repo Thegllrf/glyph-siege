@@ -3,6 +3,8 @@ extends Control
 ## settings page, which hears nothing while it is open.
 
 const Licences := preload("res://credits/licences.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const FRAME := Vector2(1600, 900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -51,6 +53,10 @@ func open() -> void:
 	show()
 
 
+func _retell() -> void:
+	_turn(_full)
+
+
 func _turn(full: bool) -> void:
 	_full = full
 	_text.clear()
@@ -66,14 +72,16 @@ func _turn(full: bool) -> void:
 				_text.pop()
 				_text.push_font(SONG, 27)
 				_text.push_color(BRASS)
-				_text.add_text(part[0] + "\n")
+				_text.add_text(Say.of(part[0]) + "\n")
 				_text.pop()
 				_text.pop()
 			var words: String = part[1]
 			if words.contains("%s"):
-				words %= Licences.version()
+				words = Say.put(words, Licences.version())
 			elif words.contains("%d"):
-				words %= Engine.get_copyright_info().size() - 1
+				words = Say.put(words, Engine.get_copyright_info().size() - 1)
+			else:
+				words = Say.of(words)
 			_text.push_font_size(22)
 			_text.add_text(words + "\n")
 			_text.pop()
@@ -131,8 +139,12 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, FRAME), Color("030708e0"))
 	_plate(PAGE, Color("0c1516"), BRASS, 32)
 	_plate(PAGE.grow(-8), Color("0d1718"), HAIR, 27)
-	draw_string(SONG, Vector2(330, 152), "许可全文" if _full else "制作名单", HORIZONTAL_ALIGNMENT_LEFT, -1, 52, PAPER)
-	var version := preload("res://core/names.gd").FULL + " " + str(ProjectSettings.get_setting("application/config/version"))
+	var title := Say.of("许可全文" if _full else "制作名单")
+	if Flow.han():
+		draw_string(SONG, Vector2(330, 152), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, PAPER)
+	else:
+		Flow.write(self, SONG, title, Vector2(330, 152), 52, 600, PAPER)
+	var version := Say.of(preload("res://core/names.gd").FULL) + " " + str(ProjectSettings.get_setting("application/config/version"))
 	draw_string(get_theme_default_font(), Vector2(970, 148), version, HORIZONTAL_ALIGNMENT_RIGHT, 300, 21, FADED)
 	draw_line(Vector2(330, 178), Vector2(1270, 178), HAIR, 1.5)
 	draw_line(Vector2(330, 742), Vector2(1270, 742), HAIR, 1.5)
@@ -143,7 +155,10 @@ func _draw() -> void:
 func _action(r: Rect2, text: String, key: String, hot: bool, solid: bool) -> void:
 	var ink := INK if solid else BRASS
 	_plate(r, Color("ffdda0") if hot and solid else BRASS if solid else Color("38433b") if hot else Color("1e2a2a"), BRASS if solid or hot else HAIR)
-	draw_string(get_theme_default_font(), Vector2(r.position.x + 24, r.position.y + 37), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
+	if Flow.han():
+		draw_string(get_theme_default_font(), Vector2(r.position.x + 24, r.position.y + 37), Say.of(text), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, ink)
+	else:
+		Flow.write(self, get_theme_default_font(), Say.of(text), Vector2(r.position.x + 22, r.position.y + 37), 25, r.size.x - 106, ink, 0.0, 2)
 	var cap := Rect2(r.end.x - 74, r.position.y + 12, 56, 32)
 	draw_rect(cap, ink, false, 1.25)
 	draw_string(get_theme_default_font(), Vector2(cap.position.x, cap.position.y + 23), key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 19, ink)

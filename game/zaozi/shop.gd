@@ -8,6 +8,7 @@ signal dictionary()
 
 const Run := preload("res://zaozi/run.gd")
 const Book := preload("res://zaozi/book.gd")
+const Say := preload("res://tongue/say.gd")
 const JOIN := 0.26 # Seconds in which the pieces fly together.
 const POP := 0.45
 const TELL := 4.0
@@ -65,7 +66,7 @@ func _process(delta: float) -> void:
 
 func doors() -> Array[Dictionary]:
 	return [
-		{"id": "roll", "box": Rect2(736, 312, 312, 56), "text": "换货  %d 文   R" % run.roll_price(), "off": run.coins < run.roll_price()},
+		{"id": "roll", "box": Rect2(736, 312, 312, 56), "text": Say.put("换货  %d 文   R", run.roll_price()), "off": run.coins < run.roll_price()},
 		{"id": "fight", "box": Rect2(1292, 736, 252, 140), "text": "开战   空格", "strong": true, "px": 34},
 		{"id": "book", "box": Rect2(1236, 26, 148, 48), "text": "字典   Tab", "px": 21},
 		{"id": "leave", "box": Rect2(1396, 26, 148, 48), "text": "离开   Esc", "px": 21},
@@ -186,7 +187,7 @@ func _pick_up(at: Vector2) -> void:
 	if goods == "":
 		return
 	if place.x == Run.SHOP and run.coins < Words.price(goods):
-		_refuse("钱不够，这件要 %d 文" % Words.price(goods))
+		_refuse(Say.put("钱不够，这件要 %d 文", Words.price(goods)))
 		return
 	held = goods
 	_from = place
@@ -238,7 +239,7 @@ func _send(at: Vector2) -> void:
 	if place.x < 0 or place.x == Run.BENCH or run.look(place) == "":
 		return
 	if place.x == Run.SHOP and run.coins < Words.price(run.look(place)):
-		_refuse("钱不够，这件要 %d 文" % Words.price(run.look(place)))
+		_refuse(Say.put("钱不够，这件要 %d 文", Words.price(run.look(place))))
 	elif run.seat() < 0:
 		_refuse("备用格满了，先腾个位置")
 	elif run.move(place, Vector2i(Run.BENCH, run.seat())):
@@ -293,7 +294,7 @@ func _draw() -> void:
 func _draw_till(offer: String, px: int) -> void:
 	var sale := held and _from.x != Run.SHOP
 	frame(till, Color("2a1a16") if sale else PANEL, BAD if sale else EDGE)
-	words(till, "松手卖掉，得 %d 文" % Run.refund(held) if sale else offer, px, TEXT if held else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	words(inner(till), Say.put("松手卖掉，得 %d 文", Run.refund(held)) if sale else offer, px, TEXT if held else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_hand(at: Vector2, wide: float) -> void:
@@ -303,22 +304,28 @@ func _draw_hand(at: Vector2, wide: float) -> void:
 
 func _draw_refusal(box: Rect2, px: int) -> void:
 	frame(box, Color("2a1512f5"), BAD)
-	words(box, _refusal, px, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	words(inner(box), _refusal, px, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_head() -> void:
 	glyph(Vector2(78, 50), "造", 46, GOLD)
 	glyph(Vector2(126, 50), "字", 46, GOLD)
-	words(Rect2(170, 26, 150, 48), "第 %d 回合" % run.number, 27, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	words(Rect2(330, 26, 40, 48), "胜", 22, DIM)
+	words(Rect2(170, 26, 150, 48), Say.put("第 %d 回合", run.number), 27, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	# Longer words push the dots together.
+	var step := 26 if dense() else 22
+	if dense():
+		words(Rect2(330, 26, 40, 48), Say.sign_of("胜"), 22, DIM)
+		words(Rect2(650, 26, 40, 48), Say.sign_of("败"), 22, DIM)
+	else:
+		words(Rect2(318, 26, 82, 48), Say.word("胜"), 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		words(Rect2(630, 26, 82, 48), Say.word("败"), 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in Run.WINS:
-		var at := Vector2(372 + i * 26, 50)
+		var at := Vector2((372 if dense() else 418) + i * step, 50)
 		draw_circle(at, 9, GOLD if i < run.wins else Color(GOLD, 0.16))
-	words(Rect2(650, 26, 40, 48), "败", 22, DIM)
 	for i in Run.LOSSES:
-		var at := Vector2(692 + i * 26, 50)
+		var at := Vector2((692 if dense() else 730) + i * step, 50)
 		draw_circle(at, 9, BAD if i < run.losses else Color(BAD, 0.16))
-	words(Rect2(870, 20, 330, 60), "%d 文" % run.coins, 40, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	words(Rect2(870, 20, 330, 60), Say.put("%d 文", run.coins), 40, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 
 
 func _draw_content(at: Vector2, content: String, px: float, alpha := 1.0) -> void:
@@ -376,13 +383,20 @@ func _draw_hint(box: Rect2, hint: Dictionary, cell: int) -> void:
 		draw_rect(box.grow(-6), Color(PAPER, 0.7))
 		draw_rect(box.grow(-7), Color(color, 0.75), false, 2.0)
 		glyph(box.get_center() - Vector2(0, 8), hint.word, 46, Color(color, 0.6))
+		_name_hint(box, hint.word, color)
 		words(Rect2(box.position + Vector2(8, side - 34), Vector2(side - 16, 24)), "还差一件", 16, Color(color, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	draw_rect(box.grow(-3), PAPER.lerp(color, 0.32 if hot else 0.2))
 	draw_rect(box.grow(-4), color, false, 6.0 if hot else 4.0)
-	glyph(box.get_center() - Vector2(0, 12), hint.word, 78, INK)
+	glyph(box.get_center() - Vector2(0, 12 if meaning(hint.word) == "" else 7), hint.word, 78 if meaning(hint.word) == "" else 66, INK)
+	_name_hint(box, hint.word, INK)
 	draw_rect(Rect2(box.position + Vector2(4, side - 32), Vector2(side - 8, 28)), color)
 	words(Rect2(box.position + Vector2(8, side - 31), Vector2(side - 16, 26)), data.short, 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, true)
+
+
+## What the character that would stand there means, at the top of the cell.
+func _name_hint(box: Rect2, word: String, color: Color) -> void:
+	words(Rect2(box.position + Vector2(8, 7), Vector2(side - 16, 17)), meaning(word), 15, color, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_bench() -> void:
@@ -398,7 +412,11 @@ func _draw_bench() -> void:
 	var main := Board.main_element(_units)
 	if main:
 		badge(Vector2(74, 796), main)
-		words(Rect2(100, 778, 592, 36), "主行「%s」。对面的「%s」字打你多三成" % [main, foe_of(main)], 19, TEXT)
+		words(Rect2(100, 778, 592, 36), Say.put("主行「%s」。对面的「%s」字打你多三成", [main, foe_of(main)]), 19, TEXT)
+	if not dense():
+		flow(Rect2(56, 816, 650, 78), [["挨着能生它的五行，出手更快：木生火，火生土，土生金，金生水，水生木", 17, DIM],
+			["没拼成字的部件只给一点小加成。字里的字也能再拼：林 加 木 成 森", 17, DIM]])
+		return
 	words(Rect2(56, 818, 636, 30), "挨着能生它的五行，出手更快：木生火，火生土，土生金，金生水，水生木", 18, DIM)
 	words(Rect2(56, 848, 636, 30), "没拼成字的部件只给一点小加成。字里的字也能再拼：林 加 木 成 森", 18, DIM)
 
@@ -417,18 +435,25 @@ func _draw_offers() -> void:
 		var data: Dictionary = Words.PIECES[goods]
 		var dear: bool = data.price > run.coins
 		frame(box, Color("26302d") if box.has_point(pointer) and not held else PANEL, GOLD if offer.locked else EDGE)
-		var sheet := Rect2(box.position + Vector2(28, 10), Vector2(96, 96))
+		var said := meaning(goods)
+		var sheet := Rect2(box.position + (Vector2(36, 8) if said else Vector2(28, 10)), Vector2.ONE * (80 if said else 96))
 		square(sheet, PAPER.darkened(0.35) if dear else PAPER)
-		_draw_content(sheet.get_center(), goods, 78)
-		words(Rect2(box.position + Vector2(10, 108), Vector2(132, 28)), "%d 文" % data.price, 22, BAD if dear else GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+		_draw_content(sheet.get_center(), goods, 66 if said else 78)
+		words(Rect2(box.position + Vector2(6, 90), Vector2(140, 20)), said, 17, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+		words(Rect2(box.position + Vector2(10, 108), Vector2(132, 28)), Say.put("%d 文", data.price), 22, BAD if dear else GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
 		var makes := _makes(owned, goods)
-		words(Rect2(box.position + Vector2(6, 134), Vector2(140, 24)), "可拼 " + makes if makes else "五行 " + data.element, 17,
+		words(Rect2(box.position + Vector2(6, 134), Vector2(140, 24)), _goal(makes, "可拼 ", 6) if makes else Say.of("五行 ") + Say.word(data.element), 17,
 			TEXT if makes else DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		var bar := Rect2(box.position + Vector2(0, box.size.y - lock), Vector2(box.size.x, lock))
 		draw_line(bar.position, bar.position + Vector2(bar.size.x, 0), EDGE, 1.0)
 		if offer.locked:
 			draw_rect(bar.grow(-1.5), GOLD)
-		words(bar, "已锁住" if offer.locked else "锁住", 17, NIGHT if offer.locked else TEXT if bar.has_point(pointer) else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		words(inner(bar), "已锁住" if offer.locked else "锁住", 17, NIGHT if offer.locked else TEXT if bar.has_point(pointer) else DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## "可拼 杏呆林". Behind a longer word there is only room for some of them.
+static func _goal(makes: String, intro: String, most: int) -> String:
+	return Say.of(intro) + (makes if dense() or makes.length() <= most else makes.left(most) + "…")
 
 
 ## The characters that a new piece completes.
@@ -478,7 +503,7 @@ func _pace(unit: Dictionary) -> String:
 	var fed := 0
 	for next: int in unit.near:
 		fed += int(Words.Wuxing.is_generating(_units[next].element, unit.element))
-	return "旁边有 %d 个生它的，快 %d%%" % [fed, mini(fed, Run.Fight.NURTURES) * Run.Fight.NURTURE] if fed else "旁边没有生它的五行"
+	return Say.put("旁边有 %d 个生它的，快 %d%%", [fed, mini(fed, Run.Fight.NURTURES) * Run.Fight.NURTURE]) if fed else "旁边没有生它的五行"
 
 
 func _draw_word(at: Vector2, word: String, note: String) -> void:
@@ -487,6 +512,11 @@ func _draw_word(at: Vector2, word: String, note: String) -> void:
 	square(sheet)
 	glyph(sheet.get_center(), word, 124, INKS[data.element])
 	badge(at + Vector2(192, 32), data.element, 19)
+	if not dense():
+		named(Rect2(at + Vector2(224, 10), Vector2(540, 44)), word, Words.recipe(word), 28, TEXT, TEXT, true)
+		flow(Rect2(at + Vector2(174, 62), Vector2(596, 106)), [[Words.line(word), 22, TEXT], [note, 19, GOLD]])
+		_draw_uses(at + Vector2(0, 176), word)
+		return
 	words(Rect2(at + Vector2(224, 10), Vector2(540, 44)), Words.recipe(word), 28, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	words(Rect2(at + Vector2(174, 66), Vector2(596, 36)), Words.line(word), 23, TEXT)
 	words(Rect2(at + Vector2(174, 108), Vector2(596, 36)), note, 21, GOLD)
@@ -495,17 +525,24 @@ func _draw_word(at: Vector2, word: String, note: String) -> void:
 
 func _draw_piece(at: Vector2, content: String) -> void:
 	if content.length() == 2:
-		_draw_word(at, Words.framed(content), "拖中间取出「%s」，拖边框整个移动" % content[1])
+		_draw_word(at, Words.framed(content), Say.put("拖中间取出「%s」，拖边框整个移动", StringName(content[1])))
 		return
 	var data: Dictionary = Words.PIECES[content]
 	var sheet := Rect2(at + Vector2(0, 6), Vector2(150, 150))
 	square(sheet)
 	_draw_content(sheet.get_center(), content, 118)
 	badge(at + Vector2(192, 32), data.element, 19)
-	words(Rect2(at + Vector2(224, 10), Vector2(540, 44)), "%d 文%s" % [data.price, "，在字的左边写成「%s」" % data.aside if data.has("aside") else "，里面能放一个部件" if Words.is_frame(content) else ""], 25, TEXT)
-	words(Rect2(at + Vector2(174, 66), Vector2(596, 36)), "没拼成字时：" + Words.alone(content), 22, DIM)
+	var cost := Say.put("%d 文%s", [data.price, Say.put("，在字的左边写成「%s」", StringName(data.aside)) if data.has("aside") else "，里面能放一个部件" if Words.is_frame(content) else ""])
+	var alone := Say.of("没拼成字时：") + Words.alone(content)
 	var lit := _hints.values().filter(func(hint: Dictionary) -> bool: return hint.missing == 0).size()
-	words(Rect2(at + Vector2(174, 108), Vector2(596, 36)), "亮起来的格子放下就成字" if lit else "现在还拼不成字，先放着等另一半", 21, GOLD if lit else DIM)
+	var next := "亮起来的格子放下就成字" if lit else "现在还拼不成字，先放着等另一半"
+	if dense():
+		words(Rect2(at + Vector2(224, 10), Vector2(540, 44)), cost, 25, TEXT)
+		words(Rect2(at + Vector2(174, 66), Vector2(596, 36)), alone, 22, DIM)
+		words(Rect2(at + Vector2(174, 108), Vector2(596, 36)), next, 21, GOLD if lit else DIM)
+	else:
+		named(Rect2(at + Vector2(224, 10), Vector2(540, 44)), content, cost, 26, TEXT, TEXT)
+		flow(Rect2(at + Vector2(174, 62), Vector2(596, 106)), [[alone, 20, DIM], [next, 20, GOLD if lit else DIM]])
 	_draw_uses(at + Vector2(0, 176), content)
 
 
@@ -520,11 +557,22 @@ func _draw_uses(at: Vector2, piece: String) -> void:
 		var word: String = list[i]
 		var box := Rect2(at + Vector2(i % 3 * 258, 10 + i / 3 * 44), Vector2(250, 40))
 		glyph(box.position + Vector2(20, 20), word, 34, Words.color(Words.WORDS[word].element))
-		words(Rect2(box.position + Vector2(44, 0), Vector2(200, 40)), Words.recipe(word), 18, TEXT if Book.found.has(word) else DIM)
+		var color := TEXT if Book.found.has(word) else DIM
+		if meaning(word):
+			words(Rect2(box.position + Vector2(44, 1), Vector2(204, 20)), meaning(word), 16, color, HORIZONTAL_ALIGNMENT_LEFT, true)
+			words(Rect2(box.position + Vector2(44, 20), Vector2(204, 19)), Words.recipe(word), 15, color)
+		else:
+			words(Rect2(box.position + Vector2(44, 0), Vector2(200, 40)), Words.recipe(word), 18, color)
 
 
 func _draw_list(at: Vector2) -> void:
 	var list := _units.filter(func(unit: Dictionary) -> bool: return unit.word != "")
+	if list.is_empty() and not dense():
+		flow(Rect2(at, Vector2(768, 314)), [["把偏旁部首拖进左边的格子，拼成字，字就会上场打仗", 24, TEXT, true],
+			["左右、上下摆对就成字：木 在上 口 在下 是 杏，倒过来是 呆", 20, TEXT], ["方框 和 门 能装东西，把部件放进里面：方框 里放 木 是 困", 20, TEXT],
+			["拿起一个部件，能成字的格子会亮，写着变成什么字、有什么用", 20, TEXT], ["三个一样的摆成品字形，字更厉害：木 上 木木 下 是 森", 20, DIM],
+			["赢 10 场通关，输 5 场结束", 20, DIM]])
+		return
 	if list.is_empty():
 		words(Rect2(at, Vector2(768, 40)), "把偏旁部首拖进左边的格子，拼成字，字就会上场打仗", 25, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 		var lines := ["左右、上下摆对就成字：木 在上 口 在下 是 杏，倒过来是 呆", "方框 和 门 能装东西，把部件放进里面：方框 里放 木 是 困",
@@ -533,6 +581,19 @@ func _draw_list(at: Vector2) -> void:
 			words(Rect2(at + Vector2(0, 58 + i * 42), Vector2(768, 40)), lines[i], 21, TEXT if i < 3 else DIM)
 		return
 	var most := 11
+	if not dense():
+		var step := clampf(312.0 / mini(list.size(), most), 28.0, 56.0)
+		for i in mini(list.size(), most):
+			var word: String = list[i].word
+			var y := i * step
+			glyph(at + Vector2(14, y + 14), word, 25, Words.color(list[i].element))
+			words(Rect2(at + Vector2(38, y), Vector2(122, 28)), meaning(word), 17, Words.color(list[i].element))
+			var line := Rect2(at + Vector2(170 if meaning(word) else 38, y + 3), Vector2(598 if meaning(word) else 730, step - 5))
+			if step > 40.0:
+				flow(line, [[Words.line(word), 17, TEXT]])
+			else:
+				words(line, Words.line(word), 17, TEXT)
+		return
 	for i in mini(list.size(), most):
 		var word: String = list[i].word
 		var y := i * 28.0
@@ -544,7 +605,13 @@ func _draw_rival() -> void:
 	frame(foe)
 	var at := foe.position
 	small_board(Board.from_text(run.rival.text), at + Vector2(14, 14), 28)
-	words(Rect2(at + Vector2(172, 12), Vector2(356, 34)), "下一个对手  " + run.rival.name, 24, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	words(Rect2(at + Vector2(172, 12), Vector2(356, 34)), Say.of("下一个对手  ") + run.rival.name, 24, TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	badge(at + Vector2(188, 72), run.rival.main)
-	words(Rect2(at + Vector2(212, 54), Vector2(316, 36)), "主行，用「%s」字打它多三成" % foe_of(run.rival.main), 19, TEXT)
-	words(Rect2(at + Vector2(172, 94), Vector2(356, 34)), "双方核心各 %d 点，30 秒后一起掉血" % Run.Fight.health(run.number), 17, DIM)
+	var weak := Say.put("主行，用「%s」字打它多三成", foe_of(run.rival.main))
+	var cores := Say.put("双方核心各 %d 点，30 秒后一起掉血", Run.Fight.health(run.number))
+	if dense():
+		words(Rect2(at + Vector2(212, 54), Vector2(316, 36)), weak, 19, TEXT)
+		words(Rect2(at + Vector2(172, 94), Vector2(356, 34)), cores, 17, DIM)
+	else:
+		flow(Rect2(at + Vector2(212, 56), Vector2(318, 42)), [[weak, 18, TEXT]])
+		flow(Rect2(at + Vector2(172, 98), Vector2(358, 40)), [[cores, 16, DIM]])

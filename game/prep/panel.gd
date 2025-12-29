@@ -4,6 +4,7 @@ extends Control
 signal chosen(index: int)
 signal skipped()
 
+const Say := preload("res://tongue/say.gd")
 ## Gets a card and says what it changes, "1.00 → 1.20". Asked once, when the cards are dealt.
 var preview := Callable()
 
@@ -30,6 +31,7 @@ const TRIGRAMS := [7,6,2,4,0,1,5,3]
 ## Players still hammer keys when a round ends, so the first moments take no input.
 const GUARD := 0.25
 const URGENT := 5.0
+const LEAST := 17 # Size of a text.
 
 var _song: Font = preload("res://fonts/serif.tres")
 var _step := 0
@@ -186,7 +188,7 @@ func _layout() -> void:
 func _fit(text: String, font: Font, px: int, width: float) -> Array:
 	var measured := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if measured > width:
-		px = maxi(17,floori(width*px/measured))
+		px = maxi(LEAST if Say.code == "zh" else 13,floori(width*px/measured))
 		while text.length() > 1 and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > width:
 			text = text.left(text.length()-2)+"…"
 	return [text,px]
@@ -194,10 +196,32 @@ func _fit(text: String, font: Font, px: int, width: float) -> Array:
 
 func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, centered := false, song := false) -> void:
 	var font: Font = _song if song else get_theme_default_font()
-	var fitted := _fit(text.replace("\n"," "),font,px,width)
+	var fitted := _fit(Say.of(text).replace("\n"," "),font,px,width)
 	if centered:
 		x -= font.get_string_size(fitted[0],HORIZONTAL_ALIGNMENT_LEFT,-1,fitted[1]).x*.5
 	draw_string(font,Vector2(x,y),fitted[0],HORIZONTAL_ALIGNMENT_LEFT,width,fitted[1],tint)
+
+
+## In the middle of a card. What is too long for one line in another language gets two smaller ones.
+func _lines(text: String, x: float, y: float, px: int, tint: Color, width: float) -> void:
+	text = Say.of(text)
+	var font := get_theme_default_font()
+	if Say.code == "zh" or Say.fit(font,text,px,width,16) > 16:
+		_label(text,x,y,px,tint,width,true)
+		return
+	px = 17
+	var rows := Say.rows(font,text,px,width)
+	while px > 13 and rows.size() > 2:
+		px -= 1
+		rows = Say.rows(font,text,px,width)
+	for i in rows.size():
+		_label(rows[i],x,y-5+(i-(rows.size()-1)*.5)*(px+2),px,tint,width,true)
+
+
+## The Chinese characters one below the other are a picture. A translation takes their place if it has as many.
+func _pillar(text: String) -> String:
+	var said := Say.of(text)
+	return said if said.length() == text.length() and Say.is_chinese(said) else text
 
 
 func _plate(r: Rect2, base: Color, edge: Color, cut := 8.) -> void:
@@ -225,16 +249,19 @@ func _strip() -> void:
 	var beat := fposmod(_left,1.) if urgent and _live else 0.
 	_plate(STRIP,Color("0c1516").lerp(CINNABAR,.55*beat),ALARM if urgent else BRASS,12)
 	if _step == LEVEL:
-		_label("升到 %d 级" % _round,129,36,23,BRASS,170)
+		_label(Say.put("升到 %d 级",_round),129,36,23,BRASS,400)
 	elif _step == GIFT:
 		_label("永字八法  ·  八笔齐全",129,36,23,BRASS,400)
 	else:
-		_label("第 %d 回合结束" % _round,129,36,23,PAPER,170)
+		_label(Say.put("第 %d 回合结束",_round),129,36,23,PAPER,184)
 		for i in 3:
 			_arrow(i,Vector2(322+i*196,9))
 	if is_finite(_left):
 		var tone := ALARM if urgent else PAPER
-		_label("剩余",990,35,21,ALARM if urgent else FADED,50)
+		var rest := Say.of("剩余")
+		var rest_px := Say.fit(get_theme_default_font(),rest,21,124)
+		var wide := get_theme_default_font().get_string_size(rest,HORIZONTAL_ALIGNMENT_LEFT,-1,rest_px).x
+		_label(rest,990 if Say.code == "zh" else 1038-wide,35,rest_px,ALARM if urgent else FADED,126)
 		_label(str(ceili(_left)),1070,39,roundi(33+5*beat),tone,60,true)
 		draw_rect(Rect2(1110,25,156,5),Color("2a3430"))
 		draw_rect(Rect2(1110,25,156*clampf(_left/_total,0.,1.),5),ALARM if urgent else BRASS)
@@ -246,9 +273,12 @@ func _strip() -> void:
 		fill = Color("ffdda0")
 	_plate(SKIP,fill if _live else Color("162021"),BRASS if _live else Color("34413f"))
 	var ink := INK if _live else Color("88928a")
-	_label(["下一步","跳过","跳过","选首张","选首张"][_step],1339,36,23,ink,76,true)
-	draw_rect(Rect2(1390,14,82,27),ink,false,1.25)
-	_label("Enter",1431,35,20,ink,74,true)
+	var cap := Rect2(1390,14,82,27)
+	if Say.code != "zh":
+		cap = Rect2(1418,16,60,23)
+	_label(["下一步","跳过","跳过","选首张","选首张"][_step],(1288+cap.position.x)*.5,36,23,ink,cap.position.x-1314 if Say.code == "zh" else cap.position.x-1302,true)
+	draw_rect(cap,ink,false,1.25)
+	_label("Enter",cap.get_center().x,35 if Say.code == "zh" else 33,20,ink,cap.size.x-8,true)
 
 
 func _arrow(i: int, at: Vector2) -> void:
@@ -257,8 +287,10 @@ func _arrow(i: int, at: Vector2) -> void:
 	draw_colored_polygon(shape,BRASS if now else Color("1b2827") if i < _step else Color("111b1c"))
 	shape.append(shape[0])
 	draw_polyline(shape,BRASS if now else HAIR,1.25,true)
-	_label(STEPS[i],at.x+99,at.y+27,23,INK if now else BRASS if i < _step else FADED,90,true)
+	var tick := 0. if Say.code == "zh" else -15. # Longer words begin where the mark ends.
+	_label(STEPS[i],at.x+99-tick*.35,at.y+27,23,INK if now else BRASS if i < _step else FADED,90,true)
 	if i < _step:
+		at.x += tick
 		draw_polyline(PackedVector2Array([at+Vector2(44,19),at+Vector2(50,25),at+Vector2(61,12)]),BRASS,2.5,true)
 
 
@@ -266,18 +298,24 @@ func _page() -> void:
 	draw_rect(Rect2(Vector2.ZERO,FRAME),Color("030708c8"))
 	_plate(Rect2(105,57,1390,786),Color("0c1516fa"),BRASS,32)
 	_plate(Rect2(113,65,1374,770),Color("0d1718ea"),HAIR,27)
+	var pillar := _pillar(STEPS[_step])
 	for i in 2:
-		_label(STEPS[_step][i],217,250+i*122,108,PAPER,120,true,true)
-	draw_line(Vector2(217,412),Vector2(217,500),HAIR,1.5)
+		_label(pillar[i],217,250+i*122,108,PAPER,120,true,true)
+	if pillar != Say.of(STEPS[_step]): # The word itself, below the picture of it.
+		_label(STEPS[_step],217,430,30,PAPER,200,true,true)
+		draw_line(Vector2(217,450),Vector2(217,500),HAIR,1.5)
+	else:
+		draw_line(Vector2(217,412),Vector2(217,500),HAIR,1.5)
 	draw_rect(Rect2(192,520,50,122),CINNABAR)
 	draw_rect(Rect2(196,524,42,114),Color("f6ce98"),false,1)
+	var seal := _pillar("三选一")
 	for i in 3:
-		_label("三选一"[i],217,556+i*35,27,PAPER,38,true,true)
+		_label(seal[i],217,556+i*35,27,PAPER,38,true,true)
 	for i in 3:
 		_card(i)
 	draw_line(Vector2(151,743),Vector2(1449,743),HAIR,1.5)
 	draw_rect(Rect2(159,774,5,26),FADED)
-	_label(HINTS[_step],183,796,23,FADED,700)
+	_label(HINTS[_step],183,796,23,FADED,770)
 	_label("按 1 / 2 / 3 或点击卡片",1130,796,22,FADED,300,true)
 	_label("战斗已暂停",1372,796,22,FADED,140,true)
 
@@ -309,10 +347,10 @@ func _card(i: int) -> void:
 	_label(card.glyph,x,y+176+53,146,(Color("ffe5b9") if hot else BRASS) if usable else dim,170,true,true)
 	_label(card.title,x,y+376,41,PAPER if usable else Color("8f9992"),302,true,true)
 	draw_line(Vector2(x-60,y+396),Vector2(x+60,y+396),brass.lerp(base,.4),1.5)
-	_label(card.detail,x,y+431 if card.change else y+438,23,FADED if usable else dim,302,true)
+	_lines(card.detail,x,y+431 if card.change else y+438,23,FADED if usable else dim,302)
 	if card.change:
 		_label(card.change,x,y+468,26,dim if not usable else GAIN if "→" in card.change else FADED,302,true)
-	_label(card.status,x,y+506 if card.change else y+490,20 if card.change else 22,brass if usable else dim if card.enabled else Color("e89272"),302,true)
+	_lines(card.status,x,y+506 if card.change else y+490,20 if card.change else 22,brass if usable else dim if card.enabled else Color("e89272"),302)
 	var box := Rect2(r.position.x+26,y+534,r.size.x-52,62)
 	var fill := BRASS
 	var ink := INK

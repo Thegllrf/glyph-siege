@@ -2,6 +2,7 @@ extends Control
 ## The guests of the game in numbers, above the ink and beside the battle report. See finale/deeds.gd.
 ## A child of the record line in the report, so that it comes, fades and goes with it.
 
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const BOX := Rect2(44, 624, 916, 100)
 const CELL := BOX.size.x / 4.0
@@ -56,9 +57,29 @@ func _cell(at: Vector2, deed: Dictionary, here: int, all: int) -> void:
 	var wide := _song.get_string_size(deed.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
 	draw_string(_song, middle + Vector2(-wide * 0.5, 14), deed.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, tint)
 	var x := SEAL * 2.0 + GAP
-	var end := _words(at + Vector2(x, 45), deed.says, 20, PAPER if here else FADED)
+	var says := Say.of(deed.says)
+	var total := Say.put("累计 %d %s", [all, deed.unit])
+	if Say.code != "zh":
+		_long_cell(at + Vector2(x, 0), says, here, total, tint)
+		return
+	var end := _words(at + Vector2(x, 45), says, 20, PAPER if here else FADED)
 	_words(Vector2(end + 9, at.y + 48), str(here), 34, tint if here else FADED)
-	_words(at + Vector2(x, 78), "累计 %d %s" % [all, deed.unit], 19, FADED)
+	_words(at + Vector2(x, 78), total, 19, FADED)
+
+
+## Other languages need more room: the words in up to two lines, the numbers below them.
+func _long_cell(at: Vector2, says: String, here: int, total: String, tint: Color) -> void:
+	var font := get_theme_default_font()
+	var room := CELL - EDGE - SEAL * 2.0 - GAP - 6.0
+	var px := 18
+	var rows := Say.rows(font, says, px, room)
+	while px > 13 and (rows.size() > 2 or font.get_multiline_string_size("\n".join(rows), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room):
+		px -= 1
+		rows = Say.rows(font, says, px, room)
+	for i in mini(2, rows.size()):
+		_words(at + Vector2(0, 30 + i * 19 if rows.size() > 1 else 38), rows[i], px, PAPER if here else FADED)
+	var end := _words(at + Vector2(0, 80), str(here), 28, tint if here else FADED) + 9.0
+	_words(Vector2(end, at.y + 78), total, Say.fit(font, total, 17, at.x + room - end, 11), FADED)
 
 
 ## Returns where it ends.

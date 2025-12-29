@@ -1,6 +1,7 @@
 extends RefCounted
 ## What a card or an item would change, as "before → after", from the same rules that the fight uses.
 
+const Say := preload("res://tongue/say.gd")
 const Catalog := preload("res://items/catalog.gd")
 const SHARES := ["crit", "blast", "burst", "dodge", "token", "lure", "charge", "core_guard", "luck"]
 
@@ -13,16 +14,16 @@ static func card(face: Dictionary, siege: Node) -> String:
 	var now: Dictionary = siege._forge.worth()
 	var then: Dictionary = siege._forge.worth({kind.stat: kind.amount})
 	match kind.stat:
-		"damage": return "伤害 " + _pair(now.damage, then.damage, 2)
-		"interval": return "射速 " + _pair(1.0 / now.interval, 1.0 / then.interval, 1) + " / 秒"
-		"speed": return "移速 " + _pace(siege, now, then)
-		"magnet": return "吸附 " + _pair(now.magnet, then.magnet, 1) + " 米"
-		"heal": return "耐久 " + _filled(siege._run.hp, kind.amount, siege._run.max_hp)
-		"core_heal": return "核心 " + _filled(siege.keep.hp, kind.amount, siege.keep.max_hp)
+		"damage": return Say.of("伤害 ") + _pair(now.damage, then.damage, 2)
+		"interval": return Say.of("射速 ") + _pair(1.0 / now.interval, 1.0 / then.interval, 1) + Say.of(" / 秒")
+		"speed": return Say.of("移速 ") + _pace(siege, now, then)
+		"magnet": return Say.of("吸附 ") + _pair(now.magnet, then.magnet, 1) + Say.of(" 米")
+		"heal": return Say.of("耐久 ") + _filled(siege._run.hp, kind.amount, siege._run.max_hp)
+		"core_heal": return Say.of("核心 ") + _filled(siege.keep.hp, kind.amount, siege.keep.max_hp)
 		"charge":
 			var had: float = siege._forge._item("charge") + siege._forge._bonus("charge")
-			return "攒气 " + _share(had, had + kind.amount)
-		"edict": return "天令 %d → %d" % [siege.edict.charges, siege.edict.charges + int(kind.amount)]
+			return Say.of("攒气 ") + _share(had, had + kind.amount)
+		"edict": return Say.put("天令 %d → %d", [siege.edict.charges, siege.edict.charges + int(kind.amount)])
 	return ""
 
 
@@ -74,7 +75,7 @@ static func _pace(siege: Node, now: Dictionary, then: Dictionary) -> String:
 
 
 static func _filled(now: int, gain: int, most: int) -> String:
-	return "已满" if now >= most else _pair(now, mini(most, now + gain))
+	return Say.of("已满") if now >= most else _pair(now, mini(most, now + gain))
 
 
 static func _share(now: float, then: float) -> String:

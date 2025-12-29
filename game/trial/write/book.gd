@@ -3,11 +3,12 @@ extends RefCounted
 ## A side is where the part in hand comes down, seen from the part on the board: UP is up on the screen, which never turns.
 
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Rules := preload("res://trial/rules.gd")
+const Say := Rules.Say
 ## Each part has the colour of an element. 人 is water only because blue is easy to tell from the other four.
 const PARTS := {"木": "木", "口": "金", "人": "水", "火": "火", "土": "土"}
 const FIRST := ["木", "口", "人"] # In the deck from the beginning. The others come from cards.
 const BAG := {"木": 3, "口": 3, "人": 2, "火": 3, "土": 2} # How many of each before the deck is shuffled again.
-const NAMES := {Vector2.UP: "上边", Vector2.DOWN: "下边", Vector2.LEFT: "左边", Vector2.RIGHT: "右边"}
 ## parts: two in the order in which they are read. row: side by side, otherwise the first stands over the second.
 ## of: grows from this character with a third equal part. Those are the large ones, and 圭, which comes from a card.
 ## does: at most four characters, shown before it is written.
@@ -84,5 +85,6 @@ static func within(word: String, known: Array) -> bool:
 static func recipe(word: String) -> String:
 	var data: Dictionary = WORDS[word]
 	if data.has("of"):
-		return "%s再来一个%s，就是%s" % [data.of[0], data.of[1], word]
-	return "%s放在%s%s，就是%s" % [data.parts[0], data.parts[1], "左边" if data.get("row", false) else "上边", word]
+		return Say.put("%s再来一个%s，就是%s", [Rules.named(data.of[0]), Rules.named(data.of[1]), Rules.named(word)])
+	return Say.put("%s放在%s左边，就是%s" if data.get("row", false) else "%s放在%s上边，就是%s",
+		[Rules.named(data.parts[0]), Rules.named(data.parts[1]), Rules.named(word)])

@@ -2,6 +2,7 @@ extends Control
 ## The name of a great enemy across the upper part of the picture, while it arrives. At the end its
 ## seal flies to the health bar. It holds still in a pause and takes no input.
 
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const LENGTH := 1.6 # Seconds.
 const LEAVE := 1.25
@@ -36,7 +37,7 @@ func _ready() -> void:
 ## side: 1 when it arrives on the right of the player, -1 on the left.
 func present(glyph: String, number: int, side: float) -> void:
 	_glyph = glyph
-	_round = "第 %d 回合" % number
+	_round = Say.put("第 %d 回合", number)
 	_side = side
 	_age = 0.0
 	show()
@@ -98,9 +99,12 @@ func _band(look: Dictionary, open: float, there: float) -> void:
 	# The letters follow the edge of the band.
 	var shown := smoothstep(.08, .26, _age) * there
 	var slide := 26.0 * (1.0 - shown)
-	draw_string(_song, Vector2(606 - slide, 186), look.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(PAPER, shown))
-	draw_string(get_theme_default_font(), Vector2(610 - slide, 226), look.line, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(look.light, shown))
-	draw_string(get_theme_default_font(), Vector2(1020 - slide, 226), _round, HORIZONTAL_ALIGNMENT_RIGHT, 134, 21, Color(RIM, shown))
+	var font := get_theme_default_font()
+	var title := Say.of(look.title)
+	var line := Say.of(look.line)
+	draw_string(_song, Vector2(606 - slide, 186), title, HORIZONTAL_ALIGNMENT_LEFT, -1, Say.fit(_song, title, 58, 544.0, 32), Color(PAPER, shown))
+	draw_string(font, Vector2(610 - slide, 226), line, HORIZONTAL_ALIGNMENT_LEFT, -1, Say.fit(font, line, 25, 400.0, 15), Color(look.light, shown))
+	draw_string(font, Vector2(1020 - slide, 226), _round, HORIZONTAL_ALIGNMENT_RIGHT, 134, Say.fit(font, _round, 21, 134.0), Color(RIM, shown))
 
 
 func _seal(look: Dictionary, landed: float, leave: float) -> void:

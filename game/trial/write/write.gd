@@ -66,6 +66,8 @@ var _alarm := INF # Seconds that 守住 still stands over the core. INF: nobody 
 var _taught := {} # Characters whose deed was told in this game.
 var _told := {} # The last page.
 var _parade := false
+var _labels := {} # Character -> what it does, as it stands on the ground: [text, height].
+var _hold: Array = [] # 守住, the same.
 
 
 func stages() -> Array:
@@ -75,7 +77,10 @@ func stages() -> Array:
 func setup() -> void:
 	add_child(grip)
 	add_child(_ink)
-	_ink.prepare(["▼", "▶", "◀", "守住"] + Book.PARTS.keys() + Book.WORDS.keys() + Book.WORDS.values().map(func(word: Dictionary) -> String: return word.does))
+	_ink.prepare(["▼", "▶", "◀"] + Book.PARTS.keys() + Book.WORDS.keys())
+	_hold = _ink.label(Say.of("守住"), 1.7, 6.0)
+	for word: String in Book.WORDS:
+		_labels[word] = _ink.label(Say.of(Book.WORDS[word].does), 0.78, 3.2)
 	app.keep.grow(CORE)
 	app.pilot.position = Vector3(-6.5, 0, 5.0)
 	# The very first walk writes a character: 木 lies ahead, and behind it 口, whose upper square is on the way.
@@ -387,11 +392,16 @@ func landed(word: Word) -> void:
 		word.burst()
 		app.shake.kick(1.0)
 		app.sfx.cue("giant_fall")
-		app.tell("%s！%s" % [word.glyph, "机甲变身" if not app.evolved else Book.WORDS[word.glyph].does], 3.0)
+		app.tell(_deed(word.glyph, "机甲变身" if not app.evolved else Book.WORDS[word.glyph].does, "！"), 3.0)
 		app.evolve()
 	elif not _taught.has(word.glyph):
-		app.tell("%s：%s" % [word.glyph, Book.WORDS[word.glyph].does])
+		app.tell(_deed(word.glyph, Book.WORDS[word.glyph].does, "："))
 	_taught[word.glyph] = true
+
+
+## 呆：定住
+func _deed(glyph: String, does: String, sign_: String) -> String:
+	return named(glyph) + (sign_ if Say.code in EAST else ": ") + Say.of(does)
 
 
 func _leave(word: Word) -> void:
@@ -415,7 +425,7 @@ func offer(number: int) -> Array:
 	var made: Array = []
 	for piece: String in Book.PARTS:
 		if not known.has(piece):
-			made.append({"kind": "weapon", "glyph": piece, "name": "字盘加「%s」" % piece, "text": {"火": "两火上下成炎", "土": "两土上下成圭"}[piece],
+			made.append({"kind": "weapon", "glyph": piece, "name": Say.put("字盘加「%s」", named(piece)), "text": {"火": "两火上下成炎", "土": "两土上下成圭"}[piece],
 				"color": Book.color(piece), "take": _learn.bind(piece)})
 	made.append_array(app.strikes.cards(2 - made.size()))
 	var boosts := [
@@ -462,7 +472,7 @@ func _sum_up(won: bool) -> Dictionary:
 		if best == "" or _best[glyph] > _best[best]:
 			best = glyph
 	return {"title": "写赢了" if won else "倒下了", "line": "".join(written.slice(-18)),
-		"rows": [["写成", "%d 个字" % written.size()], ["最厉害", "%s　打中 %d 次" % [best, _best[best]] if best else "还没有"],
+		"rows": [["写成", Say.put("%d 个字", written.size())], ["最厉害", Say.put("%s　打中 %d 次", [named(best), _best[best]]) if best else "还没有"],
 			["第一次写成", " ".join(fresh.slice(0, 8)) if fresh else "这局没有新字"], ["见过的字", "%d / %d" % [all.size(), Book.WORDS.size()]]],
 		"next": _lesson(all)}
 
@@ -479,7 +489,7 @@ func _lesson(all: Dictionary) -> String:
 			return Book.recipe(word)
 	for word: String in Book.WORDS:
 		if not all.has(word):
-			return "歇战时选%s：%s" % ["火" if Book.within(word, Book.FIRST + ["火"]) else "土", Book.recipe(word)]
+			return Say.put("歇战时选%s：%s", [named("火" if Book.within(word, Book.FIRST + ["火"]) else "土"), StringName(Book.recipe(word))])
 	for i in range(written.size() - 1, -1, -1):
 		if Book.third(written[i]):
 			return _grows(written[i])
@@ -488,7 +498,7 @@ func _lesson(all: Dictionary) -> String:
 
 func _grows(word: String) -> String:
 	var part := Book.third(word)
-	return "再来一个%s，%s就长成%s" % [part, word, Book.grown(word, part)]
+	return Say.put("再来一个%s，%s就长成%s", [named(part), named(word), named(Book.grown(word, part))])
 
 
 # ---- Picture ----
@@ -532,9 +542,9 @@ func _process(delta: float) -> void:
 		if lens and lens.unproject_position(Vector3(0, 5, 0)).y < 130.0: # At the upper edge there is no room above it.
 			var side := -1.0 if me.x > 0.0 else 1.0
 			_ink.solid("▶" if side < 0.0 else "◀", Vector3(side * (3.0 + hop), 0.6, 0), 1.3, GOLD)
-			_ink.solid("守住", Vector3(side * 5.4, 0.6, 0), 1.7, GOLD)
+			_ink.solid(_hold[0], Vector3(side * maxf(5.4, 3.7 + _ink.wide(_hold[0], _hold[1]) * 0.5), 0.6, 0), _hold[1], GOLD)
 		else:
-			_ink.solid("守住", Vector3(0, 4.0, 0), 1.7, GOLD)
+			_ink.solid(_hold[0], Vector3(0, 4.0, 0), _hold[1], GOLD)
 			_ink.solid("▼", Vector3(0, 2.6 + hop, 0), 1.3, GOLD)
 	_show_way(me)
 	_ink.end()
@@ -559,7 +569,8 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 		var color := Book.color(found[side])
 		_ink.sheet(Ink.GOAL, spot, HALF, color, clampf(1.6 - me.distance_to(spot) / 3.5, 0.0, 1.0))
 		_ink.flat(found[side], spot + Vector2(0, -0.42), 1.55, color.lightened(0.55))
-		_ink.flat(Book.WORDS[found[side]].does, spot + Vector2(0, 0.78), 0.78, Color.WHITE)
+		var does: Array = _labels[found[side]]
+		_ink.flat(does[0], spot + Vector2(0, 1.0 if "\n" in does[0] else 0.78), does[1], Color.WHITE)
 
 
 func _show_word(word: Word) -> void:
@@ -642,11 +653,11 @@ func paint(page: Control, box: Rect2) -> void:
 	at.x = _shelf(page, at, "扛着", [hand], 1, 96.0)
 	at.x = _shelf(page, at, "接着来", queue.slice(0, 3), 3, 76.0)
 	if written:
-		page.outlined(Rect2(at + Vector2(0, 44), Vector2(220, 76)), "写成 %d" % written.size(), 38, page.GOLD)
+		page.outlined(Rect2(at + Vector2(0, 44), Vector2(220, 76)), Say.put("写成 %d", written.size()), 38, page.GOLD)
 
 
 func _shelf(page: Control, at: Vector2, title: String, glyphs: Array, places: int, side: float) -> float:
-	page.outlined(Rect2(at, Vector2(side * places + 80, 34)), title, 28, page.TEXT)
+	page.outlined(Rect2(at, Vector2(side * places + 8, 34)), title, 28, page.TEXT)
 	for i in places:
 		var box := Rect2(at + Vector2(i * side, 38), Vector2(side - 6, 92))
 		var glyph: String = glyphs[i] if i < glyphs.size() else ""

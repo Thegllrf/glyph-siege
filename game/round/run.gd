@@ -9,6 +9,7 @@ signal menu_requested()
 signal hurt_feedback(blocked: bool)
 
 const Schedule := preload("res://round/schedule.gd")
+const Say := preload("res://tongue/say.gd")
 const START_HP := 5
 const SIEGE_HP := 8 # Ten rounds against a crowd.
 const GRACE := 0.5 # Seconds without damage after a hit.
@@ -184,7 +185,7 @@ func finish_drill(cleared: bool) -> void:
 func announce(text: String) -> void:
 	if not _is_playing():
 		return
-	notice = text.replace("\n", " ").strip_edges()
+	notice = Say.of(text).replace("\n", " ").strip_edges()
 	notice_time = 2.2
 	$HUD.queue_redraw()
 
@@ -193,7 +194,7 @@ func collect_fee() -> void:
 	if not _is_playing() or coins > 0:
 		return
 	coins += FEE
-	announce("医药费 +%d" % FEE)
+	announce(Say.put("医药费 +%d", FEE))
 
 
 func add_kill() -> void:

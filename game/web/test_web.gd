@@ -59,9 +59,11 @@ func _run() -> void:
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
+	_check(Web.fate() == Web.KEPT, "what is left on the title")
 	app.start(app.SIEGE)
 	await process_frame
 	_check(Web.coming() == 0, "nothing to prepare in the fight")
+	_fate()
 	app.run._physics_process(99)
 	_check(app.siege.step != app.siege.Step.FIGHT and Web.coming() == 2, "the second round in the first break")
 	app.queue_free()
@@ -72,6 +74,19 @@ func _run() -> void:
 	_page()
 	print("PASS" if failures == 0 else "FAILED")
 	quit(int(failures > 0))
+
+
+## What is left of the game, in Chinese and in a language with spaces.
+func _fate() -> void:
+	const Say := preload("res://tongue/say.gd")
+	_check(Web.fate() == "第 1 回合还没有存档，难度、纪录和墨都还在。", "nothing is saved in the first round: " + Web.fate())
+	Say.code = "de"
+	for first: String in ["Runde 1 ist nicht gespeichert, ", "Runde 1 ist nicht gespeichert."]: # The translations end in different ways.
+		Say.table = {"第 1 回合还没有存档，": first, Web.KEPT: "Tinte bleibt."}
+		_check(Web.fate() == "Runde 1 ist nicht gespeichert. Tinte bleibt.", "two sentences: " + Web.fate())
+	Say.code = "zh"
+	Say.table = {}
+	_check(Web.tongue() == "zh", "without a page it is Chinese")
 
 
 ## What the world board gets to know.
@@ -208,6 +223,8 @@ func _page() -> void:
 	_check(text.count("{{HALL}}") == 3 and text.contains("← 返回游戏厅") and text.contains("studio-logo.webp"), "the way back: the words, the sign of the studio and the pause")
 	for word: String in ["上世界榜", "世界榜", "从榜上撤下我", "只提交昵称和这局成绩", "再试一次", "PATIENCE = 8000", "stand, hall, move"]:
 		_check(text.contains(word), "the world board has " + word)
+	for word: String in ["{{WORDS}}", "{{TONGUES}}", "'lang'", "localStorage.setItem(TONGUE", "navigator.languages", "battle.hear?.()", "tongue: preferred(), speak"]:
+		_check(text.contains(word), "the languages have " + word)
 	for word: String in ["innerHTML", "insertAdjacentHTML", "document.write"]:
 		_check(not text.contains(word), "names of players are never read as HTML: " + word)
 	for line: String in Page.CREDITS[0][1].split("\n").slice(0, 2):

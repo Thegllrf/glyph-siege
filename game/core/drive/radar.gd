@@ -3,6 +3,7 @@ extends Control
 const CENTER := Vector2(1465,740)
 var hint := true # The key for the other view. A phone has none.
 const RADIUS := 91.0
+const Say := preload("res://tongue/say.gd")
 const RIM := Color("c7a669")
 const PAPER := Color("f0e5ca")
 const HOT := Color("ff664a")
@@ -58,8 +59,12 @@ func _draw_needle(on: Control) -> void:
 	on.draw_polyline(PackedVector2Array([CENTER+Vector2(-6,-8),CENTER+Vector2(0,-14),CENTER+Vector2(6,-8)]),HALO,2.,true)
 	if not hint:
 		return
-	on.draw_rect(Rect2(1384,846,162,36),Color("0c1718dc"))
-	on.draw_string(get_theme_default_font(),Vector2(1345,871),"F    切换视角",HORIZONTAL_ALIGNMENT_CENTER,240,20,PAPER)
+	var font := get_theme_default_font()
+	var words := Say.of("F    切换视角")
+	var px := 20 if Say.code == "zh" else Say.fit(font,words,20,216,14)
+	var wide := 162.0 if Say.code == "zh" else maxf(162.,font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+24.)
+	on.draw_rect(Rect2(CENTER.x-wide*.5,846,wide,36),Color("0c1718dc"))
+	on.draw_string(font,Vector2(1345,871),words,HORIZONTAL_ALIGNMENT_CENTER,240,px,PAPER)
 
 func _draw_crowd(on: Control) -> void:
 	if not is_instance_valid(pilot):

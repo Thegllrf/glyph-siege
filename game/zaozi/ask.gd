@@ -36,5 +36,5 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NIGHT, 0.75))
 	frame(BOX, PANEL, GOLD)
 	words(Rect2(480, 356, 640, 50), "回到标题？", 34, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
-	words(Rect2(480, 412, 640, 40), "这一局会留着，下次点「造字」从字铺继续。", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	words(inner(Rect2(480, 412, 640, 40)), "这一局会留着，下次点「造字」从字铺继续。", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_doors()

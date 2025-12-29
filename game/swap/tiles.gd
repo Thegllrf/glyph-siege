@@ -3,6 +3,7 @@ extends Control
 ## others are unlocked it shows the own mech alone.
 
 const Rack := preload("res://swap/rack.gd")
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const BOX := Rect2(38, 730, 269, 54)
 const TILE := Vector2(62, 54)
@@ -59,5 +60,12 @@ func _draw() -> void:
 		if lit:
 			draw_line(a + Vector2(9, 1), Vector2(b.x, a.y + 1), tint, 3.0)
 		_text(Rack.GLYPHS[i], a.x + (38 if open else 31), a.y + 38, 33, tint if ready else Color(tint, 0.45), _song)
+		var called := Say.word(Rack.GLYPHS[i])
+		if called != Rack.GLYPHS[i]: # Its name above the tile, on the picture of the fight.
+			var font := get_theme_default_font()
+			var place := Vector2(a.x - 3, a.y - 6)
+			var px := Say.fit(font, called, 14, 68, 10)
+			draw_string_outline(font, place, called, HORIZONTAL_ALIGNMENT_CENTER, 68, px, 5, INK)
+			draw_string(font, place, called, HORIZONTAL_ALIGNMENT_CENTER, 68, px, WHITE if ready else MUTED)
 		if open:
 			_text(str(i + 1), a.x + 13, a.y + 38, 17, WHITE if ready else Color(MUTED, 0.5), get_theme_default_font())

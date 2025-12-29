@@ -7,3 +7,5 @@ build/
 .env
 *.secret
 __pycache__/
+game/tongue/xx.json
+game/tongue/xx.json.import
