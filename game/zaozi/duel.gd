@@ -5,6 +5,7 @@ signal finished()
 signal leave()
 
 const Fight := preload("res://zaozi/fight.gd")
+const Say := preload("res://tongue/say.gd")
 const LIFE := 0.9 # Of a number.
 const REPORT := Rect2(250, 120, 1100, 660)
 
@@ -47,7 +48,15 @@ func _on_number(at: Vector3, text: String, color: Color, big: bool) -> void:
 	var s := int(at.x > 0.0)
 	_turns[s] = (_turns[s] + 1) % 4
 	var place := Vector2([-66, 24, -22, 68][_turns[s]], [0, -34, -68, -14][_turns[s]])
-	_numbers.append({"at": field.on_screen(at) + place, "text": text, "color": color, "big": big, "age": 0.0})
+	var px := int((40 if big else 28) * swell)
+	var half := 100.0
+	if not dense(): # Words are longer: one below the other while they rise, and on the screen, though a core stands near its edge.
+		place = Vector2(place.x * 0.4, (_turns[s] - 3) * 36 * swell)
+		half = 170.0 * swell
+		px = Say.fit(bold, text, px, half * 2, roundi(px * 0.6))
+		var wide := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5 + 12
+		place.x = clampf(field.on_screen(at).x + place.x, wide, size.x - wide) - field.on_screen(at).x
+	_numbers.append({"at": field.on_screen(at) + place, "text": text, "color": color, "px": px, "half": half, "age": 0.0})
 
 
 func _process(delta: float) -> void:
@@ -137,10 +146,10 @@ func _draw() -> void:
 		_draw_warning("阴阳失衡，双方核心越掉越快" if field.clock >= Fight.STORM else "阴阳快要失衡")
 	for one in _numbers:
 		var way: float = one.age / LIFE
-		var px := int((40 if one.big else 28) * swell)
-		var at: Vector2 = one.at - Vector2(100, 40 + 60 * way)
-		draw_string_outline(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, 200, px, 8, Color(NIGHT, 1.0 - way * way))
-		draw_string(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, 200, px, Color(one.color, 1.0 - way * way))
+		var px: int = one.px
+		var at: Vector2 = one.at - Vector2(one.half, 40 + 60 * way)
+		draw_string_outline(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, one.half * 2, px, 8, Color(NIGHT, 1.0 - way * way))
+		draw_string(bold, at, one.text, HORIZONTAL_ALIGNMENT_CENTER, one.half * 2, px, Color(one.color, 1.0 - way * way))
 	if over and _rest == 0.0:
 		_draw_report()
 	draw_doors()
@@ -148,7 +157,7 @@ func _draw() -> void:
 
 func _draw_clock() -> void:
 	frame(Rect2(730, 22, 140, 58), Color("0a1314e0"))
-	words(Rect2(730, 22, 140, 58), "%.1f 秒" % (field.clock / Fight.TICKS), 27, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	words(Rect2(730, 22, 140, 58), Say.put("%.1f 秒", field.clock / Fight.TICKS), 27, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_warning(text: String) -> void:
@@ -174,17 +183,17 @@ func _draw_health(s: int) -> void:
 	var left := HORIZONTAL_ALIGNMENT_LEFT
 	var right := HORIZONTAL_ALIGNMENT_RIGHT
 	words(line, _names[s], 21, TEXT, left if s == 0 else right, true)
-	var health := "%d / %d%s" % [maxi(0, _last.hp[s]), side.health, "   盾 %d" % _last.shield[s] if _last.shield[s] else ""]
+	var health := "%d / %d%s" % [maxi(0, _last.hp[s]), side.health, Say.put("   盾 %d", _last.shield[s]) if _last.shield[s] else ""]
 	words(line, health, 20, TEXT, right if s == 0 else left)
 	if Words.Wuxing.is_countering(side.main, result.sides[1 - s].main):
-		words(Rect2(box.position + Vector2(0, 60), Vector2(box.size.x, 30)), "「%s」克「%s」，%s字多打三成" % [side.main, result.sides[1 - s].main, side.main], 18, GOLD, left if s == 0 else right)
+		words(Rect2(box.position + Vector2(0, 60), Vector2(box.size.x, 30)), Say.put("「%s」克「%s」，%s字多打三成", [side.main, result.sides[1 - s].main, side.main]), 18, GOLD, left if s == 0 else right)
 
 
 func _draw_report() -> void:
 	frame(REPORT, Color("0a1314f4"), GOLD if result.winner == 0 else BAD)
 	var won: bool = result.winner == 0
 	words(Rect2(REPORT.position + Vector2(0, 14), Vector2(REPORT.size.x, 60)), "这一场赢了" if won else "这一场输了", 42, GOLD if won else BAD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	words(Rect2(REPORT.position + Vector2(0, 74), Vector2(REPORT.size.x, 34)), "%.1f 秒   %s" % [result.ticks / 10.0, _score], 22, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	words(Rect2(REPORT.position + Vector2(0, 74), Vector2(REPORT.size.x, 34)), Say.put("%.1f 秒   %s", [result.ticks / 10.0, _score]), 22, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	for s in 2:
 		_draw_deeds(s, REPORT.position + Vector2(28 + s * 536, 124))
 
@@ -204,8 +213,14 @@ func _draw_deeds(s: int, at: Vector2) -> void:
 		var color := Words.color(unit.element)
 		draw_rect(Rect2(at + Vector2(44, y + 29), Vector2(460.0 * _sum(unit) / most, 3)), Color(color, 0.7))
 		glyph(at + Vector2(20, y + 17), unit.word if unit.word else unit.piece, 33 if unit.word else 24, color if unit.word else Color(color, 0.6))
-		words(Rect2(at + Vector2(46, y), Vector2(130, 32)), "出手 %d 次" % unit.acts if unit.word else "部件", 16, DIM)
-		var deeds := [str(unit.damage), str(unit.heal), str(unit.guard), "%.1f 秒" % (unit.hold / 10.0)]
+		var did := Say.put("出手 %d 次", unit.acts) if unit.word else "部件"
+		var said := meaning(unit.word if unit.word else unit.piece[0])
+		if said:
+			words(Rect2(at + Vector2(46, y - 3), Vector2(136, 18)), said, 15, TEXT)
+			words(Rect2(at + Vector2(46, y + 13), Vector2(136, 15)), did, 12, DIM)
+		else:
+			words(Rect2(at + Vector2(46, y), Vector2(130, 32)), did, 16, DIM)
+		var deeds := [str(unit.damage), str(unit.heal), str(unit.guard), Say.put("%.1f 秒", unit.hold / 10.0)]
 		var has := [unit.damage, unit.heal, unit.guard, unit.hold]
 		for k in 4:
 			words(Rect2(at + Vector2(186 + k * 80, y), Vector2(76, 32)), deeds[k] if has[k] else "–", 19, TEXT if has[k] else Color(DIM, 0.5), HORIZONTAL_ALIGNMENT_RIGHT)
