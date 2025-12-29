@@ -1128,12 +1128,13 @@ begin()
 /* ---- Counting the visits: Cloudflare Web Analytics, which sets no cookie. ---- */
 
 // Only at the real address, so tests and copies are not counted, and only after everything else, so a slow answer holds nothing up.
-// spa: false, because a change of language writes a new address and is not a visit.
+// spa: false, because a change of language writes a new address and is not a visit. The counts go to the hall of games: its number is
+// only known there, and this page does not lie behind Cloudflare itself.
 if (location.origin === '{{SITE}}') addEventListener('load', () => {
 	const tag = document.createElement('script')
 	tag.type = 'module'
 	tag.src = '{{COUNTER}}'
-	tag.dataset.cfBeacon = JSON.stringify({token: '{{VISITS}}', spa: false})
+	tag.dataset.cfBeacon = JSON.stringify({token: '{{VISITS}}', spa: false, send: {to: '{{HALL}}cdn-cgi/rum'}})
 	document.head.append(tag)
 })
 </script>
