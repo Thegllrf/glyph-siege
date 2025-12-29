@@ -5,6 +5,9 @@ extends SceneTree
 const Say := preload("res://tongue/say.gd")
 const Options := preload("res://setup/options.gd")
 const Picker := preload("res://tongue/picker.gd")
+## The owner wants no "xi" in other languages, because it can be misread (2026-12-29). 仁熙 is Renxin, 熙 is Xinxin and
+## 香蜜湖 is Honey Lake, each in its own language. Words such as "exit" or "próxima" are fine. For lower-case text.
+const BARRED := "(?<!\\p{L})xi(?!\\p{L})|xixi|renxi(?!n)|xiang|сиэр|сиси|жэньси(?!н)|сянми|(?<!\\p{L})си(?!\\p{L})|런시|시시|レンシー|シーシー"
 var failures := 0
 
 
@@ -26,6 +29,7 @@ func _run() -> void:
 		_check(Say.nearest(pair[0]) == pair[1], "%s became %s" % [pair[0], Say.nearest(pair[0])])
 	_values()
 	_lines()
+	_spellings()
 	for language: Array in Say.LIST.slice(1):
 		_language(language[0])
 	Say.use("zh")
@@ -65,9 +69,20 @@ func _lines() -> void:
 	_check(Say.fit(font, "a long line of words", 40, 100.0) < 40, "It does not get smaller")
 
 
+func _spellings() -> void:
+	var barred := RegEx.create_from_string(BARRED)
+	for text: String in ["Xixi burst", "Xi'er", "To Renxi Universe", "Lago Xiangmi", "RENXI", "Во вселенную Жэньси", "Сиэр → Беглец", "Озеро Сянми", "Си", "런시 유니버스로", "レンシー"]:
+		_check(barred.search(text.to_lower()) != null, "Not barred: " + text)
+	for text: String in ["Xinxin burst", "To Renxin Universe", "Во вселенную Жэньсиня", "Синьсинь", "런신 유니버스로", "próxima", "existe", "Exit", "taxi", "Lexique", "명중 시 %s"]:
+		_check(barred.search(text.to_lower()) == null, "Barred for no reason: " + text)
+
+
 func _language(code: String) -> void:
 	Say.use(code)
 	_check(Say.table.size() > 900, "%s has only %d sentences" % [code, Say.table.size()])
+	var barred := RegEx.create_from_string(BARRED)
+	for key: String in Say.table:
+		_check(barred.search(Say.table[key].to_lower()) == null, "%s: %s holds a spelling that the owner does not want: %s" % [code, key, Say.table[key]])
 	# The browser has no fonts of a system behind ours, so every letter must be in a font that is really asked.
 	for font: Font in [Say.SONG, Say.THEME.default_font, Say.THEME.get_font("bold", "Menu")]:
 		var asked := font.get_rids()

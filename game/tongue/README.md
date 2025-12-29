@@ -7,5 +7,6 @@
 - **查漏**：`python3 tools/words.py` 列出每种语言缺哪些句子、占位符对不对。`test_tongue.gd` 也会拦。
 - **加译文**：把「中文<制表符>译文」逐行写进一个文件，运行 `python3 tools/words.py join en 文件`。日文、韩文改过以后再跑 `python3 tools/fonts.py own`，否则新字会变成空框。
 - **看排版**：`python3 tools/words.py xx` 生成一套很长的假词，截图脚本前面加 `TONGUE=xx`（或 `TONGUE=de` 等）就能看哪里放不下。`xx.json` 不进仓库，也不打包。
+- **外文里不要出现 xi**（用户 2026-12-29 要求，免得被误读）：仁熙写 Renxin（俄文 Жэньсинь，韩文 런신），敌人「熙」写 Xinxin（俄文 Синьсинь），香蜜湖译成「蜂蜜湖」的意思（Honey Lake）。中文、日文汉字、韩文 희희、越南文 Hy Hy 和域名不变。`test_tongue.gd` 会拦。
 - **不翻的**：存档、榜单和代码里当键用的中文。它们写在 `tools/words_skip.txt`。
 - 译文由 AI 翻译，没有母语的人看过。有人指出哪句别扭，直接改对应的 json。
