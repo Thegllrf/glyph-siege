@@ -75,7 +75,8 @@ func _guests(rows: Array, strip: Rect2) -> void:
 		if i:
 			draw_line(middle + Vector2(-wide * 0.5, 24), middle + Vector2(-wide * 0.5, strip.size.y - 24), HAIR, 2)
 		_text(deed.says, middle.x, middle.y + 42, SMALL, PAPER, 0.5, false, wide - 12, 62)
-		_text(str(here), middle.x, middle.y + 100, 54, deed.tint if here else FADED, 0.5)
+		var two := Say.code != "zh" and _wide(deed.says, SMALL) * LEAST / SMALL > wide - 12 # Then the number makes room.
+		_text(str(here), middle.x, middle.y + (108 if two else 100), 42 if two else 54, deed.tint if here else FADED, 0.5)
 		_text(Say.put("累计 %d", rows[i][2]), middle.x, middle.y + 144, SMALL - 2, FADED, 0.5, false, wide - 12)
 
 

@@ -253,20 +253,27 @@ func _draw() -> void:
 		_text(words, size.x * 0.5, 161, 34, GOLD, 0.5)
 
 
-## A translated one: in two lines when it is too long.
+## A translated one: in more lines when it would lie over the plate on the left.
 func _notice(words: String) -> void:
 	var font := get_theme_default_font()
+	var limit := clampf(size.x - 2.0 * (_lens.position.x + 440) - 76, 520, 924)
 	var wide := Page.reach(font, words, 34)
-	var high := 62.0
 	var px := 34
-	if wide > 924.0:
-		px = 30
-		wide = Page.reach(font, words, 30)
-	if wide > 924.0:
-		high = 92.0
-		wide = 924.0
-	_plate(Rect2(size.x * 0.5 - maxf(340, wide + 76) * 0.5, 118, maxf(340, wide + 76), high), INK, GOLD)
-	_text(words, size.x * 0.5, 118 + high * 0.5 + px * 0.36, px, GOLD, 0.5, false, wide + 1, high - 10)
+	var high := 62.0
+	if wide > limit:
+		var shape := Page.broken(font, words, 32, limit, 100)
+		px = shape[0]
+		wide = limit
+		high = shape[1].size() * px * Page.PITCH + 20
+	var box := Rect2(size.x * 0.5 - maxf(340, wide + 76) * 0.5, 118, maxf(340, wide + 76), high)
+	_plate(box, INK, GOLD)
+	if px == 34:
+		_text(words, size.x * 0.5, 161, px, GOLD, 0.5)
+		return
+	var at := Vector2(size.x * 0.5, box.position.y + 10 + px * 0.95)
+	for row: String in Page.broken(font, words, 32, limit, 100)[1]:
+		Page.write(self, font, row, at, px, GOLD, 0.5)
+		at.y += px * Page.PITCH
 
 
 ## Mech and core in one plate.
@@ -338,11 +345,14 @@ func _five() -> void:
 	var fate := Wheel.read(held)
 	var low := size.y - Touch.edges().w - 14.0
 	var a := Vector2(size.x * 0.5 - 350, low - 122)
+	if Say.code != "zh" and _boxes.has("0"): # On a narrow phone the four mechs would lie over the money.
+		a.x = minf(a.x, _boxes["0"].position.x - 712)
 	_plate(Rect2(a, Vector2(700, 122)))
 	var track: RefCounted = _app.siege.track
-	_text(Say.put("%d 级", track.level), a.x + 22, a.y + 40, 30, PAPER, 0.0, false, 84)
-	draw_rect(Rect2(a.x + 112, a.y + 22, 150, 14), Color(EDGE, 0.6))
-	draw_rect(Rect2(a.x + 112, a.y + 22, 150.0 * track.xp / track.next_xp(), 14), GOLD)
+	_text(Say.put("%d 级", track.level), a.x + 22, a.y + 40, 30, PAPER, 0.0, false, 96)
+	var bar := Rect2(a.x + 126, a.y + 22, 136, 14) if Page.far() else Rect2(a.x + 112, a.y + 22, 150, 14)
+	draw_rect(bar, Color(EDGE, 0.6))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * track.xp / track.next_xp(), 14)), GOLD)
 	var total: int = held.reduce(func(sum: int, each: int) -> int: return sum + each, 0)
 	_text(Wheel.title(fate) if fate.kind else Say.put("命格 %d / %d", [total, Wheel.FORMED]), a.x + 284, a.y + 40, 30, RED if fate.kind == Wheel.CLASH else GOLD if fate.kind else FADED, 0.0, false, 400)
 	if Page.far(): # There is no room for the word: a coin.
