@@ -1,10 +1,1 @@
-{
-  "TONGUES2": {
-    "branch": "fix/tongue-song",
-    "paths": [
-      "game/tongue"
-    ],
-    "utc": "2026-12-29T06:19:08.773785+00:00",
-    "worker": "claude-tongues"
-  }
-}
+{}
