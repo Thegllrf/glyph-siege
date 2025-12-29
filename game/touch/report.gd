@@ -29,20 +29,21 @@ func _paint() -> void:
 	_plate(box, Color("0a1414ee"), tint, 26)
 	var x := box.position.x + 40
 	var middle := box.get_center().x
-	_text(Report._title(run), middle, box.position.y + 100, 76, tint, 0.5)
+	_text(Report._title(run), middle, box.position.y + 100, 76, tint, 0.5, false, box.size.x - 60)
 	var facts: Dictionary = hud.facts
-	_text("出战机甲「%s」%s" % [run.chassis, "  ·  等级 %d" % facts.level if facts else ""], middle, box.position.y + 156, 34, PAPER, 0.5)
+	_text(Say.put("出战机甲「%s」%s", [run.chassis, Say.put("  ·  等级 %d", facts.level) if facts else ""]), middle, box.position.y + 156, 34, PAPER, 0.5, false, _room(box.size.x - 60))
 	for record: Node in get_tree().get_nodes_in_group(&"report"):
 		if "_text" in record:
 			_text(record._text, middle, box.position.y + 202, 32, BRASS, 0.5, false, box.size.x - 60)
 	var siege: bool = run.duration == run.SIEGE
 	var rows := [["用时", hud._clock(floori(run.elapsed - run.skipped))], ["击破", str(run.kills)],
 		["守住回合", str(run.held) if run.endless else "%d / %d" % [run.held, run.Schedule.count()]] if siege else ["最终机体", run.current_glyph],
-		["余款", "%d 文" % (run.balance if siege else run.coins)]]
+		["余款", Say.put("%d 文", run.balance if siege else run.coins)]]
+	var quarter := (box.size.x - 80) / 4.0
 	for i in 4:
-		var at := x + (i + 0.5) * (box.size.x - 80) / 4.0
-		_text(rows[i][0], at, box.position.y + 268, SMALL, FADED, 0.5)
-		_text(rows[i][1], at, box.position.y + 326, 48, PAPER, 0.5)
+		var at := x + (i + 0.5) * quarter
+		_text(rows[i][0], at, box.position.y + 268, SMALL, FADED, 0.5, false, _room(quarter - 10), 56)
+		_text(rows[i][1], at, box.position.y + 326, 48, PAPER, 0.5, false, _room(quarter - 10))
 	if facts:
 		_found(facts, Vector2(x, box.position.y + 372), box.size.x - 80)
 	var y := box.end.y - 30 - 124
@@ -53,7 +54,7 @@ func _paint() -> void:
 	if paper: # The ink of this game, below the last picture.
 		var strip := Rect2(_left, y - 16, box.position.x - _left - 24, 140)
 		_plate(strip, Color("0a1414ee"), HAIR, 16)
-		_text("+%d 墨" % Tally.sum(paper._rows), strip.position.x + 30, strip.position.y + 88, 56, BRASS)
+		_text(Say.put("+%d 墨", Tally.sum(paper._rows)), strip.position.x + 30, strip.position.y + 88, 56, BRASS, 0.0, false, _room(strip.size.x - 386))
 		_button("strokes", Rect2(strip.end.x - 336, y, 320, 108), "去练字" if Book.can_any() else "永字八法", Book.can_any(), true, 42)
 	if siege:
 		_guests(_app.deeds.rows(), Rect2(_left, y - 16 - 12 - 164, box.position.x - _left - 24, 164))
@@ -73,9 +74,9 @@ func _guests(rows: Array, strip: Rect2) -> void:
 		var middle := strip.position + Vector2(wide * (i + 0.5), 0)
 		if i:
 			draw_line(middle + Vector2(-wide * 0.5, 24), middle + Vector2(-wide * 0.5, strip.size.y - 24), HAIR, 2)
-		_text(deed.says, middle.x, middle.y + 42, SMALL, PAPER, 0.5, false, wide - 12)
+		_text(deed.says, middle.x, middle.y + 42, SMALL, PAPER, 0.5, false, wide - 12, 62)
 		_text(str(here), middle.x, middle.y + 100, 54, deed.tint if here else FADED, 0.5)
-		_text("累计 %d" % rows[i][2], middle.x, middle.y + 144, SMALL - 2, FADED, 0.5, false, wide - 12)
+		_text(Say.put("累计 %d", rows[i][2]), middle.x, middle.y + 144, SMALL - 2, FADED, 0.5, false, wide - 12)
 
 
 ## What was beaten and what was bought.
@@ -84,8 +85,8 @@ func _found(facts: Dictionary, at: Vector2, room: float) -> void:
 	var beaten := PackedStringArray()
 	for glyph: String in ["死", "將", "龍"]:
 		if facts.beaten.get(glyph, 0):
-			beaten.append("%s ×%d" % [glyph, facts.beaten[glyph]])
-	_text("击倒敌将  " + ("  ".join(beaten) if beaten else "还没有"), at.x, at.y + 46, 32, PAPER)
+			beaten.append("%s ×%d" % [Say.word(glyph), facts.beaten[glyph]])
+	_text(Say.of("击倒敌将  ") + ("  ".join(beaten) if beaten else Say.of("还没有")), at.x, at.y + 46, 32, PAPER, 0.0, false, _room(room))
 	var many := floori(room / 78.0)
 	for i in mini(many, facts.items.size()):
 		var item: Dictionary = facts.items[i]

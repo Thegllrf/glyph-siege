@@ -85,3 +85,18 @@
 淼	meaning: flood
 垚	meaning: high mountains
 活	meaning: alive; the wild card
+凡	rarity of an item: common
+良	rarity of an item: fine
+珍	rarity of an item: rare
+绝	rarity of an item: the best, peerless
+点	stroke of 永: dot
+横	stroke of 永: horizontal
+竖	stroke of 永: vertical
+钩	stroke of 永: hook
+提	stroke of 永: rise
+捺	stroke of 永: right-fall
+清	shade of ink, 1 of 5: palest
+淡	shade of ink, 2 of 5: pale
+重	shade of ink, 3 of 5: heavy
+浓	shade of ink, 4 of 5: thick
+焦	shade of ink, 5 of 5: scorched
