@@ -68,7 +68,7 @@ func _collect(index: int, amount: int) -> void:
 	else:
 		if not _told[index]:
 			_told[index] = true
-			_run.announce("%s令  ·  %s" % [ELEMENTS[index], Wheel.gift(index)])
+			_run.announce(Say.put("%s令  ·  %s", [ELEMENTS[index], Wheel.gift(index)]))
 		wheel.gain(index, amount)
 
 
@@ -93,7 +93,7 @@ func _turned() -> void:
 		_aura.tune(active)
 		tuned.emit(active)
 	if not get_tree().paused and Wheel.title(fate) != Wheel.title(before):
-		_run.announce("命格  ·  " + Wheel.title(fate))
+		_run.announce(Say.of("命格  ·  ") + Wheel.title(fate))
 	_refresh()
 
 

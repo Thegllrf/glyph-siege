@@ -5,6 +5,7 @@ extends RefCounted
 
 signal changed()
 
+const Say := preload("res://tongue/say.gd")
 enum { NONE, SINGLE, FLOW, CLASH, WHOLE }
 const GLYPHS := ["金", "木", "水", "火", "土"]
 ## 相生: the element that each one feeds. 相克: the one that it beats. Every pair is one or the other.
@@ -20,6 +21,8 @@ const FLOW_TOUCHES := ["连弹两个并冻住", "引燃周围，兼修核心", "
 const GIVES := [["damage", 0.02], ["max_hp", 0.2], ["speed", 0.01], ["rate", 0.02], ["core_max", 3.0]]
 const NAMES := ["伤害", "机体耐久", "移速", "射速", "核心耐久"]
 const SHORT := ["伤害", "耐久", "移速", "射速", "核心"]
+## Between the parts of a sentence.
+const COMMAS := {"zh": "，", "zh-Hant": "，", "ja": "、"}
 const WHOLE_NUMBERS := ["max_hp", "core_max"]
 const FORMED := 10
 const STRONG := 30
@@ -197,18 +200,18 @@ static func source(fate: Dictionary) -> int:
 
 ## One line on what it does, for the shop.
 static func effect(fate: Dictionary) -> String:
-	var share := "%d%% 的命中" % roundi(odds(fate) * 100.0)
+	var share := roundi(odds(fate) * 100.0)
 	match fate.kind:
 		SINGLE:
-			return "%s +%d%%，%s%s" % [GLYPHS[fate.lead], _extra(fate), share, TOUCHES[fate.lead]]
+			return Say.put("%s +%d%%，%d%% 的命中%s", [GLYPHS[fate.lead], _extra(fate), share, TOUCHES[fate.lead]])
 		FLOW:
 			var from := source(fate)
-			return "%s%s +%d%%，%s%s" % [GLYPHS[from], GLYPHS[FEEDS[from]], _extra(fate), share, FLOW_TOUCHES[from]]
+			return Say.put("%s%s +%d%%，%d%% 的命中%s", [GLYPHS[from], GLYPHS[FEEDS[from]], _extra(fate), share, FLOW_TOUCHES[from]])
 		CLASH:
-			return "%s −%d%%，%s%s" % [GLYPHS[fate.lead], -_extra(fate), share, TOUCHES[fate.lead]]
+			return Say.put("%s −%d%%，%d%% 的命中%s", [GLYPHS[fate.lead], -_extra(fate), share, TOUCHES[fate.lead]])
 		WHOLE:
-			return "全部 +%d%%，%s轮流带五行效果" % [_extra(fate), share]
-	return "攒满 %d 枚令牌后，按比例定下命格" % FORMED
+			return Say.put("全部 +%d%%，%d%% 的命中轮流带五行效果", [_extra(fate), share])
+	return Say.put("攒满 %d 枚令牌后，按比例定下命格", FORMED)
 
 
 static func _extra(fate: Dictionary) -> int:
@@ -220,19 +223,19 @@ static func outcome(before: Array, after: Array) -> String:
 	var old := stats_of(before)
 	var new := stats_of(after)
 	var to := title(read(after))
-	var parts: Array[String] = ["命格不变" if to == title(read(before)) else "命格变成「%s」" % to]
+	var parts: Array[String] = [Say.of("命格不变") if to == title(read(before)) else Say.put("命格变成「%s」", to)]
 	var moved := range(5).filter(func(i: int) -> bool: return amount(i, old) != amount(i, new))
 	for i: int in moved: # The line of the shop has no room for more than two with both values.
-		parts.append("%s %s → %s" % [NAMES[i], amount(i, old), amount(i, new)] if moved.size() < 3 else "%s %s" % [SHORT[i], amount(i, new)])
-	return "，".join(parts)
+		parts.append("%s %s → %s" % [Say.of(NAMES[i]), amount(i, old), amount(i, new)] if moved.size() < 3 else "%s %s" % [Say.of(SHORT[i]), amount(i, new)])
+	return COMMAS.get(Say.code, ", ").join(parts)
 
 
 ## What one token gives, such as "每枚伤害 +2%".
 static func gift(index: int) -> String:
 	var give: Array = GIVES[index]
 	if give[0] == "max_hp":
-		return "每 %d 枚%s +1" % [roundi(1.0 / give[1]), NAMES[index]]
-	return "每枚%s +%s" % [NAMES[index], str(int(give[1])) if give[0] in WHOLE_NUMBERS else "%d%%" % roundi(give[1] * 100.0)]
+		return Say.put("每 %d 枚%s +1", [roundi(1.0 / give[1]), NAMES[index]])
+	return Say.put("每枚%s +%s", [NAMES[index], str(int(give[1])) if give[0] in WHOLE_NUMBERS else "%d%%" % roundi(give[1] * 100.0)])
 
 
 ## What the tokens of one element give, short: "+26%", "+3".
@@ -244,16 +247,16 @@ static func amount(index: int, stats: Dictionary) -> String:
 static func title(fate: Dictionary) -> String:
 	match fate.kind:
 		SINGLE:
-			return "单行 · %s" % GLYPHS[fate.lead]
+			return Say.put("单行 · %s", GLYPHS[fate.lead])
 		FLOW:
 			var from := source(fate)
-			return "%s生%s · %s" % [GLYPHS[from], GLYPHS[FEEDS[from]], FLOWS[from]]
+			return Say.put("%s生%s · %s", [GLYPHS[from], GLYPHS[FEEDS[from]], FLOWS[from]])
 		CLASH:
 			var from := source(fate)
-			return "相冲 · %s克%s" % [GLYPHS[from], GLYPHS[BEATS[from]]]
+			return Say.put("相冲 · %s克%s", [GLYPHS[from], GLYPHS[BEATS[from]]])
 		WHOLE:
-			return "混元"
-	return "未成形"
+			return Say.of("混元")
+	return Say.of("未成形")
 
 
 func _known(index: int) -> bool:
