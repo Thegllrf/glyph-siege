@@ -7,11 +7,13 @@ const Tiers := preload("res://round/tiers.gd")
 const Store := preload("res://save/store.gd")
 const Web := preload("res://web/bridge.gd")
 const Aim := preload("res://aim/aim.gd")
+const Say := preload("res://tongue/say.gd")
 const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
-## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
-const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1, "numbers": 1, "aim": 0}
-const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1], "numbers": [0, 1], "aim": [0, 1]}
+## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. Tongue is a place in Say.LIST, or -1
+## for the language of the computer. The others are 0 or 1.
+const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1, "numbers": 1, "aim": 0, "tongue": -1}
+const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1], "numbers": [0, 1], "aim": [0, 1], "tongue": [-1, 14]}
 
 static var folder := "user://" # Empty: nothing is read or written.
 static var values := DEFAULTS.duplicate()
@@ -97,8 +99,29 @@ static func apply(view: Viewport) -> void:
 		AudioServer.set_bus_volume_db(_bus(bus), linear_to_db(maxf(percent / 100.0, 0.001)))
 		AudioServer.set_bus_mute(_bus(bus), percent == 0)
 	Aim.manual = values.aim == 1
+	speak()
 	Relief.fixed = values.quality
 	Relief.apply(view)
+
+
+## The language. In the browser the page knows it, because it speaks before the game does. Tests and picture scripts speak
+## Chinese, or what the environment says: TONGUE=de.
+static func speak() -> void:
+	if values.tongue >= 0:
+		Say.use(Say.LIST[values.tongue][0])
+	elif folder != "":
+		Say.use(Web.tongue() if Web.on else Say.nearest(OS.get_locale()))
+	else:
+		Say.use(OS.get_environment("TONGUE") if OS.get_environment("TONGUE") else "zh")
+
+
+## The player chose one.
+static func choose_tongue(number: int) -> void:
+	values.tongue = number
+	speak()
+	save()
+	if Web.on:
+		Web.speak(Say.code)
 
 
 static func apply_window() -> void:

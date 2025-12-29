@@ -7,6 +7,7 @@ const Web := preload("res://web/bridge.gd")
 const Packs := preload("res://packs/packs.gd")
 const Last := preload("res://last/last.gd") # The siege that waits.
 const Ask := preload("res://last/ask.gd")
+const Picker := preload("res://tongue/picker.gd") # All languages.
 const Spelling := preload("res://zaozi/run.gd")
 const Trials := preload("res://trial/tally.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
@@ -139,6 +140,9 @@ func set_view(pause_mode: bool) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_pressed() and not event.is_echo() and event.keycode==KEY_O:
 		setup.open()
+		get_viewport().set_input_as_handled()
+	elif is_visible_in_tree() and not pausing and event.is_pressed() and not event.is_echo() and event.keycode==KEY_L:
+		Picker.open(self)
 		get_viewport().set_input_as_handled()
 
 func label(s: String,x:float,y:float,px:int,color:Color,heavy:=false) -> void:
