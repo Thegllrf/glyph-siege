@@ -84,6 +84,7 @@ var lost: Array[Car] = [] # Just knocked off the tail.
 var lost_for := 0.0
 var broke := "" # The great one that has just lost a level.
 var _said := {} # Hints that come once.
+var _more := "" # The first hint, as it is shown.
 var _ghosts: Array[Car] = [] # Three that are becoming one.
 var _links: Array[Vector2] = [] # Where the rows of the train are.
 var _turn := 0
@@ -129,7 +130,8 @@ func begin(number: int) -> void:
 	_turn = plan().carry / 2
 	_wild = 1.0
 	if number == 1:
-		app.tell(MORE % kinds[0], 30.0)
+		_more = Say.put(MORE, named(kinds[0]))
+		app.tell(_more, 30.0)
 
 
 func plan() -> Dictionary:
@@ -175,7 +177,7 @@ func step(delta: float) -> void:
 	longest = maxi(longest, tail.size() + greats.size())
 	if wanted(): # Remembered when it is lost, for the report.
 		missing = wanted()
-	elif app.notice == MORE % kinds[0]: # Covered up: it is no longer true.
+	elif app.notice == _more: # Covered up: it is no longer true.
 		app.notice = ""
 	if greats.is_empty() and tail.is_empty():
 		if app.notice == LAST or app.notice_time <= 0.0:
@@ -316,7 +318,7 @@ func _join(here: Vector3) -> void:
 		told.first = app.run.clock
 	app.evolve()
 	app.sfx.cue("edict_strike")
-	app.tell("并成「%s」！" % Letters.GREAT[kind], 1.6)
+	app.tell(Say.put("并成「%s」！", named(Letters.GREAT[kind])), 1.6)
 	_sweep(here, BLAST, Letters.LOOKS[kind][1])
 	if app.lord and is_instance_valid(app.lord) and app.lord.alive: # 將 feels every new one, wherever he stands.
 		app.strikes.land(app.lord.global_position * Vector3(1, 0, 1), 4.0, Letters.LOOKS[kind][1], 0.35)
@@ -511,7 +513,7 @@ func _boosts(number: int) -> Array:
 	var next: Array = ["木", "火", "土"].filter(func(one: String) -> bool: return one in kinds or app._plans[number].kinds == 5)
 	var pair: String = next.pick_random() if next else "木"
 	var all := {
-		"double": {"glyph": {"木": "林", "火": "炎", "土": "圭"}[pair], "name": "成双就并", "text": pair + "两个就能并", "color": Words.color(pair), "take": func() -> void:
+		"double": {"glyph": {"木": "林", "火": "炎", "土": "圭"}[pair], "name": "成双就并", "text": Say.put("%s两个就能并", named(pair)), "color": Words.color(pair), "take": func() -> void:
 			double = pair
 			for i in 1: _drop(pair, app.pilot.global_position + Vector3(4.0, 0, 0), 9.0)},
 		"wilds": {"glyph": "活", "name": "活字", "text": "12 秒来一个百搭", "take": func() -> void: wilds = 12.0},
@@ -650,8 +652,8 @@ func parade() -> void:
 func report(won: bool) -> Dictionary:
 	var next := "再来一局，并齐五个大字"
 	if missing:
-		next = "只差一个「%s」就并成「%s」" % [missing, Letters.GREAT[missing]]
+		next = Say.put("只差一个「%s」就并成「%s」", [named(missing), named(Letters.GREAT[missing])])
 	elif not won:
 		next = "队尾有两个一样的，就等第三个"
-	return {"title": "破阵" if won else "队伍散了", "line": "" if won else "撑到第 %d 阵" % app.run.number, "next": next,
-		"rows": [["并成大字", "%d 个" % made], ["最长的队伍", "%d 节" % longest], ["击破", app.run.kills]]}
+	return {"title": "破阵" if won else "队伍散了", "line": "" if won else Say.put("撑到第 %d 阵", app.run.number), "next": next,
+		"rows": [["并成大字", Say.put("%d 个", made)], ["最长的队伍", Say.put("%d 节", longest)], ["击破", app.run.kills]]}

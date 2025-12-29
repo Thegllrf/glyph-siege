@@ -9,6 +9,7 @@ const Board := preload("res://wave/board.gd")
 const Blows := preload("res://trial/strikes/blows.gd")
 const Carry := preload("res://trial/strikes/carry.gd")
 const Bond := preload("res://trial/bond.gd")
+const Say := preload("res://tongue/say.gd")
 const WOUND := 0.62 # Turns the next one of a rain by the golden angle, so that they come down all over the place.
 const FLING := 13.0 # Metres a second at which a survivor begins to slide.
 ## shape: ring = around `at`, lane = from `at` along `toward`, rain = on the densest crowd within `far`.
@@ -107,7 +108,7 @@ func cards(count: int) -> Array:
 	all.sort_custom(func(a: String, b: String) -> bool: return int(worn.has(a)) < int(worn.has(b)))
 	return all.slice(0, count).map(func(element: String) -> Dictionary:
 		var plan: Dictionary = LIST[element]
-		return {"kind": "weapon", "glyph": plan.glyph, "name": plan.name + (" %d 级" % (worn[element].level + 1) if worn.has(element) else ""),
+		return {"kind": "weapon", "glyph": plan.glyph, "name": Say.put("%s %d 级", [plan.name, worn[element].level + 1]) if worn.has(element) else plan.name,
 			"text": plan.text, "color": Words.color(element), "take": arm.bind(element)})
 
 

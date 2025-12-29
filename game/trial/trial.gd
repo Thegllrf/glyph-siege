@@ -14,6 +14,7 @@ const Arena := preload("res://core/arena.gd")
 const Stage := preload("res://fx/stage.gd")
 const Effects := preload("res://core/sfx.gd")
 const Names := preload("res://core/names.gd")
+const Say := preload("res://tongue/say.gd")
 const Options := preload("res://setup/options.gd")
 const Touch := preload("res://touch/touch.gd")
 const Relief := preload("res://core/drive/relief.gd")
@@ -74,7 +75,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	get_window().title = Names.FULL
+	get_window().title = Say.of(Names.TITLE) + " " + Say.of(Names.SUBTITLE)
 	process_mode = PROCESS_MODE_ALWAYS
 	Options.load_once()
 	if Touch.on:
@@ -273,7 +274,7 @@ func evolve() -> void:
 	sfx.cue("evolve")
 
 
-## One line in the upper middle for a moment.
+## One line in the upper middle for a moment. The page translates it, unless a value was put in with Say.put.
 func tell(words: String, seconds := 2.4) -> void:
 	notice = words
 	notice_time = seconds
