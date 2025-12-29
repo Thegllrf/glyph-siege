@@ -1,7 +1,8 @@
 extends SceneTree
 ## Ends games in the browser as tools/web_board.mjs asks for them, and lets them count for the world board.
 ## The page leaves one line at a time in `probeDo`: siege <won> <tier> <rounds> <kills> <seconds>, on (without end),
-## write|train <won> <stage> <kills> <seconds>, fight (a siege that goes on), title, setup, back.
+## write|train <won> <stage> <kills> <seconds>, fight (a siege that goes on), title, setup, back,
+## tongue (says which language the game speaks), speak <code> (as if the player had chosen it in the game).
 
 const Web := preload("res://web/bridge.gd")
 var _busy := false
@@ -70,6 +71,12 @@ func _do(words: PackedStringArray) -> void:
 			app.menu.setup.open()
 		"back":
 			app.menu.setup.hide()
+		"tongue":
+			print("SPEAKS ", load("res://tongue/say.gd").code)
+		"speak":
+			load("res://setup/options.gd").choose_tongue(load("res://tongue/say.gd").number(words[1]))
+			root.propagate_call("_retell")
+			root.propagate_call("queue_redraw")
 	_busy = false
 	print("DID ", " ".join(words))
 
