@@ -23,7 +23,7 @@ const SOUNDS := {
 	"gun_impact": [3, -12.6],
 	"gun_shot": [3, -14.3],
 	"gun_whistle": [2, -15.0],
-	"hit": [3, -8.8],
+	"hit": [3, -8.4],
 	"iron": [6, -23.3],
 	"jump": [2, -15.0],
 	"level_up": [1, -11.1],

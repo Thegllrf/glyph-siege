@@ -154,10 +154,17 @@ func _test() -> void:
 	for i in 6:
 		sfx._process(1.0 / 60.0)
 	sfx.cue("slash")
-	_check(is_equal_approx(sfx._newest.volume_db, sfx.clips["slash"][1] - Sfx.DIP), "the rest gives way")
+	_check(is_equal_approx(sfx._newest.volume_db, sfx.clips["slash"][1] - Sfx.WARNINGS.ram_charge[1]), "the rest gives way")
 	_check(is_equal_approx(sfx._volume(warning), sfx.clips["ram_charge"][1]), "the warning does not")
 	sfx.cue("ram_charge")
 	_check(sfx._parts[sfx._newest][0] == "slash", "the same warning does not pile up")
+	sfx.cue("hit")
+	for i in 3:
+		sfx._process(1.0 / 60.0)
+	_check(is_equal_approx(sfx._dip, Sfx.WARNINGS.hit[1]), "further for the own hull, within 0.05 s")
+	for i in 32:
+		sfx._process(1.0 / 60.0)
+	_check(is_equal_approx(sfx._dip, Sfx.WARNINGS.ram_charge[1]), "and back to what the other warning asks for")
 	for i in 90:
 		sfx._process(1.0 / 60.0)
 	_check(sfx._dip == 0.0, "and the rest comes back")

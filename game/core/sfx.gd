@@ -18,10 +18,12 @@ const CROWD_VOICES := 12
 const WEAR := 2.0
 const MAX_WEAR := 9.0
 const REST := 8.0
-## Warnings and wounds, and for how many seconds everything else is DIP dB softer.
-const WARNINGS := {"core_low": 1.2, "ram_charge": 0.8, "gun_whistle": 0.55, "edict_charge": 0.66, "core_hit": 0.3, "hit": 0.2}
-const DIP := 6.0
-const DIP_IN := 100.0 # dB per second
+## What must be heard at once: for how many seconds everything else gives way, and by how many dB.
+const WARNINGS := {
+	"core_low": [1.2, 6.0], "ram_charge": [0.8, 6.0], "gun_whistle": [0.55, 6.0], "edict_charge": [0.66, 6.0],
+	"core_hit": [0.3, 6.0], "hit": [0.35, 10.0], "giant_strike": [0.35, 6.0],
+}
+const DIP_IN := 240.0 # dB per second
 const DIP_OUT := 25.0
 const AGAIN := 0.3 # The same warning, in seconds.
 const SAME := 0.03 # Any other single event.
@@ -36,7 +38,7 @@ var _heard := {} # Cue -> [time it was last played, how many dB softer the next 
 var _parts := {} # Voice -> [cue, volume without the dip].
 var _crowd := 0
 var _newest: AudioStreamPlayer
-var _alarm := -INF # Until then a warning sounds.
+var _alarms := {} # Warning -> until when the rest gives way to it.
 var _dip := 0.0
 var _dice := RandomNumberGenerator.new()
 var muted := false:
@@ -99,9 +101,12 @@ func _add_voices() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var target := DIP if _time < _alarm else 0.0
+	var target := 0.0
+	for id: String in _alarms:
+		if _time < _alarms[id]:
+			target = maxf(target, WARNINGS[id][1])
 	if _dip != target:
-		_dip = move_toward(_dip, target, delta * (DIP_IN if target else DIP_OUT))
+		_dip = move_toward(_dip, target, delta * (DIP_IN if target > _dip else DIP_OUT))
 		for voice in voices:
 			if voice.playing:
 				voice.volume_db = _volume(voice)
@@ -141,7 +146,7 @@ func cue(id: String, pitch := 1.0) -> void:
 	_parts[voice] = [id, entry[1] - softer]
 	_newest = voice
 	if WARNINGS.has(id):
-		_alarm = maxf(_alarm, _time + WARNINGS[id])
+		_alarms[id] = _time + WARNINGS[id][0]
 	var drift := DRIFT * (2.0 if crowd else 1.0)
 	voice.stream = entry[0][take]
 	voice.volume_db = _volume(voice)
