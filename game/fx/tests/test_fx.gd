@@ -34,6 +34,7 @@ func _test() -> void:
 	await _test_rail_glow()
 	await _test_fx_director()
 	await _test_stage()
+	await _test_dye()
 	await _test_shatter()
 	await _test_shake()
 	print("FX ", checks, " checks, ", failures, " failures")
@@ -279,6 +280,43 @@ func _test_stage() -> void:
 	arena.free()
 	await process_frame
 	_check(get_nodes_in_group(Stage.GROUP).is_empty(), "the stage goes with the arena")
+
+
+## Every shot takes the next colour of the weapon and leaves none behind on the stage.
+func _test_dye() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var foe := Dummy.new()
+	arena.add_child(foe)
+	foe.position = Vector3(3, 0, 0)
+	foe.add_to_group(&"mobs")
+	for glyph in ["車", "馬", "炮", "象"]:
+		var weapon: Node3D = load("res://shot/weapon.tscn").instantiate()
+		arena.add_child(weapon)
+		weapon.configure(glyph)
+		weapon.crit = 1.0
+		_check(_dyes(weapon, 2) == [0, 0], glyph + " has its own colours")
+		weapon.dyes = [3]
+		_check(_dyes(weapon, 2) == [4, 4], glyph + " takes the colour of the element")
+		weapon.dyes = range(5)
+		var five := _dyes(weapon, 5)
+		five.sort()
+		_check(five == [1, 2, 3, 4, 5], glyph + " goes through all five")
+		var stage: Stage = get_first_node_in_group(Stage.GROUP)
+		_check(stage.dye == 0, glyph + " leaves the stage without a colour")
+		weapon.dyes = [4]
+		_dyes(weapon, 1)
+		await _step_frames(100)
+		_check(stage.visible_pools() == 0, "The colour does not make the effects of %s longer" % glyph)
+		weapon.free()
+	arena.free()
+	await process_frame
+
+
+func _dyes(weapon: Node3D, shots: int) -> Array:
+	return range(shots).map(func(_i: int) -> int:
+		weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+		return weapon.get_child(-1).dye)
 
 
 func _shoot(weapons: Array[Node3D], count: int) -> void:
