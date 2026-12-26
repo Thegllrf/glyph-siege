@@ -23,11 +23,11 @@ const WHOLE_NUMBERS := ["max_hp", "core_max"]
 const FORMED := 10
 const STRONG := 30
 ## Factor on the attributes that a 命格 touches, from 10 tokens and from 30 on.
-const FACTORS := {SINGLE: [1.3, 1.45], FLOW: [1.2, 1.3], CLASH: [0.8, 0.8], WHOLE: [1.1, 1.2]}
+const FACTORS := {SINGLE: [1.3, 1.45], FLOW: [1.2, 1.3], CLASH: [0.8, 0.8], WHOLE: [1.1, 1.25]}
 ## More damage to enemies of the element that the leading one beats.
 const COUNTER := 1.3
 ## Share of the hits that touch: with 10 tokens and with 30.
-const ODDS := {NONE: [0.0, 0.0], SINGLE: [0.3, 0.42], FLOW: [0.2, 0.3], CLASH: [0.12, 0.12], WHOLE: [0.3, 0.42]}
+const ODDS := {NONE: [0.0, 0.0], SINGLE: [0.3, 0.42], FLOW: [0.2, 0.3], CLASH: [0.12, 0.12], WHOLE: [0.35, 0.5]}
 
 ## Of a token. It grows with every round held, as the prices of the shop do, and every one sold in a
 ## break takes a share off the next one, down to the least.
