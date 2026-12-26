@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 // Everything that flies along a shot: the sword wave of 車 and the cut that throws it, the darts and the
 // spear of 馬, the smoke behind the shell of 炮. See stage.gd for the numbers in the transform.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
@@ -157,10 +158,10 @@ vec4 smoke(float x, float y) {
 	float t = clamp(since / 0.34, 0.0, 1.0);
 	float puff = noise(vec2(x * 1.5 + info.w * 40.0, y * 1.6 + info.y * 1.8)) * 0.65 + noise(vec2(x * 4.2, y * 4.0 - info.y * 3.0)) * 0.35;
 	float d = abs(y + (puff - 0.5) * 0.55) / (0.34 + 0.46 * t);
-	float shown = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.92, 1.0, u));
-	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * shown;
+	float seen = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.92, 1.0, u));
+	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * seen;
 	float ash = body * smoothstep(t * 1.05 - 0.22, t * 1.05, puff) * 0.46;
-	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * shown;
+	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * seen;
 	vec4 hot = glow(EMBER * 1.2 + GOLD * exp(-d * d * 26.0) + JADE * 0.55 * line(d - 0.86, 0.16), heat + 0.25 * body * (1.0 - smoothstep(0.0, 0.09, since)));
 	return over(hot, vec4(vec3(0.030, 0.030, 0.032) * ash, ash));
 }
@@ -180,4 +181,6 @@ void fragment() {
 	}
 	ALBEDO = dye(c.rgb, hue);
 	ALPHA = c.a;
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }
