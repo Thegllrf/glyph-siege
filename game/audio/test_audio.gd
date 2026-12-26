@@ -37,7 +37,7 @@ func _check(ok: bool, description: String) -> void:
 
 
 func _test() -> void:
-	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege + 9 of the enemies and the spear = 42)
+	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege + 9 of the enemies, the spear and the stamp = 43)
 	var ids := Synth.cue_ids()
 	_check(ids.size() == 43, "cue_ids returns all 43 cues")
 	for id in EXPECTED_LEGACY:
@@ -61,8 +61,8 @@ func _test() -> void:
 		actual_rng.append(randf())
 	_check(actual_rng == expected_rng, "build_bank does not disturb global randf()")
 
-	# 3. Validate all 42 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
-	_check(bank_a.size() == 42 and bank_b.size() == 42, "both banks contain 42 cues")
+	# 3. Validate all 43 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
+	_check(bank_a.size() == 43 and bank_b.size() == 43, "both banks contain 43 cues")
 	for id in ids:
 		_check(bank_a.has(id) and bank_b.has(id), "bank contains cue: " + id)
 		var entry_a: Array = bank_a[id]
@@ -114,7 +114,7 @@ func _test() -> void:
 	_check(sfx.has_cue("shell") and sfx.has_cue("flash") and not sfx.has_cue("nonexistent"), "has_cue works pre-ready")
 	root.add_child(sfx)
 	_check(sfx.process_mode == Node.PROCESS_MODE_ALWAYS, "sfx processes while paused")
-	_check(sfx.clips.size() == 42, "sfx pre-bakes all 42 clips at ready")
+	_check(sfx.clips.size() == 43, "sfx pre-bakes all 43 clips at ready")
 	_check(sfx.has_cue("bolt") and sfx.has_cue("shell") and sfx.has_cue("flash") and sfx.has_cue("award"), "has_cue reports all expected cues")
 	_check(not sfx.has_cue("nonexistent"), "has_cue rejects unknown cue")
 	if DisplayServer.get_name() == "headless" and AudioServer.get_driver_name() == "Dummy":
