@@ -37,6 +37,8 @@ var _view: Node3D # The horizon behind the title.
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		preload("res://core/drive/relief.gd").apply(get_viewport())
 	environment.background_mode = Environment.BG_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
