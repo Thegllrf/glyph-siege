@@ -1,0 +1,77 @@
+name: Windows
+# Exports the game on Windows and plays whole rounds with the exported .exe.
+# There is no display: this does not check graphics, fonts or frame rate.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["game/**", ".github/workflows/windows.yml"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ["game/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    # Windows minutes count double, so drafts are skipped.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: godot
+          key: godot-4.5.2-stable-windows-1
+
+      - name: Download Godot and the export template
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.5.2-stable
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/editor.zip" "$base/Godot_v4.5.2-stable_win64.exe.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.zip" "$base/Godot_v4.5.2-stable_export_templates.tpz"
+          7z x -y -ogodot "$RUNNER_TEMP/editor.zip"
+          7z e -y -ogodot/templates "$RUNNER_TEMP/templates.zip" templates/version.txt templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe
+
+      - name: Export
+        run: |
+          templates="$(cygpath -u "$APPDATA")/Godot/export_templates/4.5.2.stable"
+          mkdir -p "$templates" build/Windows
+          cp godot/templates/* "$templates/"
+          godot=godot/Godot_v4.5.2-stable_win64_console.exe
+          "$godot" --headless --path game --import
+          "$godot" --headless --path game --export-release "Windows Desktop" "../build/Windows/汉字机甲.exe"
+          ls -l build/Windows
+
+      - name: Start the game and play whole rounds
+        run: |
+          exe="$PWD/build/Windows/汉字机甲.exe"
+          bot="$(cygpath -m "$PWD/game/checks/play_round.gd")"
+          mkdir logs
+          run() {
+            log="logs/$1.log"; shift
+            if "$exe" --headless --fixed-fps 60 "$@" > "$log" 2>&1 && ! grep -q 'ERROR' "$log"; then
+              echo "ok    $log $(grep '^bot=' "$log")"
+            else
+              echo "FAIL  $log"; cat "$log"; touch logs/failed
+            fi
+          }
+          round() { run "$1-$2-$3" -s "$bot" -- --chassis="$1" --duration="$2" --bot="$3" --seed=2 --pick=2 --expect="$4"; }
+          run title --quit-after 600
+          for mech in 弓 光 火; do round "$mech" 180 kite win & done
+          round 弓 60 idle loss &
+          wait
+          test "$(grep -l '^bot=' logs/*.log | wc -l)" -eq 4
+          test ! -e logs/failed
