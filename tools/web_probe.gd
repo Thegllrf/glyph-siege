@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -103,6 +103,8 @@ func _play() -> void:
 	spent.clear()
 	app.start(app.SIEGE)
 	print("at %.1f s: start" % (Time.get_ticks_msec() / 1000.0))
+	if opt.relief == "1":
+		app.add_child(load("res://core/drive/relief.gd").new())
 	await _wait(0.5)
 	if opt.view == "low" and app.pilot.wide:
 		app.pilot.switch_view()

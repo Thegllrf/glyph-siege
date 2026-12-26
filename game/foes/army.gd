@@ -4,6 +4,7 @@ extends RefCounted
 
 const FORGED := preload("res://foes/army.glb")
 const Trooper := preload("res://foes/trooper.gd")
+const Crowd := preload("res://foes/crowd.gd")
 const CHANNELS := ["sin", "cos", "bob", "idle", "roll", "warn", "strike", "hit", "fall"]
 const JOINTS := 20  # As in the shader.
 const ROOM := 1.2  # How far a pose reaches beyond the mesh at rest.
@@ -96,4 +97,6 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 	skin.set_shader_parameter(&"stride", notes["stride"])
 	skin.set_shader_parameter(&"step_height", notes["step"])
 	skin.set_shader_parameter(&"flutter", notes["flutter"])
+	if Crowd.alone:
+		skin.set_shader_parameter(&"crowd", Crowd.sheet())
 	return skin
