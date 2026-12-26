@@ -1,15 +1,16 @@
 name: Windows
-# Exports the game on Windows and plays whole rounds with the exported .exe.
-# There is no display: this does not check graphics, fonts or frame rate.
+# Exports the game on Windows, plays whole rounds with the exported .exe and
+# saves pictures of the title and of a battle (artifact windows-pictures).
+# The machine has no graphics card: this does not check frame rate or drivers.
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", ".github/workflows/windows.yml"]
+    paths: ["game/**", ".github/checks/**", ".github/workflows/windows.yml"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["game/**", ".github/workflows/windows.yml"]
+    paths: ["game/**", ".github/checks/**", ".github/workflows/windows.yml"]
 
 permissions:
   contents: read
@@ -55,21 +56,55 @@ jobs:
           "$godot" --headless --path game --export-release "Windows Desktop" "../build/Windows/汉字机甲.exe"
           ls -l build/Windows
 
+      - name: Start the game and play whole rounds
+        run: |
+          exe="$PWD/build/Windows/汉字机甲.exe"
+          bot="$(cygpath -m "$PWD/game/checks/play_round.gd")"
+          mkdir logs
+          run() {
+            log="logs/$1.log"; shift
+            if "$exe" --headless --fixed-fps 60 "$@" > "$log" 2>&1 && ! grep -q 'ERROR' "$log"; then
+              echo "ok    $log $(grep '^bot=' "$log")"
+            else
+              echo "FAIL  $log"; cat "$log"; touch logs/failed
+            fi
+          }
+          round() { run "$1-$2-$3" -s "$bot" -- --chassis="$1" --duration="$2" --bot="$3" --seed=2 --pick=2 --expect="$4"; }
+          run title --quit-after 600
+          for mech in 弓 光 火; do round "$mech" 180 kite win & done
+          round 弓 60 idle loss &
+          wait
+          test "$(grep -l '^bot=' logs/*.log | wc -l)" -eq 4
+          test ! -e logs/failed
+
       - name: Take pictures
         run: |
           mkdir shots
-          pwsh -NoProfile -File .github/checks/sample.ps1 "$(cygpath -w "$PWD/shots")\\cpu.txt" &
-          shoot() {
-            name=$1; limit=$2; shift 2
-            mkdir "shots/$name"
-            echo "== $name $(date +%T)"
-            timeout "$limit" "$PWD/build/Windows/汉字机甲.exe" --fixed-fps 60 "$@" -s "$(cygpath -m "$PWD/.github/checks/capture.gd")" -- "$(cygpath -m "$PWD/shots/$name")" > "shots/$name.txt" 2>&1 || echo "exit $?"
-            grep -v 'string_name\|Unreferenced static' "shots/$name.txt"
-          }
-          shoot default 130
-          shoot mobile 70 --rendering-method mobile
-          kill %1
-          cat shots/cpu.txt
+          status=0
+          timeout 120 "$PWD/build/Windows/汉字机甲.exe" --fixed-fps 60 -s "$(cygpath -m "$PWD/.github/checks/capture.gd")" -- "$(cygpath -m "$PWD/shots")" > shots/log.txt 2>&1 || status=$?
+          cat shots/log.txt
+          exit $status
+
+      - uses: actions/checkout@v7
+        if: always()
+        with:
+          ref: feat/forge-art
+          path: forge
+
+      - name: Temporary trials
+        if: always()
+        run: |
+          godot=godot/Godot_v4.5.2-stable_win64_console.exe
+          mkdir -p shots/glyph shots/forge forge/build/Windows
+          sed $'s/暂停重开"/暂停重开\xF4\x8F\xBF\xBD"/' .github/checks/capture.gd > glyph.gd
+          status=0
+          timeout 60 "$PWD/build/Windows/汉字机甲.exe" --fixed-fps 60 -s "$(cygpath -m "$PWD/glyph.gd")" -- "$(cygpath -m "$PWD/shots/glyph")" > shots/glyph.txt 2>&1 || status=$?
+          echo "glyph exit $status"; tail -8 shots/glyph.txt
+          "$godot" --headless --path forge/game --import > /dev/null 2>&1
+          "$godot" --headless --path forge/game --export-release "Windows Desktop" "../build/Windows/汉字机甲.exe" > /dev/null 2>&1
+          status=0
+          timeout 150 "$PWD/forge/build/Windows/汉字机甲.exe" --fixed-fps 60 -s "$(cygpath -m "$PWD/.github/checks/capture.gd")" -- "$(cygpath -m "$PWD/shots/forge")" > shots/forge.txt 2>&1 || status=$?
+          echo "forge exit $status"; grep -v 'string_name\|Unreferenced' shots/forge.txt
 
       - uses: actions/upload-artifact@v7
         if: always()
