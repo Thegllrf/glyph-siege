@@ -10,6 +10,7 @@ const Roster := preload("res://arms/roster.gd")
 const Arm := preload("res://arms/arm.gd")
 const KINDS := {"bolt": preload("res://arms/bolt.gd"), "moon": preload("res://arms/moon.gd"), "arrow": preload("res://arms/arrow.gd")}
 const Stage := preload("res://fx/stage.gd")
+const Numbers := preload("res://feel/numbers.gd")
 const Wheel := preload("res://five/wheel.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const FORGED := preload("res://arms/arms.glb")
@@ -155,11 +156,14 @@ func hit(target: Node3D, share: float) -> void:
 		amount *= 2
 		stage.flare(Stage.CRITICAL, at, 1.1 * stage.room(&"mark"), 0.28, Vector3.ZERO)
 	var kind: Variant = target.get(&"element")
+	var mark := Numbers.PLAIN
 	if kind and Wuxing.COUNTERS.get(_weapon.element) == kind:
 		amount = _whole(amount * _weapon.edge * (1.0 + _weapon.counter))
 		_weapon.countered.emit(at)
+		mark = Numbers.COUNTER
 	if amount <= 0:
 		return
+	Numbers.tell(target, amount, mark)
 	target.take_hit(amount)
 	landed.emit(target, amount)
 	if is_instance_valid(_touch) and randf() < Wheel.odds(_touch.fate) * (1.0 + _touch.more) * TOUCH:
