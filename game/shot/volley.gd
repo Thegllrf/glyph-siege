@@ -34,15 +34,20 @@ func hit(point: Vector3, secondary := false) -> void:
 ## Optional: a hit with double damage, and one with the countering element in its colour.
 ## Call them before `fire`, like `hit`.
 func critical(point: Vector3) -> void:
-	_marks.append(func(stage: Stage, delay: float) -> void:
-		stage.flare(Stage.CRITICAL, point, 1.35, 0.30, Vector3.ZERO, 0.0, delay)
-		stage.spray(Stage.GOLD, point, 9.0, 0.34, 11, Vector3.UP, delay))
+	_marks.append(func(stage: Stage, delay: float, from: Vector3) -> void:
+		var room := stage.room(&"mark")
+		var size := room * clampf(point.distance_to(from) / 4.0, 0.55, 1.0) # Smaller beside the mech.
+		stage.flare(Stage.CRITICAL, point, 1.35 * size, 0.30 * room, Vector3.ZERO, 1.0 - room, delay)
+		if room > 0.6:
+			stage.spray(Stage.GOLD, point, 9.0, 0.34, 11, Vector3.UP, delay))
 
 
 func counter(point: Vector3, tint: Color) -> void:
-	_marks.append(func(stage: Stage, delay: float) -> void:
+	_marks.append(func(stage: Stage, delay: float, from: Vector3) -> void:
+		var room := stage.room(&"mark")
+		var size := room * clampf(point.distance_to(from) / 4.0, 0.55, 1.0) # Smaller beside the mech.
 		var light := tint.srgb_to_linear()
-		stage.flare(Stage.COUNTER, point, 1.30, 0.36, Vector3(light.r, light.g, light.b), 0.0, delay))
+		stage.flare(Stage.COUNTER, point, 1.30 * size, 0.36 * room, Vector3(light.r, light.g, light.b), 1.0 - room, delay))
 
 
 func detonate(center: Vector3, radius: float) -> void:
@@ -77,7 +82,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 		stage.flare(Stage.BLOW, point, 0.80, 0.20, away, 0.0, FUSE)
 		stage.spray(Stage.EMBER, point, 6.0, 0.30, 4, away.normalized() * 1.4, FUSE)
 	for mark in _marks:
-		mark.call(stage, _delay(span * 0.6))
+		mark.call(stage, _delay(span * 0.6), origin)
 
 
 ## When the visible shot has gone this far.
@@ -120,20 +125,21 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 
 func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 	var side := axis.cross(Vector3.UP).normalized()
-	for i in BEATS.size():
+	var room := stage.room(&"volley")
+	for i in 4 if room > 0.7 else 2: # In rapid fire the volleys themselves are the rhythm.
 		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
 		stage.streak(Stage.DART, start, end, 0.16 if _boost else 0.145, 0.24, 0.0, BEATS[i], lane)
-		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, 1.0 if _boost else 0.8, 0.08, axis, 0.0, BEATS[i])
+		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, (1.0 if _boost else 0.8) * room, 0.08, axis, 0.0, BEATS[i])
 	if _boost:
-		stage.streak(Stage.SPEAR, start, end, 0.46, 0.26)
-		stage.flare(Stage.MUZZLE_DART, start, 1.8, 0.14, axis)
+		stage.streak(Stage.SPEAR, start, end, 0.46 * maxf(room, 0.6), 0.26)
+		stage.flare(Stage.MUZZLE_DART, start, 1.8 * room, 0.14 * room, axis)
 	for point in _hits:
 		var delay := start.distance_to(point) / DART_SPEED
-		stage.flare(Stage.STAR, point, 1.25 if _boost else 1.1, 0.22, axis, 0.0, delay)
-		stage.spray(Stage.GOLD, point, 13.0 if _boost else 11.0, 0.32, 12 if _boost else 9, axis * 1.6, delay)
-		if not _boost:
+		stage.flare(Stage.STAR, point, (1.25 if _boost else 1.1) * maxf(room, 0.55), 0.22 * maxf(room, 0.6), axis, 0.0, delay)
+		stage.spray(Stage.GOLD, point, 13.0 if _boost else 11.0, 0.32, roundi((12 if _boost else 9) * room), axis * 1.6, delay)
+		if not _boost and room > 0.7:
 			stage.flare(Stage.STAR, point + side * 0.22, 0.6, 0.16, axis, 0.0, delay + BEATS[2])
-	if _boost and _hits:
+	if _boost and _hits and room > 0.7:
 		stage.pulse(_hits[0], TINT[_type], 2.2, 3.0, 0.14)
 
 

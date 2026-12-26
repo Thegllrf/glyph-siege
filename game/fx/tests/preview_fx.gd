@@ -2,13 +2,16 @@ extends SceneTree
 ## Stages every effect with a real window and saves frames from both cameras.
 ## godot --path game --fixed-fps 60 -s res://fx/tests/preview_fx.gd -- <empty folder> [scene ...]
 ## Scenes: 車 馬 炮, the same with + for the empowered weapon, marks, deaths, crowd (all three weapons
-## at 10 shots a second), rush (車 alone, a shot every 0.08 s).
+## at 10 shots a second), rush and hail (車 and 馬 alone, a shot every 0.08 s; hail with many critical
+## and countering hits). Then strips.sh <folder> puts the frames of a scene into one picture.
 
 const STEPS := [2, 3, 4, 5, 6, 7, 9, 11, 14, 17, 18, 19, 21, 24, 32, 46]
-const SCENES := ["車", "車+", "馬", "馬+", "炮", "炮+", "marks", "deaths", "crowd", "rush"]
+const SCENES := ["車", "車+", "馬", "馬+", "炮", "炮+", "marks", "deaths", "crowd", "rush", "hail"]
 const CAST := ["尸", "刀", "死", "金", "木", "水", "火", "土", "炎"]
 
 class Dummy extends Node3D:
+	var element := ""
+
 	func take_hit(_amount: int) -> void:
 		pass
 
@@ -50,12 +53,12 @@ func _run() -> void:
 
 func _stage(scene: String, high: bool) -> void:
 	seed(5)
-	var glyph := scene.left(1) if scene.left(1) in ["車", "馬", "炮"] else "車"
+	var glyph := scene.left(1) if scene.left(1) in ["車", "馬", "炮"] else ("馬" if scene == "hail" else "車")
 	if hero:
 		hero.free()
 	hero = factory.make(glyph)
 	arena.add_child(hero)
-	hero.position = Vector3(0, 0, 3) if scene in ["deaths", "crowd", "rush"] else Vector3(-3.6, 0, 2.6)
+	hero.position = Vector3(0, 0, 3) if scene in ["deaths", "crowd", "rush", "hail"] else Vector3(-3.6, 0, 2.6)
 	for foe in foes:
 		foe.free()
 	foes.clear()
@@ -69,11 +72,11 @@ func _stage(scene: String, high: bool) -> void:
 		spots.clear()
 		for i in CAST.size():
 			spots.append(Vector3((i % 5 - 2) * 2.4, 0, -2.0 - 3.0 * (i / 5)))
-	elif scene in ["crowd", "rush"]:
+	elif scene in ["crowd", "rush", "hail"]:
 		spots.clear()
 		for i in 100:
 			var angle := i * 2.39996
-			spots.append(Vector3(cos(angle), 0, sin(angle)) * (3.2 + 9.0 * sqrt(i / 100.0)))
+			spots.append(Vector3(cos(angle), 0, sin(angle)) * ((1.7 if scene == "hail" else 3.2) + 9.0 * sqrt(i / 100.0)))
 	for i in spots.size():
 		var foe := Dummy.new()
 		arena.add_child(foe)
@@ -81,6 +84,7 @@ func _stage(scene: String, high: bool) -> void:
 		var model: Node3D = factory.make(CAST[i % CAST.size()])
 		foe.add_child(model)
 		model.get_node("Chassis").rotation.x = deg_to_rad(-32.0 if high else -9.0)
+		foe.element = "火" if i % 2 and scene == "hail" else ""
 		foe.add_to_group(&"mobs")
 		foes.append(foe)
 	hero.get_node("Chassis").rotation.x = deg_to_rad(-32.0 if high else -9.0)
@@ -94,9 +98,12 @@ func _stage(scene: String, high: bool) -> void:
 		var weapon: Node3D = load("res://shot/weapon.tscn").instantiate()
 		arena.add_child(weapon)
 		weapon.configure(each)
-		if scene.ends_with("+") or scene in ["crowd", "rush"]:
+		if scene.ends_with("+") or scene in ["crowd", "rush", "hail"]:
 			weapon.upgrade()
 			weapon._shots = 2
+		if scene == "hail":
+			weapon.crit = 0.5
+			weapon.element = "水"
 		weapons.append(weapon)
 	var aim: Vector3 = Vector3(3.4, 0, -0.9) - hero.position
 	if scene in ["馬", "炮", "炮+"]:
@@ -109,7 +116,7 @@ func _stage(scene: String, high: bool) -> void:
 				foes[i].hide()
 				if shatter:
 					shatter.burst(foes[i].position, CAST[i], _color(CAST[i]), 1.6 if CAST[i] in ["死", "炎"] else 1.0)
-		"crowd", "rush":
+		"crowd", "rush", "hail":
 			pass
 		_:
 			weapons[0].shoot(hero.position, aim)
@@ -124,8 +131,8 @@ func _stage(scene: String, high: bool) -> void:
 			if shatter:
 				var victim: Node3D = foes[randi() % foes.size()]
 				shatter.burst(victim.position, CAST[randi() % CAST.size()], Color("e0381a"), 1.0)
-		if scene == "rush" and frame % 5 == 0:
-			weapons[0].shoot(hero.position, (foes[frame % 23].position - hero.position).normalized())
+		if scene in ["rush", "hail"] and frame % 5 == 0:
+			weapons[0].shoot(hero.position, (foes[frame % (4 if scene == "hail" else 23)].position - hero.position).normalized())
 		if frame in STEPS:
 			RenderingServer.force_draw() # A covered window does not draw on its own.
 			var path := folder.path_join("%s-%02d.png" % [tag, picture])

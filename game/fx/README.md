@@ -14,6 +14,8 @@ Everything that the player's weapons and the dying enemies show comes from one n
 
 ## Connect it
 
+`core/main.gd` and `shot/weapon.gd` do this already.
+
 ```gdscript
 # At the start of a game. This also builds every material, so nothing compiles in the fight.
 var shatter := preload("res://fx/shatter.gd").new()
@@ -38,13 +40,15 @@ volley.fire(origin, endpoint, chassis.muzzle(), 1 if chassis.swinging == 1 else 
 - No new nodes and no new materials for a shot or a death. If a pool is full, the oldest effect goes.
 - The stage is a child of the arena, so it stops in a pause.
 - Ground effects have `render_priority` -2: every warning of an enemy is drawn on top of them.
+- What repeats many times a second gets smaller and shorter: ask `stage.room(kind)` for the factor.
 - Red and orange belong to the enemies. The fire of 炮 always has a jade edge.
 
 ## Check it
 
 ```sh
 godot --headless --fixed-fps 60 --path game -s res://fx/tests/test_fx.gd
-godot --path game -s res://fx/tests/preview_fx.gd -- <folder> [車 車+ 馬 馬+ 炮 炮+ marks deaths crowd rush]
+godot --path game -s res://fx/tests/preview_fx.gd -- <folder> [車 車+ 馬 馬+ 炮 炮+ marks deaths crowd rush hail]
+sh game/fx/tests/strips.sh <folder>   # one picture for each scene, needs ffmpeg
 godot --path game -s res://fx/tests/measure_fx.gd -- [idle|shots|deaths] [seconds]
 ```
 
