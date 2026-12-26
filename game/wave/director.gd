@@ -6,7 +6,7 @@ signal spawned(body: Node3D, glyph: String)
 
 const Drone := preload("res://wave/drone.gd")
 const EDGE := 14.0
-const BEATS := [0.92, 0.80, 0.72]
+const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
 
 @export_range(1, 100) var max_alive := 60
@@ -57,7 +57,7 @@ func _emit_wave() -> void:
 	var stage := mini(2, int(_elapsed / 60.0))
 	var local_time := fmod(_elapsed, 60.0)
 	# Brief volleys from the same direction reward lining up piercing shots.
-	var count := 2 + int(_beat % 3 == 0) + int(local_time > 40.0 or stage > 0)
+	var count := 2 + int(_beat % 3 == 0) + int(local_time > 40.0 or stage > 1)
 	if _beat % 9 == 8:
 		count += 3
 	_angle += GOLDEN_ANGLE
@@ -105,10 +105,12 @@ func _separate() -> void:
 		for j in range(i):
 			var b := _swarm[j]
 			var diff := a.position - b.position
+			# Oblique projection compresses depth. Leave more space between rows.
+			diff.z *= 0.79
 			var dist_sq := diff.length_squared()
-			if dist_sq > 1.69:
+			if dist_sq > 1.60 * 1.60:
 				continue
 			var push := Vector3.RIGHT if dist_sq < 0.00001 else diff.normalized()
-			push *= (1.30 - sqrt(dist_sq)) * 2.1
+			push *= (1.60 - sqrt(dist_sq)) * 2.8
 			a.steering += push
 			b.steering -= push

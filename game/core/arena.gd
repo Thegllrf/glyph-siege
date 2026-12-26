@@ -125,7 +125,7 @@ func showroom() -> void:
 	rig.add_child(hero)
 	var asset := (preload("res://glyph/models/bow.glb") as PackedScene).instantiate() as Node3D
 	hero.add_child(asset)
-	hero.scale = Vector3.ONE*1.16
+	hero.scale = Vector3.ONE*1.055
 	for part in asset.find_children("*","MeshInstance3D",true,false):
 		for s in part.mesh.get_surface_count():
 			var m := part.mesh.surface_get_material(s) as StandardMaterial3D
@@ -150,5 +150,5 @@ func deploy() -> void:
 func _process(delta: float) -> void:
 	if hero:
 		time += delta
-		hero.position.y = 2.68+.1*sin(time*1.65)
+		hero.position.y = 2.61+.09*sin(time*1.65)
 		hero.rotation = Vector3(-.13,-.30+sin(time*.76)*.21, .025*sin(time*1.05))

@@ -50,7 +50,7 @@ func start(seconds: int) -> void:
 		return
 	for path in [PILOT,WEAPON,WAVES,ROUND,FACTORY]:
 		if not ResourceLoader.exists(path):
-			OS.alert("尚未合入战斗模块，缺少文件 " + path,"Glyph Siege")
+			OS.alert("尚未合入战斗模块，缺少文件 " + path,"汉字机甲")
 			return
 	duration = seconds
 	mode = Mode.RUNNING
@@ -69,6 +69,7 @@ func start(seconds: int) -> void:
 	chassis = factory.make("弓")
 	pilot.add_child(chassis)
 	pilot.connect("fire",_fire)
+	weapon.discharged.connect(func(piercing: bool): sfx.cue("pierce" if piercing else "bolt"))
 	waves.connect("spawned",_spawn)
 	waves.connect("player_hit",run.hurt)
 	waves.connect("enemy_down",run.add_kill)
@@ -86,7 +87,6 @@ func start(seconds: int) -> void:
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
 		weapon.shoot(origin,direction)
-		sfx.cue("bolt")
 
 func _spawn(body: Node3D, glyph: String) -> void:
 	body.add_child(factory.make(glyph))

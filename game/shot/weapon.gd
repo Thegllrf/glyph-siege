@@ -2,6 +2,7 @@ extends Node3D
 ## Immediate XZ hit resolution. Tracers and sparks are cosmetic only.
 
 signal impact(point: Vector3, piercing: bool)
+signal discharged(piercing: bool)
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
@@ -17,6 +18,20 @@ var _beam := BoxMesh.new()
 var _cyan := _light(CYAN, 2.8)
 var _gold := _light(GOLD, 4.0)
 var _core := _light(Color(0.95, 1.0, 1.0), 2.1)
+var _ribbon := PlaneMesh.new()
+var _cyan_glow := _glow(CYAN)
+var _gold_glow := _glow(GOLD)
+
+
+func _ready() -> void:
+	_ribbon.size = Vector2.ONE
+
+
+func _glow(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shot/flare.gdshader")
+	m.set_shader_parameter("tint", color)
+	return m
 
 
 func upgrade() -> void:
@@ -32,6 +47,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		return
 	_shots += 1
 	var piercing := _upgraded and _shots % 3 == 0
+	discharged.emit(piercing)
 	var hits_left := 3 if piercing else 1
 	var targets: Array[Node3D] = []
 	var side := aim.cross(Vector3.UP)
@@ -94,7 +110,9 @@ func _trace(from: Vector3, to: Vector3, light: Material, piercing: bool) -> void
 	var length := from.distance_to(to)
 	var lifetime := 0.21 if piercing else 0.14
 	var width := 0.135 if piercing else 0.068
-	var beam := _streak((from + to) / 2.0, axis, width, length, light)
+	var beam := _streak((from + to) / 2.0, axis, width * 11.0, length,
+			_gold_glow if piercing else _cyan_glow)
+	beam.mesh = _ribbon
 	var fade := beam.create_tween()
 	fade.tween_property(beam, "scale", Vector3(0.001, 0.001, length), lifetime)
 	fade.tween_callback(beam.queue_free)
@@ -108,6 +126,16 @@ func _trace(from: Vector3, to: Vector3, light: Material, piercing: bool) -> void
 
 
 func _sparks(point: Vector3, light: Material, piercing: bool) -> void:
+	if piercing:
+		var flash := OmniLight3D.new()
+		flash.light_color = GOLD
+		flash.light_energy = 4.2
+		flash.omni_range = 3.0
+		add_child(flash)
+		flash.global_position = point + Vector3.UP * 0.35
+		var pulse := flash.create_tween()
+		pulse.tween_property(flash, "light_energy", 0.0, 0.19)
+		pulse.tween_callback(flash.queue_free)
 	var count := 9 if piercing else 5
 	var radius := 0.95 if piercing else 0.66
 	for i in count:
