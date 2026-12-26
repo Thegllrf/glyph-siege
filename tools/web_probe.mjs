@@ -121,9 +121,13 @@ const address = await new Promise((done, fail) => {
 	chrome.on('exit', () => fail(new Error('Chrome ended: ' + text.slice(-500))));
 });
 const port = new URL(address).port;
-const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+let page;
+for (let i = 0; !page && i < 50; i++) {
+	await new Promise((done) => setTimeout(done, 200));
+	page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+}
 const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((done) => (socket.onopen = done));
+await new Promise((done, fail) => Object.assign(socket, { onopen: done, onerror: fail }));
 let count = 0;
 const waiting = new Map();
 const send = (method, params = {}) => new Promise((done) => {
