@@ -110,6 +110,7 @@ func _review() -> void:
 	app.duel.press("skip")
 	await _wait(5)
 	await _shot("7-report")
+	run.number = 12
 	run.wins = 10
 	app.duel.press("next")
 	await _wait(3)
