@@ -2,6 +2,7 @@ extends SceneTree
 ## godot --headless --path game --script res://specials/test_rare.gd
 
 const Rare := preload("res://specials/rare.gd")
+const Rig := preload("res://specials/rare_rig.gd")
 var player := Node3D.new()
 var events: Array[String] = []
 var failures := 0
@@ -90,6 +91,16 @@ func _test() -> void:
 	_check(events.count("jump") == 2 and events.count("contact") == 3, "exactly two landings")
 	rain.take_hit(999)
 	_check(events.count("destroyed") == 1, "chicken counted once")
+
+	var chick: Node3D = Rig.new("鸡")
+	root.add_child(chick)
+	_check(not chick._part("Fluff").visible and chick._part("Strap").visible, "spare fluff is not shown on the chick")
+	chick.leave(true)
+	_check(chick._flakes.size() == 9, "a puff of fluff when it is beaten")
+	for i in 72:
+		if not chick.is_queued_for_deletion():
+			chick._process(1.0 / 60.0)
+	_check(chick.is_queued_for_deletion(), "the beaten chick is gone after a second")
 
 	var singer := _unit("雨")
 	_tick(singer, 2.4)
