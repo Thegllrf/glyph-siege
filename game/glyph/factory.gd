@@ -15,14 +15,15 @@ const CHESS := {
 	"車": preload("res://glyph/models/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
+	"象": preload("res://glyph/models/elephant.glb"),
 }
 const HEIGHT := {
-	"車": 2.36, "馬": 2.28, "炮": 2.25, "尸": 1.36, "死": 1.86,
+	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
 	"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "甲": 1.75,
 	"金": 1.62, "木": 1.50, "水": 1.50, "火": 1.50, "土": 1.40, "炎": 2.05, "森": 2.05,
 	"奶奶": 1.80, "熙": 2.40, "区": 1.60, "雨": 2.40, "鸡": 1.60,
 }
-const PLAYERS := ["車", "馬", "炮", "弓", "引", "光"]
+const PLAYERS := ["車", "馬", "炮", "象", "弓", "引", "光"]
 const LARGE := ["甲", "死", "炎", "森"]
 const LAMPS := {
 	"熙": [Vector2(-1.44, -1.32), Vector2(-0.47, -1.32), Vector2(0.47, -1.32), Vector2(1.44, -1.32)],
@@ -47,8 +48,8 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25}
-const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0}
+const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.85}
+const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
 static var _shadow: CylinderMesh
@@ -109,7 +110,7 @@ static func make(text: String) -> Node3D:
 		body.scale = Vector3.ONE * factor
 		mount.altitude = GAP[text] - _sole(body) * factor
 		mount.position.y = mount.altitude
-		mount.sway = 0.0 if text == "炮" else 1.0
+		mount.sway = 0.0 if text in ["炮", "象"] else 1.0
 	elif not ranked: # That mesh is in metres and centred already.
 		var bounds := body.mesh.get_aabb()
 		var factor: float = HEIGHT[text] / bounds.size.y
@@ -272,12 +273,16 @@ class Rig extends Drive:
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
 	const THRUST := {"馬": 0.35, "炮": 0.75}
+	# The front legs of 象: upper arm, forearm and sole of the right one, lifted and on the ground.
+	const LIFTED: Array[Vector3] = [Vector3(0.96, -0.78, -0.46), Vector3(-0.04, -0.76, 1.80), Vector3(0.04, -0.52, 0.86)]
+	const PLANTED: Array[Vector3] = [Vector3(0.45, -1.60, 0.05), Vector3(0.15, -2.80, 0.50), Vector3.DOWN]
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
 	var jets: Array[MeshInstance3D] = []
 	var spikes: Array[Vector3] = [] ## The way of each flame.
 	var tips: Array # For each weapon: its tip, its tip when open, the direction of its width.
+	var raised: Array[float] = [0.0, 1.0] # The front feet of 象. At rest the right one is up.
 	var folding := false ## The swap moves the strokes.
 	var flow := Vector2.ZERO
 	var turning := 0.0
@@ -346,7 +351,9 @@ class Rig extends Drive:
 		kick = 1.0
 		if direction:
 			active = WEAPON.get(model, 1 - active)
-			beat = lerpf(beat, clampf(quiet, 0.05, 0.5), 0.6)
+			if model == "象":
+				active = int(raised[1] >= raised[0])
+			beat = lerpf(beat, clampf(quiet, 0.05, 0.8 if model == "象" else 0.5), 0.6)
 			aims[active] = direction
 			quiet = 0.0
 			since[active] = 0.0
@@ -369,10 +376,17 @@ class Rig extends Drive:
 		var aim := frame.inverse() * direction
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
+		if model == "象":
+			hull.position = rest + Vector3.DOWN * 0.16 * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
+		if model == "象":
+			hull.rotation += Vector3(0.10, 0.0, 0.10 * (1 - 2 * active)) * force
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		_walk(frame.get_euler().x, delta)
-		_fight(frame, open, force)
+		if model == "象":
+			_pound(delta, force)
+		else:
+			_fight(frame, open, force)
 		for plate in plates:
 			var amount := maxf(open, 0.75 * turning) if plate in fins else open
 			if _opened.get(plate, 0.0) != amount:
@@ -412,7 +426,7 @@ class Rig extends Drive:
 			var side := float(2 * i - 1)
 			var suffix := "R" if i else "L"
 			var sway := sin(age * 1.7 + i * 1.9)
-			if model == "炮":
+			if model in ["炮", "象"]:
 				var step := side * sin(stride) * speed
 				_turn("Leg" + suffix, Vector3(upright + 0.32 * step * flow.y, 0.0, -0.32 * step * flow.x))
 				_turn("Shin" + suffix, Vector3(0.30 * maxf(0.0, step), 0.0, 0.0))
@@ -455,6 +469,27 @@ class Rig extends Drive:
 			if model == "馬":
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
 		hull.rotation.y = twist
+
+	# 象 pounds with its front feet in turn: one comes down with the shot, the other is drawn up.
+	func _pound(delta: float, force: float) -> void:
+		var idle := quiet > 1.8 * beat
+		for i in 2:
+			var side := float(2 * i - 1)
+			var suffix := "R" if i else "L"
+			var goal := float(i) if idle else float(i != active and quiet > 0.2 * beat)
+			raised[i] = move_toward(raised[i], goal, delta * (18.0 if goal < raised[i] and not idle else 2.4 / beat))
+			var amount := smoothstep(0.0, 1.0, 1.0 - raised[i] if i else raised[i])
+			var arm: Node3D = limbs["Arm" + suffix]
+			var fore: Node3D = limbs["Fore" + suffix]
+			var from: Array[Vector3] = [fore.position, sockets[i], LIFTED[2] if i else Vector3.DOWN]
+			var turned := Quaternion.IDENTITY
+			var parts: Array[Node3D] = [arm, fore, rails[i]]
+			for k in 3:
+				var way := (PLANTED if i else LIFTED)[k] * Vector3(side, 1.0, 1.0)
+				var turn := Quaternion(from[k].normalized(), (turned.inverse() * way).normalized())
+				turned *= turn
+				parts[k].quaternion *= Quaternion.IDENTITY.slerp(turn, amount)
+			fins[i].rotation = Vector3(0.0, side * (0.05 * sin(age * 1.7 + i) + 0.35 * force + 0.25 * turning), 0.0)
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
 	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The arm

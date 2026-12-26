@@ -2,9 +2,9 @@ extends Node
 ## One trigger pull. Collects what the weapon reports and passes it to the shared stage, which draws
 ## and times everything. Cosmetic only: it never applies damage. Leaves after one unpaused frame.
 
-enum Type { BURST, LASER, CANNON }
+enum Type { BURST, LASER, CANNON, STAMP }
 const Stage := preload("res://fx/stage.gd")
-const TINT := [Color("ffb648"), Color("3df5d8"), Color("ff7a2a")]
+const TINT := [Color("ffb648"), Color("3df5d8"), Color("ff7a2a"), Color("7df09a")]
 const FLIGHT := Vector2(0.075, 0.145) # Seconds of a sword wave for no distance and for the whole range.
 const REACH := 16.0
 const FADE := 0.13 # As in flare.gdshader.
@@ -23,8 +23,8 @@ var _center := Vector3.INF
 
 
 func _init(glyph: String, powered: bool, piercing: bool) -> void:
-	_type = Type.LASER if glyph == "車" else (Type.CANNON if glyph == "炮" else Type.BURST)
-	_boost = piercing if _type == Type.BURST else powered
+	_type = {"車": Type.LASER, "炮": Type.CANNON, "象": Type.STAMP}.get(glyph, Type.BURST)
+	_boost = powered if _type in [Type.LASER, Type.CANNON] else piercing
 
 
 func hit(point: Vector3, secondary := false) -> void:
@@ -60,6 +60,23 @@ func detonate(center: Vector3, radius: float) -> void:
 	for i in 2 if big else 1:
 		stage.spray(Stage.EMBER, center + Vector3.UP * 0.4, 9.0 + radius * 3.0, 0.55, 12, Vector3.UP * 0.7, FUSE)
 	stage.pulse(center + Vector3.UP * 1.1, TINT[Type.CANNON], 4.5 if big else 3.0, radius * 1.9, 0.22, FUSE)
+
+
+## The foot of 象 comes down. Every enemy inside the ring is hit at once.
+func stamp(center: Vector3, radius: float) -> void:
+	var stage := _stage()
+	stage.decal(Stage.QUAKE, center, radius * 1.111, 0.50, float(_boost))
+	for i in 3 if _boost else 2:
+		stage.spray(Stage.GOLD if i == 1 else Stage.JADE, center + Vector3.UP * 0.2, 6.0 + radius * 2.0, 0.40, 12, Vector3.UP * 0.5)
+	stage.pulse(center + Vector3.UP * 0.8, TINT[_type], 4.0 if _boost else 2.8, radius * 1.6, 0.20)
+	_hits.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(center) < b.distance_squared_to(center))
+	for point: Vector3 in _hits.slice(0, 18): # In a crowd the ring says enough.
+		var away := (point - center) * Vector3(1, 0, 1)
+		var delay := 0.10 * away.length() / radius
+		stage.flare(Stage.STAR, point, 0.95 if _boost else 0.75, 0.20, away, 0.0, delay)
+		stage.spray(Stage.JADE, point, 7.0, 0.28, 4, away.normalized() + Vector3.UP * 0.8, delay)
+	for mark in _marks:
+		mark.call(stage, 0.05, center + Vector3.UP * 1.25)
 
 
 ## origin: the middle of the mech. muzzle: where the weapon really is, the tip of the swinging blade, the

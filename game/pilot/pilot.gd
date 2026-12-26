@@ -19,6 +19,9 @@ const GOLD := Color(1.0, 0.51, 0.065)
 
 @export var fire_interval := 0.36
 @export var move_speed := 7.2
+var gait := 1.0 # 象 is slower than the others.
+## How far away the nearest enemy may be for the next shot.
+var reach := func() -> float: return TARGET_RANGE
 
 @onready var _camera: Camera3D = $Camera
 var _cooldown := 0.0
@@ -36,7 +39,8 @@ func _ready() -> void:
 
 func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
 	_mount = rig.get_node("Chassis")
-	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141")}[glyph]
+	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
+	gait = 0.9 if glyph == "象" else 1.0
 	_lights.albedo_color = tint
 	_lights.emission = tint
 	_seal.set_shader_parameter("tint", tint)
@@ -91,7 +95,7 @@ func _place_camera() -> void:
 
 
 func _move(motion: Vector2, delta: float) -> void:
-	var travel := motion.limit_length() * move_speed * delta
+	var travel := motion.limit_length() * move_speed * gait * delta
 	global_position = Vector3(
 		clampf(global_position.x + travel.x, -ARENA_LIMIT, ARENA_LIMIT),
 		0.0,
@@ -103,6 +107,7 @@ func _target_and_fire(delta: float) -> void:
 	_cooldown -= delta
 	var nearest_sq := TARGET_RANGE * TARGET_RANGE
 	var direction := Vector3.ZERO
+	var girth := 0.0
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.is_queued_for_deletion():
 			continue
@@ -113,12 +118,16 @@ func _target_and_fire(delta: float) -> void:
 			continue
 		nearest_sq = distance_sq
 		direction = offset if distance_sq > 0.0 else Vector3.FORWARD
+		girth = mob.GIRTH if &"GIRTH" in mob else 0.0
 
 	_aim.visible = direction != Vector3.ZERO
 	if not _aim.visible:
 		_cooldown = maxf(0.0, _cooldown)
 		return
 	_aim.rotation.y = atan2(-direction.x, -direction.z)
+	if sqrt(nearest_sq) > reach.call() + girth:
+		_cooldown = maxf(0.0, _cooldown)
+		return
 	if _cooldown <= 0.0:
 		_cooldown = maxf(0.0, _cooldown + fire_interval)
 		fire.emit(global_position, direction.normalized())
