@@ -32,7 +32,7 @@ const TRACK := Rect2(712, 0, 400, 8)
 const RESET := Rect2(400, 720, 220, 56)
 const DONE := Rect2(940, 720, 260, 56)
 
-var _song := SystemFont.new()
+var _song: Font = preload("res://fonts/serif.tres")
 var _row := 0
 var _drag := -1 # The volume that follows the mouse.
 var _under := "" # The button under the mouse.
@@ -45,8 +45,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_song.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "serif"])
-	_song.font_weight = 700
 
 
 func open() -> void:
