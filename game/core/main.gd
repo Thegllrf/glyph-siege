@@ -6,6 +6,7 @@ const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
 const RarePanel := preload("res://core/rare_panel.gd")
 const Receipt := preload("res://loot/receipt.gd")
+const Options := preload("res://setup/options.gd")
 const PILOT := "res://pilot/pilot.tscn"
 const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
@@ -65,6 +66,8 @@ func _ready() -> void:
 	overlay.add_child(scanner)
 	overlay.add_child(menu)
 	menu.select.connect(_action)
+	Options.route(sfx)
+	menu.setup.changed.connect(_tuned)
 	menu.muted = muted
 	sfx.muted = muted
 	if pending_duration != 0:
@@ -127,6 +130,7 @@ func start(seconds: int) -> void:
 	arena.add_child(shatter)
 	shake = preload("res://fx/shake.gd").new()
 	pilot.get_node("Camera").add_child(shake)
+	shake.enabled = Options.values.shake == 1
 	waves.connect("spawned",_spawn)
 	waves.connect("player_hit",run.hurt)
 	waves.connect("enemy_down",run.add_kill)
@@ -176,6 +180,7 @@ func start(seconds: int) -> void:
 	waves.start(pilot,seconds)
 	if siege:
 		siege.begin()
+		Options.begin_round(selected,1)
 		arena.mood(1,0.0)
 		run.announce("第 1 回合  ·  " + NEWS[0])
 	sfx.cue("round_start" if siege else "start")
@@ -331,6 +336,7 @@ func _next_round() -> void:
 	_flight_ui(true)
 	mode = Mode.RUNNING
 	siege.begin()
+	Options.begin_round(selected,run.held+1)
 	arena.mood(run.held+1,6.0)
 	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held]])
 	sfx.cue("round_start")
@@ -344,6 +350,8 @@ func _end(won: bool) -> void:
 	if is_instance_valid(receipt):
 		receipt.queue_free()
 	_flight_ui(false)
+	if siege:
+		overlay.add_child(preload("res://setup/result.gd").new(Options.finish(won)))
 	get_tree().paused = true
 	sfx.music(-1)
 	if not run.core_lost:
@@ -397,6 +405,13 @@ func _action(action: String) -> void:
 			menu.queue_redraw()
 			sfx.cue("start")
 		"exit": get_tree().quit()
+
+## The settings page changed something that the menu cannot reach.
+func _tuned(what: String) -> void:
+	if is_instance_valid(shake):
+		shake.enabled = Options.values.shake == 1
+	if what in ["sound","all"]:
+		sfx.cue("coin")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.RUNNING:
