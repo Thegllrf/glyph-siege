@@ -46,6 +46,11 @@ func count(id: String) -> int:
 	return _counts.get(id, 0)
 
 
+## The second weapons, in the order of the first purchase.
+func arms() -> Array:
+	return _counts.keys().filter(Catalog.is_arm)
+
+
 func stat(key: String) -> float:
 	return _totals.get(key, 0.0) + (wheel.stats().get(key, 0.0) if wheel else 0.0)
 
@@ -66,6 +71,8 @@ func full(id: String) -> bool:
 		return true
 	var item: Dictionary = Catalog.ITEMS[id]
 	if count(id) >= item.get("max", INF):
+		return true
+	if Catalog.is_arm(id) and count(id) == 0 and arms().size() >= Catalog.Roster.SLOTS:
 		return true
 	for key: String in item.stats:
 		var limit: Array = LIMITS.get(key, [0, INF])

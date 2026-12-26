@@ -50,6 +50,8 @@ const TOUGH := {"象":4} # More health than the others.
 var _tough := 0
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
+const Arms := preload("res://arms/arms.gd")
+var arms: Arms # The second weapons.
 var tiles: Control
 var _refused := 0 # How often a key for another mech did nothing.
 const Elements := preload("res://phases/elements.gd")
@@ -183,6 +185,10 @@ func start(seconds: int) -> void:
 		rack.setup(pilot,factory,selected)
 		rack.adopt(chassis)
 		rack.changed.connect(_swapped)
+		arms = Arms.new()
+		arena.add_child(arms)
+		arms.setup(pilot,weapon,siege.bag,rack,forge.touch)
+		arms.cue.connect(sfx.cue)
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
 		tiles.offset_top = 82 # No weapon panel below them.

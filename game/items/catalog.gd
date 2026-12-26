@@ -2,6 +2,8 @@ extends RefCounted
 ## Everything the shop between two rounds can sell. Texts come from `stats`, so they always match
 ## the effect.
 
+const Roster := preload("res://arms/roster.gd")
+
 ## All stat keys: name in texts, unit after the number. "%" marks a share (0.1 is 10%).
 const KEYS := {
 	"damage": ["伤害", "%"],
@@ -34,7 +36,10 @@ const KEYS := {
 	"wing": ["僚机「卒」", ""],
 	"wing_damage": ["僚机伤害", ""],
 	"mechs": ["可换机甲", " 台"],
+	"arm": ["副武器", " 级"], # A second weapon. What a level does is in arms/roster.gd.
 }
+
+const ARM_RISE := 0.6
 
 ## `price` is the price in round 1. Items without `max` keep the shop filled in long runs.
 const ITEMS := {
@@ -77,7 +82,7 @@ const ITEMS := {
 	"finale": {"glyph": "绝", "title": "绝笔", "tier": 2, "price": 115, "stats": {"crit": 0.15, "max_hp": -1}, "max": 2},
 	"cycle": {"glyph": "衍", "title": "衍化盘", "tier": 2, "price": 105, "stats": {"fate": 0.4, "damage": -0.08}, "max": 2},
 	"awl": {"glyph": "锥", "title": "透骨锥", "tier": 2, "price": 135, "stats": {"pierce": 1, "rate": -0.15}, "max": 2},
-	"thunder": {"glyph": "雷", "title": "震天雷", "tier": 2, "price": 115, "stats": {"blast": 0.35, "burst": 0.08, "rate": -0.08}, "max": 2},
+	"thunder": {"glyph": "震", "title": "震天雷", "tier": 2, "price": 115, "stats": {"blast": 0.35, "burst": 0.08, "rate": -0.08}, "max": 2},
 	"chain": {"glyph": "环", "title": "连环扣", "tier": 2, "price": 115, "stats": {"burst": 0.2, "max_hp": -1}, "max": 2, "flavor": "一环响，环环响"},
 	"banner": {"glyph": "旗", "title": "令旗", "tier": 2, "price": 125, "stats": {"wing_damage": 1, "speed": -0.05}, "max": 2},
 	"rampart": {"glyph": "城", "title": "城砖", "tier": 2, "price": 110, "stats": {"core_guard": 0.15, "core_mend": 8, "speed": -0.06}, "max": 2},
@@ -93,11 +98,31 @@ const ITEMS := {
 	"decree": {"glyph": "敕", "title": "敕令", "tier": 3, "price": 165, "stats": {"edict_round": 1, "edict": 1}, "max": 1},
 	"double": {"glyph": "替", "title": "替身", "tier": 3, "price": 165, "stats": {"life": 1, "dodge": 0.08}, "max": 1},
 	"type": {"glyph": "活", "title": "活字印", "tier": 3, "price": 190, "stats": {"mechs": 3}, "max": 1, "flavor": "拆开重排，又是一个字"},
+	# Second weapons: every purchase is a level. The price and the tier are those of the first one.
+	"bolt": {"glyph": "雷", "title": "引雷针", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
+	"moon": {"glyph": "月", "title": "月牙刃", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
+	"arrow": {"glyph": "箭", "title": "箭匣", "tier": 1, "price": 80, "stats": {"arm": 1}, "max": 3},
 }
 
 
-## One line for each stat of an item, in the order of the catalogue.
-static func lines(id: String) -> Array[Dictionary]:
+static func is_arm(id: String) -> bool:
+	return ITEMS[id].stats.has("arm")
+
+
+## Each level of a second weapon costs more than the one before it.
+static func price(id: String, owned: int) -> float:
+	return ITEMS[id].price * (1.0 + ARM_RISE * owned if is_arm(id) else 1.0)
+
+
+static func tier(id: String, owned: int) -> int:
+	return mini(3, ITEMS[id].tier + owned) if is_arm(id) else ITEMS[id].tier
+
+
+## One line for each stat of an item, in the order of the catalogue. For a second weapon what the next
+## level changes for somebody who owns so many.
+static func lines(id: String, owned := 0) -> Array[Dictionary]:
+	if is_arm(id):
+		return Roster.lines(id, owned)
 	var result: Array[Dictionary] = []
 	var stats: Dictionary = ITEMS[id].stats
 	for key: String in stats:

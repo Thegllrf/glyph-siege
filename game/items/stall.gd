@@ -15,6 +15,10 @@ const ODDS := [[0.15, 0.06, 0.45], [0.0, 0.05, 0.3], [-0.06, 0.02, 0.1]]
 const FIND := "type"
 const FIND_ROUND := 5
 const FIND_CHANCE := 0.06
+## Second weapons do not lie among the other items: one slot may hold one, surely in the first break.
+## Those that are owned already come twice as often.
+const ARM_CHANCE := 0.55
+const ARM_REROLL := 0.3
 
 var offers: Array[Dictionary] = []
 var _bag: Bag
@@ -33,6 +37,7 @@ func open(round_number: int) -> void:
 	_round = maxi(1, round_number)
 	_rerolls = 0
 	_fill()
+	_arm(1.0 if _round == 1 else ARM_CHANCE)
 	var slot := _chance.randi_range(0, SLOTS - 1)
 	if _round >= FIND_ROUND and _chance.randf() < FIND_CHANCE and not offers[slot].locked and _new(FIND):
 		offers[slot] = _offer(FIND)
@@ -63,6 +68,7 @@ func reroll(wallet: int) -> int:
 		return -1
 	_rerolls += 1
 	_fill()
+	_arm(ARM_REROLL)
 	return price
 
 
@@ -86,8 +92,19 @@ func _new(id: String) -> bool:
 	return not _bag.full(id) and offers.all(func(offer: Dictionary) -> bool: return offer.get("id") != id)
 
 
+func _arm(odds: float) -> void:
+	var pool := []
+	for id: String in Catalog.ITEMS:
+		if Catalog.is_arm(id) and _new(id):
+			pool.append_array([id, id] if _bag.count(id) else [id])
+	var free := range(SLOTS).filter(func(i: int) -> bool: return not offers[i].locked)
+	var luck := _chance.randf()
+	if pool and free and luck < odds and not offers.any(func(offer: Dictionary) -> bool: return offer.arm):
+		offers[free[_chance.randi_range(0, free.size() - 1)]] = _offer(pool[_chance.randi_range(0, pool.size() - 1)])
+
+
 func _draw() -> Dictionary:
-	var pool: Array = Catalog.ITEMS.keys().filter(_new)
+	var pool: Array = Catalog.ITEMS.keys().filter(func(id: String) -> bool: return not Catalog.is_arm(id) and _new(id))
 	var tier := _roll()
 	var choice := []
 	# The catalogue has enough items without a maximum, so the pool is never empty.
@@ -99,9 +116,10 @@ func _draw() -> Dictionary:
 
 func _offer(id: String) -> Dictionary:
 	var item: Dictionary = Catalog.ITEMS[id]
-	return {"id": id, "glyph": item.glyph, "title": item.title, "tier": item.tier, "lines": Catalog.lines(id),
-		"price": roundi(item.price * (1.0 + PRICE_RISE * (_round - 1))), "locked": false, "sold": false,
-		"owned": _bag.count(id), "max": item.get("max", 0)}
+	var owned := _bag.count(id)
+	return {"id": id, "glyph": item.glyph, "title": item.title, "tier": Catalog.tier(id, owned), "lines": Catalog.lines(id, owned),
+		"price": roundi(Catalog.price(id, owned) * (1.0 + PRICE_RISE * (_round - 1))), "locked": false, "sold": false,
+		"owned": owned, "max": item.get("max", 0), "arm": Catalog.is_arm(id)}
 
 
 func _roll() -> int:

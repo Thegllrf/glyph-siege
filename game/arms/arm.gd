@@ -4,7 +4,8 @@ extends Node3D
 
 const Roster := preload("res://arms/roster.gd")
 const Stage := preload("res://fx/stage.gd")
-const SPOT := Vector3(1.2, 4.2, 0.0) # Free on all four mechs, see growth/spots.gd.
+const SPOT := Vector3(1.2, 4.15, 0.0) # Free on all four mechs, see growth/spots.gd.
+const HEAD := 0.8 # Farther out on the side of the head of 馬.
 
 var id := ""
 var level := 0
@@ -79,7 +80,8 @@ func _process(delta: float) -> void:
 	# Comes out with a jump, hangs in the air, sinks when it fires.
 	var size := 1.0 if _grown > 0.5 else 1.0 - pow(1.0 - _grown * 2.0, 2.0) * cos(_grown * 11.0)
 	_module.scale = Vector3.ONE * maxf(0.05, size)
-	_module.position = SPOT * Vector3(_side, 1, 1) + Vector3.UP * (0.07 * sin(_age * 2.3) - 0.22 * kick * kick)
+	var out := HEAD if _side > 0.0 and arms.glyph() == "馬" else 0.0
+	_module.position = (SPOT + Vector3(out, 0, 0)) * Vector3(_side, 1, 1) + Vector3.UP * (0.07 * sin(_age * 2.3) - 0.22 * kick * kick)
 	_module.set_instance_shader_parameter(&"heat", maxf(kick, 1.0 - _grown * 2.0))
 	_pose(delta)
 
