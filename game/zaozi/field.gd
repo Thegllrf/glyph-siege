@@ -10,7 +10,7 @@ const Board := preload("res://zaozi/board.gd")
 const Fight := preload("res://zaozi/fight.gd")
 const Core := preload("res://keep/core.gd")
 const SERIF := preload("res://fonts/serif.otf") # The bare font: a solid text needs outlines only.
-const PITCH := Vector2(1.78, 2.55) # From cell to cell.
+const PITCH := Vector2(1.78, 3.0) # From cell to cell.
 const FRONT := 2.1 # The middle to the first column.
 const CORE := 12.8
 const LEAN := -0.42 # The characters lean back, towards the camera.
@@ -52,7 +52,7 @@ func _ready() -> void:
 	sun.light_color = Color("fff0d8")
 	add_child(sun)
 	_camera.fov = 34
-	_camera.position = Vector3(0, 23.0, 17.2)
+	_camera.position = Vector3(0, 24.0, 16.4)
 	add_child(_camera)
 	_camera.look_at(Vector3(0, 0, 0.35))
 	add_child(_guests)
@@ -191,7 +191,9 @@ func _build(s: int, unit: Dictionary) -> Dictionary:
 		flat.position = middle + Vector3(0, 0.1, 0)
 		_guests.add_child(flat)
 		return {}
-	var high: float = [0.0, 1.8, 2.35, 2.8][unit.cells.size()]
+	# What stands in one row must not cover the row behind.
+	var rows: int = 1 + (unit.cells.max() / Board.WIDTH - unit.cells.min() / Board.WIDTH)
+	var high: float = [0.0, 1.8, 2.05 if rows == 1 else 2.35, 2.8][unit.cells.size()]
 	var node := Node3D.new()
 	node.position = middle
 	_guests.add_child(node)
