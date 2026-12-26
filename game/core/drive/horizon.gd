@@ -52,8 +52,7 @@ func _snow() -> void:
 ## The hall of the foundry over its sea of metal. The mist is smoke that glows from below.
 func _foundry() -> void:
 	_show(Fields.mesh("res://scene/foundry/hall.glb"),"res://scene/relic.gdshader").material_override.set_shader_parameter("under",1.0)
-	_sheet("res://scene/foundry/melt.gdshader",-13.0,false)
-	_sheet("res://scene/sea.gdshader",-9.5,true)
+	_sheet("res://scene/foundry/melt.gdshader",-11.0,false)
 	_show(_piece("motes",_motes),"res://scene/motes.gdshader").extra_cull_margin = 30
 
 func _sheet(path: String, level: float, upper: bool) -> void:

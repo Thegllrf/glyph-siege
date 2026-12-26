@@ -85,8 +85,9 @@ void fragment() {
 	// Slate, swept by the wind. Powder lies in the corners and along the walls.
 	vec3 stone = mix(vec3(.0110,.0170,.0235),vec3(.0230,.0365,.0500),smoke)*mix(.72,1.25,roll);
 	stone += vec3(.030,.050,.066)*smoothstep(.960,1.,vein)*smoke;
-	float ripple = texture(grain,p*vec2(.21,.075)+broad.gb*.08).r;
-	float powder = smoothstep(.58,.70,broad.r*.52+ripple*.34+fine.r*.12+.24*smoothstep(8.5,14.2,border)-.08*smoothstep(.2,.9,cut));
+	float ripple = texture(grain,p*vec2(.085,.36)+broad.gb*.10).r;
+	float powder = smoothstep(.55,.74,broad.r*.36+ripple*.44+fine.r*.18+.20*smoothstep(9.,14.2,border)-.06*smoothstep(.2,.9,cut));
+	vec3 snow = vec3(.050,.070,.092)*(.62+.50*fine.g+.40*ripple);
 #elif FIELD == 2
 	// Cast iron, worn bare where feet drag over it, with rivets and a tread.
 	vec3 stone = mix(vec3(.0105,.0112,.0130),vec3(.0250,.0268,.0300),smoke)*mix(.66,1.30,roll);
@@ -97,9 +98,12 @@ void fragment() {
 		*smoothstep(.30,.44,cut)*smoothstep(.06,.012,fwidth(p.x)+fwidth(p.y));
 	vec2 stud = vec2(m.x < m.y ? m.x : m.y,m.x < m.y ? side.y : side.x);
 	stud.y = (fract(stud.y/.39)-.5)*.39;
-	float rivet = (1.-smoothstep(.036,.050,length(stud-vec2(.235,0.))))*step(.30,m.x+m.y);
-	stone *= 1.+tread*.55+rivet*1.1;
-	stone += vec3(.034,.036,.040)*smoothstep(.955,1.,vein)*smoothstep(.45,.7,fine.g);
+	stud -= vec2(.245,0.);
+	float rivet = (1.-smoothstep(.040,.056,length(stud)))*step(.30,m.x+m.y);
+	float worn = texture(grain,p*vec2(.62,.030)+roll*vec2(5.,3.)).g; // Drag marks along one way.
+	stone *= .80+.45*smoothstep(.35,.70,worn)+tread*.80+rivet*(1.3+18.*(stud.x-stud.y));
+	stone += vec3(.016,.017,.019)*smoothstep(.975,1.,vein)*smoothstep(.45,.7,fine.g);
+	stone = mix(stone,vec3(.021,.0145,.0105),.55*smoothstep(.52,.70,fine.r*.6+broad.g*.4)*smoothstep(.75,.15,cut)); // Old rust at the seams.
 #else
 	vec3 stone = mix(vec3(.0085,.0170,.0260),vec3(.0165,.0390,.0560),smoke)*mix(.68,1.30,roll);
 	stone += vec3(.014,.046,.058)*smoothstep(.970,1.,vein)*smoke;
@@ -108,7 +112,7 @@ void fragment() {
 	stone *= mix(1.50,.76,smoothstep(3.,16.,r));
 	float current = 1.-abs(texture(grain,vec2(p.x*.030-drift*.004,p.y*.17)+fine.rg*.03).r*2.-1.);
 #if FIELD == 1
-	stone = mix(stone,vec3(.052,.072,.094),powder*.62);
+	stone = mix(stone,snow,powder*.62);
 	// Ice: black water far below, cracks and bubbles at two depths, a little snow blown across.
 	float split = texture(grain,(p+sink*.10)*.105+broad.rg*.05).b;
 	float crack = (1.-smoothstep(.010,.050,split))*.9+(1.-smoothstep(.015,.085,texture(grain,(p+sink*.75)*.067+.4).b))*.35;
@@ -169,7 +173,7 @@ void fragment() {
 	vec2 slope = vec2(dFdx(cut),dFdy(cut));
 	float bevel = (1.-smoothstep(.075,.135,cut))*smoothstep(.040,.075,cut)*inside;
 #if FIELD == 1
-	ALBEDO = mix(ALBEDO,vec3(.052,.072,.094),powder*.5*(1.-river)*(1.-.6*brass));
+	ALBEDO = mix(ALBEDO,snow,powder*.5*(1.-river)*(1.-.6*brass));
 #endif
 	NORMAL = normalize(NORMAL-vec3(normalize(slope+vec2(.00001))*vec2(1.,-1.)*bevel*.42,0.)
 		+vec3(fine.g-.5,fine.r-.5,0.)*.035);

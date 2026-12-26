@@ -29,12 +29,16 @@ void fragment() {
 	vein = min(1.,vein*(.35+.85*heat));
 	float beat = .85+.15*sin(clock*.7+broad.g*20.);
 
-	vec3 crust = mix(light_of(shade)*.35,light_of(mist)*.22,swirl.r*heat);
-	vec3 col = crust+vec3(1.,.13,.018)*smoothstep(.0,.6,vein)*.75*beat+vec3(1.,.55,.16)*smoothstep(.55,1.,vein)*beat;
+	// Smoke crawls over the crust and hides some of it.
+	float smoke = smoothstep(.44,.72,texture(billow,world.xz*.013-vec2(drift*.0030,clock*.0012)).r*.7+swirl.g*.3);
+	vec3 crust = mix(light_of(shade)*.40,light_of(mist)*.26,swirl.r*heat);
+	vec3 col = crust+(vec3(1.,.13,.018)*smoothstep(.0,.6,vein)*.75+vec3(1.,.55,.16)*smoothstep(.55,1.,vein))*beat;
 	col *= mix(.55,1.,lamp*.45);
 	float far = length(world-CAMERA_POSITION_WORLD);
 	// Dim around the board, so that the eye stays on it.
-	col *= mix(.42,1.,smoothstep(20.,58.,max(abs(world.x),-world.z)));
+	float open = smoothstep(18.,56.,max(abs(world.x),-world.z));
+	col *= mix(.50,1.,open);
+	col = mix(col,light_of(mist)*mix(.34,.70,open),smoke*.72);
 	ALBEDO = mix(col,light_of(mist)*1.1,smoothstep(45.,140.,far)*.85);
 	ALBEDO = shown(ALBEDO);
 }
