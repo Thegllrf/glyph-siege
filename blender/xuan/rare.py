@@ -169,9 +169,13 @@ class Form(Machine):
                             if key not in known:
                                 known[key] = open_(p + (middle - p)*.08, np.array(n))
                             light = .16 + .94*known[key]**1.35
-                        end = soft[i][c] if soft else 0.
-                        colour = tint if not soft else np.array(srgb(self.finish['root'][0]))*(1 - end) + np.array(srgb(self.finish['tip'][0]))*end
-                        paint.append((*(colour*light), 1. - .8*end))
+                        end, loose = soft[i][c] if soft else (0., 0.)
+                        colour = tint
+                        if soft:
+                            low, high = (np.array(srgb(self.finish[x][0])) for x in ('root', 'tip'))
+                            colour = low + (tint - low)*min(1., end/.48) if end < .5 else tint + (high - tint)*(end - .5)/.5
+                            light = .30 + .70*light
+                        paint.append((*(colour*light), 1. - .8*loose if not soft else min(.99, 1. - .8*loose)))
                         uv.append((metal, 1. - glow))       # glTF turns V over
                         uv2.append((float(lamp), 1. - rough))
             print('  %-8s %6d' % (name, total - before))
@@ -1027,8 +1031,8 @@ CLUCK = [([(1218, -109), (1308, -109), (1291, -200), (1262, -270), (1218, -340)]
          ([(1395, -66), (1384, -108)], None, None), ([(1346, -109), (1453, -109), (1449, -180), (1436, -195), (1396, -195)], None, 24),
          ([(1382, -135), (1416, -170)], None, None), ([(1355, -100), (1355, -230), (1471, -230), (1466, -318), (1450, -337), (1396, -337)], None, 26), ([(1330, -281), (1436, -281)], None, None)]
 LEMON = dict(
-    fur=('FFC21E', 0., 1., .16), root=('C87408', 0., 1.), tip=('FFCF38', 0., 1.), under=('D88C0C', 0., 1., .10),
-    felt=('3A1C0C', 0., .95), thread=('F6DFA8', 0., .9, .16), cream=('FFF3D0', 0., .95, .24), eye=('0D0A08', 0., .62), dot=('FFFFFF', 0., .4, 1.),
+    fur=('FFB414', 0., 1., .14), root=('B45E04', 0., 1.), tip=('FFD54A', 0., 1.), under=('D88C0C', 0., 1., .10),
+    felt=('3A1C0C', 0., .95), thread=('F6DFA8', 0., .9, .16), cream=('FFF3D0', 0., .95, .24), eye=('080605', 0., .92), dot=('FFFFFF', 0., .4, 1.),
     beak=('FF7A12', 0., .55, .16), strap=('EED45A', 0., .80, .14), brass=('F0B040', 1., .24, .06),
     pale=('3A1C0C', 0., .95), shade=('2A1208', 0., .95), gold=('54290F', 0., .9), ink=('F6DFA8', 0., .9, .16), jade=('3A1C0C', 0., .95),
     obsidian=('2A1208', 0., .95), edge=('54290F', 0., .9), frame=('2A1208', 0., .95), steel=('BAB8A8', 1., .20))
@@ -1047,116 +1051,130 @@ def plush(x, y):
     return d*max(0., 1 - abs(x/max(w, .01))**2.4)**(1/2.4)
 
 
-def yarn(strands):
-    """Strands of thick wool. A strand: (root, way, bend, length, half width, normal of the ball). The place along the
-    strand goes into `soft`: the colour gets lighter with it, and the shader lets the ends sway."""
+def yarn(strands, closed=False):
+    """Strands of thick wool with round ends. A strand: (root, way, bend, length, half width, normal of the ball, how
+    loose it is). `soft` keeps the place along the strand and how far the shader may move it. The light falls on them
+    as on the ball, with only a little of their own shape, or they look like straw. Unless closed, the side towards the
+    ball is left open."""
     s = Soup()
     s.soft = []
-    for root, way, bend, long, wide, up in strands:
+    angles = (pi/4, 3*pi/4, 5*pi/4, 7*pi/4) if closed else (-.25, pi/3, 2*pi/3, pi + .25)
+    sides = range(4 if closed else 3)
+    for root, way, bend, long, wide, up, loose in strands:
         side = unit(np.cross(way, up) + 1e-6)
         over = np.cross(side, way)
         rings = []
-        for t, k in ((0., .80), (.50, 1.05), (.94, .84)):
+        for t, k in ((0., .85), (.48, 1.08), (.80, .92), (.94, .58)):
             c = root + way*long*t + bend*long*t*t
-            rings.append([(c + (side*cos(a) + over*sin(a))*wide*k, unit(up*.75 + (side*cos(a) + over*sin(a))*.65), t) for a in (pi/2, pi/2 + tau/3, pi/2 + 2*tau/3)])
-        tip = (root + way*long*1.04 + bend*long + up*wide*.25, unit(up + way*.5), 1.)
-        for a, b in zip(rings, rings[1:]):
-            for j in range(3):
-                quad = [a[j], a[(j + 1) % 3], b[(j + 1) % 3], b[j]]
-                s.add([q[0] for q in quad], [q[1] for q in quad], [(0, 0)]*4, [(0, 0)]*4, 'fur')
-                s.soft.append([q[2] for q in quad])
-        for j in range(3):
-            three = [rings[-1][j], rings[-1][(j + 1) % 3], tip]
-            s.add([q[0] for q in three], [q[1] for q in three], [(0, 0)]*3, [(0, 0)]*3, 'fur')
-            s.soft.append([q[2] for q in three])
+            rings.append([(c + (side*cos(a) + over*sin(a))*wide*k, unit(up*1.25 + (side*cos(a) + over*sin(a))*.55 + way*.5*max(0., t - .8)), t) for a in angles])
+        tip = (root + way*long*1.02 + bend*long, unit(up + way*.4), 1.)
+        faces = [[a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]] for a, b in zip(rings, rings[1:]) for j in sides]
+        for f in faces + [[rings[-1][j], rings[-1][(j + 1) % 4], tip] for j in sides]:
+            f = f[::-1]
+            s.add([q[0] for q in f], [q[1] for q in f], [(0, 0)]*len(f), [(0, 0)]*len(f), 'fur')
+            s.soft.append([(q[2], q[2]*loose) for q in f])
     return s
 
 
 def chick():
     """鸡: what the terrible lady was hiding: a round ball of wool that looks cross, with the strap of a bag."""
     m = Form('鸡', 'Chick', 3.10, .335, LEMON)
-    c = m.node('Body', (0, 3.10, 0), True, turn=75)
+    c = m.node('Body', (0, 3.10, 0), True, turn=360)
     ys = np.linspace(.42, 5.82, 15)
     around = np.linspace(0, tau, 21)[:-1]
     bow = lambda v: np.sign(v)*abs(v)**(1/1.2)
-    m.put(c, FINE(Soup(), [[(ball(y)[0]*.93*bow(sin(-a)), y, ball(y)[1]*.93*bow(cos(a))) for a in around] for y in ys], 'under', 0, cap_fin='under', crease=60))
+    m.put(c, FINE(Soup(), [[(ball(y)[0]*.90*bow(sin(-a)), y, ball(y)[1]*.90*bow(cos(a))) for a in around] for y in ys], 'under', 0, cap_fin='under', crease=60))
     rng = np.random.default_rng(12)
-    middle = np.array((0, 4.62, 1.9))
-    eyes = [np.array((e*.66, 4.72)) for e in (-1, 1)]
+    def place(a, h):
+        w, d = ball(h)
+        return np.array((w*bow(sin(a)), h, d*bow(cos(a))))
+    eyes = [np.array((e*.78, 3.98)) for e in (-1, 1)]
+    beak = np.array((0, 3.66))
     fur = []
-    for n, y in enumerate(np.arange(.48, 5.94, .222)):
+    for n, y in enumerate(np.arange(5.70, .40, -.29)):         # layers that hang over each other
         w, d = ball(y)
-        count = int(4.36*(w + d)/2/.238) + 1
+        count = int(4.36*(w + d)/2/.30) + 1
         for i in range(count):
-            a = radians(-125 + 250*(i + (n % 2)*.5 + rng.uniform(-.25, .25))/count)
-            h = y + rng.uniform(-.07, .07)
-            w, d = ball(h)
-            p = np.array((w*bow(sin(a)), h, d*bow(cos(a))))
-            up = unit(np.array((p[0]/w**2, (h - 2.75)/2.75**2*.9, p[2]/d**2)))
-            flat_ = p[:2] - middle[:2]
-            near = min(np.hypot(*(p[:2] - q)) for q in eyes + [np.array((0, 4.36))]) if p[2] > 0 else 9
-            if near < .22:
+            a = radians(-125 + 250*(i + (n % 2)*.5 + rng.uniform(-.2, .2))/count)
+            h = y + rng.uniform(-.06, .06)
+            p = place(a, h)
+            up = unit(np.cross(place(a, h + .01) - place(a, h - .01), place(a + .02, h) - place(a - .02, h)))
+            up = up*(1 if up @ (p - (0, 2.75, 0)) > 0 else -1)
+            near = min([np.hypot(*(p[:2] - q)) - .52 for q in eyes] + [np.hypot(*((p[:2] - beak)*(1, .9))) - .40]) if p[2] > 0 else 9
+            if near < .10:
                 continue
-            comb = np.array((flat_[0]*.8, flat_[1] - 1.3 - .4*max(0., 3.5 - h), .0))
-            comb = unit(comb - up*(comb @ up) + rng.normal(0, .16, 3))
-            sign = p[2] > 0 and abs(p[0]) < 1.75 and .85 < h < 4.0      # under the character it is short
-            long = (.44 if sign else .40 if near < .42 else .62 if near < .80 else .98)*rng.uniform(.82, 1.2)
-            fur.append((p*(.97, 1, .97), unit(up*.75 + comb*.70), comb*.35 - up*.16 + np.array((0, -.10, 0)), long, .118*rng.uniform(.85, 1.2), up))
-    for e in (-1, 1):                       # the wool over the eyes hangs down towards the middle: a cross look
+            comb = np.array((p[0]*.30, -1.5, .3*p[2]*max(0., h - 4.8)))
+            face_ = max(0., 1 - near/.55)                       # round the face it is short and lies away from it
+            if face_:
+                hub = min(eyes + [beak], key=lambda q: np.hypot(*(p[:2] - q)))
+                comb = comb*(1 - face_) + np.array((*unit(p[:2] - hub), 0.))*1.5*face_
+            comb = unit(comb - up*(comb @ up) + rng.normal(0, .13, 3))
+            sign = p[2] > 0 and abs(p[0]) < 1.45 and .60 < h < 3.45     # and short under the character
+            long = (.40 if sign else .74 - .30*face_)*rng.uniform(.85, 1.15)
+            fur.append((p*(.95, 1, .95), unit(up*(.50 - .15*face_) + comb*.85), comb*.25 - up*.16 + np.array((0, -.12, 0))*(1 - face_), long, .178*rng.uniform(.88, 1.12), up, 1. - .8*max(face_, .6*sign)))
+    for i in range(26):                     # the crown
+        a, k = i*2.39996, .95*np.sqrt((i + .5)/26)
+        p = np.array((sin(a)*k*1.45, 5.74 - .34*k*k, cos(a)*k*1.0))
+        fur.append((p, unit((p[0]*.8, .42, p[2]*.9 + .1)), np.array((p[0]*.25, -.40, p[2]*.35)), rng.uniform(.40, .55), .165, unit((p[0]*.5, 1, .5)), .8))
+    for e in (-1, 1):                       # the wool over the eyes is drawn down towards the middle: a cross look
         for i in range(5):
-            x = e*(.30 + .19*i)
-            y = 5.02 + .085*i
-            fur.append((np.array((x + e*.10, y + .20, plush(x, y) + .20)), unit((-e*.42, -.55, .75)), np.array((-e*.05, -.30, -.10)), .34, .105, unit((0, .5, 1))))
-    for i in range(46):
-        a, k = i*2.39996, .95*np.sqrt((i + .5)/46)
-        p = np.array((sin(a)*k*1.25, 5.80 - .32*k*k, cos(a)*k*.85))
-        fur.append((p, unit((p[0]*.9, .55, p[2]*.9 + .1)), np.array((p[0]*.3, -.25, p[2]*.4)), rng.uniform(.45, .70), .115, unit((p[0]*.5, 1, .5))))
+            x, y = .30 + .23*i, 4.26 + .115*i
+            root = np.array((e*(x + .10), y + .30, plush(x, y) + .26))
+            fur.append((root, unit((-e*.55, -.62, .30)), np.array((-e*.10, -.10, .02)), .36, .150, unit((0, .45, 1)), .12))
     m.put(c, yarn(fur))
     # The character: thick felt, sewn on a lighter patch of the same shape, following the belly.
     def belly(p):
-        return np.array((p[0], p[1], p[2] + plush(p[0]*.94, max(p[1], .9)) + .24))
+        return np.array((p[0], p[1], p[2] + plush(p[0]*.94, max(p[1], .75)) + .30))
     before = len(m.nodes[c])
     patch = {f: 'cream' for f in ('pale', 'shade', 'gold', 'ink', 'jade', 'obsidian', 'frame', 'edge')}
-    for row in written(CLUCK, 3.42, 0, 2.42, .275, slot=.05, deep=.16):
+    for row in written(CLUCK, 2.80, 0, 1.98, .235, slot=.045, deep=.12):
         row.finish = [patch.get(f, f) for f in row.finish]
         m.put(c, row, move(0, 0, -.02))
-    for row in written(CLUCK, 3.26, 0, 2.42, .185, slot=.045, deep=.18):
-        m.put(c, row, move(0, 0, .11))
+    for row in written(CLUCK, 2.66, 0, 1.98, .158, slot=.040, deep=.14):
+        m.put(c, row, move(0, 0, .08))
     reshape(m.nodes[c][before:], belly)
     # ---- the face
-    h = m.node('Head', (0, 4.6, 1.2), True, turn=80)
+    h = m.node('Head', (0, 3.9, 1.2), True, turn=80)
     for e in (-1, 1):
-        f = move(e*.66, 4.72, plush(.66, 4.72) + .20) @ spin(e*13, 'y') @ spin(-14, 'x')
-        m.put(h, stack([(.400, -.10), (.400, .06), (.34, .14), (.17, .19), (.004, .20)], 20, 'eye', bevel=0), f)
-        m.put(h, stack([(.115, .13), (.095, .205), (.004, .215)], 10, 'dot', bevel=0), f @ move(.130, .150, .0))
-    f = move(0, 4.40, plush(0, 4.40) + .10)
+        f = move(e*.78, 3.98, plush(.78, 3.98) + .30) @ spin(e*10, 'y') @ spin(-8, 'x')
+        m.put(h, stack([(.50, -.20), (.50, .04), (.44, .12), (.24, .17), (.004, .18)], 24, 'eye', bevel=0), f)
+        m.put(h, stack([(.135, .10), (.115, .185), (.004, .195)], 12, 'dot', bevel=0), f @ move(.17, .13, .0))
+    f = move(0, 3.62, plush(0, 3.62) + .18) @ np.diag((1.35, 1.25, 1.2, 1.))
     m.put(h, hull(((0, .20, .08, -.25, .05), (.16, .36, .34, -.25, .14), (.34, .33, .46, -.25, .16), (.62, .12, .34, -.20, .06), (.72, .03, .22, -.1, .01)), 'beak', 'beak', trim='beak', bevel=.05), f @ move(0, .34, 0))
     # ---- the tuft
-    t = m.node('Tuft', (0, 5.70, .10), True, turn=80)
+    t = m.node('Tuft', (0, 5.80, .10), True, turn=80)
     rows = []
-    for i in range(34):
-        a, k = i*2.39996, np.sqrt((i + .5)/34)
-        way = unit(np.array((sin(a)*k*.85, 1.0, cos(a)*k*.55)))
-        rows.append((np.array((sin(a)*k*.34, 5.62, .10 + cos(a)*k*.28)), way, np.array((way[0]*.35, -.18*k, way[2]*.4)), rng.uniform(1.15, 1.65)*(1 - .22*k), .125, unit(way*(1, .5, 1) + np.array((0, .2, .5)))))
-    m.put(t, yarn(rows))
+    for i in range(30):
+        a, k = i*2.39996, np.sqrt((i + .5)/30)
+        way = unit(np.array((sin(a)*k*.62, 1.0, cos(a)*k*.40)))
+        rows.append((np.array((sin(a)*k*.26, 5.72, .10 + cos(a)*k*.22)), way, np.array((way[0]*.75, -.20*k, way[2]*.6)), rng.uniform(1.60, 2.15)*(1 - .25*k), .155, unit(way*(1, .4, 1) + np.array((0, .1, .7))), .9))
+    m.put(t, yarn(rows, True))
+    # A flake of the same wool, for effects; it is never shown on the body.
+    k = m.node('Fluff', (0, 3, 0), True, turn=360, when='0')
+    rows = []
+    for i in range(14):
+        y = 1 - 2*(i + .5)/14
+        way = np.array((np.sqrt(1 - y*y)*cos(i*2.39996), y, np.sqrt(1 - y*y)*sin(i*2.39996)))
+        rows.append((np.array((0, 3., 0)) + way*.10, way, rng.normal(0, .15, 3), rng.uniform(.40, .62), .165, way, 1.))
+    m.put(k, yarn(rows, True))
     # ---- the strap with its buckles, and two feet that show only in a jump
     b = m.node('Strap', (0, 4.15, .15), True, turn=100)
     path = []                               # down the sides and along the ground before it
     for a in np.linspace(0, pi, 31):
         x, down = np.sign(cos(a))*abs(cos(a))**.58, sin(a)**.58
-        path.append(np.array((2.86*x, 4.15 - 3.98*down, .15 + 2.62*down**3)))
+        path.append(np.array((3.08*x, 4.05 - 3.88*down, .45 + 2.37*down**3)))
     rings = []
     for i, q in enumerate(path):
         d = unit(path[min(i + 1, 30)] - path[max(i - 1, 0)])
         out = unit(np.array((q[0]*.8, q[1] - 3.4, 1.5*max(0., q[2]))))
         out = unit(out - d*(out @ d))
         wide = np.cross(d, out)
-        rings.append([q + wide*x*.17 + out*z*.045 for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        rings.append([q + wide*x*.21 + out*z*.05 for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     m.put(b, FINE(Soup(), rings, 'strap', 0, edge='strap', crease=30))
     for e in (-1, 1):
-        m.put(b, ring(.30, .10, .10, 14, 'brass', 'brass'), move(e*2.80, 3.85, .22) @ spin(e*62, 'y') @ np.diag((.8, 1.35, 1, 1)))
-        m.put(b, wire([(e*2.80, 4.22, .22), (e*2.80, 3.48, .22)], .05, 'brass'))
-        m.put(b, stack([(.20, -.10), (.24, .0), (.16, .10)], 10, 'strap', bevel=0), move(e*2.66, 4.30, .10) @ spin(e*70, 'y'))
+        m.put(b, ring(.36, .13, .13, 14, 'brass', 'brass'), move(e*3.13, 3.20, .72) @ spin(e*24, 'y') @ np.diag((.95, 1.35, 1, 1)))
+        m.put(b, wire([(e*3.45, 3.20, .58), (e*2.81, 3.20, .86)], .08, 'brass'))
+        m.put(b, stack([(.20, -.10), (.24, .0), (.16, .10)], 10, 'strap', bevel=0), move(e*2.90, 4.05, .42) @ spin(e*55, 'y'))
     for side, e in (('L', -1), ('R', 1)):
         g = m.node('Foot' + side, (e*.80, 1.0, .20), True, turn=100)
         rod(m, g, [(e*.80, 1.1, .2), (e*.80, .52, .25)], .12, 'beak', 'beak', 8)

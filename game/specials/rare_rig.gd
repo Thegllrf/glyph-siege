@@ -37,6 +37,7 @@ var _stage := 4 # The lamps that are lit, and the stage that is shown; the chang
 var _shown := 4
 var _change := 0.0
 var _ruin := 0.0 # 0 perfect, 1 the last stage.
+var _flakes: Array[Node3D] = [] # Of the wool of 鸡, when it is beaten.
 var _flying := {} # After bursting: piece -> [speed, spin].
 
 
@@ -125,6 +126,13 @@ func leave(beaten: bool) -> void:
 	_down = 0.0
 	if not beaten:
 		_down = FALL * 0.62
+	elif glyph == "鸡":
+		for i in 9:
+			var flake := MeshInstance3D.new()
+			flake.mesh = mesh_of("鸡", "Fluff")
+			flake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_ground.add_child(flake)
+			_flakes.append(flake)
 
 
 ## The armour is blown off: every piece flies its own way. Afterwards the body removes itself.
@@ -452,12 +460,19 @@ func _chick(delta: float) -> void:
 	_body.scale = Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))
 	_body.position = Vector3(0.0, (tall - 1.0) * _chassis.position.y * 0.95 - 0.25 * fall, 0.0)
 	_body.rotation = Vector3(0.10 * duck - 0.16 * fly + 0.42 * peck - 0.34 * back + 0.10 * _hit, 0.16 * sin(_age * 38.0) * shake, 0.05 * sin(_beat * 0.5) + 0.16 * sin(_age * 33.0) * shake + 2.5 * fall)
+	for i in _flakes.size(): # A puff of wool; the last two sink slowly.
+		var a := TAU * i / _flakes.size() + 0.4
+		var slow := i >= _flakes.size() - 2
+		var out := 1.0 - exp(-(1.6 if slow else 4.0) * _down)
+		_flakes[i].position = Vector3(cos(a) * out * 1.5 + 0.15 * sin(_age * 5.0 + i), 1.0 + out * (1.3 if slow else 0.5 + 0.5 * sin(a)) - (0.5 if slow else 0.9) * _down * _down, 0.6 + sin(a) * out * 0.7)
+		_flakes[i].rotation = Vector3(_age * 2.0 + i, i, _age * 1.3)
+		_flakes[i].scale = Vector3.ONE * (0.75 if slow else 0.5) * clampf((FALL - _down) * 4.0, 0.01, 1.0)
 	var body := _part("Body")
 	var puff := clampf(shake + 0.8 * _hit + 0.5 * maxf(0.0, land) + 0.9 * fall, 0.0, 1.0)
 	body.set_instance_shader_parameter(&"fluff", puff)
 	var tuft := _part("Tuft")
 	tuft.set_instance_shader_parameter(&"fluff", puff * 0.6)
-	tuft.rotation = Vector3(0.30 * fly - 0.45 * peck + 0.35 * back, 0.0, 0.16 * sin(_beat * 0.9) + 0.5 * sin(_age * 31.0) * shake)
+	tuft.rotation = Vector3(0.30 * fly - 0.45 * peck + 0.35 * back, 0.0, 0.26 * sin(_beat * 0.9) + 0.7 * sin(_age * 31.0) * shake)
 	tuft.scale = Vector3(1.0, 1.0 - 0.35 * maxf(0.0, land) + 0.25 * fly, 1.0)
 	var to := gaze - global_position
 	_part("Head").position = _homes.Head + Vector3(clampf(to.x * 0.03, -0.10, 0.10), 0.0, 0.12 * peck)
@@ -465,7 +480,7 @@ func _chick(delta: float) -> void:
 	_part("Strap").rotation = Vector3(0.42 * fly - 0.16 * maxf(0.0, land) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.16 * fly - 0.10 * fall, 0.06 * fly)
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.36 * fly - 0.10 * fall, 0.10 * fly)
 		_part("Foot" + side).rotation.x = 0.7 * sin(_age * 26.0 + e * 1.5) * maxf(fly, fall)
 
 
