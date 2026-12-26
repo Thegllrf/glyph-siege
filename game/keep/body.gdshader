@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 stencil_mode write, compare_always, 1; // The player does not shine through it, see pilot/through.gdshader.
 // Lacquer taiji in a cast metal rim. The mesh is precut into shards, see core.gd.
+#include "res://scene/renderer.gdshaderinc"
 
 const int SHARDS = 13;
 const vec3 EMBER = vec3(1.0, .17, .035);
@@ -106,10 +107,12 @@ void fragment() {
 
 	float alive = 1.-step(.001,wreck);
 	float lit = seam*1.1+eyes*.9+lamp*1.+stripe(r-1.24,.012,aa)*.9;
-	vec3 glow = mix(tint,EMBER,min(1.,wound*2.));
+	vec3 glow = mix(light_of(tint),EMBER,min(1.,wound*2.));
 	EMISSION = glow*lit*(1.+1.8*surge)*alive;
 	EMISSION += EMBER*(crack*2.2+heat*.6)*wound*alive;
-	EMISSION += mix(tint,HIT,.8)*strike*(.10+.7*lit)*alive;
+	EMISSION += mix(light_of(tint),HIT,.8)*strike*(.10+.7*lit)*alive;
 	EMISSION += EMBER*heat*.8*(1.-wreck)*(1.-alive);
 	ALBEDO *= (1.-.85*(1.-smoothstep(.02,.075,cut))*wound)*mix(.22,1.,alive);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }
