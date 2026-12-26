@@ -80,6 +80,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	waves.tier = tier
 	Giant.Plating.parts() # Builds the shared meshes now and not in the middle of a round.
 	add_child(pops)
+	pops.hero = pilot
 	add_child(barrage)
 	barrage.setup(pilot)
 	barrage.locked.connect(_locked)
