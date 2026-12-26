@@ -90,7 +90,7 @@ func begin(seconds: int) -> void:
 ## The general is down: the victory only waits for his fall, nothing may undo it.
 var settled := false
 var endless := false # Goes on after the victory, until the mech or the core falls.
-var skipped := 0.0 # Seconds that the early victory left out of the last round.
+var skipped := 0.0 # Seconds left out by early calls and the early victory.
 
 
 func _is_playing() -> bool:
@@ -146,11 +146,17 @@ func go_on() -> void:
 	endless = true
 	finished = false
 	settled = false
-	skipped = Schedule.ends(held) - elapsed
-	elapsed = Schedule.ends(held)
+	skip(Schedule.ends(held) - elapsed)
 	get_tree().call_group("report", "queue_free")
 	$HUD.refresh_buttons()
 	round_over.emit(held)
+
+
+## The clock jumps, the time played does not.
+func skip(seconds: float) -> void:
+	elapsed += seconds
+	skipped += seconds
+	$HUD.queue_redraw()
 
 
 func finish_drill(cleared: bool) -> void:
