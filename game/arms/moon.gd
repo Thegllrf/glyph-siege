@@ -15,6 +15,7 @@ var _blades: MultiMeshInstance3D
 var _trail := MeshInstance3D.new()
 var _air := ShaderMaterial.new()
 var _tint := 0
+var _skip := false
 
 
 func _label(at: int) -> String:
@@ -45,7 +46,8 @@ func _physics_process(delta: float) -> void:
 	var before := _angle
 	_angle = fposmod(_angle + PACE / stats.radius * delta, TAU)
 	_drawn = before
-	if _spread < 1.0 or arms.hidden():
+	_skip = not _skip # A blade moves a quarter of a metre in two ticks, so every second one is enough.
+	if _skip or _spread < 1.0 or arms.hidden():
 		return
 	var center: Vector3 = arms.pilot.global_position * Vector3(1, 0, 1)
 	var cut := false
