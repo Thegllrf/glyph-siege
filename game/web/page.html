@@ -79,8 +79,8 @@ const find = (id) => document.getElementById(id)
 const canvas = find('canvas')
 let engine = null
 let running = false
-/** The game puts its functions here: see game/web/bridge.gd. */
-window.battle = {pause: null, shown: null}
+/** What the page and the game call of each other: see game/web/bridge.gd. */
+window.battle = {pause: null, shown: null, fill, isFull}
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
@@ -246,7 +246,7 @@ async function warm() {
 async function start(full) {
 	if (running) return
 	running = true
-	if (full) enter()
+	if (full) fill(true)
 	show('loading')
 	find('phase').textContent = '正在启动，第一次要十几秒'
 	canvas.hidden = false
@@ -261,12 +261,17 @@ async function start(full) {
 	}
 }
 
-function enter() {
-	const root = document.documentElement
-	;(root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {})
+/* ---- Around the running game ---- */
+
+function isFull() {
+	return Boolean(document.fullscreenElement || document.webkitFullscreenElement)
 }
 
-/* ---- Around the running game ---- */
+function fill(full) {
+	const root = document.documentElement
+	const answer = full ? (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root) : (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
+	answer?.catch?.((error) => console.warn('full screen:', error.message))
+}
 
 const pause = () => { if (running) window.battle.pause?.() }
 let left = 0 // When the full screen was left.
@@ -277,7 +282,7 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('blur', pause)
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => {
-	if (document.fullscreenElement || document.webkitFullscreenElement) {
+	if (isFull()) {
 		navigator.keyboard?.lock?.(['Escape']).catch(() => {}) // Where it exists, Esc then only pauses. Holding it leaves the full screen.
 	} else {
 		left = performance.now()
