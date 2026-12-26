@@ -1,43 +1,46 @@
 extends Control
 
 signal select(action: String)
-const CYAN := Color("60F2E6")
-const GOLD := Color("FFC059")
-const TEXT := Color("F0F8FF")
-const DIM := Color("A7BFD0")
-const INK := Color("04111C")
+const CYAN := Color("E0B977")
+const GOLD := Color("D7B982")
+const TEXT := Color("F2EEE0")
+const DIM := Color("B0B9B0")
+const INK := Color("101818")
 var pausing := false
 var buttons: Array[Button] = []
+var song := SystemFont.new()
 var bold: FontVariation
 var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
-const GLYPHS := ["弓","光","火"]
-const SPECS := ["连射","激光","聚能炮"]
-const HINTS := ["装上竖轨进化为「引」，每第三箭贯穿敌群。","沿直线击穿敌机，升级后光束加宽。","命中后引爆周围目标，升级后扩大爆炸范围。"]
+const GLYPHS := ["車","馬","炮"]
+const SPECS := ["多束激光","四发连射","远程聚能"]
+const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	song.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","serif"])
+	song.font_weight = 700
 	bold=FontVariation.new()
 	bold.base_font=get_theme_default_font()
 	bold.variation_embolden=.55
 	var g := Gradient.new()
-	g.offsets=PackedFloat32Array([0,.32,.59,1])
-	g.colors=PackedColorArray([Color("030D18FF"),Color("05101CEF"),Color("020D1A24"),Color("030D1805")])
+	g.offsets=PackedFloat32Array([0,.35,.589,1])
+	g.colors=PackedColorArray([Color("070f10ff"),Color("0a1315f7"),Color("09131329"),Color("0306070c")])
 	gradient.gradient=g
 	gradient.width=1024
 	gradient.height=16
 	gradient.fill_to=Vector2(1,0)
-	_button("short",Rect2(113,451,570,90))
-	_button("long",Rect2(113,559,570,90))
+	_button("short",Rect2(111,616,273,73))
+	_button("long",Rect2(111,500,576,93))
 	_button("resume",Rect2(597,398,406,74))
 	_button("retry",Rect2(597,488,406,74))
 	_button("menu",Rect2(597,578,406,74))
 	_button("sound",Rect2(1252,51,165,50))
 	_button("exit",Rect2(1436,51,99,50))
 	for i in 3:
-		_button(GLYPHS[i],Rect2(113+i*194,288,182,68))
-	_button("drill",Rect2(113,667,570,90))
+		_button(GLYPHS[i],Rect2(111+i*196,319,184,78))
+	_button("drill",Rect2(414,616,273,73))
 	set_view(false)
 
 func _button(action: String, box: Rect2) -> void:
@@ -69,19 +72,19 @@ func panel(i: int, primary:=false) -> Color:
 	var box := buttons[i].get_rect()
 	var a := box.position
 	var b := box.end
-	var col := CYAN if primary else Color("0C2334F7")
+	var col := CYAN if primary else Color("121d1eeb")
 	if buttons[i].is_hovered():
-		col = Color("B6FFF6") if primary else Color("175166")
+		col = Color("ffdfa1") if primary else Color("2d3938")
 	var coords := PackedVector2Array([a,Vector2(b.x,a.y),b-Vector2(0,18),b-Vector2(18,0),Vector2(a.x,b.y)])
 	draw_colored_polygon(coords,col)
 	coords.append(a)
-	draw_polyline(coords,CYAN if primary or buttons[i].is_hovered() else Color("315368"),1.5,true)
+	draw_polyline(coords,CYAN if primary or buttons[i].is_hovered() else Color("756648"),1.5,true)
 	return INK if primary else TEXT
 
 func _draw() -> void:
 	var bounds := Rect2(0,0,1600,900)
 	if pausing:
-		draw_rect(bounds,Color("010A14DC"))
+		draw_rect(bounds,Color("070e10df"))
 		label("战斗暂停",672,315,62,TEXT,true)
 		for i in 3:
 			var c := panel(i+2,i==0)
@@ -89,29 +92,42 @@ func _draw() -> void:
 			label(["ESC","R","H"][i],919,444+i*90,20,c)
 	else:
 		draw_texture_rect(gradient,bounds,false)
+		# Construct the seal and typeset the title independently from the mech.
+		draw_line(Vector2(113,84),Vector2(175,84),GOLD,2)
+		label("H A N Z I      M E C H A",197,91,20,GOLD,true)
+		draw_string(song, Vector2(103,226),"汉字机甲",HORIZONTAL_ALIGNMENT_LEFT,-1,121,TEXT)
+		draw_rect(Rect2(618,127,45,97), Color("a73a25"))
+		draw_rect(Rect2(621,130,39,91), Color("ffdfae"),  false, 1.5)
+		for i in 2:
+			draw_string(song, Vector2(625,168+41*i),["出","阵"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,31,Color("fff4d2"))
+		label("选择机甲",113,295,22,GOLD,true)
+		draw_line(Vector2(230,287),Vector2(520,287),Color("796a4a"),1)
+		label("Q  /  E    切换",555,295,20,DIM)
 		for i in 3:
-			draw_rect(Rect2(114+13*i,77,7,23),CYAN)
-		label("H A N Z I   M E C H A",174,98,24,CYAN,true)
-		label("汉字机甲",108,245,112,TEXT,true)
-		for i in 3:
-			var x := 113+i*194
+			var x := 111+i*196
 			var tint := panel(i+7,selected==i)
-			label(GLYPHS[i],x+20,334,35,tint,true)
-			label(SPECS[i],x+74,330,24,tint)
-		label(HINTS[selected],114,405,23,DIM)
-		for i in 3:
-			var y := 508+108*i
-			var c := panel(10 if i==2 else i,i==0)
-			label(["快速出击","生存挑战","彩蛋演练"][i],147,y,32,GOLD if i==2 else c,true)
-			label(["60 秒","180 秒","30 秒"][i],352,y-1,24,c)
-			var k := Rect2(542,y-39,102,48)
-			draw_rect(k,c,false,1.5)
-			label(["ENTER","2","3"][i],561 if i==0 else 586,y-7,20,c,true)
-		label("Q / E  选机       WASD / 方向键  移动       ESC  暂停",115,802,22,DIM)
-		draw_line(Vector2(112,827),Vector2(683,827),Color("31465C"),1.3)
-		label("原型版本   "+str(ProjectSettings.get_setting("application/config/version")),114,861,17,DIM)
-		label("单人模式     /     本地运行",480,861,17,DIM)
-	if pausing:
-		draw_rect(Rect2(1240,40,312,67), Color("061421F0"))
-	label("M    静音" if not muted else "M    开启声音",1261,85,21,CYAN if buttons[5].is_hovered() else TEXT)
-	label("退出",1463,85,21,CYAN if buttons[6].is_hovered() else TEXT)
+			var center := Vector2(x+40,358)
+			draw_circle(center,27.,tint,false,1.5,true)
+			draw_string(song,center+Vector2(-19,13),GLYPHS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,38,tint)
+			label(SPECS[i],x+79,366,22,tint,true)
+		label(HINTS[selected],113,443,23,TEXT)
+		var pen := panel(1,true)
+		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
+		label("生存挑战",141,559,36,pen,true)
+		label("180 秒",330,557,24,pen)
+		label("2   /   ENTER",504,555,21,pen,true)
+		for i in 2:
+			var x := 111+303*i
+			var c := panel(0 if i==0 else 10)
+			label(["快速出击","彩蛋演练"][i],x+19,662,25,c,true)
+			label(["60 秒","30 秒"][i],x+138,661,21,DIM)
+			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
+			label(str(1+i*2),x+228,660,21,GOLD,true)
+		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
+		label("WASD  移动       F  切换视角       Tab  五行工坊",113,807,21,DIM)
+		label("Z X C V B  切换五行       空格  施放       ESC  暂停",113,852,21,DIM)
+		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
+	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
+	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))
+	label("M    静音" if not muted else "M    开启声音",1261,82,21,CYAN if buttons[5].is_hovered() else TEXT)
+	label("退出",1463,82,21,CYAN if buttons[6].is_hovered() else TEXT)

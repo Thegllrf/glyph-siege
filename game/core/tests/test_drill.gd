@@ -44,7 +44,7 @@ func _test() -> void:
 	root.add_child(app)
 	current_scene = app
 	_key(KEY_M)
-	for chassis in ["弓","光","火"]:
+	for chassis in ["車","馬","炮"]:
 		app._select_chassis(chassis)
 		_key(KEY_3)
 		_hook(app)
