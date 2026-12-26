@@ -430,33 +430,43 @@ func _cloud(delta: float) -> void:
 			_part("Slv%s%d" % [side, i]).basis = hang
 
 
-# Shakes its wings free, then ducks and hops at the player, twice. In between it pecks the ground.
+# A ball of wool: it plops out, shakes itself until every strand flies, and hops, flat on the ground and long in
+# the air. Then it leans back and strikes with its beak. Beaten it rolls over.
 func _chick(delta: float) -> void:
-	_tell(&"lamps", 1.0 if _age > 0.42 or (_age > 0.2 and fmod(_age, 0.08) < 0.04) else 0.0) # The comb comes on.
 	var hop := int((clock - 0.32) / 0.75) if clock >= 0.32 else -1
 	var t := clock - 0.32 - 0.75 * hop
 	var active := hop in [0, 1]
 	var duck := _at(t, 0.0, 0.26) * (1.0 - _at(t, 0.32, 0.06)) if active else 0.0
 	var air := clampf((t - 0.34) / 0.41, 0.0, 1.0) if active else 0.0
 	var fly := sin(PI * air)
-	var land := exp(-11.0 * t) if hop in [1, 2] else 0.0 # The first moment after a hop.
+	var land := exp(-9.0 * t) * cos(t * 21.0) if hop in [1, 2] else 0.0 # Wobbles after a hop.
 	var rest := float(hop >= 2) * _at(clock, 1.95, 0.15)
-	var fall := _at(_down, 0.0, 0.34)
-	var peck := pow(maxf(0.0, sin(clock * 13.0)), 3.0) * rest
-	_beat += delta * 9.0
-	_body.position = Vector3(0.0, -0.17 * duck - 0.16 * land + 0.015 * sin(_beat) - 0.36 * fall, 0.0)
-	_body.rotation = Vector3(0.16 * duck - 0.20 * fly + 0.12 * peck + 0.14 * _hit - 0.62 * fall, 0.0, 0.03 * sin(_beat * 0.5))
+	var fall := _at(_down, 0.0, 0.40)
+	var strike := sin(clock * 6.5) * rest
+	var peck := pow(maxf(0.0, strike), 3.0)
+	var back := pow(maxf(0.0, -strike), 2.0)
+	var plop := exp(-6.0 * _age) * cos(_age * 17.0) # It was squeezed into a much narrower body.
+	var shake := _at(_age, 0.30, 0.1) * (1.0 - _at(_age, 0.95, 0.3))
+	_beat += delta * 5.0
+	var tall := 1.0 - 0.30 * duck + 0.20 * fly - 0.36 * land + 0.30 * plop - 0.10 * _hit + 0.02 * sin(_beat) - 0.12 * fall
+	_body.scale = Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))
+	_body.position = Vector3(0.0, (tall - 1.0) * _chassis.position.y * 0.95 - 0.25 * fall, 0.0)
+	_body.rotation = Vector3(0.10 * duck - 0.16 * fly + 0.42 * peck - 0.34 * back + 0.10 * _hit, 0.16 * sin(_age * 38.0) * shake, 0.05 * sin(_beat * 0.5) + 0.16 * sin(_age * 33.0) * shake + 2.5 * fall)
+	var body := _part("Body")
+	var puff := clampf(shake + 0.8 * _hit + 0.5 * maxf(0.0, land) + 0.9 * fall, 0.0, 1.0)
+	body.set_instance_shader_parameter(&"fluff", puff)
+	var tuft := _part("Tuft")
+	tuft.set_instance_shader_parameter(&"fluff", puff * 0.6)
+	tuft.rotation = Vector3(0.30 * fly - 0.45 * peck + 0.35 * back, 0.0, 0.16 * sin(_beat * 0.9) + 0.5 * sin(_age * 31.0) * shake)
+	tuft.scale = Vector3(1.0, 1.0 - 0.35 * maxf(0.0, land) + 0.25 * fly, 1.0)
 	var to := gaze - global_position
-	_part("Head").position = _homes.Head + Vector3(0.0, -0.06 * duck - 0.07 * land + 0.05 * fly, 0.12 * peck)
-	_part("Head").rotation = Vector3(-0.15 * fly + 0.75 * peck, clampf(to.x * 0.12, -0.6, 0.6), 0.14 * sin(floorf(_age * 3.0) * 2.4))
-	var shake := _at(_age, 0.05, 0.1) * (1.0 - _at(_age, 0.75, 0.3))
+	_part("Head").position = _homes.Head + Vector3(clampf(to.x * 0.03, -0.10, 0.10), 0.0, 0.12 * peck)
+	# The strap trails behind and slaps the ground.
+	_part("Strap").rotation = Vector3(0.42 * fly - 0.16 * maxf(0.0, land) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
-		var flap := sin(_age * 46.0) * (0.55 * fly + 0.45 * shake) + 0.95 * fly - 0.45 * duck + 0.55 * land + 0.10 * sin(_beat) * rest + 0.8 * fall
-		_part("Wing" + side).rotation = Vector3(0.0, 0.0, e * (flap - 0.10))
-		_part("Foot" + side).rotation.x = -0.50 * duck - 0.35 * land + 0.75 * fly - (2.1 + 0.25 * sin(_age * 24.0 + e * 1.5)) * fall
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.09 * duck - 0.08 * land - 0.12 * fall, 0.45 * fall)
-		_part("Shin" + side).rotation.x = 0.75 * duck + 0.55 * land + 0.30 * fly + (0.6 + 0.3 * sin(_age * 30.0 + e)) * fall
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.16 * fly - 0.10 * fall, 0.06 * fly)
+		_part("Foot" + side).rotation.x = 0.7 * sin(_age * 26.0 + e * 1.5) * maxf(fly, fall)
 
 
 # The last third of the fall: it folds up into nothing.
