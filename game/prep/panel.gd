@@ -12,8 +12,10 @@ const HAIR := Color("655b43")
 const INK := Color("0d1718")
 const CINNABAR := Color("a53c28")
 const ALARM := Color("ff785e")
-const STEPS := ["交易","升级","部署"]
-const HINTS := ["","选好强化，迎接下一波。","选好支援，迎接下一波。"]
+const STEPS := ["交易","升级","部署","强化"]
+## A level gained in the middle of a round. It has no neighbours in the strip.
+const LEVEL := 3
+const HINTS := ["","选好强化，迎接下一回合。","选好支援，迎接下一回合。","选一项强化，立即生效。"]
 const STRIP := Rect2(105,4,1390,47)
 const SKIP := Rect2(1287,9,200,37)
 const CARDS := [Rect2(330,97,354,626), Rect2(708,97,354,626), Rect2(1086,97,354,626)]
@@ -213,9 +215,12 @@ func _strip() -> void:
 	# Beats once a second: 1 when a new second starts, then fading.
 	var beat := fposmod(_left,1.) if urgent and _live else 0.
 	_plate(STRIP,Color("0c1516").lerp(CINNABAR,.55*beat),ALARM if urgent else BRASS,12)
-	_label("第 %d 波结束" % _round,129,36,23,PAPER,170)
-	for i in 3:
-		_arrow(i,Vector2(322+i*196,9))
+	if _step == LEVEL:
+		_label("升到 %d 级" % _round,129,36,23,BRASS,170)
+	else:
+		_label("第 %d 回合结束" % _round,129,36,23,PAPER,170)
+		for i in 3:
+			_arrow(i,Vector2(322+i*196,9))
 	var tone := ALARM if urgent else PAPER
 	_label("剩余",990,35,21,ALARM if urgent else FADED,50)
 	_label(str(ceili(_left)),1070,39,roundi(33+5*beat),tone,60,true)
@@ -229,7 +234,7 @@ func _strip() -> void:
 		fill = Color("ffdda0")
 	_plate(SKIP,fill if _live else Color("162021"),BRASS if _live else Color("34413f"))
 	var ink := INK if _live else Color("88928a")
-	_label("下一步" if _step == 0 else "跳过",1339,36,23,ink,76,true)
+	_label(["下一步","跳过","跳过","选首张"][_step],1339,36,23,ink,76,true)
 	draw_rect(Rect2(1390,14,82,27),ink,false,1.25)
 	_label("Enter",1431,35,20,ink,74,true)
 

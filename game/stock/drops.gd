@@ -7,6 +7,7 @@ const Cast := preload("res://core/forge/casting.gd")
 const GLYPHS := ["金", "木", "水", "火", "土"]
 const TINTS := ["ffd34f", "44ef87", "3bbcff", "ff5835", "d18e60"]
 const MAGNET_RADIUS := 4.0
+var magnet := MAGNET_RADIUS
 const AUTO_PULL := 6.0
 const RISE := 0.23
 const HOVER := 0.71
@@ -124,7 +125,7 @@ func _physics_process(delta: float) -> void:
 			_pose(token, tilt)
 			var offset := token.base - pilot
 			offset.y = 0.0
-			if token.age < RISE or (token.age < AUTO_PULL and offset.length_squared() > MAGNET_RADIUS * MAGNET_RADIUS):
+			if token.age < RISE or (token.age < AUTO_PULL and offset.length_squared() > magnet * magnet):
 				continue
 			token.start = token.global_position
 			token.duration = clampf(0.22 + 0.031 * offset.length(), 0.22, 0.85)

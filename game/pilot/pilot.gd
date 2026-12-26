@@ -64,9 +64,11 @@ func _physics_process(delta: float) -> void:
 	for jet in _exhaust:
 		jet.emitting = moving
 	_target_and_fire(delta)
+	_follow(delta)
 
 
-func _process(delta: float) -> void:
+# In step with the movement, or the mech trembles on screens above 60 Hz.
+func _follow(delta: float) -> void:
 	_clock += delta
 	_seal.set_shader_parameter("elapsed",_clock)
 	_pivot = _pivot.lerp(global_position, 1.0 - exp(-11.0 * delta))

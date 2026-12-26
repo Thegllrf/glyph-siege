@@ -9,7 +9,8 @@ const INK := Color("101818")
 var pausing := false
 var buttons: Array[Button] = []
 var song := SystemFont.new()
-var bold: FontVariation
+var bold: Font
+var shown_at := 0
 var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
@@ -21,9 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	song.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","serif"])
 	song.font_weight = 700
-	bold=FontVariation.new()
-	bold.base_font=get_theme_default_font()
-	bold.variation_embolden=.55
+	bold=get_theme_font("bold","Menu")
 	var g := Gradient.new()
 	g.offsets=PackedFloat32Array([0,.35,.589,1])
 	g.colors=PackedColorArray([Color("070f10ff"),Color("0a1315f7"),Color("09131329"),Color("0306070c")])
@@ -52,7 +51,8 @@ func _button(action: String, box: Rect2) -> void:
 		b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	b.position=box.position
 	b.size=box.size
-	b.pressed.connect(func(): select.emit(action))
+	# The second click of a double click must not hit the next page.
+	b.pressed.connect(func(): if Time.get_ticks_msec()-shown_at > 300: select.emit(action))
 	b.mouse_entered.connect(queue_redraw)
 	b.mouse_exited.connect(queue_redraw)
 	add_child(b)
@@ -60,6 +60,7 @@ func _button(action: String, box: Rect2) -> void:
 
 func set_view(pause_mode: bool) -> void:
 	pausing=pause_mode
+	shown_at=Time.get_ticks_msec()
 	show()
 	for i in buttons.size():
 		buttons[i].visible = i in [5,6] or (i in [2,3,4])==pausing
@@ -113,8 +114,8 @@ func _draw() -> void:
 		label(HINTS[selected],113,443,23,TEXT)
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
-		label("生存挑战",141,559,36,pen,true)
-		label("180 秒",330,557,24,pen)
+		label("守核挑战",141,559,36,pen,true)
+		label("3 回合",330,557,24,pen)
 		label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i
@@ -124,8 +125,8 @@ func _draw() -> void:
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动       F  切换视角       Tab  五行工坊",113,807,21,DIM)
-		label("Z X C V B  切换五行       空格  施放       ESC  暂停",113,852,21,DIM)
+		label("WASD  移动       F  切换视角       Tab  五行工坊       1 2 3  换字",113,807,21,DIM)
+		label("Z X C V B  切换五行       空格  施放       G  天令       ESC  暂停",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	draw_rect(Rect2(1240,40,312,67), Color("081212ce"))
 	draw_line(Vector2(1420,61),Vector2(1420,87),Color("9a805c"))

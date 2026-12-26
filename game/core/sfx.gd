@@ -2,7 +2,8 @@ extends Node
 ## Short, synthesized cues backed by pre-baked PCM buffers. No streams are allocated during combat.
 
 const Synth := preload("res://audio/synth.gd")
-const VOICE_COUNT := 7
+const Music := preload("res://audio/music.gd")
+const VOICE_COUNT := 12
 const MIN_PITCH := 0.5
 const MAX_PITCH := 2.0
 const COMBO_MAX_STREAK := 12
@@ -10,9 +11,11 @@ const COMBO_MAX_STREAK := 12
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
+var score := Music.new()
 var muted := false:
 	set(value):
 		muted = value
+		score.muted = value
 		if muted:
 			_silence()
 
@@ -25,6 +28,14 @@ static func combo_pitch(streak: int) -> float:
 	return clampf(pow(2.0, float(steps) * 0.5 / 12.0), MIN_PITCH, MAX_PITCH)
 
 
+func _init() -> void:
+	add_child(score)
+
+
+func music(intensity: int) -> void:
+	score.music(intensity)
+
+
 func _silence() -> void:
 	for voice in voices:
 		voice.stop()
@@ -33,6 +44,8 @@ func _silence() -> void:
 
 func _exit_tree() -> void:
 	_silence()
+	if not voices.is_empty():
+		Music.settle()
 
 
 func _is_headless_dummy() -> bool:

@@ -3,7 +3,8 @@ extends SceneTree
 ## contract's rules on the way. Finds the modules by their signals, not by node path.
 ## godot --headless --fixed-fps 60 --path game -s res://checks/play_round.gd -- --duration=60 --bot=kite
 ## Bots: kite (moves away from the crowd), human (the same, but reacts late, sees less
-## and steers roughly), idle (stands still). --pick=1|2|3 chooses the card at 90 s.
+## and steers roughly), idle (stands still), guard (like human, but goes for the enemies that
+## head for the core). --pick=1|2|3 chooses the cards between the rounds of the 180 s siege.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
@@ -26,8 +27,10 @@ var pilot: Node3D
 var kills := 0
 var hits := 0
 var evolved := 0
-var offers := 0
-var picks := 0
+var breaks := 0
+var siege: Node
+var page := 0
+var page_frames := 0
 var results: Array[bool] = []
 var frames := 0
 var clock := 0  # frames of unpaused play
@@ -98,10 +101,9 @@ func hook() -> bool:
 		results.append(won)
 		end_at = clock / 60.0
 		end_frame = frames)
-	if run.has_signal("offer"):
-		run.connect("offer", func() -> void: offers += 1)
-	if run.has_signal("picked"):
-		run.connect("picked", func(_k: String) -> void: picks += 1)
+	siege = current_scene.get("siege")
+	if siege:
+		run.connect("round_over", func(_n: int) -> void: breaks += 1)
 	return true
 
 func press(code: Key) -> void:
@@ -114,7 +116,7 @@ func press(code: Key) -> void:
 
 func steer() -> void:
 	var push := Vector2.ZERO
-	var human := bot == "human"
+	var human := bot in ["human", "guard"]
 	if human:
 		steer_wait -= 1
 		if steer_wait > 0:
@@ -132,10 +134,37 @@ func steer() -> void:
 		push += Vector2(-here.y, here.x).normalized() * 0.12
 		push -= here * maxf(here.length() - 8.0, 0.0) * 0.03
 		push = push.normalized()
+		if bot == "guard" and siege:
+			push = (push + defend(here) * 1.4).normalized()
 		if human:
 			push = push.rotated(chance.randf_range(-0.6, 0.6))
 	set_axis("move_left", "move_right", push.x)
 	set_axis("move_up", "move_down", push.y)
+
+## Chooses the card, or leaves the page when there is nothing to choose or the card is sold out.
+func shop() -> void:
+	if siege.step != page:
+		page = siege.step
+		page_frames = 0
+	page_frames += 1
+	if page_frames == 30 and page > 1:
+		press((KEY_0 + pick) as Key)
+	elif page_frames == 60:
+		press(KEY_ENTER)
+		page_frames = 0 # Several levels at once open the same page again.
+
+## Towards a place 4 m from the raider that is closest to the core.
+func defend(here: Vector2) -> Vector2:
+	var goal := Vector2(0.0, 3.0)
+	var nearest := INF
+	for mob: Node in get_nodes_in_group("mobs"):
+		if mob.get("quarry") != siege.keep:
+			continue
+		var at := Vector2(mob.global_position.x, mob.global_position.z)
+		if at.length() < nearest:
+			nearest = at.length()
+			goal = at + (here - at).normalized() * 4.0
+	return (goal - here).limit_length(1.0)
 
 func set_axis(less: String, more: String, value: float) -> void:
 	for pair: Array in [[less, -value], [more, value]]:
@@ -171,8 +200,10 @@ func _process(_delta: float) -> bool:
 		if absf(pilot.global_position.x) > 14.01 or absf(pilot.global_position.z) > 14.01:
 			out_of_bounds += 1
 		steer()
-		if offers > picks and frames % 30 == 0:
-			press((KEY_0 + pick) as Key)
+		if siege and siege.step:
+			shop()
+		else:
+			page = 0
 		if frames > (duration + 20) * 60:
 			problems.append("round did not end")
 			results.append(false)
@@ -192,8 +223,19 @@ func judge() -> void:
 	var won: bool = results[0]
 	if chassis != "":
 		print("chassis ", chassis)
-	print("bot=%s duration=%d won=%s end=%.1fs kills=%d hits=%d evolved=%d at %.1fs peak=%d offers=%d picks=%d" % [
-		bot, duration, won, end_at, kills, hits, evolved, evolve_at, peak, offers, picks])
+	var line := "bot=%s duration=%d won=%s end=%.1fs kills=%d hits=%d evolved=%d at %.1fs peak=%d" % [
+		bot, duration, won, end_at, kills, hits, evolved, evolve_at, peak]
+	if siege:
+		var lost := "none" if won else ("core" if run.core_lost else "mech")
+		line += " held=%d core=%d lost=%s" % [run.held, siege.keep.hp, lost]
+		if run.held != mini(3, int(end_at / 60.0 + 0.02)) or breaks != mini(2, run.held):
+			problems.append("%d rounds held and %d breaks at %.1fs" % [run.held, breaks, end_at])
+		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
+			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
+		var bought: int = [run.boosts.speed, run.boosts.power, int(run.shield) + hits][pick - 1]
+		if breaks > 0 and bought == 0:
+			problems.append("the chosen upgrade had no effect")
+	print(line)
 	if results.size() != 1:
 		problems.append("ended fired %d times" % results.size())
 	if evolved > 1:
@@ -206,10 +248,6 @@ func judge() -> void:
 		problems.append("evolved late, after %d kills" % kills_at_evolve)
 	if won and absf(end_at - duration) > 1.0:
 		problems.append("win at %.1fs in a %ds round" % [end_at, duration])
-	if offers != picks or offers > 1:
-		problems.append("offers %d, picks %d" % [offers, picks])
-	if duration > 90 and end_at > 91.0 and offers == 0:
-		problems.append("no offer after 90 s")
 	if peak > 60:
 		problems.append("%d enemies alive" % peak)
 	if dead_in_group > 0:

@@ -21,10 +21,11 @@ done
 round() { run "round$1_$2_card$3${4:+_$4}" -s res://checks/play_round.gd -- --duration="$1" --bot="$2" --seed="$3" --pick="$3" ${4:+"--chassis=$4"}; }
 round 60 idle 1 &
 round 60 kite 1 &
-for card in 1 2 3; do round 180 kite $card & done
+for card in 1 2 3; do round 180 guard $card & done
+round 180 idle 1 &
 # Mechs added after the first playable version.
 if grep -q '_select_chassis' game/core/main.gd; then
-  for glyph in 馬 炮; do round 180 kite 2 $glyph & round 60 idle 1 $glyph & done
+  for glyph in 馬 炮; do round 180 guard 2 $glyph & round 60 idle 1 $glyph & done
 fi
 wait
 grep -h '^bot=' "$logs"/round*.log

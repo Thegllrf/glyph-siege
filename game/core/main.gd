@@ -1,6 +1,6 @@
 extends Node3D
 
-enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, CHOICE, RESULT, LEAVING }
+enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, PREP, RESULT, LEAVING }
 const Arena := preload("res://core/arena.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
@@ -15,6 +15,8 @@ const FACTORY := "res://glyph/factory.gd"
 static var pending_duration := 0
 static var muted := false
 static var selected := "車"
+## The siege starts from above: the low view hides whoever comes from behind. F is remembered.
+static var overhead := true
 
 var mode := Mode.TITLE
 var duration := 0
@@ -33,6 +35,13 @@ var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 const Forge := preload("res://core/drive/forge.gd")
 var forge: Forge
+const Siege := preload("res://core/drive/siege.gd")
+var siege: Siege
+const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
+const Rack := preload("res://swap/rack.gd")
+var rack: Rack
+var tiles: Control
+var ended_at := 0
 var overlay := CanvasLayer.new()
 
 func _ready() -> void:
@@ -84,6 +93,8 @@ func start(seconds: int) -> void:
 	weapon = load(WEAPON).instantiate()
 	waves = load(WAVES).instantiate()
 	run = load(ROUND).instantiate()
+	if seconds == 180:
+		pilot.position = Vector3(-3.6,0,3.6) # The core stands in the centre.
 	# World nodes pause as one. Input, menus and the result screen remain live.
 	arena.add_child(pilot)
 	arena.add_child(weapon)
@@ -91,10 +102,10 @@ func start(seconds: int) -> void:
 	add_child(run)
 	run.chassis = selected
 	weapon.configure(selected)
-	pilot.fire_interval = {"車":0.39,"馬":0.36,"炮":0.56}[selected]
+	pilot.fire_interval = INTERVALS[selected]
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
-	pilot.configure_view(selected, chassis, seconds == 30)
+	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == 180 and overhead))
 	radar.pilot = pilot
 	pilot.connect("fire",_fire)
 	weapon.discharged.connect(_discharge)
@@ -109,16 +120,36 @@ func start(seconds: int) -> void:
 	run.connect("retry",_reload.bind(seconds))
 	run.connect("menu_requested",_reload.bind(0))
 	run.connect("hurt_feedback",func(blocked: bool): sfx.cue("start" if blocked else "hit"))
-	run.connect("offer",_offer)
-	run.connect("picked",_pick)
+	run.connect("round_over",_intermission)
 	run.begin(seconds)
 	if seconds != 30:
 		forge = Forge.new()
 		arena.add_child(forge)
 		forge.setup(pilot,weapon,run,overlay)
 		forge.panel.closed.connect(_close_shop)
+	if seconds == 180:
+		siege = Siege.new()
+		arena.add_child(siege)
+		siege.setup(pilot,run,forge,waves,overlay)
+		siege.cue.connect(sfx.cue)
+		weapon.countered.connect(siege.pops.show_at)
+		forge.belt.counters = true
+		# The first model of a glyph takes several milliseconds to build.
+		for glyph in ["金","木","水","火","土","炎","森"]:
+			factory.make(glyph).free()
+		siege.resumed.connect(_next_round)
+		siege.levelled.connect(_level_up,CONNECT_DEFERRED)
+		rack = Rack.new()
+		arena.add_child(rack)
+		rack.setup(pilot,factory,selected)
+		rack.adopt(chassis)
+		rack.changed.connect(_swapped)
+		tiles = preload("res://swap/tiles.gd").new()
+		overlay.add_child(tiles)
+		radar.keep = siege.keep
 	waves.start(pilot,seconds)
-	sfx.cue("start")
+	sfx.cue("round_start" if siege else "start")
+	sfx.music(2 if seconds == 60 else 1)
 
 func _rare_arrived(unit: Node3D, glyph: String, number: int) -> void:
 	scanner.track(unit,number)
@@ -160,7 +191,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue("cannon" if selected=="炮" else ("pierce" if piercing else "bolt"))
+	sfx.cue("cannon" if run.chassis=="炮" else ("pierce" if piercing else "bolt"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
@@ -180,15 +211,37 @@ func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
 		return
 	evolved = true
-	chassis.empower()
+	if rack:
+		rack.empower()
+	else:
+		chassis.empower()
 	pilot.set_evolved()
 	weapon.upgrade()
 	sfx.cue("evolve")
+
+func _swapped(glyph: String) -> void:
+	chassis = rack.chassis
+	run.chassis = glyph
+	run.get_node("HUD").queue_redraw()
+	weapon.configure(glyph)
+	forge.rebase(INTERVALS[glyph])
+	pilot.configure_view(glyph,chassis,pilot.wide)
+	if evolved:
+		weapon.upgrade()
+		pilot.set_evolved()
+	sfx.cue("swap")
+
+func _process(_delta: float) -> void:
+	if tiles and mode == Mode.RUNNING:
+		tiles.show_state(rack.glyph,rack.cooldown)
 
 func _flight_ui(enabled:bool) -> void:
 	radar.visible = enabled
 	if forge:
 		forge.belt.visible = enabled
+	if siege:
+		siege.show_hud(enabled)
+		tiles.visible = enabled
 	scanner.queue_redraw()
 
 func _open_shop() -> void:
@@ -202,6 +255,8 @@ func _open_shop() -> void:
 	sfx.cue("start")
 
 func _close_shop() -> void:
+	if mode == Mode.PREP and siege.step == Siege.Step.TRADE:
+		siege.advance()
 	if mode != Mode.WORKSHOP:
 		return
 	forge.close_shop()
@@ -211,36 +266,51 @@ func _close_shop() -> void:
 	mode = Mode.RUNNING
 	sfx.cue("start")
 
-func _offer() -> void:
-	if mode != Mode.RUNNING:
-		return
-	mode = Mode.CHOICE
+func _intermission(_number: int) -> void:
+	waves.halt()
+	_hold()
+	siege.intermission()
+	sfx.cue("round_won")
+	sfx.music(0)
+
+# Deferred: the level is reached inside the hit that destroys an enemy.
+func _level_up() -> void:
+	if mode == Mode.RUNNING and not run.finished and siege.track.pending > 0:
+		_hold()
+		siege.level_up()
+		sfx.cue("level_up")
+
+func _hold() -> void:
+	mode = Mode.PREP
 	_flight_ui(false)
 	get_tree().paused = true
-	sfx.cue("start")
+	run.hide()
 
-func _pick(kind: String) -> void:
-	if mode != Mode.CHOICE:
-		return
-	match kind:
-		"speed": pilot.fire_interval *= .75
-		"power": weapon.damage += 1
-		"shield": pass # Managed by the round, including consumption.
-		_: return
-	mode = Mode.RUNNING
-	_flight_ui(true)
+func _next_round() -> void:
+	var fresh: bool = siege.fresh
 	get_tree().paused = false
-	sfx.cue("evolve")
+	run.show()
+	_flight_ui(true)
+	mode = Mode.RUNNING
+	if siege.track.pending > 0:
+		_level_up.call_deferred() # Reached with the last hit of the round.
+	if fresh:
+		run.announce("第 %d 回合开始  ·  %s" % [run.held+1,"五行敌人来袭，用相克的属性迎战" if run.held==1 else "守住太极核心"])
+		sfx.cue("round_start")
+		sfx.music(run.held+1)
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
+	ended_at = Time.get_ticks_msec()
 	scanner.clear()
 	waves.clear_rare()
 	if is_instance_valid(receipt):
 		receipt.queue_free()
 	_flight_ui(false)
 	get_tree().paused = true
-	sfx.cue("evolve" if won else "end")
+	sfx.music(-1)
+	if not run.core_lost:
+		sfx.cue("evolve" if won else "end")
 
 func _reload(seconds: int) -> void:
 	if mode == Mode.LEAVING:
@@ -295,13 +365,14 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: Key = event.keycode
 	var slot := Forge.HOTKEYS.find(key)
-	if mode == Mode.WORKSHOP:
+	var card := maxi([KEY_1,KEY_2,KEY_3].find(key),[KEY_KP_1,KEY_KP_2,KEY_KP_3].find(key))
+	if mode == Mode.WORKSHOP or (mode == Mode.PREP and siege.step == Siege.Step.TRADE):
 		if key in [KEY_TAB,KEY_ESCAPE]:
 			_close_shop()
 		elif slot >= 0:
 			forge.sell(slot)
-		elif key in [KEY_1,KEY_2,KEY_3]:
-			forge.buy(key-KEY_1)
+		elif card >= 0:
+			forge.buy(card)
 		else:
 			return
 	elif mode == Mode.RUNNING:
@@ -312,6 +383,10 @@ func _input(event: InputEvent) -> void:
 		elif key == KEY_SPACE:
 			if forge.cast():
 				sfx.cue("evolve")
+		elif card >= 0 and rack:
+			rack.swap(Rack.GLYPHS[card])
+		elif key == KEY_G and siege:
+			siege.release()
 		else:
 			return
 	else:
@@ -325,21 +400,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_M:
 		_action("sound")
 	elif mode == Mode.TITLE:
-		if key == KEY_1:
+		if key in [KEY_1,KEY_KP_1]:
 			start(60)
-		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2]:
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2,KEY_KP_2]:
 			start(180)
-		elif key == KEY_3:
+		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
 		elif key in [KEY_Q,KEY_E]:
 			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),3)])
 	elif key in [KEY_ESCAPE,KEY_P]:
 		if mode == Mode.RESULT:
-			_reload(0)
+			# A pause pressed just after the end must not skip the report.
+			if Time.get_ticks_msec()-ended_at > 600:
+				_reload(0)
 		elif mode in [Mode.PAUSED,Mode.RUNNING]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
 	elif key == KEY_F and mode == Mode.RUNNING:
 		pilot.switch_view()
+		if siege:
+			overhead = pilot.wide
 	elif key == KEY_R and mode in [Mode.PAUSED,Mode.RESULT]:
 		_reload(duration)
 	elif key == KEY_H and mode == Mode.PAUSED:

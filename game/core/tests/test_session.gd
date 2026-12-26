@@ -20,7 +20,10 @@ func key(code: Key) -> void:
 		root.push_input(e,true)
 
 func _settle() -> void:
-	for i in 4:
+	await _wait(4)
+
+func _wait(frames: int) -> void:
+	for i in frames:
 		await process_frame
 
 func _test() -> void:
@@ -73,6 +76,9 @@ func _test() -> void:
 	await _settle()
 	check(app.run.won and paused,"Quick victory")
 	key(KEY_ESCAPE)
+	check(app.mode==app.Mode.RESULT,"A late pause does not skip the report")
+	OS.delay_msec(700)
+	key(KEY_ESCAPE)
 	await _settle()
 	app=current_scene
 	check(app.menu.visible and not paused and get_node_count_in_group(&"mobs")==0,"Return to menu")
@@ -80,9 +86,20 @@ func _test() -> void:
 	for option in [KEY_1,KEY_2,KEY_3]:
 		check(app.duration==180 and app.run.hp==5 and app.weapon.damage==1 and is_equal_approx(app.pilot.fire_interval,.39),"Fresh survival")
 		app.run._physics_process(90.)
-		check(app.run.choosing and app.evolved and paused,"Pause at offer")
+		check(app.run.elapsed==60 and app.run.held==1 and app.evolved and paused,"Round ends at 60 s")
+		check(app.siege.step==1 and app.forge.panel.visible and get_node_count_in_group(&"mobs")==0,"Trade first, field cleared")
+		key(KEY_SPACE)
+		key(KEY_G)
+		check(app.siege.edict.charges==1,"No skills during the break")
+		key(KEY_ESCAPE)
+		check(app.siege.step==2 and not app.forge.panel.visible and paused,"Upgrade page")
+		await _wait(20)
 		key(option)
-		check(not paused and not app.run.choosing,"Resume after choice")
+		check(app.siege.step==3 and paused,"Deployment page")
+		await _wait(20)
+		key(option)
+		check(app.siege.step==0 and not paused and app.siege.bar.visible,"Second round")
+		check([app.run.lives,app.siege.wings.size(),app.siege.edict.charges]==[int(option==KEY_1),int(option==KEY_2),1+int(option==KEY_3)],"Deployment took effect")
 		if option==KEY_1:
 			check(is_equal_approx(app.pilot.fire_interval,.2925),"Reload boost")
 		if option==KEY_2:
@@ -90,12 +107,77 @@ func _test() -> void:
 		if option==KEY_3:
 			app.run.hurt(1)
 			check(app.run.hp==5 and not app.run.shield,"Shield intercept")
-		app.run._physics_process(90.)
+		if option==KEY_1:
+			app.run.hurt(5)
+			check(app.run.hp==5 and app.run.lives==0 and not app.run.finished,"Spare mech")
+			app.run.invulnerable=0.
+			app.run.hurt(5)
+			check(app.run.finished and not app.run.core_lost and paused,"Second loss is final")
+			key(KEY_R)
+			await _settle()
+			app=current_scene
+			continue
+		if option==KEY_2:
+			app.siege.keep.hurt(9999)
+			check(app.run.finished and app.run.core_lost and not app.run.won and app.run.hp==5,"Core lost")
+			key(KEY_R)
+			await _settle()
+			app=current_scene
+			continue
+		app.run._physics_process(60.)
+		check(app.run.held==2 and app.siege.step==1,"Second break")
+		for i in 3:
+			app.siege.advance()
+		app.run._physics_process(60.)
 		await _settle()
-		check(paused and app.run.won,"Long victory")
+		check(paused and app.run.won and app.run.held==3,"Siege won")
 		key(KEY_R)
 		await _settle()
 		app=current_scene
+	check(app.pilot.wide,"The siege starts from above")
+	key(KEY_F)
+	key(KEY_R)
+	key(KEY_ESCAPE)
+	key(KEY_R)
+	await _settle()
+	app=current_scene
+	check(app.duration==180 and not app.pilot.wide,"The view is remembered")
+	key(KEY_F)
+	key(KEY_2)
+	check(app.rack.glyph=="馬" and app.run.chassis=="馬" and app.weapon._glyph=="馬" and app.chassis==app.rack.chassis,"Change the mech")
+	check(is_equal_approx(app.pilot.fire_interval,.36) and not app.weapon._upgraded,"Rate of fire of the new mech")
+	key(KEY_3)
+	check(app.rack.glyph=="馬","Changing has a cooldown")
+	app.run.add_kill()
+	app.run.kills=7
+	app.run.add_kill()
+	for i in 100:
+		await physics_frame
+	key(KEY_KP_3)
+	check(app.run.chassis=="炮" and app.weapon._upgraded,"Evolution stays after a change")
+	app.siege.track.gain(app.siege.track.next_xp()-app.siege.track.xp)
+	await _wait(2)
+	check(paused and app.siege.step==4 and app.siege.prep.visible and not app.tiles.visible,"A level opens the choice")
+	var at_level: float = app.run.elapsed
+	key(KEY_2)
+	check(app.siege.step==4,"Guard against keys still held")
+	await _wait(20)
+	check(app.run.elapsed==at_level,"The clock waits for the choice")
+	key(KEY_2)
+	check(not paused and app.siege.step==0 and app.siege.track.pending==0 and app.tiles.visible,"Back to the fight")
+	var taken := 0
+	for id in app.siege.track.CARDS:
+		taken += app.siege.track.rank(id)
+	check(taken==1,"One card taken")
+	app.siege.track.gain(app.siege.track.next_xp()*2+20)
+	await _wait(2)
+	var pending: int = app.siege.track.pending
+	await _wait(20)
+	key(KEY_ENTER)
+	check(pending==2 and paused and app.siege.step==4 and app.siege.track.pending==1,"Two levels, two choices")
+	await _wait(20)
+	key(KEY_1)
+	check(not paused and app.siege.track.pending==0,"Both levels used")
 	key(KEY_P)
 	key(KEY_H)
 	await _settle()

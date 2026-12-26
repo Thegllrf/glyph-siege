@@ -29,8 +29,9 @@ func _test() -> void:
 	var forge = app.forge
 	var run = app.run
 	var pilot = app.pilot
+	app.siege.barrage.set_physics_process(false) # It stands still and waits for drops.
 	check(forge and app.duration == 180 and forge.stock == [0,0,0,0,0], "Clean survival entry")
-	for i in 620:
+	for i in 1500:
 		await physics_frame
 		if forge.stock[0] > 0:
 			break
@@ -65,9 +66,10 @@ func _test() -> void:
 	check(forge.wallet == 2 and app.weapon.damage==2 and forge.forged==1, "Buy once")
 	forge.panel.closed.emit()
 	check(not paused,"Close by button")
+	var view: bool = pilot.wide
 	for i in 5:
 		key([KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B][i])
-		check(forge.active == i and not pilot.wide, "Hotkey %d" % i)
+		check(forge.active == i and pilot.wide == view, "Hotkey %d" % i)
 		forge.stock[i]=6
 		if i==1:
 			key(KEY_SPACE)
@@ -77,6 +79,11 @@ func _test() -> void:
 		check(forge.stock[i] == 3,"Pay for skill %d" % i)
 		key(KEY_SPACE)
 		check(forge.stock[i] == 3,"No duplicate activation %d" % i)
+		if i==1:
+			run.hp = 4
+			key(KEY_SPACE)
+			check(run.hp==4 and forge.stock[1]==3,"Healing has a cooldown")
+			run.hp = 5
 	check(app.weapon.damage==3 and run.hp==5 and run.shield,"Damage, heal and shield")
 	check(pilot.move_speed>9 and is_equal_approx(pilot.fire_interval,.195),"Haste and movement")
 	forge.credit(500)
@@ -86,16 +93,21 @@ func _test() -> void:
 	check(forge.springs==3 and forge.wallet==247,"Upgrade cap and escalating prices")
 	key(KEY_TAB)
 	run._physics_process(61.)
+	check(app.siege.step==1 and forge.panel.visible and forge.prices()[0]==20,"Prices renewed for the trade step")
+	key(KEY_2)
+	check(forge.springs==3 and forge.wallet==247,"No purchase above the cap")
+	key(KEY_TAB)
+	check(app.siege.step==2 and not forge.panel.visible and not forge.belt.visible,"Tab ends the trade step")
+	key(KEY_TAB)
+	check(not forge.panel.visible,"No workshop over the cards")
+	app.siege._choose(1)
+	app.siege.advance()
+	check(app.weapon.damage==3 and not paused and forge.belt.visible,"Stack card with existing upgrade")
+	run.elapsed = 75.
 	for i in 3:
 		await physics_frame
-	check(app.weapon.damage==2 and is_equal_approx(pilot.fire_interval,.39*pow(.9,3)) and is_equal_approx(pilot.move_speed,7.2),"Revert only temporary bonuses")
-	check(forge.sales == [0,0,0,0,0] and forge.prices()[0]==20,"New wave refresh")
-	run._physics_process(30.)
-	check(paused and run.choosing and not forge.belt.visible,"Offer hides inventory")
-	key(KEY_TAB)
-	check(not forge.panel.visible,"No workshop over offer")
-	key(KEY_2)
-	check(app.weapon.damage==3 and not paused,"Stack card with existing upgrade")
+	check(app.weapon.damage==3 and is_equal_approx(pilot.fire_interval,.39*pow(.9,3)) and is_equal_approx(pilot.move_speed,7.2),"Revert only temporary bonuses")
+	check(forge.sales == [0,0,0,0,0],"New round refresh")
 	run.hurt(1)
 	check(not run.shield and run.hp==5,"One shield consumed")
 	run._physics_process(1.)
@@ -103,6 +115,11 @@ func _test() -> void:
 	key(KEY_TAB)
 	key(KEY_3)
 	check(run.hp==5 and forge.wallet==217, "Repair")
+	run.hp = 4
+	forge.open_shop()
+	key(KEY_3)
+	check(run.hp==4 and forge.wallet==217, "One repair a round")
+	run.hp = 5
 	key(KEY_TAB)
 	run.hurt(9)
 	run._physics_process(1.)
