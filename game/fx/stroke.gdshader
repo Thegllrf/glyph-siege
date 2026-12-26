@@ -38,7 +38,7 @@ void vertex() {
 		* spin(vec3(0.0, 0.0, 1.0), spot.z);
 	vec3 corner = VERTEX * vec3(look.x, look.y, look.y) * step(0.0, age) * step(t, 1.0);
 	vec3 way = facing * vec3(spot.xy * 6.5 + wild.xy * 2.2, wild.z * 3.0) + vec3(0.0, 3.2, 0.0);
-	float gone = max(0.0, age - 0.03);
+	float gone = max(0.0, age - 0.015);
 	vec3 at = MODEL_MATRIX[3].xyz + facing * vec3(spot.xy, 0.0) + turn * corner;
 	at += way * (1.0 - exp(-5.0 * gone)) * 0.42 - vec3(0.0, 4.6, 0.0) * gone * gone;
 	at.y = max(at.y, 0.04);
@@ -65,7 +65,7 @@ void fragment() {
 	vec3 c = body * (0.25 + 0.95 * key) + vec3(0.05, 0.10, 0.10) * rim + vec3(0.30, 0.26, 0.20) * pow(key, 14.0);
 	c = mix(c, c * 0.30, smoothstep(0.10, 0.6, t));
 	float burn = 1.0 - smoothstep(0.0, 0.16, left);
-	c += (EMBER * 1.5 + GOLD * 0.7 * burn * burn) * burn * smoothstep(0.02, 0.12, t);
-	c += (EMBER + GOLD * 0.35) * 0.9 * (1.0 - smoothstep(0.0, 0.14, t)); // The blow itself.
+	c += (EMBER * 1.7 + GOLD * 0.35 * burn * burn) * burn * smoothstep(0.02, 0.12, t);
+	c += (metal + PALE * 0.22) * (1.0 - smoothstep(0.0, 0.10, t)) * smoothstep(0.35, 0.75, grain + 0.2); // The blow itself.
 	ALBEDO = c;
 }

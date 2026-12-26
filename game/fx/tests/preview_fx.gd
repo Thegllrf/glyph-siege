@@ -86,6 +86,9 @@ func _stage(scene: String, high: bool) -> void:
 	hero.get_node("Chassis").rotation.x = deg_to_rad(-32.0 if high else -9.0)
 	for i in 8:
 		await process_frame
+	var stage := get_first_node_in_group(&"fx_stage")
+	if stage:
+		stage.now += 3.0 # Nothing of the last picture is left.
 	var weapons: Array[Node3D] = []
 	for each in (["車", "馬", "炮"] if scene == "crowd" else [glyph]):
 		var weapon: Node3D = load("res://shot/weapon.tscn").instantiate()
