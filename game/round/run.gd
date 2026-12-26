@@ -8,7 +8,7 @@ signal menu_requested()
 signal hurt_feedback(blocked: bool)
 
 const Schedule := preload("res://round/schedule.gd")
-const START_HP := 5
+const START_HP := 8
 const FEE := 88
 const EVOLVE_KILLS := 8
 const EVOLVE_SECONDS := 45.0
@@ -165,7 +165,7 @@ func _evolve() -> void:
 func hurt(amount: int) -> void:
 	if amount <= 0 or not _is_playing() or invulnerable > EPSILON:
 		return
-	invulnerable = 0.5
+	invulnerable = 0.9
 	feedback_time = 0.36
 	var dodged := dodge > 0.0 and randf() < dodge
 	blocked_hit = dodged or shields > 0
