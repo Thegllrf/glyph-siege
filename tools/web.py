@@ -20,6 +20,8 @@ import subprocess
 import sys
 import tempfile
 
+from web_slim import slim
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PART = 20_000_000  # Bytes.
 
@@ -39,8 +41,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as work:
         raw = pathlib.Path(work, "raw")
         raw.mkdir()
-        godot(ROOT / "game", "--import")
-        godot(ROOT / "game", "--export-release", "Web", str(raw / "index.html"))
+        godot(ROOT / "game", "--import") # So that the copy only imports what it changes.
+        small = pathlib.Path(work, "game")
+        slim(ROOT / "game", small, godot)
+        godot(small, "--export-release", "Web", str(raw / "index.html"))
         # The shaders that the page has translated before the game starts.
         shutil.copy(ROOT / "game/warm/programs.js", raw)
         packed = {kind: gzip.compress(path.read_bytes(), 9, mtime=0) for kind, path in {
