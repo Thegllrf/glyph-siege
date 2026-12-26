@@ -50,6 +50,8 @@ func _review() -> void:
 	app.sfx.muted = true
 	await _shot("01-title")
 	for glyph: String in ["馬","炮","象","車"]:
+		while Time.get_ticks_msec()-app.menu.shown_at <= 300: # The title ignores clicks at first.
+			await process_frame
 		_click(app.menu.get_node(glyph).get_global_rect().get_center())
 		if app.selected!=glyph:
 			push_error("Cannot select "+glyph)
