@@ -10,7 +10,7 @@ const HICCUP := 0.25 # Loading and a covered window do not count.
 const REST := 20.0 # Doubled by the first fall already.
 const SCALES: Array[float] = [1.0, 0.8, 0.65, 0.5]
 
-static var step := 0 # Stays for the next game: the card does not get faster.
+static var step := 1 if OS.has_feature("web") else 0 # Stays for the next game: the card does not get faster.
 static var rest := REST # Fluent seconds before the next try to go back up.
 static var fixed := -1 # A step chosen on the settings page, which ends the automatic. -1: none.
 var _slow := SLOW
