@@ -2,6 +2,8 @@ extends Control
 
 signal select(action: String)
 const Options := preload("res://setup/options.gd")
+const Names := preload("res://core/names.gd")
+const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
 const TEXT := Color("F2EEE0")
@@ -11,6 +13,7 @@ var pausing := false
 var buttons: Array[Button] = []
 var song: Font = preload("res://fonts/serif.tres")
 var bold: Font
+var spaced := FontVariation.new()
 var shown_at := 0
 var gradient := GradientTexture2D.new()
 var muted := false
@@ -18,7 +21,7 @@ var selected := 0
 var setup := preload("res://setup/panel.gd").new()
 var tiers := preload("res://setup/tiers.gd").new()
 const GLYPHS := ["車","馬","炮","象"]
-const SPECS := ["双剑剑气","四发连射","远程聚能","踏地震波"]
+const SPECS := ["双剑剑气","四发连射","重炮轰城","踏地震波"]
 const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
 ## Two rows of two cards.
 const CARD := Vector2(284,54)
@@ -28,6 +31,7 @@ const SETUP := 12
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bold=get_theme_font("bold","Menu")
+	spaced.spacing_glyph=9
 	var g := Gradient.new()
 	g.offsets=PackedFloat32Array([0,.35,.589,1])
 	g.colors=PackedColorArray([Color("070f10ff"),Color("0a1315f7"),Color("09131329"),Color("0306070c")])
@@ -121,13 +125,11 @@ func _draw() -> void:
 	else:
 		draw_texture_rect(gradient,bounds,false)
 		# Construct the seal and typeset the title independently from the mech.
-		draw_line(Vector2(113,84),Vector2(175,84),GOLD,2)
-		label("H A N Z I      M E C H A",197,91,20,GOLD,true)
-		draw_string(song, Vector2(103,226),"汉字机甲",HORIZONTAL_ALIGNMENT_LEFT,-1,121,TEXT)
-		draw_rect(Rect2(618,127,45,97), Color("a73a25"))
-		draw_rect(Rect2(621,130,39,91), Color("ffdfae"),  false, 1.5)
-		for i in 2:
-			draw_string(song, Vector2(625,168+41*i),["出","阵"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,31,Color("fff4d2"))
+		draw_texture_rect(WORD,Rect2(Vector2(105,50),WORD.get_size()*0.5),false)
+		draw_rect(Rect2(113,219,82,38), Color("a73a25"))
+		draw_string(song, Vector2(125,248),Names.SUBTITLE,HORIZONTAL_ALIGNMENT_LEFT,-1,29,Color("fff4d2"))
+		spaced.base_font=bold
+		draw_string(spaced, Vector2(217,247),Names.ENGLISH,HORIZONTAL_ALIGNMENT_LEFT,-1,24,GOLD)
 		label("选择机甲，一局用到底",113,295,22,GOLD,true)
 		draw_line(Vector2(362,287),Vector2(530,287),Color("796a4a"),1)
 		label("Q  /  E    切换",555,295,20,DIM)

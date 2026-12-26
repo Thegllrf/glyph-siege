@@ -132,7 +132,7 @@ func _draw() -> void:
 	_plate(PAGE, Color("0c1516"), BRASS, 32)
 	_plate(PAGE.grow(-8), Color("0d1718"), HAIR, 27)
 	draw_string(SONG, Vector2(330, 152), "许可全文" if _full else "制作名单", HORIZONTAL_ALIGNMENT_LEFT, -1, 52, PAPER)
-	var version := "汉字机甲 " + str(ProjectSettings.get_setting("application/config/version"))
+	var version := preload("res://core/names.gd").FULL + " " + str(ProjectSettings.get_setting("application/config/version"))
 	draw_string(get_theme_default_font(), Vector2(970, 148), version, HORIZONTAL_ALIGNMENT_RIGHT, 300, 21, FADED)
 	draw_line(Vector2(330, 178), Vector2(1270, 178), HAIR, 1.5)
 	draw_line(Vector2(330, 742), Vector2(1270, 742), HAIR, 1.5)
