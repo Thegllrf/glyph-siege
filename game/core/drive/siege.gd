@@ -25,6 +25,7 @@ const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
 const RAGE := ["", "將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]
 const RECOIL := 3.2 # Metres that a hit on the mech clears around it.
+const SIEGE_GROWTH := 0.25 # Added share of the damage to the core for every round held.
 const REPAIR := 3 # Health that the mech gets back in every break.
 const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
@@ -82,7 +83,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	keep.fallen.connect(cue.emit.bind("core_lost"))
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
-	waves.keep_hit.connect(keep.hurt)
+	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH))))
 	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi") + bag.stat("qi"))))
 	forge.track = track
 	forge.bag = bag
@@ -359,7 +360,7 @@ func _equip() -> void:
 		var total := int(bag.stat(stat))
 		gain[stat] = total - int(_given.get(stat, 0))
 		_given[stat] = total
-	_run.max_hp = maxi(1, _run.START_HP + int(bag.stat("max_hp")))
+	_run.max_hp = maxi(1, _run.base_hp + int(bag.stat("max_hp")))
 	_run.hp = clampi(_run.hp + maxi(0, gain.max_hp) + maxi(0, gain.heal), 1, _run.max_hp)
 	_run.lives += maxi(0, gain.life)
 	_run.dodge = bag.stat("dodge")

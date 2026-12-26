@@ -83,7 +83,7 @@ func _test() -> void:
 	app=current_scene
 	check(app.menu.visible and not paused and get_node_count_in_group(&"mobs")==0,"Return to menu")
 	key(KEY_ENTER)
-	check(app.duration==app.SIEGE and app.run.hp==app.run.START_HP and is_equal_approx(app.weapon.damage,1.) and is_equal_approx(app.pilot.fire_interval,app.INTERVALS["車"]),"Fresh siege")
+	check(app.duration==app.SIEGE and app.run.hp==app.run.SIEGE_HP and is_equal_approx(app.weapon.damage,1.) and is_equal_approx(app.pilot.fire_interval,app.SIEGE_INTERVALS["車"]),"Fresh siege")
 	var siege = app.siege
 	key(KEY_TAB)
 	check(paused and siege.bazaar.visible and siege.step==0,"Tab opens the overview")
@@ -176,7 +176,7 @@ func _test() -> void:
 	key(KEY_F)
 	key(KEY_2)
 	check(app.rack.glyph=="馬" and app.run.chassis=="馬" and app.weapon._glyph=="馬" and app.chassis==app.rack.chassis,"Change the mech")
-	check(is_equal_approx(app.pilot.fire_interval,app.INTERVALS["馬"]) and not app.weapon._upgraded,"Rate of fire of the new mech")
+	check(is_equal_approx(app.pilot.fire_interval,app.SIEGE_INTERVALS["馬"]) and not app.weapon._upgraded,"Rate of fire of the new mech")
 	key(KEY_3)
 	check(app.rack.glyph=="馬","Changing has a cooldown")
 	app.run.add_kill()
