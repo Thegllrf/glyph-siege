@@ -3,14 +3,15 @@ render_mode unshaded, depth_test_inverted, depth_draw_never, shadows_disabled, f
 // The strokes of the player's character where something covers them. The machine itself, the core and
 // the stone write 1 where they are visible, so only the others let the strokes through. See arena.gd.
 stencil_mode read, write, compare_not_equal, 1;
+#include "res://scene/renderer.gdshaderinc"
 uniform sampler2D paint : source_color, filter_linear_mipmap; // Of the machine. Its dark parts do not count.
 uniform sampler2D light : source_color, filter_linear_mipmap;
 uniform vec3 jade : source_color = vec3(.62, .93, .82);
 uniform float strength = .62;
 
 void fragment() {
-	vec3 skin = max(texture(paint, UV).rgb, texture(light, UV).rgb);
+	vec3 skin = light_of(max(texture(paint, UV).rgb, texture(light, UV).rgb));
 	if (max(skin.r, max(skin.g, skin.b)) < .25) discard;
-	ALBEDO = jade;
+	ALBEDO = shown(light_of(jade));
 	ALPHA = strength;
 }
