@@ -66,7 +66,7 @@ const ITEMS := {
 	"pawnshop": {"glyph": "当", "title": "当铺", "tier": 1, "price": 70, "stats": {"income": 24, "max_hp": -1}, "max": 2, "flavor": "先押一块甲"},
 	"dice": {"glyph": "骰", "title": "骰子", "tier": 1, "price": 55, "stats": {"luck": 0.35, "damage": -0.05}, "max": 2},
 	"rattan": {"glyph": "藤", "title": "藤牌", "tier": 1, "price": 80, "stats": {"shield": 1, "speed": -0.05}, "max": 2},
-	"abacus": {"glyph": "算", "title": "算盘", "tier": 1, "price": 60, "stats": {"sale": 3}, "max": 2, "flavor": "一枚也不能少算"},
+	"abacus": {"glyph": "算", "title": "算盘", "tier": 1, "price": 60, "stats": {"sale": 6}, "max": 2, "flavor": "一枚也不能少算"},
 	"incense": {"glyph": "香", "title": "炉香", "tier": 1, "price": 60, "stats": {"charge": 0.2, "core_heal": 10}, "max": 2},
 	"masonry": {"glyph": "砌", "title": "砌石", "tier": 1, "price": 65, "stats": {"core_guard": 0.08, "core_mend": 4}, "max": 3},
 	"scroll": {"glyph": "诏", "title": "诏书", "tier": 1, "price": 60, "stats": {"edict": 2}},

@@ -138,14 +138,16 @@ func _selling() -> void:
 	_check(wheel.held == [0, 0, 0, 0, 0] and _changes == 0, "Nothing gained")
 	wheel.gain(0, 20)
 	wheel.gain(1, 2)
-	_check(wheel.sell(0) == Wheel.PRICE and wheel.price(0) == Wheel.PRICE - 1 and wheel.price(1) == Wheel.PRICE, "Only the same element gets cheaper")
+	_check(wheel.sell(0) == Wheel.PRICE and wheel.price(0) == 17 and wheel.price(1) == Wheel.PRICE, "Only the same element gets cheaper")
 	_check(wheel.held == [19, 2, 0, 0, 0] and _changes == 3, "One sold")
 	var expected := 0
 	for i in 19:
-		expected += maxi(Wheel.LEAST, Wheel.PRICE - 1 - i)
-	_check(wheel.sell(0, true) == expected and wheel.held[0] == 0 and wheel.price(0) == Wheel.LEAST and _changes == 4, "All sold")
+		expected += roundi(18 * maxf(0.5, 0.95 - 0.05 * i))
+	_check(wheel.sell(0, true) == expected and wheel.held[0] == 0 and wheel.price(0) == 9 and _changes == 4, "All sold")
 	wheel.restock()
 	_check(wheel.price(0) == Wheel.PRICE and wheel.held[1] == 2, "Prices recover, tokens stay")
+	wheel.restock(3)
+	_check(wheel.price(0) == Wheel.PRICE + 3 * Wheel.PRICE_STEP, "Later rounds pay more")
 
 
 func _turning() -> void:
@@ -175,10 +177,11 @@ func _services() -> void:
 	_check(wheel.pay_turn(3) == 2 and wheel.pay_turn(3) == 0 and wheel.turn_price() == price + 2 * Wheel.TURN_STEP, "or what is left")
 	_check(wheel.call_price() == Wheel.CALL_PRICE + 2 * Wheel.CALL_STEP, "Calling costs more in later rounds")
 	_check(not wheel.call_in(5) and wheel.called == -1 and wheel.call_in(2) and not wheel.call_in(1) and wheel.called == 2, "One call in a break")
+	price = wheel.price(4)
 	wheel.bonus = 3
-	_check(wheel.price(4) == Wheel.PRICE + 3 and wheel.sell(4) == Wheel.PRICE + 3, "Items raise the price")
+	_check(wheel.price(4) == price + 3 and wheel.sell(4) == price + 3, "Items raise the price")
 	wheel.restock(3)
-	_check(wheel.called == -1 and wheel.turn_price() == price, "Everything starts again in the next break")
+	_check(wheel.called == -1 and wheel.turn_price() == Wheel.TURN_PRICE, "Everything starts again in the next break")
 
 
 func _texts() -> void:

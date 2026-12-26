@@ -242,6 +242,8 @@ func release() -> bool:
 	var released: bool = edict.release(_pilot.global_position)
 	if released:
 		cue.emit("edict_charge")
+	elif edict.charges == 0:
+		_run.announce("气还没攒满，击破敌人来攒")
 	return released
 
 ## Everything that a round brings: enemies, repairs and the units with a craft of their own.

@@ -1,8 +1,8 @@
 extends "res://checks/play_round.gd"
 ## The siege bot with a way to use its tokens, to compare them.
 ## godot --headless --fixed-fps 60 --path game -s res://five/ways.gd -- --duration=480 --bot=guard --seed=1 --way=flow
-## Ways: sell (everything), keep (everything), single (keeps 火), flow (keeps 木 and 火),
-## whole (sells what is more than the rarest element and two).
+## Ways: sell (everything), keep (everything), whole (sells what is more than the rarest element and
+## two), or the elements to keep: single is 火, flow is 木 and 火, 02 is 金 and 水.
 
 const Wheel := preload("res://five/wheel.gd")
 var way := "sell"
@@ -19,13 +19,10 @@ func surplus(tokens: Array, index: int) -> bool:
 	match way:
 		"keep":
 			return false
-		"single":
-			return tokens[index] > 0 and index != 3
-		"flow":
-			return tokens[index] > 0 and index != 3 and index != 1
 		"whole":
 			return tokens[index] > tokens.min() + 2
-	return tokens[index] > 0
+	var kept: String = {"sell": "", "single": "3", "flow": "13"}.get(way, way)
+	return tokens[index] > 0 and not str(index) in kept
 
 
 func shop() -> void:

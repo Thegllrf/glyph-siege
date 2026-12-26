@@ -26,12 +26,9 @@ static func hit(at: Vector2) -> int:
 
 ## What one element does, in three lines.
 static func notes(index: int) -> Array[String]:
-	var give: Array = Wheel.GIVES[index]
-	var each := "每 5 枚%s +1" % Wheel.NAMES[index] if give[0] == "max_hp" else "每枚%s +%s" % [Wheel.NAMES[index],
-		str(int(give[1])) if give[0] in Wheel.WHOLE_NUMBERS else "%d%%" % roundi(give[1] * 100.0)]
 	var from: int = Wheel.FEEDS.find(index)
 	var to: int = Wheel.FEEDS[index]
-	return ["%s，命中%s" % [each, Wheel.TOUCHES[index]],
+	return ["%s，命中%s" % [Wheel.gift(index), Wheel.TOUCHES[index]],
 		"相生  %s生%s · %s    %s生%s · %s" % [Wheel.GLYPHS[from], Wheel.GLYPHS[index], Wheel.FLOWS[from],
 			Wheel.GLYPHS[index], Wheel.GLYPHS[to], Wheel.FLOWS[index]],
 		"相克  为主行时对「%s」敌人伤害多 %d%%" % [Wheel.GLYPHS[Wheel.BEATS[index]], roundi((Wheel.COUNTER - 1.0) * 100.0)]]
