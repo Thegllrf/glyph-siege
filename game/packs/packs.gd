@@ -31,6 +31,7 @@ static var page: Object ## The object `battle` of the page. Tests put another on
 static var trouble := false ## The connection is broken. The page goes on trying.
 static var _shares := {} # Packs that are not in yet -> how much of them has come.
 static var _landed: Array[String] = []
+static var _mounted: Array[String] = [] # The page gives each of them once.
 static var _calls: Array[JavaScriptObject] = [] # Must live as long as the page.
 
 var main: Node
@@ -172,23 +173,27 @@ func _process(_delta: float) -> void:
 		then.call()
 
 
-# One thing in a frame.
+# One thing in a frame. It stays in _landed until the end: who leaves the game in between begins again in the next one.
 func _unpack(name: String) -> void:
-	_landed.erase(name)
-	_steps.append(func() -> void:
-		var path: String = page.take(name)
-		if not ProjectSettings.load_resource_pack(path):
+	if not name in _mounted:
+		_steps.append(func() -> void:
+			if ProjectSettings.load_resource_pack(page.take(name)):
+				_mounted.append(name)
+				return
 			push_error("This pack cannot be read: " + name)
 			_steps.clear()
+			_landed.erase(name)
 			_shares[name] = 0.0
 			page.again(name))
 	for file: String in LIST[name]:
-		if ResourceLoader.has_cached("res://" + file):
-			_steps.append(func() -> void: ResourceLoader.load("res://" + file, "", ResourceLoader.CACHE_MODE_REPLACE))
+		_steps.append(func() -> void:
+			if ResourceLoader.has_cached("res://" + file):
+				ResourceLoader.load("res://" + file, "", ResourceLoader.CACHE_MODE_REPLACE))
 	_steps.append(_hand_out.bind(name))
 
 
 func _hand_out(name: String) -> void:
+	_landed.erase(name)
 	_shares.erase(name)
 	match name:
 		"馬", "炮", "象":
@@ -199,6 +204,9 @@ func _hand_out(name: String) -> void:
 		"gear":
 			if is_instance_valid(main.growth):
 				main.growth.setup(main.rack, main.siege.bag)
+		"snow", "foundry":
+			if main.mode == main.Mode.TITLE:
+				main.arena.field = -1 # It builds the battlefield again.
 		"boss": # What was replaced has forgotten that it is a loop.
 			var shelf: Dictionary = Stage.shared().shelf
 			if shelf.has("c"):

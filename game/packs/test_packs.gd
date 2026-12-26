@@ -3,6 +3,8 @@ extends SceneTree
 ## Plays the page of the browser: the packs come one by one, late, or not at first.
 
 const Packs := preload("res://packs/packs.gd")
+const Options := preload("res://setup/options.gd")
+const Fields := preload("res://scene/fields.gd")
 const EMPTY := "user://test_packs.pck"
 
 var _checks := 0
@@ -86,8 +88,29 @@ func _run() -> void:
 	await _frames(20)
 	_check(app.mode == app.Mode.PREP and app.packs._plate.visible and app.packs._plate._trouble, "it says that the connection is broken")
 	Packs._land("boss")
-	await _frames(20)
+	await _frames(40)
 	_check(app.mode == app.Mode.RUNNING and not paused and not app.packs._plate.visible, "and goes on by itself")
+	app.mode = app.Mode.PREP
+	Packs._land("象")
+	for i in 6: # Mounted, but not handed out yet.
+		if page.taken.has("象"):
+			break
+		app.packs._process(0.0)
+	_check(not Packs.has("象") and app.packs._steps.size() > 0, "in the middle of the unpacking")
+	app._reload(0)
+	await _frames(30)
+	app = current_scene
+	_check(app.mode == app.Mode.TITLE and page.taken.count("象") == 1 and Packs.has("象") and app.arena._rack.bodies().has("象"), "who leaves in between gets it in the next scene")
+	_check(Fields.mesh("res://packs/blank.tscn") == null, "a battlefield can be shown before its models are there")
+	Packs.expect(["snow"])
+	Options.tier = 1
+	await _frames(4)
+	_check(app.arena.field == 1 and Packs.for_start(app.SIEGE, "車") == ["車", "snow"], "the title shows the chosen difficulty at once")
+	var rim: Node = app.arena._court.get_node("Rim")
+	Packs._land("snow")
+	await _frames(20)
+	_check(app.arena.field == 1 and app.arena._court.get_node("Rim") != rim, "and builds it again when all of it is there")
+	Options.tier = 0
 	Packs._shares.clear()
 	Packs.page = null
 	DirAccess.remove_absolute(EMPTY)
