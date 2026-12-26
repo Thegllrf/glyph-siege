@@ -22,7 +22,7 @@ NEAR = {
 }
 FAR = {
     "brick": ("5a6a70", 0, 0), "brick2": ("66777d", 0, 0), "dark": ("2a3438", 0, 0), "tile": ("35484a", 0, 0),
-    "beam": ("6a4639", 0, 0), "gilt": ("b99a68", 0, 0), "lamp": ("ffb45a", 0, 1), "snow": ("dfe9ef", 0, 0),
+    "beam": ("6a4639", 0, 0), "gilt": ("b99a68", 0, 0), "lamp": ("ffb45a", 0, 1), "snow": ("dfe9ef", 1, 0),
     "rock": ("4a5559", 0, 0), "pine": ("26392f", 0, 0), "stone": ("6d7d80", 0, 0),
 }
 
@@ -280,10 +280,14 @@ def beacon(c, at, size, fire):
         c.frame = home
     if fire:
         c.lathe("dark", [(s * .30, s * 1.8), (s * .46, s * 2.3)], 7)
-        for k in range(5):
+        foot = at[1] + s * 2.2
+        c.mark = lambda p: (max(0, (p.y - foot) / s), 2)
+        for k in range(4):
             a = k * 2.4
-            r = s * .22
-            c.tube("lamp", [(math.sin(a) * r, s * 2.2, math.cos(a) * r), (math.sin(a) * r * .8, s * (2.6 + .16 * k), math.cos(a) * r * .8), (math.sin(a + 1) * r * .3, s * (2.9 + .28 * k), 0)], [s * .17, s * .11, .02], 4)
+            r = s * .20
+            tall = s * (1.0 + .28 * k)
+            c.tube("lamp", [(math.sin(a + t) * r * (1 - t), s * 2.15 + tall * t, math.cos(a + t) * r * (1 - t)) for t in (0, .2, .45, .75, 1)], [s * .20, s * .27, s * .21, s * .11, .01], 6)
+        c.mark = (0, 0)
     c.frame = Matrix.Identity(4)
 
 
@@ -327,10 +331,16 @@ def gate(c, at, angle):
             c.box("brick", (k * 1.78, h + .95, d), (1.12, 1.4, .6), .05, tint=c.vary(), snow=.26)
     c.box("stone", (0, h - 1.3, d + .35), (6.4, 1.9, .4), .1)  # The plate over the arch.
     c.box("dark", (0, h - 1.3, d + .56), (5.9, 1.45, .06))
-    for i, x in enumerate((-2.0, 0, 2.0)):
-        c.box("gilt", (x, h - 1.3, d + .62), (1.1, .14, .06))
-        c.box("gilt", (x, h - 1.3, d + .62), (.14, 1.1, .06))
-        c.box("gilt", (x, h - 1.3 + (.42 if i % 2 else -.42), d + .62), (.8, .12, .06))
+    # 天山, the name of the pass.
+    for x, strokes in ((-1.35, (((-.42, .42), (.42, .42)), ((-.55, .10), (.55, .10)), ((0, .42), (-.05, .02), (-.50, -.52)), ((.03, .06), (.52, -.52)))),
+            (1.35, (((0, .52), (0, -.44)), ((-.46, .12), (-.46, -.46), (.46, -.46), (.46, .12))))):
+        for stroke in strokes:
+            for (ax, ay), (bx, by) in zip(stroke, stroke[1:]):
+                long = math.hypot(bx - ax, by - ay)
+                home = c.frame
+                c.frame = home @ move(x + (ax + bx) / 2, h - 1.3 + (ay + by) / 2, d + .62) @ Matrix.Rotation(math.atan2(by - ay, bx - ax), 4, "Z")
+                c.box("gilt", (0, 0, 0), (long + .14, .15, .06))
+                c.frame = home
     c.drift([(-w * .95, h, d - 1.3), (w * .95, h, d - 1.3)], 1.8, .5, 1.2)
     y = h + .1
     for level, (tw, td, th) in enumerate(((11.5, 4.0, 3.6), (9.2, 3.1, 3.2))):

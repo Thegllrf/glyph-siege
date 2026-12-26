@@ -27,7 +27,7 @@ void vertex() {
 	float here = step(fract(seed*13.7),embers);
 	// Nothing close to the lens, nothing below the floor of the valley.
 	glow = here*smoothstep(4.,7.5,far)*smoothstep(34.,22.,far)*smoothstep(-9.,-6.,at.y)*(.55+.45*fract(seed*5.3));
-	float size = (.016+.020*fract(seed*7.9))*step(.01,glow);
+	float size = (.030+.040*fract(seed*7.9))*step(.01,glow);
 	vec2 q = (UV-.5)*2.*size;
 	// In a strong wind they become short strokes along their way.
 	vec3 run = mat3(VIEW_MATRIX)*vec3(wind*1.4,-pace,wind*.25);
@@ -39,6 +39,6 @@ void vertex() {
 void fragment() {
 	float body = 1.-smoothstep(.30,1.,length((UV-.5)*2.));
 	ALBEDO = mix(light_of(mist),light_of(key),.55)*.85;
-	ALPHA = cover(ALBEDO,body*glow*.62);
+	ALPHA = cover(ALBEDO,body*glow*.70);
 	ALBEDO = shown(ALBEDO);
 }

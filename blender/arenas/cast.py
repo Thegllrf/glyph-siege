@@ -4,7 +4,8 @@ Works in the axes of the game (X right, Y up, +Z to the camera) and in metres. C
 travel with the vertices, as in game/scene/mason.gd. The shade in the corners is baked into the colour.
 
 near: for scene/stone.gdshader. COLOR rgb, UV (metal, lamp), UV2.x phase of a floating piece.
-far:  for scene/relic.gdshader. COLOR rgb and lamp share, UV2 (phase, kind): 1 rides on the chain, 2 flows.
+far:  for scene/relic.gdshader. COLOR rgb and lamp share, UV.x snow, UV2 (phase, kind): 1 swings on a chain,
+      2 flows like metal or a flame, and then the phase says how much it flutters.
 """
 import math
 import random
@@ -29,12 +30,16 @@ def move(x, y, z):
     return Matrix.Translation((x, y, z))
 
 
+def middle(a, b):
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
 class Cast:
     def __init__(self, coats, seed=7):
         self.coats = {name: (rgb(c[0]), c[1], c[2]) for name, c in coats.items()}
         self.faces = []  # corners, rgb, metal, lamp, uv2
         self.frame = Matrix.Identity(4)
-        self.mark = (0.0, 0.0)
+        self.mark = (0.0, 0.0)  # Or a function of the point.
         self.dice = random.Random(seed)
 
     def vary(self, amount=.12):
@@ -44,7 +49,7 @@ class Cast:
         """Any flat piece, corners counter-clockwise from outside."""
         colour, metal, lamp = self.coats[coat]
         points = [self.frame @ Vector(p) for p in corners]
-        self.faces.append((points, tuple(min(1, c * tint) for c in colour), metal, lamp, self.mark))
+        self.faces.append((points, tuple(min(1, c * tint) for c in colour), metal, lamp, [self.mark(p) if callable(self.mark) else self.mark for p in points]))
 
     def sheet(self, coat, rows, tint=1.0, close=False):
         """A grid of points. Rows go up, points in a row go left to right from outside."""
@@ -180,10 +185,14 @@ class Cast:
                     if max(a, b) > longest:
                         if a >= b:
                             m, n = (p[0] + p[1]) / 2, (p[3] + p[2]) / 2
-                            more += [([p[0], m, n, p[3]],) + face[1:], ([m, p[1], p[2], n],) + face[1:]]
+                            u, v = middle(face[4][0], face[4][1]), middle(face[4][3], face[4][2])
+                            k = face[4]
+                            more += [([p[0], m, n, p[3]],) + face[1:4] + ([k[0], u, v, k[3]],), ([m, p[1], p[2], n],) + face[1:4] + ([u, k[1], k[2], v],)]
                         else:
                             m, n = (p[1] + p[2]) / 2, (p[0] + p[3]) / 2
-                            more += [([p[0], p[1], m, n],) + face[1:], ([n, m, p[2], p[3]],) + face[1:]]
+                            u, v = middle(face[4][1], face[4][2]), middle(face[4][0], face[4][3])
+                            k = face[4]
+                            more += [([p[0], p[1], m, n],) + face[1:4] + ([k[0], k[1], u, v],), ([n, m, p[2], p[3]],) + face[1:4] + ([v, u, k[2], k[3]],)]
                         continue
                 done.append(face)
             queue = more
@@ -245,8 +254,8 @@ class Cast:
         second = mesh.uv_layers.new(name="UVMap2")
         k = 0
         for face, row in zip(self.faces, shades):
-            _, tone, metal, lamp, mark = face
-            for shade in row:
+            _, tone, metal, lamp, _ = face
+            for shade, mark in zip(row, face[4]):
                 s = 1.0 if lamp else shade
                 colour.data[k].color = (tone[0] * s, tone[1] * s, tone[2] * s, lamp if far else 1.0)
                 first.data[k].uv = (metal, 1 - lamp)  # The exporter turns V around.

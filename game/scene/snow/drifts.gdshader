@@ -62,7 +62,7 @@ void fragment() {
 	float river = smoothstep(wide+.5,wide-.3,mid)*step(14.,abs(p.x));
 	float split = 1.-smoothstep(.015,.075,texture(grain,p*.050).b);
 	vec3 ice = mix(light_of(shade)*.55,air*.34,smoothstep(.4,.7,cut.r))+air*.30*split;
-	ice += light_of(sky_low)*.16*away;
+	ice = mix(ice,air*.45,.5*away);
 	col = mix(col,ice,river*.92);
 
 	// Lamplight in front of the gate, and trodden snow on the way to it.
