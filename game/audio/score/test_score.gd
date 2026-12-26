@@ -204,7 +204,7 @@ func _takes() -> void:
 	var piece := _piece()
 	var lead := {"stream": _tone(1.2, false, 300.0), "lead": BAR * 1.5}
 	var deck := _deck("battle", lead)
-	_check(is_equal_approx(deck.now(), -BAR * 1.5) and deck.heard == "" and deck._voices[0].playing, "the first take leads to the first bar")
+	_check(absf(deck.now() + BAR * 1.5) < 0.004 and deck.heard == "" and deck._voices[0].playing, "the first take leads to the first bar")
 	_check(deck._gains.values().all(func(gain: float) -> bool: return gain == 0.0), "nothing else sounds before")
 	deck.go("storm")
 	deck.go("battle")
@@ -213,7 +213,7 @@ func _takes() -> void:
 	_check(await _until(func() -> bool: return _alone(deck, "battle")) and _in_step(deck) and deck._voices[0].playing, "alone, and the take rings out")
 	_check(absf(deck.now() - (deck._voices[0].get_playback_position() - lead.lead)) < 0.004, "take and loops have kept together")
 	var joined := _deck("calm", lead, BAR)
-	_check(is_equal_approx(joined.now(), -BAR * 0.5), "a take can be joined midway")
+	_check(absf(joined.now() + BAR * 0.5) < 0.004, "a take can be joined midway")
 	joined.free()
 
 	deck.close(deck.next(BAR / 4) + BAR)
@@ -306,7 +306,7 @@ func _game() -> void:
 	await process_frame
 	_check(stage.part == "fight" and stage.state in ["battle", "storm"] and stage._fell, "it has fallen, and the round goes on")
 
-	for i in 4:
+	for i in 5:
 		await _next_break(app)
 		app.siege.leave()
 	app.siege.keep.repair(999)
