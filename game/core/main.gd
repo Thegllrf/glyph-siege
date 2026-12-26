@@ -43,7 +43,7 @@ var siege: Siege
 const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
 	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56,"象":0.40}
-const SIEGE_INTERVALS := {"車":0.28,"馬":0.20,"炮":0.37,"象":0.37} # Crowds of up to 120.
+const SIEGE_INTERVALS := {"車":0.27,"馬":0.20,"炮":0.37,"象":0.39} # Crowds of up to 120.
 const TOUGH := {"象":4} # More health than the others.
 var _tough := 0
 const Rack := preload("res://swap/rack.gd")
