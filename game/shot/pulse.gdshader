@@ -21,7 +21,7 @@ const int COUNTER = 8;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half size, birth, life
-	vec3 look = MODEL_MATRIX[1].xyz; // role, power, seed
+	vec3 look = MODEL_MATRIX[1].xyz; // role, power, seed. The shell: height of its bow, 1 + how much it hides halfway
 	vec3 aim = MODEL_MATRIX[2].xyz; // direction of the shot, way of the shell or colour of the counter
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float t = (now - form.y) / form.z;
@@ -29,12 +29,15 @@ void vertex() {
 	info = vec4(look.x, t, look.y, look.z);
 	tint = aim;
 	vec2 turn = vec2(1.0, 0.0);
+	if (role == SHELL) {
+		float x = clamp(t, 0.0, 1.0);
+		at += aim * x + vec3(0.0, 4.0 * look.y * x * (1.0 - x), 0.0);
+		aim.y += 4.0 * look.y * (1.0 - 2.0 * x);
+		form.x *= 1.0 - step(0.5, look.z - 1.0) * step(0.2, x) * step(x, 0.92);
+	}
 	if (role < CRITICAL) {
 		vec2 flat_aim = (VIEW_MATRIX * vec4(aim, 0.0)).xy;
 		turn = length(flat_aim) > 0.001 ? normalize(flat_aim) : turn;
-	}
-	if (role == SHELL) {
-		at += aim * clamp(t, 0.0, 1.0);
 	}
 	vec4 pos = VIEW_MATRIX * vec4(at, 1.0);
 	// Hits lie in front of the body that they strike.
