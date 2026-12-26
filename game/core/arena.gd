@@ -1,6 +1,7 @@
 extends Node3D
 
 const Cast := preload("res://core/forge/casting.gd")
+const Rack := preload("res://swap/rack.gd")
 const INK := 0
 const IRON := 1
 const STEEL := 2
@@ -19,7 +20,9 @@ const EDGE := 16 # Render layer of the player's mech. Only the edge light looks 
 
 var environment := Environment.new()
 var hero: Node3D
-var _grounded := false
+var _rack: Rack
+var _aside := Vector2.ZERO # Of the machine on the title: how far to the right, and turned by how much.
+var _goal := Vector2.ZERO
 var time := 0.0
 var menu_set := Node3D.new()
 var evening := Evening.new()
@@ -102,13 +105,14 @@ func _outline(body: Node) -> void:
 
 
 ## Where enemies cover the character, its strokes shine through them, but not through the mech itself.
+## Stencil 1 are the strokes, 2 what they do not shine through. Shots and flashes leave the strokes free.
 func _reveal(part: MeshInstance3D) -> void:
 	for i in part.mesh.get_surface_count():
 		var metal := part.get_active_material(i) as BaseMaterial3D
 		if metal and metal.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 			metal.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 			metal.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-			metal.stencil_reference = 1
+			metal.stencil_reference = 1 if part.name.begins_with("Stroke") else 2
 	if part.name.begins_with("Stroke"):
 		var through := ShaderMaterial.new()
 		through.shader = THROUGH
@@ -345,22 +349,28 @@ func _embers() -> void:
 
 
 func preview(glyph: String, factory: Script) -> void:
-	for child in hero.get_children():
-		child.hide()
-		child.queue_free()
-	var chassis: Node3D = factory.make(glyph)
-	var mount: Node3D = chassis.get_node("Chassis")
-	_grounded = mount.has_node("Armor/Cart")
-	if _grounded: # Stands on the deck, only the plate with the character leans.
-		chassis.position.y = -HERO / hero.scale.y
-		mount.rotation.x = LEAN
-	else: # Around the centre of its character.
-		chassis.position.y = -mount.altitude
-	hero.add_child(chassis)
+	_goal = Vector2(.42,.36) if glyph == "象" else Vector2.ZERO # Its trunk stays clear of the buttons.
+	if _rack:
+		_rack.swap(glyph)
+		return
+	var deck := Node3D.new() # The machines stand on it.
+	deck.position.y = -HERO / hero.scale.y
+	hero.add_child(deck)
+	_rack = Rack.new()
+	_rack.rest = 0.
+	_rack.pace = .5
+	_rack.ground = .06
+	deck.add_child(_rack)
+	_rack.setup(deck,factory,glyph)
+	_rack.chassis.get_node("Chassis").rotation.x = LEAN # The others take it over.
+	_aside = _goal
 
 
 func deploy() -> void:
 	hero = null
+	if _rack:
+		_rack.stage.queue_free() # The battle builds its own.
+		_rack = null
 	_court.show()
 	environment.tonemap_exposure = 1.
 	environment.ssao_enabled = false
@@ -375,8 +385,7 @@ func deploy() -> void:
 func _process(delta: float) -> void:
 	if hero:
 		time += delta
-		hero.position = DECK_CENTER + Vector3.UP*HERO
-		hero.rotation.y = -.37+.17*sin(time*.64)
-		hero.rotation.x = 0. if _grounded else LEAN
-		hero.rotation.z = 0. if _grounded else .012*sin(time*.95)
+		_aside = _aside.lerp(_goal,1.-exp(-7.*delta))
+		hero.position = DECK_CENTER + Vector3(_aside.x,HERO,0)
+		hero.rotation.y = _aside.y-.37+.17*sin(time*.64)
 		_dial.rotation.y = time*.041

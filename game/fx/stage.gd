@@ -46,9 +46,9 @@ func _init() -> void:
 	top_level = true # The numbers in the transforms must reach the shaders unchanged.
 	add_to_group(GROUP)
 	_decals = _pool(_quad(2.0), preload("res://shot/blast.gdshader"), 24, -2)
-	_streaks = _pool(_strip(), preload("res://shot/flare.gdshader"), 96, 1)
-	_flares = _pool(_quad(2.0), preload("res://shot/pulse.gdshader"), 160, 2)
-	_sparks = _pool(_spray(), preload("res://fx/spark.gdshader"), 96, 3)
+	_streaks = _pool(_strip(), preload("res://shot/flare.gdshader"), 96, 2) # After the strokes that shine through.
+	_flares = _pool(_quad(2.0), preload("res://shot/pulse.gdshader"), 160, 3)
+	_sparks = _pool(_spray(), preload("res://fx/spark.gdshader"), 96, 4)
 	_strokes = _pool(_slab(), preload("res://fx/stroke.gdshader"), 320, 0)
 	for i in 2:
 		var light := OmniLight3D.new()

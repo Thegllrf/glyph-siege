@@ -58,6 +58,19 @@ func _test() -> void:
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(not foe.alive, "The countering element saves a hit")
 	check(siege.pops._marks[0].visible, "and shows it")
+	# In both views: a mark near the mech stands beside the character, others stay above the enemy.
+	var lens: Camera3D = app.pilot._camera
+	for blend in [0.0, 1.0]:
+		app.pilot._blend = blend
+		app.pilot._place_camera()
+		var middle := lens.unproject_position(here + Vector3.UP * siege.pops.MIDDLE)
+		var metre: float = lens.unproject_position(here + Vector3(1, siege.pops.MIDDLE, 0)).x - middle.x
+		for side in [-1.0, 1.0]:
+			for off in [Vector3(side * .4, 0, 1.6), Vector3(side * .4, 0, -1.6), Vector3(side * 1.5, 0, .2)]:
+				var mark := lens.unproject_position(siege.pops._aside(here + off + Vector3.UP * 1.3))
+				check(absf(mark.x - middle.x) > metre * 2.0 and signf(mark.x - middle.x) == side, "克 beside the character, %s" % off)
+			var far := here + Vector3(side * 5, 1.3, 0)
+			check(siege.pops._aside(far) == far, "and otherwise where it was")
 	key(KEY_V)
 	foe = foe_at("木", here + Vector3(4, 0, 0))
 	app.weapon.shoot(here, Vector3.RIGHT)

@@ -74,6 +74,7 @@ func _check_through() -> void:
 			for i in part.mesh.get_surface_count():
 				var skin := part.get_active_material(i) as BaseMaterial3D
 				_check(skin == null or skin.transparency or skin.stencil_flags == BaseMaterial3D.STENCIL_FLAG_WRITE, "%s shines through its own %s" % [glyph, part.name])
+				_check(skin == null or skin.transparency or skin.stencil_reference == (1 if stroke else 2), "Shots do not know what the character of %s is: %s" % [glyph, part.name])
 		_check(strokes == {"車": 7, "馬": 10, "炮": 9, "象": 12}[glyph], "%s has %d strokes" % [glyph, strokes])
 		mech.free()
 	arena.free()
