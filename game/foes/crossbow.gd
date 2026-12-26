@@ -27,6 +27,7 @@ var _phase := Phase.MOVE
 var _aim := Vector3.BACK
 var _side := 1.0
 var _kick := 0.0
+var _stride := 1.0  # 0 while it stands to aim.
 var _flying := false
 var _bolt: MeshInstance3D
 var _line: MeshInstance3D
@@ -168,6 +169,8 @@ func _pose(delta: float) -> void:
 	if _phase != Phase.RECOIL:
 		_rig.rotation.y = lerp_angle(_rig.rotation.y, atan2(_aim.x, _aim.z), minf(1.0, delta * 14.0))
 	_rig.position = _rig.basis.z * -0.28 * _kick * _kick
+	_stride = move_toward(_stride, float(_phase != Phase.AIM), delta * 6.0)
+	_parts[1].set_instance_shader_parameter(&"pace", _stride)
 	if _flying:
 		return
 	if not _bolt.visible and _remain < 0.7:

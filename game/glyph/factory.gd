@@ -100,10 +100,11 @@ static func make(text: String) -> Node3D:
 	if body.has_node("Stroke_1"):
 		# HEIGHT is the height of the character. Head, legs and weapons reach beyond it.
 		var factor: float = HEIGHT[text] / WRITTEN[text]
+		var grounded := body.has_node("Cart")
 		body.scale = Vector3.ONE * factor
-		mount.altitude = GAP[text] - _sole(body) * factor
+		mount.altitude = (0.0 if grounded else GAP[text]) - _sole(body) * factor
 		mount.position.y = mount.altitude
-		mount.sway = 0.0 if text in ["炮", "象"] else 1.0
+		mount.sway = 0.0 if grounded or text in ["炮", "象"] else 1.0
 	elif not ranked: # That mesh is in metres and centred already.
 		var bounds := body.mesh.get_aabb()
 		var factor: float = HEIGHT[text] / bounds.size.y
@@ -154,6 +155,10 @@ class ChessRig extends Node3D:
 	func recoil(direction: Vector3) -> void:
 		drive.recoil(direction)
 
+	## Where the next target stands, seen from the machine. Zero without one.
+	func track(direction: Vector3) -> void:
+		drive.seek = direction
+
 	func empower() -> void:
 		drive.empower()
 
@@ -182,6 +187,7 @@ class Drive extends Node:
 	var deployment := 0.0
 	var kick := 0.0
 	var direction := Vector3.ZERO
+	var seek := Vector3.ZERO
 	var active := 0
 
 	func install(armor: MeshInstance3D, text: String) -> void:
@@ -260,6 +266,11 @@ class Drive extends Node:
 
 # Machines with limbs. Everything is found by its name: legs and arms trail behind the
 # movement, weapons follow the aim, the armour opens with the blend shape of its parts.
+#
+# A machine with depth has a node "Cart". What hangs on it stays level and in its place, only the
+# plate with the character leans with the view, about the pivot of the cart. Below the cart, or
+# anywhere else: "Wheel..." rolls, "Track..." moves its links by one with its blend shape. The gun of
+# 馬 and 炮 is a turret: the parent of its Rail turns about Y, the Rail tilts.
 class Rig extends Drive:
 	const TOP_SPEED := 7.2
 	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
@@ -284,6 +295,23 @@ class Rig extends Drive:
 	var quiet := 9.0 # Seconds since the last shot.
 	var since: Array[float] = [9.0, 9.0]
 	var aims: Array[Vector3] = [Vector3.BACK, Vector3.BACK]
+	# The cart.
+	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
+	const STEER := 0.16
+	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.24, 0.80)} # The gun looks away, or over the character to the camera.
+	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
+	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
+	var cart: Node3D
+	var hinge: Vector3
+	var turret := false
+	var wheels: Array[MeshInstance3D] = []
+	var tracks := {} # Each one with the length of its links.
+	var places := {} # The strokes of 馬 that belong to the body, and where they rest.
+	var travel := 0.0 # In the units of the model.
+	var gear := 1.0
+	var steer := 0.0
+	var heading := 0.0 # Of the turret, 0 looks to the camera.
+	var lift := 0.0
 	var _last := Vector3.INF
 	var _opened := {}
 
@@ -311,8 +339,39 @@ class Rig extends Drive:
 		if not _tips.has(text):
 			_tips[text] = [_tip(rails[0]), _tip(rails[1])]
 		tips = _tips[text]
+		cart = limbs.get("Cart")
+		if cart:
+			_install_cart()
 		_power_up()
 		_process(0.0)
+
+	func _install_cart() -> void:
+		hinge = cart.position
+		turret = WEAPON.has(model)
+		if turret:
+			var barrel: Vector3 = tips[active][0].normalized()
+			heading = atan2(barrel.x, barrel.z)
+			lift = asin(barrel.y)
+		for part: String in limbs:
+			if part.begins_with("Wheel"):
+				wheels.append(limbs[part])
+			elif part.begins_with("Track"):
+				plates.erase(limbs[part])
+				tracks[limbs[part]] = _link(limbs[part].mesh)
+			elif model == "馬" and part.begins_with("Stroke") and GALLOP.has(part):
+				places[limbs[part]] = limbs[part].position
+		if model == "炮":
+			for spade in fins:
+				plates.erase(spade)
+
+	# The blend shape moves every link to the place of the next one.
+	static func _link(track: ArrayMesh) -> float:
+		var points: PackedVector3Array = track.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var moved: PackedVector3Array = track.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+		var length := 0.0
+		for i in points.size():
+			length = maxf(length, moved[i].distance_to(points[i] if track.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED else Vector3.ZERO))
+		return length
 
 	# The point farthest from the hand, and the direction of the widest part around that axis.
 	static func _tip(weapon: MeshInstance3D) -> Array[Vector3]:
@@ -375,11 +434,19 @@ class Rig extends Drive:
 		if model == "象":
 			hull.rotation += Vector3(0.10, 0.0, 0.10 * (1 - 2 * active)) * force
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
-		_walk(frame.get_euler().x, delta)
-		if model == "象":
-			_pound(delta, force)
+		if cart:
+			if not turret:
+				_fight(frame, open, force)
+			_roll(delta)
+			_level(frame, force)
+			if turret:
+				_aim(delta, force)
 		else:
-			_fight(frame, open, force)
+			_walk(frame.get_euler().x, delta)
+			if model == "象":
+				_pound(delta, force)
+			else:
+				_fight(frame, open, force)
 		for plate in plates:
 			var amount := maxf(open, 0.75 * turning) if plate in fins else open
 			if _opened.get(plate, 0.0) != amount:
@@ -436,6 +503,101 @@ class Rig extends Drive:
 				_turn("Stroke_%d" % (7 + i), Vector3(0.22 * step * flow.y, 0.0, -0.22 * step * flow.x))
 				_turn("Shin_%d" % (7 + i), Vector3(upright + 0.35 * speed * (0.5 + 0.5 * cos(stride + i * 1.7)), 0.0, 0.0))
 		_turn("Head", Vector3(-0.10 * flow.y, 0.18 * flow.x, 0.10 * flow.x))
+
+	func _roll(delta: float) -> void:
+		var speed := minf(1.0, flow.length())
+		if absf(flow.y) > 0.15: # To the side it keeps the gear.
+			gear = signf(flow.y)
+		travel += gear * speed * TOP_SPEED * delta / hull.scale.x
+		steer = lerpf(steer, STEER * gear * flow.x, 1.0 - exp(-6.0 * delta))
+		stride += delta * 11.0 * speed
+		for wheel in wheels:
+			var axle: Vector3 = AXLE.get(model, Vector3.RIGHT)
+			if String(wheel.name).ends_with("L"):
+				axle *= Vector3(1.0, -1.0, -1.0)
+			wheel.quaternion = Quaternion(axle.normalized(), wrapf(travel / (wheel.mesh.get_aabb().size.y * 0.5), 0.0, TAU))
+		for track: MeshInstance3D in tracks:
+			track.set_blend_shape_value(0, fposmod(travel / tracks[track], 1.0))
+		if model == "炮": # The spades rest on the board, lift for the drive and bite at every shot.
+			for spade in fins:
+				if spade.get_blend_shape_count():
+					spade.set_blend_shape_value(0, minf(1.0, 0.7 * (1.0 - smoothstep(0.1, 0.4, speed)) + kick * kick))
+			return
+		if model == "馬":
+			for side: String in ["L", "R"]:
+				var phase: float = stride + GALLOP["Leg" + side]
+				_swing("Leg" + side, 0.36 * speed * sin(phase))
+				_swing("Shin" + side, -0.60 * speed * maxf(0.0, -cos(phase)))
+			for number: String in ["7", "8"]:
+				_swing("Shin_" + number, 0.90 * speed * maxf(0.0, -cos(stride + GALLOP["Stroke_" + number])))
+		else:
+			for i in 2:
+				var suffix := "R" if i else "L"
+				var sway := sin(age * 1.7 + i * 1.9)
+				_turn("Arm" + suffix, Vector3(0.16 * flow.y + 0.03 * sway, 0.0, -0.14 * flow.x))
+				_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * (2 * i - 1) * sway))
+		for i in 2:
+			fins[i].rotation.z = (2 * i - 1) * (0.02 * sin(age * 1.7 + i * 1.9) + 0.05 * turning) - 0.10 * flow.x
+		_turn("Head", Vector3(-0.10 * flow.y, 0.18 * flow.x, 0.0))
+
+	func _swing(limb: String, angle: float) -> void:
+		if limbs.has(limb):
+			limbs[limb].quaternion = Quaternion(ACROSS.normalized(), angle)
+
+	# The plate leans about the hinge. The cart stays where it stands, whatever the view does.
+	func _level(frame: Basis, force: float) -> void:
+		var pivot := hinge * hull.scale
+		var push := direction * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
+		if model == "馬":
+			push.y = 0.07 * minf(1.0, flow.length()) * absf(sin(stride))
+		var leaning := Basis(hull.quaternion)
+		hull.position = rest + frame.inverse() * (pivot + push) - leaning * pivot
+		var stand := Basis(Vector3.UP, steer)
+		if turret and direction:
+			stand = Basis(direction.cross(Vector3.UP), 0.02 * force) * stand
+		cart.quaternion = ((frame * leaning).inverse() * stand).get_rotation_quaternion()
+		if folding:
+			return
+		for stroke: MeshInstance3D in places:
+			var name_ := String(stroke.name)
+			var swing := (0.36 if name_ in ["Stroke_7", "Stroke_8"] else 0.06) * minf(1.0, flow.length()) * sin(stride + GALLOP[name_])
+			stroke.transform = level_of(stroke) * Transform3D(Basis(ACROSS.normalized(), swing), places[stroke])
+
+	# What brings a stroke on the body of the machine from the leaning plate to the level cart.
+	func level_of(stroke: MeshInstance3D) -> Transform3D:
+		if not places.has(stroke):
+			return Transform3D.IDENTITY
+		return Transform3D(Basis(cart.quaternion), hinge) * Transform3D(Basis.IDENTITY, -hinge)
+
+	# The turret follows the next target and looks at it when the shot leaves.
+	func _aim(delta: float, force: float) -> void:
+		var gun := rails[active]
+		var yoke := gun.get_parent_node_3d()
+		var barrel: Vector3 = tips[active][0].normalized()
+		var home := atan2(barrel.x, barrel.z)
+		var way := direction if quiet == 0.0 or not seek else seek
+		var goal := home
+		var high := asin(barrel.y)
+		if way and (seek or quiet < 1.8):
+			goal = atan2(way.x, way.z)
+			high = lerpf(LIFT[model].x, LIFT[model].y, smoothstep(0.0, 0.8, cos(goal)))
+		var step := 1.0 if quiet == 0.0 else 1.0 - exp(-14.0 * delta)
+		heading = lerp_angle(heading, goal, step)
+		lift = lerpf(lift, high, step)
+		var local := _frame_above(yoke).inverse() * Vector3(sin(heading) * cos(lift), sin(lift), cos(heading) * cos(lift))
+		yoke.rotation.y = atan2(local.x, local.z) - home
+		gun.quaternion = Quaternion(barrel.cross(Vector3.UP).normalized(), asin(local.y) - asin(barrel.y))
+		gun.position = sockets[active] - gun.quaternion * barrel * THRUST[model] * force
+
+	# How the parents of a part are turned against the ground.
+	func _frame_above(part: Node3D) -> Basis:
+		var turned := Basis.IDENTITY
+		var above := part.get_parent_node_3d()
+		while above != hull:
+			turned = Basis(above.quaternion) * turned
+			above = above.get_parent_node_3d()
+		var mount := hull.get_parent_node_3d()
+		return mount.basis * Basis(hull.quaternion) * turned
 
 	func _turn(limb: String, angles: Vector3) -> void:
 		if limbs.has(limb):
@@ -627,11 +789,17 @@ static func _batch(source: Node3D) -> ArrayMesh:
 		st.commit(merged)
 	return merged
 
-# The lowest point of the feet in the coordinates of the model.
+# The lowest point of the feet, wheels or tracks in the coordinates of the model.
 static func _sole(body: Node3D) -> float:
 	var lowest := 0.0
-	for shin: MeshInstance3D in body.find_children("Shin*", "MeshInstance3D", true, false):
-		lowest = minf(lowest, shin.get_parent().position.y + shin.position.y + shin.mesh.get_aabb().position.y)
+	for kind in ["Shin*", "Wheel*", "Track*"]:
+		for foot: MeshInstance3D in body.find_children(kind, "MeshInstance3D", true, false):
+			var low := foot.mesh.get_aabb().position.y
+			var above: Node3D = foot
+			while above != body:
+				low += above.position.y
+				above = above.get_parent_node_3d()
+			lowest = minf(lowest, low)
 	return lowest
 
 static func _make_shadow() -> MeshInstance3D:
