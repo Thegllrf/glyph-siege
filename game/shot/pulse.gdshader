@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 // Everything round: muzzle flashes, the shell, hits, the fireball and the marks of special hits.
 // One instance is one quad that faces the camera, with +x along the shot on the screen.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
@@ -219,4 +220,6 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	ALPHA = clamp(c.a, 0.0, 1.0);
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }
