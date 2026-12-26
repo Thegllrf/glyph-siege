@@ -154,6 +154,7 @@ func start(seconds: int) -> void:
 	waves.start(pilot,seconds)
 	if siege:
 		siege.begin()
+		run.announce("第 1 回合  ·  " + NEWS[0])
 	sfx.cue("round_start" if siege else "start")
 	sfx.music(2 if seconds == 60 else 1)
 
@@ -333,13 +334,19 @@ func _action(action: String) -> void:
 		"long": start(SIEGE)
 		"drill": start(30)
 		"pause":
-			if mode == Mode.RUNNING:
+			if mode in [Mode.RUNNING,Mode.PREP]:
+				if mode == Mode.PREP:
+					siege.cover(true)
 				mode = Mode.PAUSED
 				get_tree().paused = true
 				_flight_ui(false)
 				menu.set_view(true)
 		"resume":
-			if mode == Mode.PAUSED:
+			if mode == Mode.PAUSED and siege and siege.step != Siege.Step.FIGHT:
+				menu.hide()
+				siege.cover(false)
+				mode = Mode.PREP
+			elif mode == Mode.PAUSED:
 				menu.hide()
 				_flight_ui(true)
 				get_tree().paused = false
@@ -417,7 +424,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			# A pause pressed just after the end must not skip the report.
 			if Time.get_ticks_msec()-ended_at > 600:
 				_reload(0)
-		elif mode in [Mode.PAUSED,Mode.RUNNING]:
+		elif mode in [Mode.PAUSED,Mode.RUNNING,Mode.PREP]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
 	elif key == KEY_F and mode == Mode.RUNNING:
 		pilot.switch_view()
