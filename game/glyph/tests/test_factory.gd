@@ -102,7 +102,8 @@ func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var triangles := 0
 	for s in armor.mesh.get_surface_count():
 		triangles += armor.mesh.surface_get_array_len(s) / 3
-	_check(triangles > 300 and triangles < 1800, "Unexpected triangle count %d for %s" % [triangles, text])
+	# What a full board may cost is in core/tests/test_load.gd.
+	_check(triangles > 300 and triangles < (5000 if large else 3000), "Unexpected triangle count %d for %s" % [triangles, text])
 	# The lamp is the highest thing that glows. Among the five colours it is closest to its own.
 	var arrays := armor.mesh.surface_get_arrays(0)
 	var lamp := Color.BLACK

@@ -4,13 +4,13 @@ signal destroyed
 signal contact
 signal strike(amount: int)  # Lands on the core. contact is the player.
 
+const Trooper := preload("res://foes/trooper.gd")
 const WARNING_TIME := 0.60
 const DASH_TIME := 0.42
 const DASH_SPEED := 18.0
 const REACH := 0.87
 const ELITE_STRIKE := 3
 const LUNGE := 0.9  # From here to its reach a machine draws back for the blow.
-const FALL_TIME := 0.5
 
 enum Phase { CHASE, WARNING, DASH, RECOIL }
 
@@ -40,8 +40,6 @@ func deploy(knife: bool, speed: float, elite := false) -> void:
 	_speed = speed * (0.72 if elite else 1.0)
 	alive = true
 	add_to_group("mobs")
-	scale = Vector3.ONE * 0.10
-	create_tween().tween_property(self, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _knife:
 		_create_warning()
 
@@ -81,9 +79,7 @@ func take_hit(amount: int) -> void:
 		figure.z = 1.0
 		return
 	retire()
-	var collapse := create_tween()
-	collapse.tween_property(self, "figure:w", 1.0, FALL_TIME)
-	collapse.tween_callback(queue_free)
+	Trooper.fell(self, 1.4 if _elite else 0.0)
 	destroyed.emit()
 
 func advance(delta: float, target: Vector3, player := target) -> void:

@@ -305,10 +305,10 @@ func _pause() -> void:
 	var gun := _gun(Vector3(0, 0, -5.5))
 	_run([gun], [HERE], 9.0, func(): return gun._flight > 0.6)
 	paused = true
-	var before := [gun._flight, gun._shell.global_transform, gun._barrel.global_transform]
+	var before := [gun._flight, gun._shell.global_transform, gun.figure]
 	for i in 30:
 		await physics_frame
-	_check(before == [gun._flight, gun._shell.global_transform, gun._barrel.global_transform] and events.is_empty(), "a pause holds shell and barrel")
+	_check(before == [gun._flight, gun._shell.global_transform, gun.figure] and events.is_empty(), "a pause holds shell and gun")
 	# The round can end while the game is paused.
 	gun.withdraw()
 	await create_timer(0.6).timeout
