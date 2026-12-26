@@ -134,7 +134,7 @@ func take_hit(amount: int) -> void:
 	if not alive or amount <= 0:
 		return
 	hp = maxi(0, hp - amount)
-	_figure.wound(float(hp) / max_hp)
+	_figure.wound()
 	if hp == 0:
 		_collapse()
 	elif hp * 3 <= max_hp * (2 - stage):
@@ -175,7 +175,6 @@ func _stand_down() -> void:
 	if is_in_group(&"mobs"):
 		remove_from_group(&"mobs")
 	_cancel()
-	_figure.stand_down()
 
 
 func _cancel() -> void:
