@@ -107,6 +107,7 @@ func start(seconds: int) -> void:
 	add_child(run)
 	run.chassis = selected
 	weapon.configure(selected)
+	weapon.crowd = seconds == SIEGE
 	pilot.fire_interval = _interval(selected)
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
