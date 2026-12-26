@@ -18,7 +18,7 @@ Iron element(Iron m, vec3 at, vec3 color, vec2 finish, float time, float facing)
 		float lick = grain(at * vec3(5., 3.5, 5.) - vec3(0., time * 3.2, 0.));
 		vec3 fire = color * mix(.55, 1.5, lick) + vec3(.25, .10, .0) * smoothstep(.62, .85, lick);
 		m.albedo = color * .25;
-		m.light = fire * finish.y * 1.35;
+		m.light = fire * finish.y;
 		m.metallic = 0.;
 		m.roughness = .8;
 	} else if (finish.x > WATER - .5) {
