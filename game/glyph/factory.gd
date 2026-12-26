@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Ranks := preload("res://glyph/ranks.gd")
+
 # The source GLBs retain individual mechanical parts for editing. Battle units
 # share one mesh per glyph with one surface per material, not one per part.
 const SOURCES := {
@@ -56,7 +58,8 @@ static func make(text: String) -> Node3D:
 		push_warning("Unrecognized glyph %s, using 口" % text)
 		text = "口"
 	var chess := CHESS.has(text)
-	if not chess and not _meshes.has(text):
+	var ranked := Ranks.has(text)
+	if not chess and not ranked and not _meshes.has(text):
 		var source: Node3D
 		if text == "刀":
 			source = _blade()
@@ -99,7 +102,7 @@ static func make(text: String) -> Node3D:
 	else:
 		body = MeshInstance3D.new()
 		body.name = "Armor"
-		body.mesh = _meshes[text]
+		body.mesh = Ranks.mesh(text, HEIGHT[text]) if ranked else _meshes[text]
 	if body.has_node("Stroke_1"):
 		# HEIGHT is the height of the character. Head, legs and weapons reach beyond it.
 		var factor: float = HEIGHT[text] / WRITTEN[text]
@@ -107,7 +110,7 @@ static func make(text: String) -> Node3D:
 		mount.altitude = GAP[text] - _sole(body) * factor
 		mount.position.y = mount.altitude
 		mount.sway = 0.0 if text == "炮" else 1.0
-	else:
+	elif not ranked: # That mesh is in metres and centred already.
 		var bounds := body.mesh.get_aabb()
 		var factor: float = HEIGHT[text] / bounds.size.y
 		body.scale = Vector3.ONE * factor
