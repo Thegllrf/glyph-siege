@@ -74,6 +74,10 @@ func _arrivals() -> void:
 		var glyph := "死" if number == 5 else "將"
 		var card: Control = app.arrival.card
 		check(not card.playing(), "no card before the arrival")
+		var told: Array[String] = []
+		app.arrival.entered.connect(func(who: String) -> void: told.append("in " + who))
+		app.arrival.settled.connect(func(who: String) -> void: told.append("there " + who))
+		app.arrival.left.connect(func(who: String, fell: bool) -> void: told.append(("fell " if fell else "out ") + who))
 		app.siege._guest_at = app.run.elapsed
 		await physics_frame
 		await _wait(3)
@@ -90,7 +94,17 @@ func _arrivals() -> void:
 		check(app.arrival.beaten.is_empty(), "nobody has fallen")
 		app.run.settled = true
 		app.siege.giant.take_hit(99999)
+		app.run.round_over.emit(number)
 		check(app.arrival.beaten == {glyph: 1}, "a fall counts once")
+		check(told == ["in " + glyph, "there " + glyph, "fell " + glyph], "the music hears of it: %s" % [told])
+	await _game(5)
+	var out := []
+	app.arrival.left.connect(func(who: String, fell: bool) -> void: out.append([who, fell]))
+	app.siege._guest_at = app.run.elapsed
+	await physics_frame
+	await _wait(3)
+	app.run._physics_process(99)
+	check(app.run.held == 5 and out == [["死", false]] and app.arrival.beaten.is_empty(), "a 死 that still stands at the end leaves unbeaten")
 	# The pictures use no random number of the game.
 	seed(11)
 	var wanted := randi()
@@ -120,8 +134,11 @@ func _victory() -> void:
 	seed(11)
 	var wanted := randi()
 	seed(11)
+	var kinds := []
+	app.ending.begun.connect(func(kind: int) -> void: kinds.append(kind))
 	app.run.settled = true
 	app.run.win_siege()
+	check(kinds == [app.ending.Kind.WON], "the music hears of the victory")
 	check(randi() == wanted, "a victory takes a random number of the game")
 	var hud: Control = app.run.get_node("HUD")
 	var ending: Node3D = app.ending

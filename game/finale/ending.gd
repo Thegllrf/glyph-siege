@@ -4,6 +4,8 @@ extends Node3D
 ## the board goes dark. The game stands still meanwhile. After a victory the endless rounds can follow,
 ## so leave() puts everything back that was moved.
 
+signal begun(kind: Kind) # The staging of a victory or a defeat starts. run.round_over ends it.
+
 const Props := preload("res://finale/props.gd")
 const Skies := preload("res://finale/skies.gd")
 const Stage := preload("res://fx/stage.gd")
@@ -102,6 +104,7 @@ func begin(won: bool) -> void:
 	set_process(true)
 	set_process_input(true)
 	_process(0.0)
+	begun.emit(kind)
 
 
 ## The fight goes on after a victory. The shop covers the change.
