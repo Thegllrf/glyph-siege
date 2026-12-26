@@ -214,6 +214,10 @@ func _tour() -> void:
 		app.pilot.switch_view()
 		_everyone()
 		app._action("edict")
+		if number % 5 == 0:
+			if not is_instance_valid(app.siege.giant):
+				app.siege._send_giant()
+			await _drive(9.0)
 		await _drive(4.0)
 		for mob in get_nodes_in_group("mobs"):
 			if mob.has_method("take_hit"):
