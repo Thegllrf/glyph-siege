@@ -25,12 +25,11 @@ func _test() -> void:
 	current_scene = app
 	seed(27)
 	key(KEY_M)
-	key(KEY_ENTER)
+	key(KEY_1)
 	var forge = app.forge
 	var run = app.run
 	var pilot = app.pilot
-	app.siege.barrage.set_physics_process(false) # It stands still and waits for drops.
-	check(forge and app.duration == 180 and forge.stock == [0,0,0,0,0], "Clean survival entry")
+	check(forge and app.duration == 60 and forge.stock == [0,0,0,0,0], "Clean survival entry")
 	for i in 1500:
 		await physics_frame
 		if forge.stock[0] > 0:
@@ -84,7 +83,7 @@ func _test() -> void:
 			key(KEY_SPACE)
 			check(run.hp==4 and forge.stock[1]==3,"Healing has a cooldown")
 			run.hp = 5
-	check(app.weapon.damage==3 and run.hp==5 and run.shield,"Damage, heal and shield")
+	check(app.weapon.damage==3 and run.hp==5 and run.shields==1,"Damage, heal and shield")
 	check(pilot.move_speed>9 and is_equal_approx(pilot.fire_interval,.195),"Haste and movement")
 	forge.credit(500)
 	key(KEY_TAB)
@@ -92,24 +91,13 @@ func _test() -> void:
 		key(KEY_2)
 	check(forge.springs==3 and forge.wallet==247,"Upgrade cap and escalating prices")
 	key(KEY_TAB)
-	run._physics_process(61.)
-	check(app.siege.step==1 and forge.panel.visible and forge.prices()[0]==20,"Prices renewed for the trade step")
-	key(KEY_2)
-	check(forge.springs==3 and forge.wallet==247,"No purchase above the cap")
-	key(KEY_TAB)
-	check(app.siege.step==2 and not forge.panel.visible and not forge.belt.visible,"Tab ends the trade step")
-	key(KEY_TAB)
-	check(not forge.panel.visible,"No workshop over the cards")
-	app.siege._choose(1)
-	app.siege.advance()
-	check(app.weapon.damage==3 and not paused and forge.belt.visible,"Stack card with existing upgrade")
-	run.elapsed = 75.
+	run.elapsed = 42.
 	for i in 3:
 		await physics_frame
-	check(app.weapon.damage==3 and is_equal_approx(pilot.fire_interval,.39*pow(.9,3)) and is_equal_approx(pilot.move_speed,7.2),"Revert only temporary bonuses")
-	check(forge.sales == [0,0,0,0,0],"New round refresh")
+	check(app.weapon.damage==2 and is_equal_approx(pilot.fire_interval,.39*pow(.9,3)) and is_equal_approx(pilot.move_speed,7.2),"Revert only temporary bonuses")
+	run.invulnerable = 0.
 	run.hurt(1)
-	check(not run.shield and run.hp==5,"One shield consumed")
+	check(run.shields==0 and run.hp==5,"One shield consumed")
 	run._physics_process(1.)
 	run.hurt(1)
 	key(KEY_TAB)

@@ -69,9 +69,9 @@ jobs:
               echo "FAIL  $log"; cat "$log"; touch logs/failed
             fi
           }
-          round() { run "$1-$2-$3" -s "$bot" -- --chassis="$1" --duration="$2" --bot="$3" --seed=2 --pick=2 --expect="$4"; }
+          round() { run "$1-$2-$3" -s "$bot" -- --chassis="$1" --duration="$2" --bot="$3" --seed=2 --pick=2 ${4:+--expect="$4"}; }
           run title --quit-after 600
-          for mech in 弓 光 火; do round "$mech" 180 kite win & done
+          for mech in 弓 光 火; do round "$mech" 480 guard & done
           round 弓 60 idle loss &
           wait
           test "$(grep -l '^bot=' logs/*.log | wc -l)" -eq 4

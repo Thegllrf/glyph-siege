@@ -26,6 +26,8 @@ var hp := START_HEALTH
 var max_hp := START_HEALTH
 var level := 1
 var qi := 0
+var guard := 0.0 # Share of the damage that it does not take.
+var _debt := 0.0
 
 var _down := false
 var _time := 0.0
@@ -88,6 +90,8 @@ func begin() -> void:
 	max_hp = START_HEALTH
 	level = 1
 	qi = 0
+	guard = 0.0
+	_debt = 0.0
 	_down = false
 	_time = 0.0
 	_strike = 0.0
@@ -105,7 +109,10 @@ func next_qi() -> int:
 func hurt(amount: int) -> void:
 	if amount <= 0 or hp == 0:
 		return
-	var loss := mini(amount, hp)
+	# Guarded parts of a point add up, so that small strikes are reduced too.
+	_debt += amount * (1.0 - guard)
+	var loss := mini(floori(_debt + 0.0001), hp)
+	_debt = maxf(0.0, _debt - loss)
 	hp -= loss
 	_strike = 1.0
 	if hp == 0:
@@ -122,6 +129,11 @@ func hurt(amount: int) -> void:
 func repair(amount: int) -> void:
 	if amount > 0 and hp > 0:
 		hp = mini(max_hp, hp + amount)
+
+
+func grow(amount: int) -> void:
+	max_hp = maxi(1, max_hp + amount)
+	hp = clampi(hp + maxi(0, amount), mini(hp, 1), max_hp)
 
 
 func feed(amount: int) -> void:

@@ -12,9 +12,11 @@ const GRACE := 7.0 # More time at the start, to read the screen.
 const WARNING := 1.2
 const RADIUS := 2.0
 const FADE := 0.35
+const WALKING := 2.0 # Whoever moves faster is not standing, also in a small circle.
 
 var _pilot: Node3D
 var _anchor := Vector3.INF
+var _last := Vector3.ZERO
 var _held := -GRACE
 var _age := -1.0 # Of the marked shell, negative without one.
 var _mark := MeshInstance3D.new()
@@ -24,6 +26,7 @@ var _skin := ShaderMaterial.new()
 func setup(pilot: Node3D) -> void:
 	_pilot = pilot
 	_anchor = pilot.global_position
+	_last = _anchor
 	var ground := PlaneMesh.new()
 	ground.size = Vector2.ONE * RADIUS * 2.0
 	_skin.shader = preload("res://giant/mark.gdshader")
@@ -42,8 +45,12 @@ func _physics_process(delta: float) -> void:
 	var here := _pilot.global_position
 	if here.distance_to(_anchor) > LEASH:
 		_anchor = here
-		_held = 0.0
-	_held += delta
+		_held = minf(_held, 0.0)
+	if _held > 0.0 and here.distance_to(_last) > WALKING * delta:
+		_held = maxf(0.0, _held - delta)
+	else:
+		_held += delta
+	_last = here
 	if _held >= PATIENCE and _age < 0.0:
 		_held = PATIENCE - AGAIN
 		_age = 0.0
@@ -51,6 +58,13 @@ func _physics_process(delta: float) -> void:
 		_skin.set_shader_parameter("progress", 0.0)
 		_mark.show()
 		locked.emit()
+
+
+## Between two rounds: no shell of the last one may land in the next.
+func reset() -> void:
+	_age = -1.0
+	_mark.hide()
+	_held = minf(_held, 0.0)
 
 
 func _fall(delta: float) -> void:

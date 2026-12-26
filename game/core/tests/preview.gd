@@ -22,6 +22,8 @@ func _shot(label: String) -> void:
 func _play(frames: int) -> void:
 	for i in frames:
 		_wake()
+		app.run.hp = app.run.max_hp # The mech stands still and has to live for the pictures.
+		app.siege.keep.repair(99)
 		await physics_frame
 
 func _wake() -> void:
@@ -56,7 +58,7 @@ func _review() -> void:
 			return
 		await _shot("01-"+glyph)
 	_click(Vector2(328,548))
-	if app.duration!=180:
+	if app.duration!=app.SIEGE:
 		push_error("Cannot activate long mode")
 		quit(1)
 		return
@@ -71,49 +73,76 @@ func _review() -> void:
 	await _play(380)
 	await _shot("02-fire")
 	app._open_shop()
-	await _shot("02-shop")
+	await _shot("02-overview")
 	app._close_shop()
 	held = true
 	app._action("pause")
 	await _shot("03-paused")
 	held = false
 	app._action("resume")
-	app.siege.track.gain(60)
-	await process_frame
-	await _shot("04-level")
-	app.siege._choose(1)
 	app.rack.swap("馬")
 	await _play(30)
-	await _shot("04-swap")
-	app.run._physics_process(45)
-	await _play(22)
-	await _shot("04-evolved")
-	app.run._physics_process(15)
-	await _shot("05-trade")
-	app.siege.advance()
-	await _shot("05-upgrade")
-	app.siege._choose(1)
-	await _shot("05-deploy")
-	app.siege._choose(1)
-	await _play(400)
-	await _shot("06-round2")
+	await _shot("03-swap")
+	app.siege.track.gain(60)
+	app.run._physics_process(99)
+	await _shot("04-level")
+	app.siege._learn(1)
+	app.forge.stock.assign([9, 6, 8, 4, 7])
+	app.siege._show()
+	await _settle(30)
+	await _shot("04-shop")
+	for i in 5:
+		app.siege._sell(i, true)
+	app.siege._buy(0)
+	app.siege._buy(2)
+	app.siege._lock(1)
+	await _settle(30)
+	await _shot("04-shop-bought")
+	app.siege.leave()
+	app.pilot.switch_view()
+	await _play(700)
+	await _shot("05-round2")
 	app.siege.release()
 	await _play(40)
-	await _shot("06-edict")
-	app.run._physics_process(60)
-	for i in 3:
-		app.siege.advance()
-	await _play(120)
-	app.run._physics_process(8.5)
-	await _play(420)
-	await _shot("06-giant")
+	await _shot("05-edict")
+	for number in [4, 5, 8]:
+		while app.run.held < number - 1:
+			_skip()
+		await _play(900)
+		await _shot("06-round%d" % number)
+		if number == 5:
+			app.pilot.switch_view()
+			await _play(60)
+			await _shot("06-giant-low")
+			app.pilot.switch_view()
+			if is_instance_valid(app.siege.giant):
+				app.siege.giant.take_hit(9999)
+			await _play(50)
+			await _shot("06-giant-fall")
+	while app.run.held < 9:
+		_skip()
+	await _play(900)
+	await _shot("07-boss")
 	app.pilot.switch_view()
-	await _play(180)
-	await _shot("06-giant-low")
-	app.siege.giant.take_hit(99)
-	await _play(50)
-	await _shot("06-giant-fall")
-	app.run._physics_process(60)
-	await process_frame
-	await _shot("07-won")
+	await _play(200)
+	await _shot("07-boss-low")
+	app.siege.giant.take_hit(9999)
+	await _play(60)
+	await _shot("07-boss-fall")
+	await _settle(200)
+	await _shot("08-won")
 	quit()
+
+func _settle(frames: int) -> void:
+	for i in frames:
+		await process_frame
+
+## Ends the round and leaves its break with one purchase.
+func _skip() -> void:
+	app.run._physics_process(99)
+	while app.siege.step == 1:
+		app.siege._learn(0)
+	app.forge.credit(400)
+	for i in 4:
+		app.siege._buy(i)
+	app.siege.leave()

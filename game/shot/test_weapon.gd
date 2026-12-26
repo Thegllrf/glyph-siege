@@ -134,6 +134,11 @@ func _test() -> void:
 			_check(discharge == [false, false, true] and impacts.size() == 5, glyph + " third shot")
 	var expected := [12, 8, 8]
 	_check(row.map(func(m): return m.hits) == expected, "one hit per target per volley")
+	weapon.configure("馬")
+	weapon.crowd = true
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	expected = [expected[0] + 1, expected[1] + 1, expected[2]]
+	_check(row.map(func(m): return m.hits) == expected, "馬 hits two in a crowd")
 	var volleys: int = weapon.get_child_count()
 	paused = true
 	await create_timer(0.40).timeout # Longer than the longest effect, while paused.

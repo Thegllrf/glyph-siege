@@ -1,5 +1,5 @@
 extends SceneTree
-## Element enemies, the countering hit and the giant inside the real siege.
+## Element enemies, the countering hit, shells, the giant and the general inside the real siege.
 var checks := 0
 var failures := 0
 
@@ -23,44 +23,49 @@ func wait(frames: int) -> void:
 	for i in frames:
 		await physics_frame
 
+var app: Node
+
+## One enemy of round 3 beside the player, and nothing else.
+func foe_at(kind: String, place: Vector3) -> Node3D:
+	app.waves._enlist(kind, place + Vector3(9, 0, 0), false)
+	var foe: Node3D = app.waves._swarm.back()
+	foe.global_position = place
+	return foe
+
 func _test() -> void:
-	var app: Node = load("res://core/main.tscn").instantiate()
+	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
 	await process_frame
-	app.start(180)
+	app.start(480)
 	app.pilot.fire.disconnect(app._fire) # Only the shots of this test.
 	var siege = app.siege
 	var waves = app.waves
 	check(app.forge.belt.counters, "The belt names the countered element")
 
 	# 金 counters 木: two hits become one. 火 counters 金: it stays two.
+	waves.begin_round(3, 40.0)
 	waves._next_beat = INF
-	waves._elapsed = 70.0
+	waves._crests.clear()
+	siege.escort.stop()
 	for mob in get_nodes_in_group("mobs"):
 		mob.take_hit(99)
 	var here: Vector3 = app.pilot.global_position
 	key(KEY_Z)
 	check(app.weapon.element == "金", "The weapon follows the tuned element")
-	waves._kin = waves.Wuxing.ELEMENTS.find("木")
-	waves._kin_owed = 1.0
-	waves._deploy(here + Vector3(4, 0, 0), false, false)
-	var foe: Node3D = waves._swarm.back()
-	check(foe.element == "木" and foe._hp == 2, "An element enemy in round 2")
+	var foe := foe_at("木", here + Vector3(4, 0, 0))
+	check(foe.element == "木" and foe._hp == 2, "An element enemy in round 3")
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(not foe.alive, "The countering element saves a hit")
 	check(siege.pops._marks[0].visible, "and shows it")
 	key(KEY_V)
-	waves._kin_owed = 1.0
-	waves._deploy(here + Vector3(4, 0, 0), false, false)
-	foe = waves._swarm.back()
+	foe = foe_at("木", here + Vector3(4, 0, 0))
 	app.weapon.shoot(here, Vector3.RIGHT)
 	check(foe.alive and foe._hp == 1, "Another element does not")
 	foe.take_hit(9)
-	waves._deploy(here + Vector3(4, 0, 0), false, true)
-	foe = waves._swarm.back()
-	check(foe.element in ["火", "木"] and foe._hp == 6, "炎 and 森 are the elites")
-	app.forge._defeats = 4
+	foe = foe_at("炎", here + Vector3(4, 0, 0))
+	check(foe.element == "火" and foe._hp == 5, "炎 is an elite of fire")
+	app.forge._defeats = app.forge.drop_every - 1
 	foe.take_hit(9)
 	check(app.forge._drops.get_child_count() > 0, "A drop")
 
@@ -78,11 +83,12 @@ func _test() -> void:
 	await wait(80)
 	check(hurt[0] == 1, "Staying does not")
 
-	check(siege.giant == null, "No giant before round 3")
+	check(siege.giant == null, "No giant in the first rounds")
 	siege.track.xp = 0
-	app.run.elapsed = 130.0
-	app.run.held = 2
+	app.run.held = siege.GIANT_ROUND - 1
+	siege._guest_at = app.run.elapsed
 	await wait(2)
+	check(siege._guest == null, "The one in waiting was sent")
 	var giant: Node3D = siege.giant
 	check(giant != null and giant.alive and giant.quarry == siege.keep, "The giant heads for the core")
 	check(giant.global_position.distance_to(app.pilot.global_position) > 8.0, "and enters away from the player")
@@ -95,7 +101,7 @@ func _test() -> void:
 	app.pilot.global_position = Vector3(9, 0, 9)
 	var core: int = siege.keep.hp
 	for i in 420:
-		app.run.hp = 5
+		app.run.hp = app.run.max_hp
 		await physics_frame
 		if siege.keep.hp < core:
 			break
@@ -109,8 +115,29 @@ func _test() -> void:
 	var kills: int = app.run.kills
 	siege.track.level = 1
 	siege.track.xp = 0
-	giant.take_hit(99)
+	giant.take_hit(9999)
 	check(app.run.kills == kills + 1, "It counts as a kill")
 	check(siege.track.xp == siege.GIANT_WORTH + 1 or siege.track.pending > 0, "and is worth several others")
+
+	# The general: his orders bring units, a blow beside the core hurts only the mech, his end wins.
+	app.run.held = siege.BOSS_ROUND - 1
+	siege._guest_at = app.run.elapsed
+	await wait(2)
+	var boss: Node3D = siege.giant
+	check(boss != null and boss.max_hp == siege.BOSS_HEALTH and boss.pilot == app.pilot, "The general comes in the last round")
+	var units := get_nodes_in_group("mobs").size()
+	boss.summon.emit(Vector3(10, 0, 10))
+	await wait(2)
+	check(get_nodes_in_group("mobs").size() == units + 1, "His order brings a unit")
+	hurt[0] = 0
+	core = siege.keep.hp
+	boss.swept.emit()
+	check(hurt[0] == 0 and siege.keep.hp == core, "A blow into the empty hurts nobody")
+	boss.take_hit(99999)
+	check(not app.run.finished, "His fall is shown first")
+	for i in int(siege.FALL_SECONDS * 60) + 30:
+		app.run.hp = app.run.max_hp
+		await physics_frame
+	check(app.run.finished and app.run.won, "and wins the siege")
 	print("FOES ", checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)
