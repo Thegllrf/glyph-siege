@@ -9,6 +9,9 @@ signal hurt_feedback(blocked: bool)
 
 const Schedule := preload("res://round/schedule.gd")
 const START_HP := 5
+const SIEGE_HP := 8 # Ten rounds against a crowd.
+const GRACE := 0.5 # Seconds without damage after a hit.
+const SIEGE_GRACE := 0.9
 const FEE := 88
 const EVOLVE_KILLS := 8
 const EVOLVE_SECONDS := 45.0
@@ -24,6 +27,7 @@ var duration := 0
 var skill_hint := ""
 var hp := START_HP
 var max_hp := START_HP
+var base_hp := START_HP # Before items.
 var dodge := 0.0 # Chance to avoid a hit.
 var kills := 0
 var coins := 0
@@ -52,8 +56,9 @@ func begin(seconds: int) -> void:
 	_run_id += 1
 	duration = maxi(1, seconds)
 	skill_hint = ""
-	hp = START_HP
-	max_hp = START_HP
+	base_hp = SIEGE_HP if duration == SIEGE else START_HP
+	hp = base_hp
+	max_hp = base_hp
 	dodge = 0.0
 	kills = 0
 	coins = 0
@@ -165,7 +170,7 @@ func _evolve() -> void:
 func hurt(amount: int) -> void:
 	if amount <= 0 or not _is_playing() or invulnerable > EPSILON:
 		return
-	invulnerable = 0.5
+	invulnerable = SIEGE_GRACE if duration == SIEGE else GRACE
 	feedback_time = 0.36
 	var dodged := dodge > 0.0 and randf() < dodge
 	blocked_hit = dodged or shields > 0

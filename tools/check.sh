@@ -21,6 +21,8 @@ done
 round() { run "round$1_$2_card$3${4:+_$4}" -s res://checks/play_round.gd -- --duration="$1" --bot="$2" --seed="$3" --pick="$3" ${4:+"--chassis=$4"}; }
 round 60 idle 1 &
 round 60 kite 1 &
+# Standing still must not win the short mode either, as on the Windows runner.
+run round60_idle_loses_馬 -s res://checks/play_round.gd -- --duration=60 --bot=idle --seed=2 --pick=2 --chassis=馬 --expect=loss &
 for card in 1 2 3; do round 480 guard $card & done
 round 480 idle 1 &
 # Mechs added after the first playable version.

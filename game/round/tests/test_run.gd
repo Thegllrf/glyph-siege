@@ -100,7 +100,7 @@ func _test() -> void:
 	run._physics_process(60)
 	run.hurt(1)
 	run.add_kill()
-	check(run.elapsed == 20 and run.hp == 5 and run.kills == 0, "manual pause freezes run")
+	check(run.elapsed == 20 and run.hp == run.SIEGE_HP and run.kills == 0, "manual pause freezes run")
 	paused = false
 	run._physics_process(100)
 	check(run.elapsed == 30 and run.held == 1 and events == ["round 1"], "the first round ends exactly at 30 s")
@@ -119,7 +119,7 @@ func _test() -> void:
 		run._physics_process(100)
 	run.lose_core()
 	await process_frame
-	check(events.back() == "lost" and run.core_lost and run.hp == 5 and run.held == 9, "loss of the core wins a tied tick")
+	check(events.back() == "lost" and run.core_lost and run.hp == run.SIEGE_HP and run.held == 9, "loss of the core wins a tied tick")
 	reset(run.SIEGE)
 	run.win_siege()
 	check(run.won and run.held == 10 and events == ["won"], "the fall of the last boss ends the siege")
@@ -144,14 +144,17 @@ func _test() -> void:
 	reset(run.SIEGE)
 	run.shields = 2
 	run.hurt(1)
-	check(run.shields == 1 and run.hp == 5 and run.blocked_hit, "consume first layer only")
+	check(run.shields == 1 and run.hp == run.SIEGE_HP and run.blocked_hit, "consume first layer only")
 	run._physics_process(.6)
 	run.hurt(1)
-	check(run.shields == 0 and run.hp == 5, "consume second layer")
+	check(run.shields == 1, "longer protection in the siege")
+	run._physics_process(.4)
+	run.hurt(1)
+	check(run.shields == 0 and run.hp == run.SIEGE_HP, "consume second layer")
 	run.dodge = 1.0
-	run._physics_process(.6)
+	run._physics_process(1.)
 	run.hurt(1)
-	check(run.hp == 5 and run.blocked_hit, "dodged")
+	check(run.hp == run.SIEGE_HP and run.blocked_hit, "dodged")
 	for chassis in ["馬", "炮"]:
 		run.chassis = chassis
 		reset()
