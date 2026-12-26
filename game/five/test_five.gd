@@ -52,7 +52,7 @@ func _fates() -> void:
 	_is([1, 2, 1, 5, 1], Wheel.SINGLE, "单行 · 火", 3)
 	_is([2, 2, 2, 2, 2], Wheel.WHOLE, "混元")
 	_is([1, 2, 2, 2, 3], Wheel.WHOLE, "混元")
-	_is([4, 3, 2, 2, 1], Wheel.CLASH, "相冲 · 金克木", 0, 1) # A third is too much for 混元,
+	_is([4, 3, 2, 2, 2], Wheel.CLASH, "相冲 · 金克木", 0, 1) # Over 30% is too much for 混元,
 	_is([3, 3, 3, 2, 0], Wheel.FLOW, "金生水 · 寒锋", 2, 0) # and nothing may be missing.
 	_is([0, 4, 1, 5, 0], Wheel.FLOW, "木生火 · 薪火", 3, 1)
 	_is([0, 6, 0, 5, 0], Wheel.FLOW, "木生火 · 薪火", 1, 3)
