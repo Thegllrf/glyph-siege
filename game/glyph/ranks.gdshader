@@ -8,6 +8,7 @@ instance uniform float pace = 1.;	// 0: it stands.
 varying vec3 spot;
 
 #include "res://foes/iron.gdshaderinc"
+#include "res://scene/renderer.gdshaderinc"
 
 void vertex() {
 	spot = VERTEX;
@@ -28,4 +29,6 @@ void fragment() {
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	EMISSION = m.light + flash * (vec3(1., .30, .12) * .55 + m.albedo * .8);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

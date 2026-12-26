@@ -14,6 +14,7 @@ void vertex() {
 }
 
 #include "res://foes/lacquer.gdshaderinc"
+#include "res://scene/renderer.gdshaderinc"
 
 void fragment() {
 	float metal = step(.5, COLOR.a);
@@ -23,12 +24,14 @@ void fragment() {
 	float rim = pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
 	Metal m = lacquer(COLOR.rgb, billet, 3.1, rim * (1. - silk));
 	vec3 cloth = mix(pow(COLOR.rgb, vec3(2.2)) * .25, vec3(.30, .09, .025), hem);
-	ALBEDO = mix(ember * .25, mix(m.albedo, cloth, silk), metal);
+	ALBEDO = mix(light_of(ember) * .25, mix(m.albedo, cloth, silk), metal);
 	METALLIC = metal * (1. - silk) * m.metallic;
 	ROUGHNESS = mix(m.roughness, .75, silk);
 	SPECULAR = .5 - .4 * silk;
 	float pulse = .82 + .18 * sin(clock * 4.0 - (billet.x + billet.z) * 2.2);
-	EMISSION = ember * heat * pulse * (1. - metal)
+	EMISSION = light_of(ember) * heat * pulse * (1. - metal)
 		+ mix(m.light, cloth * .28, silk) * metal
 		+ vec3(1., .36, .14) * flash * .06;
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

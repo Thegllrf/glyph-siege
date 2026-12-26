@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 // Ink mountains. Each layer is a strip: dark along the ridge, washed out towards its foot.
 // UV: length along the strip, depth below the ridge. UV2.x: 0 for the nearest layer, 1 for the last.
+#include "res://scene/renderer.gdshaderinc"
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec3 mist : source_color;
@@ -30,20 +31,21 @@ void fragment() {
 	float body = texture(grain,fall).r;
 	float lee = texture(grain,fall+vec2(.012,-.004)).r;
 	float brush = texture(grain,vec2(UV.x*.060+wash*.16,UV.y*.012+layer)).g;
-	vec3 ink = mix(ink_near,ink_far,layer);
+	vec3 ink = mix(light_of(ink_near),light_of(ink_far),layer);
 	// One flank of every spur takes light, the other stays ink.
 	float relief = clamp(.5+(body-lee)*5.5,0.,1.);
-	vec3 col = mix(ink*.55,mix(ink*1.35,mist,.10+.06*layer),relief*smoothstep(.30,.62,brush*.6+body*.4));
+	vec3 col = mix(ink*.55,mix(ink*1.35,light_of(mist),.10+.06*layer),relief*smoothstep(.30,.62,brush*.6+body*.4));
 	col = mix(ink*.62,col,smoothstep(.0,2.6,UV.y));
 
 	// The air burns a little around the sun and the moon.
-	vec3 light = sun_tint*exp(-length(at-sun.xy)*5.5)+moon_tint*exp(-length(at-moon.xy)*6.);
+	vec3 light = light_of(sun_tint)*exp(-length(at-sun.xy)*5.5)+light_of(moon_tint)*exp(-length(at-moon.xy)*6.);
 	col += light*(.022+.045*layer+.05*exp(-UV.y*1.1));
 	col += vec3(1.,.55,.42)*exp(-pow((at.x-flash.x)*3.2,2.))*flash.y*.10*layer;
 
 	float roll = texture(grain,vec2(world.x*.0052+drift*.0021*(1.3-layer),world.y*.018+layer*1.9)).r;
 	float foot = 1.-smoothstep(-7.,8.+9.*layer,world.y+(roll-.5)*20.);
-	vec3 air = mix(mist,sky_low,.70*layer);
+	vec3 air = mix(light_of(mist),light_of(sky_low),.70*layer);
 	col = mix(col,air,clamp(foot+.02+.52*layer*layer,0.,1.));
 	ALBEDO = col;
+	ALBEDO = shown(ALBEDO);
 }
