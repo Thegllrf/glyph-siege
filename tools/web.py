@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Builds the game for the browser: a folder that any plain web server can hand out, from any address.
+
+  python3 tools/web.py /path/to/Godot [folder]      default folder: build/web
+
+Needs the web export templates of the same Godot version. Nothing is uploaded.
+To try it:  python3 -m http.server 8060 --bind 127.0.0.1 --directory build/web   then http://127.0.0.1:8060
+
+The program and the pack are compressed here and cut into parts, because common hosts refuse files over
+25 MB and not all of them compress. The page (game/web/page.html) puts them together again. The parts lie in
+a folder named after their content, so a browser never mixes the files of two versions.
+"""
+import gzip
+import hashlib
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PART = 20_000_000  # Bytes.
+
+
+def godot(project: pathlib.Path, *arguments: str) -> None:
+    done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
+    if done.returncode or ("ERROR" in done.stderr and "--import" not in arguments):
+        sys.exit(done.stdout + done.stderr)
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    folder = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "build/web").resolve()
+    if folder.exists() and any(folder.iterdir()) and not (folder / "index.html").exists():
+        sys.exit(f"{folder} holds something else")
+    with tempfile.TemporaryDirectory() as work:
+        raw = pathlib.Path(work, "raw")
+        raw.mkdir()
+        godot(ROOT / "game", "--import")
+        godot(ROOT / "game", "--export-release", "Web", str(raw / "index.html"))
+        packed = {"wasm": gzip.compress((raw / "index.wasm").read_bytes(), 9, mtime=0),
+                  "pack": gzip.compress((raw / "index.pck").read_bytes(), 9, mtime=0)}
+        scripts = ["index.js", "index.audio.worklet.js", "index.audio.position.worklet.js"]
+        mark = hashlib.sha256(b"".join([*packed.values(), *((raw / name).read_bytes() for name in scripts)])).hexdigest()[:10]
+        shutil.rmtree(folder, ignore_errors=True)
+        data = folder / f"game-{mark}"
+        data.mkdir(parents=True)
+        manifest = {"folder": data.name}
+        for kind, content in packed.items():
+            manifest[kind] = []
+            for number, start in enumerate(range(0, len(content), PART)):
+                # A neutral ending: some servers unpack .gz on their own.
+                name = f"{kind}-{number}.bin"
+                (data / name).write_bytes(content[start:start + PART])
+                manifest[kind].append([name, (data / name).stat().st_size])
+        for name in scripts:
+            shutil.copy(raw / name, data / name)
+        warm = [ROOT / "game/warm/programs.js", ROOT / "game/warm/index.programs.json"]
+        if all(path.exists() for path in warm):
+            manifest["warm"] = [shutil.copy(path, data / path.name).name for path in warm]
+        shutil.copy(raw / "index.icon.png", folder / "icon.png")
+    shutil.copy(ROOT / "game/core/title.png", folder / "title.png")
+    (folder / "licences").mkdir()
+    shutil.copy(ROOT / "licences/godot.txt", folder / "licences/godot.txt")
+    shutil.copy(ROOT / "game/fonts/OFL.txt", folder / "licences/fonts.txt")
+    names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
+    page = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
+    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{MANIFEST}}", json.dumps(manifest))
+    (folder / "index.html").write_text(page, encoding="utf-8")
+    files = sorted((path for path in folder.rglob("*") if path.is_file()), key=lambda path: -path.stat().st_size)
+    for path in files:
+        print(f"{path.stat().st_size / 1e6:7.2f} MB  {path.relative_to(folder)}")
+    print(f"{sum(path.stat().st_size for path in files) / 1e6:7.2f} MB  in {len(files)} files, {folder}")
+
+
+if __name__ == "__main__":
+    main()
