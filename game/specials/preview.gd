@@ -85,6 +85,14 @@ func _run() -> void:
 					mount.rotation.x = deg_to_rad(-32.0 if wide else -9.0)
 				await process_frame
 				await _shoot(label + ("-high" if wide else "-low"))
+				if is_instance_valid(foe) and foe.is_inside_tree(): # What it adds to a frame.
+					var with := Vector2(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+					foe.hide()
+					for i in 3:
+						await process_frame
+					var without := Vector2(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+					foe.show()
+					print("%s: %d triangles, %d draw calls (shadows included)" % [label + ("-high" if wide else "-low"), with.x - without.x, with.y - without.y])
 				if not wide:
 					await _close(close, at, label + "-close", [app.chassis, app.overlay, app.run])
 			app.pilot.wide = false
