@@ -10,6 +10,7 @@ static var CHEEK := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3
 static var CLAW := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(-1.05, 0.95, 1.40).normalized())
 static var VEIL := Quaternion(Vector3(-1.65, -0.15, 1.10).normalized(), Vector3(0.80, 1.05, 1.60).normalized()) # The arm of 雨 before her face.
 const CHANGE := 0.3 # Seconds in which the make-up of 雨 goes from one stage to the next.
+const LOOP := Vector3(0.0, -1.33, 1.07) # The front of the strap of 鸡, as the piece has it.
 const FALL := 1.1 # Seconds from the last hit until nothing is left.
 
 static var _kinds := {} # Character -> {"pivot": height, "pieces": [[name, mesh, place, notes]]}
@@ -476,8 +477,14 @@ func _chick(delta: float) -> void:
 	tuft.scale = Vector3(1.0, 1.0 - 0.35 * maxf(0.0, land) + 0.25 * fly, 1.0)
 	var to := gaze - global_position
 	_part("Head").position = _homes.Head + Vector3(clampf(to.x * 0.03, -0.10, 0.10), 0.0, 0.12 * peck)
-	# The strap hangs behind on the way up, floats on the way down and slaps the ground.
-	_part("Strap").rotation = Vector3((0.20 - 0.36 * smoothstep(0.25, 0.75, air)) * minf(1.0, fly * 2.0) - 0.20 * maxf(0.0, sin(t * 21.0)) * exp(-7.0 * t) * float(hop in [1, 2]) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
+	# The strap keeps to the ground however the ball leans. In a hop it hangs, then floats, and slaps the ground.
+	var level := (-_chassis.rotation.x - _body.rotation.x) * (1.0 - fall)
+	var lift := (0.10 - 0.42 * smoothstep(0.25, 0.75, air)) * minf(1.0, fly * 2.0) - 0.20 * maxf(0.0, sin(t * 21.0)) * exp(-7.0 * t) * float(hop in [1, 2])
+	var strap := _part("Strap")
+	strap.rotation = Vector3(level + lift, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
+	for i in 2: # Not into the ground.
+		var under := 0.13 - (strap.global_transform * LOOP).y
+		strap.rotation.x -= maxf(0.0, under) / (LOOP.z * maxf(0.1, scale.x))
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
 		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.05 * e * fly, -0.40 * fly - 0.10 * fall, 0.34 * fly)
