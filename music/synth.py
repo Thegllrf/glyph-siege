@@ -153,3 +153,34 @@ def anvil(force=1.0, f=640.0):
               ((1, 0.8, 0.22), (1.47, 0.7, 0.17), (2.09, 0.8, 0.2), (2.56, 0.5, 0.12), (3.39, 0.5, 0.1), (4.72, 0.35, 0.07), (6.1, 0.25, 0.05)))
     out += 0.8 * eq(kit.noise(n), "high", 2500) * np.exp(-t / 0.005)
     return kit.drive(out / np.abs(out).max(), 1.6) * force
+
+
+def pluck(note, length=0.34, force=1.0, cutoff=5200.0, decay=0.09, detune=11.0):
+    """Bright glassy synth pluck in stereo for arpeggios and cyber hooks."""
+    n = seconds(length)
+    t = np.arange(n) / SR
+    f = kit.hz(note)
+    left = 0.6 * saw(np.full(n, f * 2 ** (-detune / 1200)), 0.0) + 0.4 * square(np.full(n, f * 2), 0.25)
+    right = 0.6 * saw(np.full(n, f * 2 ** (detune / 1200)), 0.35) + 0.4 * square(np.full(n, f * 2), 0.75)
+    out = np.column_stack([left, right])
+    cut = 350 + cutoff * (0.35 + 0.65 * force) * np.exp(-t / decay)
+    out = kit.sweep(out, cut, 1.1, "low", 64, 2)
+    env = np.clip(t / 0.0025, 0, 1) * np.exp(-t / max(0.05, length * 0.38)) * np.clip((length - t) / 0.02, 0, 1)
+    out = eq(out * env[:, None], "high", 180)
+    return out / (np.abs(out).max() + 1e-9) * force
+
+
+def braam(note, length=2.4, force=1.0, dirt=2.6):
+    """Towering mecha horn blast in stereo: detuned low saws, sub weight and metallic grit."""
+    n = seconds(length + 0.4)
+    t = np.arange(n) / SR
+    f = kit.hz(note)
+    glide = f * 2 ** (-45 * np.exp(-t / 0.10) / 1200)
+    body = stack(glide, voices=7, cents=18.0, spread=0.8) + 0.55 * stack(glide * 2, voices=5, cents=14.0, spread=0.6)
+    cut = 220 + 2100 * np.clip(t / 0.22, 0, 1) ** 0.7 * np.exp(-np.maximum(0, t - 0.35) / (length * 0.9))
+    body = kit.sweep(body, cut, 1.1, "low", 128, 2)
+    body = kit.drive(body * 0.9, dirt, 0.06)
+    sub = np.sin(2 * np.pi * np.cumsum(glide) / SR)[:, None]
+    env = np.clip(t / 0.055, 0, 1) * np.where(t < length, 1.0, np.exp(-(t - length) / 0.14))
+    out = eq(0.75 * body + 0.45 * sub, "high", 32) * env[:, None]
+    return out / (np.abs(out).max() + 1e-9) * force
