@@ -403,6 +403,11 @@ func _texts() -> void:
 			check("".join(made.parts[i].rows).replace(" ", "") == offer.lines[i].text.replace(" ", ""), "no text is lost")
 			for row: String in made.parts[i].rows:
 				check(font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, made.px).x <= width, "row fits: " + row)
+	const Catalog := preload("res://items/catalog.gd")
+	for id: String in Catalog.ITEMS:
+		var text: String = panel._hint({"lines": Catalog.lines(id)})
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+		check(text != "" and wide <= Bazaar.NOTE_WIDTH, "the hint of an owned item fits in one line: " + text)
 
 
 func _freed_while_open() -> void:
