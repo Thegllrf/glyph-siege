@@ -225,35 +225,54 @@ def main(folder, stems, game):
 
 
 def for_game(folder, song, rooms, states):
-    """What the demo does not have: a theme of eight bars, a title without drums, a defeat, and strokes between the states."""
-    more = Song("C", 75.0, 17, 4.6, parts=((0, 8), (9.5, 0.75), (11, 1), (14, 2)), seed=36, rooms=rooms)
+    """What the demo does not have: a theme of eight bars, the entrances, and what follows when a boss goes or the game is lost."""
+    more = Song("C", 75.0, 21, 4.6, parts=((0, 8), (9.5, 0.75), (11, 1), (13.5, 1.75), (18, 1)), seed=36, rooms=rooms)
     more.follow(song, -1.5)
     put, hits, at = more.desk.put, more.hits, more.at
     walk_on(more, 0)
     walk_on(more, 4, True)
-    # Into a stronger state: triplets, then the stroke.
-    hits("taiko", taiko, 9, "............ xxxxxxXXXXXX", 2, 0, 0.28, grid=6, grow=(0.6, 1.0))
-    hits("iron", iron, 9, "........ ....x.x.", 0, -0.3, 0.3, room="metal")
-    for stem, x, db in (("drums", kick(1.0), 2), ("taiko", taiko(1.0), 2), ("sub", Y.boom(2.8, 36.0), 2), ("cymbal", D.cymbal(1.0, 2.4), 2), ("gong", D.great_gong(0.9, 5.0), 0)):
-        put(stem, x, at(10), db, 0, 0.26)
-    # Into a calmer one: iron, gong and a low step.
+
+    def stroke(bar, *parts):
+        makers = {"drums": lambda: kick(1.0), "snare": lambda: snare(1.0), "taiko": lambda: taiko(1.0), "sub": lambda: Y.boom(2.8, 36.0),
+                  "cymbal": lambda: D.cymbal(1.0, 2.4), "gong": lambda: D.great_gong(1.0, 6.0), "iron": lambda: plate(1.0)}
+        for stem in parts:
+            put(stem, makers[stem](), at(bar), 2 if stem != "gong" else 0, 0, 0.26)
+
+    def rush(bar):
+        """The two beats before a stroke: air that rises, and triplets."""
+        put("fx", Y.riser(at(0, 1.96), 180, 7000), at(bar, 2), 4, 0, 0.16)
+        put("cymbal", D.swell(at(0, 1.98)), at(bar, 2), 0, 0, 0.26)
+        hits("taiko", taiko, bar, "............ ooxxxxXXXXXX", 1, 0, 0.28, grid=6, grow=(0.5, 1.0))
+        hits("iron", iron, bar, "........ ....x.x.", -1, -0.3, 0.3, room="metal")
+
+    # 死 breaks out of the ground: the rush, and the theme on the stroke. Also into a stronger state.
+    rush(9)
+    stroke(10, "drums", "taiko", "sub", "cymbal", "gong")
+    # It goes without having fallen: iron, gong and a low step.
     for stem, x, db in (("gong", D.great_gong(0.8, 6.0), 1), ("sub", Y.boom(3.2, 36.0), 1), ("iron", plate(0.7), 0)):
         put(stem, x, at(11), db, 0, 0.34)
+    # 將 comes down: the rush, the stroke, and one bar in which nothing but the great horns speaks. Then the hymn.
+    rush(13)
+    stroke(14, "drums", "snare", "taiko", "sub", "cymbal", "gong", "iron")
+    put("horns", Y.braam("c2", at(0, 1.9), 1.0, 2.6), at(14), 4, 0, 0.32)
+    put("horns", Y.braam("db2", at(0, 1.9), 1.0, 2.8), at(14, 2), 4, 0, 0.32)
+    put("choir", W.choir(("c3", "g3", "c4", "g4"), at(0, 1.9), "oh", 4, 0.1, 0.3, 0.9), at(14), 1, 0, 0.4)
+    put("choir", W.choir(("db3", "ab3", "db4", "f4"), at(0, 1.9), "ah", 4, 0.1, 0.3, 1.0), at(14, 2), 1, 0, 0.4)
+    hits("drums", kick, 14, "........ X.....x.", 1, 0, 0.12, **TIGHT)
+    hits("iron", plate, 14, "....x... ....x...", -2, 0.4, 0.4, room="metal")
+    hits("taiko", taiko, 14, "............ ......XXXXXX", 1, 0, 0.28, grid=6, grow=(0.7, 1.0))
+    stroke(15, "drums", "taiko", "sub", "cymbal")
     # The defeat: the horn sinks by the flat second and the steps stop.
-    put("gong", D.great_gong(1.0, 7.0), at(14), 2, 0, 0.28)
-    put("horns", Y.braam("db2", at(0, 1.9), 0.95, 2.5), at(14), 3, 0, 0.32)
-    put("horns", Y.braam("c2", at(0, 4.4), 0.9, 2.2), at(14, 2), 3, 0, 0.32)
-    put("choir", W.choir(("ab3", "f4", "db5"), at(0, 2), "oh", 4, 0.2, 0.3, 0.9), at(14), 0, 0, 0.4)
-    put("choir", W.choir(("c3", "g3", "eb4", "c5"), at(0, 4.2), "oo", 4, 0.3, 1.2, 0.8), at(14, 2), 0, 0, 0.42)
-    hits("drums", kick, 14, "X....... X....... | X....... X.......", 0, 0, 0.16, grow=(1.0, 0.5), **TIGHT)
-    hits("taiko", taiko, 14, "X....... x....... | x....... o.......", 0, 0, 0.34)
-    hits("iron", plate, 15, "....x...", -1, -0.3, 0.5, room="metal")
-    loops = {name: song.cut(*state)[0] for name, state in states.items() if state[0] == (8, 8)}
-    for name in ("calm", "battle"):
-        loops[name] = more.cut((0, 8), *states[name][1:])[0]
-    loops["title"] = song.cut((8, 8), ["choir", "hymn", "bows", "gong"], -1)[0]
-    pack(folder, song, loops, {"win": song.take((16, 1), 4.6), "defeat": more.take((14, 2), 3.5, lift=2), "rise": more.take((9.5, 0.75), 2.6, lift=2),
-                               "fall": more.take((11, 1), 2.8, lift=2)}, {"rise": 2})
+    put("gong", D.great_gong(1.0, 6.0), at(18), 2, 0, 0.28)
+    put("horns", Y.braam("db2", at(0, 1.9), 0.95, 2.5), at(18), 3, 0, 0.32)
+    put("horns", Y.braam("c2", at(0, 3.4), 0.9, 2.2), at(18, 2), 3, 0, 0.32)
+    put("choir", W.choir(("ab3", "f4", "db5"), at(0, 2), "oh", 4, 0.2, 0.3, 0.9), at(18), 0, 0, 0.4)
+    put("choir", W.choir(("c3", "g3", "eb4", "c5"), at(0, 3.2), "oo", 4, 0.3, 1.0, 0.8), at(18, 2), 0, 0, 0.42)
+    hits("drums", kick, 18, "X....... X.......", 0, 0, 0.16, grow=(1.0, 0.7), **TIGHT)
+    hits("taiko", taiko, 18, "X....... x.....o.", 0, 0, 0.34)
+    loops = {"walk": more.cut((0, 8), states["battle"][1], 3)[0], "storm": song.cut(*states["storm"])[0], "hymn": song.cut(*states["boss"])[0]}
+    pack(folder, song, loops, {"rise": more.take((9.5, 0.75), 2.6, lift=2), "general": more.take((13.5, 1.75), 2.6, lift=2), "down": song.take((16, 1), 1.4),
+                               "away": more.take((11, 1), 2.8, lift=4), "defeat": more.take((18, 1), 3.4, lift=2)}, {"rise": 2, "general": 6})
 
 
 if __name__ == "__main__":
