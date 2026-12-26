@@ -19,17 +19,21 @@ def character(m, o):
     rise = lambda y, tip, x: [(-x, y + tip), (-x*.80, y + tip*.30), (-x*.56, y), (x*.56, y), (x*.80, y + tip*.30), (x, y + tip)]
     top, base, tall = 4.26, 4.42, 4.77
     strokes = {
-        1: brush(rise(1.64, .15, 2.12), prof((0, .16), (.45, .235), (1.2, .19), (top/2, .20), (top - 1.2, .19), (top - .45, .235), (top, .16)), (.62, .62), (.78, top - .78), clasp='gold'),
-        2: brush([(-1.25, 1.06), (-1.21, -1.10)], prof((0, .25), (1., .215), (2.16, .235)), cuts=(1.55,), z=.05, clasp='gold'),
-        3: brush([(-1.26, .833), (1.24, .833), (1.20, -1.10)], prof((0, .175), (2.2, .185), (2.5, .23), (4.4, .235)), cuts=(3.90,), clasp='gold'),
+        1: brush(rise(1.64, .15, 2.12), prof((0, .16), (.45, .235), (1.2, .19), (top/2, .20), (top - 1.2, .19), (top - .45, .235), (top, .16)), (.62, .62), (.78, top - .78)),
+        2: brush([(-1.25, 1.06), (-1.21, -1.10)], prof((0, .25), (1., .215), (2.16, .235)), cuts=(1.55,), z=.05),
+        3: brush([(-1.26, .833), (1.24, .833), (1.20, -1.10)], prof((0, .175), (2.2, .185), (2.5, .23), (4.4, .235)), cuts=(3.90,)),
         4: brush([(-1.24, 0), (1.24, 0)], .165, z=-.03),
         5: brush([(-1.23, -.833), (1.23, -.833)], .185, z=-.03),
-        6: brush(rise(-1.64, .13, 2.20), prof((0, .12), (.5, .26), (1.3, .20), (base/2, .22), (base - 1.3, .20), (base - .5, .26), (base, .12)), (.70, .70), (.86, base - .86), clasp='gold'),
-        7: brush([(0, 2.41), (0, -2.36)], prof((0, .20), (.6, .235), (2., .225), (tall - 1.2, .235), (tall, .2)), (.75, 1.0), (1.12, 3.52), z=.16, clasp='gold'),
+        6: brush(rise(-1.64, .13, 2.20), prof((0, .12), (.5, .26), (1.3, .20), (base/2, .22), (base - 1.3, .20), (base - .5, .26), (base, .12)), (.70, .70), (.86, base - .86)),
+        7: brush([(0, 2.41), (0, -2.36)], prof((0, .20), (.6, .235), (2., .225), (tall - 1.2, .235), (tall, .2)), (.75, 1.0), (1.12, 3.52), z=.16),
     }
     push = {1: (0, .20, .16), 2: (-.24, 0, .10), 3: (.24, .06, .10), 4: (0, 0, .05), 5: (0, -.16, .10), 6: (0, -.24, .10), 7: (0, 0, .28)}
     for i, s in strokes.items():
         m.put('Stroke_%d' % i, s.bend(drape), move(*np.array(push[i])*o))
+    # Short gold clamps grip the frame of 日 from outside, at its corners only.
+    for i, x, y in ((2, -1.49, .92), (2, -1.45, -.78), (3, 1.46, .80), (3, 1.45, -.78)):
+        grip = hull(((0, .055, .30, -.02, .015), (.30, .055, .30, -.02, .015)), 'gold', 'gold', 'frame', trim=None, bevel=.02)
+        m.put('Stroke_%d' % i, grip.bend(lambda p: drape(p + (x, y, -.04))), move(*np.array(push[i])*o))
 
 
 def torso(m, o):
@@ -55,12 +59,16 @@ def torso(m, o):
 
 
 def head(m):
-    turn = move(0, 2.10, -.12) @ spin(8, 'y')
-    m.put('Armor', hull(((-.14, .15, .12, -.18, .04), (.25, .18, .14, -.20, .04)), 'frame', 'frame', trim=None), turn)
-    m.put('Head', hull(((-.60, .10, .10, -.32, .05), (-.46, .23, .27, -.40, .10), (-.26, .29, .36, -.36, .12), (-.10, .25, .36, -.26, .12), (.05, .12, .28, -.10, .10)), trim=None, bevel=.014), turn)
-    band = [[(x, y, .42 - abs(x)*.62) for y in (.20, .265)] + [(x, y, .30 - abs(x)*.55) for y in (.265, .20)] for x in (-.28, 0, .28)]
+    """A general's pointed helm with neck guards, high enough to stand above the tip of stroke 7."""
+    turn = move(0, 2.50, .02) @ spin(8, 'y') @ np.diag((1.30, 1.30, 1.30, 1))
+    m.put('Armor', hull(((-.14, .15, .12, -.18, .04), (.50, .20, .14, -.24, .04)), 'frame', 'frame', trim='gold'), turn)
+    m.put('Head', hull(((-.44, .12, .16, -.30, .05), (-.36, .24, .28, -.38, .08), (-.22, .30, .35, -.38, .10), (-.10, .25, .33, -.28, .11), (.07, .11, .27, -.10, .10)), trim='gold', bevel=.018), turn)
+    m.put('Head', stack([(.33, .0), (.36, .03), (.35, .09), (.24, .13)], 8, 'obsidian', edge='gold', stretch=(1, 1.1), bevel=.016), turn @ move(0, .27, -.03) @ spin(-90, 'x'))
+    m.put('Head', stack([(.20, .0), (.13, .16), (.045, .30), (.012, .62)], 8, 'obsidian', edge='gold', bevel=.010), turn @ move(0, .38, -.05) @ spin(-96, 'x'))
+    band = [[(x, y, .43 - abs(x)*.62) for y in (.13, .22)] + [(x, y, .30 - abs(x)*.55) for y in (.22, .13)] for x in (-.29, 0, .29)]
     m.put('Head', loft(Soup(), band, 'ink', 0), turn)
-    m.put('Head', leaf(lambda t: (0, .36 + .40*t - .12*t*t, .22 - 1.15*t), prof((0, .05), (.3, .13), (1, .01)), flat(.05), (0, 1, 0), stations=6, seam=0), turn)
+    for e in (False, True):
+        m.put('Head', hull(((0, .22, .05, -.04, .01), (.24, .27, .05, -.04, .02), (.44, .12, .03, -.03, 0)), 'jade', trim='gold', bevel=.016), turn @ move(.36, .22, -.14) @ spin(16) @ spin(62, 'y'), e)
 
 
 def blades(m, o):
@@ -92,17 +100,20 @@ def arm(m, e, shoulder, elbow, wrist, along, o):
 def leg(m, e, hip, knee, ankle, toe, o):
     side = 'R' if e > 0 else 'L'
     m.joint('Leg' + side, hip), m.joint('Shin' + side, knee, 'Leg' + side)
-    thigh(m, 'Leg' + side, hip, knee, 1.24)
-    shin(m, 'Shin' + side, knee, ankle, 1.18, o)
-    foot(m, 'Shin' + side, ankle, toe, 1.15)
-    f = bone(knee, ankle)
+    thigh(m, 'Leg' + side, hip, knee, 1.22)
+    shin(m, 'Shin' + side, knee, ankle, 1.10, o)
+    f, n = bone(knee, ankle), dist(knee, ankle)
+    for x in (.24, -.24):
+        m.put('Shin' + side, wire([(x*1.05, -.10, .30), (x*1.18, -n*.40, .43), (x*.75, -n + .02, .28)], .055, 'gold'), f @ move(np.sign(x)*.17*o, 0, .02*o))
+    foot(m, 'Shin' + side, ankle, toe, 1.42)
+    m.put('Shin' + side, stack([(.33, -.09), (.40, -.05), (.40, .05), (.33, .09)], 9, 'gold', edge='gold', stretch=(1, 1.05), bevel=.014), f @ move(0, -n + .10, -.02) @ spin(90, 'x'))
     m.joint('JetShin' + side, (f @ (0, -.80, -.56, 1))[:3], 'Shin' + side)
     m.put('JetShin' + side, jet(.13, .55), f @ move(0, -.80, -.56) @ spin(22, 'x'))
 
 
 def make(o):
     m = Machine()
-    m.joint('Iris', (0, 0, .13)), m.joint('Head', (0, 2.05, -.2))
+    m.joint('Iris', (0, 0, .13)), m.joint('Head', (0, 2.42, -.1))
     m.joint('FinR', (.55, .95, -1.5)), m.joint('FinL', (-.55, .95, -1.5))
     character(m, o)
     torso(m, o)
@@ -110,15 +121,16 @@ def make(o):
     blades(m, o)
     # The hip plates hang from the base stroke and move with it.
     for e in (False, True):
-        for a, b, w, fin in (((.66, -1.62, -.16), (.92, -2.62, .06), .25, 'obsidian'), ((1.46, -1.56, -.44), (2.02, -2.80, -.66), .33, 'obsidian')):
+        for a, b, w, fin in (((.62, -1.62, -.16), (.80, -2.40, .04), .24, 'obsidian'), ((1.66, -1.56, -.44), (2.42, -2.50, -.74), .32, 'jade')):
             n = dist(a, b)
             m.put('Stroke_6', hull(((0, w*.9, .12, -.12, .03), (n*.45, w, .14, -.14, .04), (n, .04, .04, -.05, 0)), fin), move(0, -.24*o, .10*o) @ bone(a, b), e)
-    grip = arm(m, -1, (-2.02, 1.18, -.62), (-2.72, .20, -.52), (-3.08, -.86, .10), (-.10, -.34, .20), o)
-    sword(m, 'RailL', grip, (-.50, -.74, .34), (.83, -.56, 0), 3.7, .30, o=o)
-    grip = arm(m, 1, (2.02, 1.22, -.66), (2.82, .30, -.84), (3.18, -.76, -.24), (.08, -.35, .18), o)
-    sword(m, 'RailR', grip, (.64, -.70, .20), (-.74, -.67, 0), 3.7, .30, o=o)
-    leg(m, -1, (-.62, -1.45, -.50), (-1.04, -2.62, .20), (-1.16, -3.90, -.28), (-1.30, -4.40, .52), o)
-    leg(m, 1, (.62, -1.45, -.60), (1.06, -2.72, -.70), (1.56, -3.72, -1.55), (1.92, -4.36, -2.10), o)
+    # On guard: one sword low in front, the other raised behind the shoulder. Both beside the character.
+    grip = arm(m, -1, (-2.02, 1.18, -.62), (-2.80, .24, -.46), (-3.12, -.74, .30), (-.08, -.32, .24), o)
+    sword(m, 'RailL', grip, (-.36, -.72, .59), (.89, -.45, 0), 3.7, .30, o=o)
+    grip = arm(m, 1, (2.02, 1.22, -.66), (3.02, .56, -.42), (3.52, 1.60, -.16), (.05, .36, .14), o)
+    sword(m, 'RailR', grip, (.36, .82, -.44), (.92, -.40, 0), 3.7, .30, o=o)
+    leg(m, -1, (-.74, -1.45, -.50), (-1.42, -2.86, .22), (-1.72, -4.36, -.30), (-1.98, -4.94, .62), o)
+    leg(m, 1, (.74, -1.45, -.60), (1.46, -2.90, -.40), (2.02, -4.24, -1.16), (2.36, -4.92, -.86), o)
     return m
 
 
