@@ -70,9 +70,10 @@ func _refusals() -> void:
 	var before := track.pending
 	track.take("nothing")
 	_check(track.pending == before, "An unknown card costs nothing")
-	track.take("damage")
-	track.take("damage")
-	_check(track.rank("damage") == 1 and track.pending == before - 1, "No rank above the maximum, and no choice lost")
+	var most: int = Track.CARDS.damage.max
+	for i in most + 1:
+		track.take("damage")
+	_check(track.rank("damage") == most and track.pending == before - most, "No rank above the maximum, and no choice lost")
 	_check(track.bonus("nothing") == 0.0 and track.rank("nothing") == 0, "Unknown names count as nothing")
 
 

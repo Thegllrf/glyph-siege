@@ -5,8 +5,7 @@ extends RefCounted
 ## Once for each gain that reached a new level, after `level`, `xp` and `pending` are final.
 signal levelled(level: int)
 
-## A 180 s run destroys about 180, 190 and 260 enemies in its rounds: 2 choices in the first,
-## 7 in all. No cost may be lower than what falls within 6 s (54 at most in 42 bot runs).
+## One or two levels in each of the ten rounds. They are spent when the round is over.
 const FIRST_COST := 60
 const COST_STEP := 7
 const HAND := 3
@@ -14,7 +13,7 @@ const HAND := 3
 ## `amount` is the effect of one rank. It also fills the number in `detail`, so they cannot differ.
 ## Cards without `max` are small, have no limit and only fill a hand when the others run out.
 const CARDS := {
-	"damage": {"stat": "damage", "amount": 1, "max": 1, "glyph": "锋", "title": "开锋", "detail": "每次命中伤害 +%s"},
+	"damage": {"stat": "damage", "amount": 0.2, "max": 5, "glyph": "锋", "title": "开锋", "detail": "每次命中伤害 +%s"},
 	"interval": {"stat": "interval", "amount": 0.08, "max": 3, "glyph": "弦", "title": "上弦", "detail": "射击间隔缩短 %s"},
 	"speed": {"stat": "speed", "amount": 0.08, "max": 3, "glyph": "疾", "title": "疾行", "detail": "移动速度 +%s"},
 	"heal": {"stat": "heal", "amount": 2, "max": 3, "glyph": "修", "title": "整修", "detail": "立即恢复 %s 点耐久"},
@@ -26,7 +25,7 @@ const CARDS := {
 	"glean": {"stat": "magnet", "amount": 0.5, "glyph": "拾", "title": "拾遗", "detail": "令牌吸附距离 +%s 米"},
 	"step": {"stat": "speed", "amount": 0.01, "glyph": "步", "title": "碎步", "detail": "移动速度 +%s"},
 }
-const PERCENT := ["interval", "speed"]
+const PERCENT := ["damage", "interval", "speed"]
 
 var level := 1
 var xp := 0
@@ -83,7 +82,7 @@ func rank(id: String) -> int:
 	return _ranks.get(id, 0)
 
 
-## The sum of all ranks taken, 0 without any. `interval` and `speed` are shares of the base value
+## The sum of all ranks taken, 0 without any. `damage`, `interval` and `speed` are shares of the base value
 ## (0.16 is 16%). For `heal`, `core_heal` and `edict` apply the difference that a `take` makes.
 func bonus(stat: String) -> float:
 	var total := 0.0
