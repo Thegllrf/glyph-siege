@@ -38,7 +38,8 @@ func _hours() -> void:
 	for number in range(0, 11):
 		var hour: Dictionary = Evening.hour(number)
 		_check(hour.keys() == names, "hour %d misses a value" % number)
-		_check(hour.key_power >= 1.2 and hour.ambient_power >= .35, "hour %d leaves the board dark" % number)
+		# Little ambient light keeps the shadows deep; the key light has to make up for it.
+		_check(hour.key_power + hour.ambient_power >= 1.6 and hour.ambient_power >= .25, "hour %d leaves the figures dark" % number)
 	_check(Evening.hour(1).sun.y > 0 and Evening.hour(1).moon.y < 0, "round 1 has no sun")
 	for number in [4, 5, 6, 7]:
 		_check(Evening.hour(number).stars > .9 and Evening.hour(number).storm == 0, "round %d is not a clear night" % number)
