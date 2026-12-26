@@ -44,7 +44,7 @@ func _wait(frames: int) -> void:
 func _missing_glyphs() -> String:
 	var server := TextServerManager.get_primary_interface()
 	var line := server.create_shaped_text()
-	server.shaped_text_add_string(line, TEXT, ThemeDB.fallback_font.get_rids(), 32)
+	server.shaped_text_add_string(line, TEXT, root.get_theme_default_font().get_rids(), 32)
 	var missing := ""
 	var fonts := {}
 	for glyph: Dictionary in server.shaped_text_get_glyphs(line):
@@ -69,5 +69,6 @@ func _save(path: String) -> bool:
 	for y in 18:
 		for x in 32:
 			colors[picture.get_pixel(x, y).to_html()] = true
-	print("%s colors=%d after %.1f s" % [path.get_file(), colors.size(), Time.get_ticks_msec() / 1000.0])
+	# The game pauses itself when its window loses the focus.
+	print("%s colors=%d paused=%s after %.1f s" % [path.get_file(), colors.size(), paused, Time.get_ticks_msec() / 1000.0])
 	return colors.size() > 50
