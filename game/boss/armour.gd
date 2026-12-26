@@ -65,8 +65,10 @@ static func _stroke(index: int) -> Dictionary:
 	# Aged gold only holds the ends and the knees.
 	for end in [0, points.size() - 1]:
 		var a: Vector2 = points[end]
-		var way: Vector2 = (points[1] - a if end == 0 else points[-2] - a).normalized()
-		Smith.ribbon(cast, Smith.TRIM, Smith.GOLD, [a + way * width * 0.55, a + way * width * 0.95], [width * 0.66, width * 0.66], top + 0.12, DEPTH + 0.1, 0.04, 0.7)
+		var b: Vector2 = points[1] if end == 0 else points[-2]
+		var way := (b - a).normalized()
+		if a.distance_to(b) > width * 2.4:
+			Smith.ribbon(cast, Smith.TRIM, Smith.GOLD, [a + way * width * 0.30, a + way * width * 0.72], [width * 0.64, width * 0.64], top + 0.24, DEPTH + 0.1, 0.05)
 	for i in range(1, points.size() - 1):
 		var knee: Vector2 = points[i] - center
 		cast.frame = Transform3D(Basis.IDENTITY, Vector3(knee.x, 0, -knee.y))

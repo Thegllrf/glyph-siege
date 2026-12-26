@@ -3,17 +3,16 @@ extends RefCounted
 ## Built once and shared. Glyph coordinates are metres on its face, x to the right and y up from the ground.
 
 const Cast := preload("res://core/forge/casting.gd")
+const Smith := preload("res://foes/smith.gd")
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 const PIVOT := Vector3(0.08, 1.40, 0.10)
 const REST_LEAN := -0.46
 const BARREL_LENGTH := 1.08
-const HULL := 0
-const STEEL := 1
-const RED := 2
-const BOLT := 3
-const GLOW := 4
-const BORE := 5
-const PALETTE := ["151a24", "5d6879", "cc2016", "d09a4a", "ff9a4a", "07080c"]
+const HULL := Smith.IRON
+const STEEL := Smith.EDGE
+const RED := Smith.RED
+const GLOW := Smith.SEAM
+const BORE := Smith.BORE
 ## Points and width of every stroke except the barrel.
 const STROKES := [
 	[[Vector2(-1.20, 1.78), Vector2(-0.20, 1.78)], 0.25],
@@ -36,20 +35,16 @@ static func body() -> ArrayMesh:
 		return _body
 	var cast := Cast.new()
 	for stroke in STROKES:
-		var points: Array = stroke[0]
-		for i in points.size() - 1:
-			_segment(cast, points[i], points[i + 1], stroke[1])
-		for i in range(1, points.size() - 1):
-			_joint(cast, points[i], stroke[1])
+		Smith.stroke(cast, stroke[0], stroke[1], 0.08, 0.30)
 	# Trunnion of the barrel.
 	_disc(cast, HULL, Vector2(PIVOT.x, PIVOT.y), 0.21, 0.30, 0.50)
 	_disc(cast, STEEL, Vector2(PIVOT.x, PIVOT.y), 0.15, 0.33, 0.05)
 	# Base plate with spades that bite into the board.
 	cast.frame = Transform3D.IDENTITY
-	cast.plate(HULL, Vector3(0.0, 0.04, 0.02), Vector3(2.5, 0.08, 0.62), 0.12, 0.02)
+	Smith.plate(cast, Smith.LACQUER, STEEL, Vector3(0.0, 0.06, 0.02), Vector3(2.5, 0.12, 0.62), 0.12, 0.03)
 	for side in [-1.0, 1.0]:
-		cast.plate(STEEL, Vector3(side * 1.12, 0.07, 0.16), Vector3(0.42, 0.12, 0.72), 0.10, 0.03)
-		cast.plate(RED, Vector3(side * 1.12, 0.135, 0.22), Vector3(0.24, 0.05, 0.46), 0.05, 0.02)
+		Smith.plate(cast, HULL, STEEL, Vector3(side * 1.12, 0.10, 0.16), Vector3(0.46, 0.18, 0.76), 0.10, 0.04)
+		Smith.spike(cast, HULL, STEEL, Vector3(side * 1.12, 0.10, 0.46), Vector3(side * 1.20, 0.02, 0.86), 0.13)
 	_body = _finish(cast)
 	return _body
 
@@ -109,27 +104,6 @@ static func ground(radius: float) -> PlaneMesh:
 	return _ground
 
 
-static func _segment(cast: Cast, a: Vector2, b: Vector2, width: float) -> void:
-	var axis := (b - a).normalized()
-	var mid := (a + b) * 0.5
-	var length := a.distance_to(b)
-	cast.frame = Transform3D(UPRIGHT, Vector3(mid.x, mid.y, 0)) * Transform3D(Basis(Vector3(axis.x, 0, -axis.y), Vector3.UP, Vector3(axis.y, 0, axis.x)), Vector3.ZERO)
-	cast.plate(HULL, Vector3.ZERO, Vector3(length + width, 0.34, width), width * 0.3, 0.03)
-	# Red on both sides of the glowing seam. Steel clamps on long strokes only.
-	for side in [-1, 1]:
-		cast.plate(RED, Vector3(0, 0.19, side * width * 0.29), Vector3(length + width * 0.6, 0.10, width * 0.34), 0.02, 0.02)
-	cast.plate(GLOW, Vector3.UP * 0.18, Vector3(length + width * 0.3, 0.06, width * 0.22))
-	if length > 0.9:
-		for side in [-1, 1]:
-			cast.plate(STEEL, Vector3(side * length * 0.22, 0.20, 0), Vector3(0.12, 0.13, width * 1.12), 0.03, 0.02)
-
-
-static func _joint(cast: Cast, at: Vector2, width: float) -> void:
-	_disc(cast, HULL, at, width * 0.62, 0.25, 0.42)
-	_disc(cast, RED, at, width * 0.50, 0.28, 0.05)
-	_disc(cast, BOLT, at, width * 0.22, 0.30, 0.04)
-
-
 static func _cone(cast: Cast, key: int, low: float, low_radius: float, high: float, high_radius: float, sides := 10) -> void:
 	for i in sides:
 		var a := Vector3(sin(TAU * i / sides), 0, cos(TAU * i / sides))
@@ -144,28 +118,11 @@ static func _disc(cast: Cast, key: int, at: Vector2, radius: float, front: float
 	cast.arc(key, 0.001, radius, front, depth, PI / 8, TAU, 8)
 
 
-## One surface, one material: the colour of a vertex is the metal, alpha 0 marks the parts that glow.
+## The mesh carries its material: one for all of them.
 static func _finish(cast: Cast) -> ArrayMesh:
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	for key: int in cast.tools:
-		var made: Array = cast.tools[key].commit_to_arrays()
-		points.append_array(made[Mesh.ARRAY_VERTEX])
-		normals.append_array(made[Mesh.ARRAY_NORMAL])
-		var tint := PackedColorArray()
-		tint.resize(made[Mesh.ARRAY_VERTEX].size())
-		tint.fill(Color(PALETTE[key], 0.0 if key == GLOW else 1.0))
-		colors.append_array(tint)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mesh := Smith.finish(cast)
 	if not _skin:
 		_skin = ShaderMaterial.new()
-		_skin.shader = preload("res://gunner/steel.gdshader")
+		_skin.shader = preload("res://foes/hull.gdshader")
 	mesh.surface_set_material(0, _skin)
 	return mesh
