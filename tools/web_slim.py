@@ -1,17 +1,19 @@
-"""A copy of the project that is small to download, for tools/web.py. The project itself stays as it is."""
+"""A copy of the project that is small to download, for tools/web.py. The project itself stays as it is.
+Needs `pip install fonttools`."""
 import pathlib
 import re
 import shutil
 
+from fontTools import subset
+from fontTools.ttLib import TTFont
+
 MODELS = ["glyph/models/chariot", "glyph/models/horse", "glyph/models/cannon", "glyph/models/elephant", "growth/gear"]
 # Not part of the game that is played.
 UNUSED = ["showcase", "bench", "checks", "growth/gear_Obsidian_*"]
-SETTINGS = {
-    "import_script/path": '"res://web/slim.gd"',
-    "gltf/embedded_image_handling": "3",  # As they are. The script makes them small.
-    "meshes/generate_lods": "false",
-    "meshes/create_shadow_meshes": "false",
-}
+BARE = {"meshes/generate_lods": "false", "meshes/create_shadow_meshes": "false"}
+PICTURES = {"import_script/path": '"res://web/slim.gd"', "gltf/embedded_image_handling": "3"}  # As they are. The script makes them small.
+FONTS = ["fonts/sans.ttf", "fonts/serif.otf"]
+TEXTS = {".gd", ".tscn", ".tres", ".json", ".godot", ".cfg", ".txt"}
 
 
 def change(path: pathlib.Path, settings: dict[str, str]) -> None:
@@ -23,6 +25,29 @@ def change(path: pathlib.Path, settings: dict[str, str]) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def characters(folder: pathlib.Path) -> set[str]:
+    """Whatever the game can write: all characters of its files, Latin letters with accents (names in the licences) and punctuation."""
+    kept = {chr(c) for c in [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2028), *range(0x2190, 0x219A),
+                             *range(0x2460, 0x2474), *range(0x25A0, 0x2600), *range(0x3000, 0x3020), *range(0xFF01, 0xFF5F)]}
+    for path in folder.rglob("*"):
+        if path.suffix in TEXTS and ".godot" not in path.parts:
+            kept.update(path.read_text(encoding="utf-8"))
+    return kept
+
+
+def shorten(path: pathlib.Path, kept: set[str]) -> None:
+    font = TTFont(path)
+    before = {chr(c) for c in font.getBestCmap()}
+    tool = subset.Subsetter(subset.Options(layout_features=["kern", "liga", "ccmp"], name_IDs=["*"], notdef_outline=True, hinting=True))
+    tool.populate(unicodes=map(ord, kept))
+    tool.subset(font)
+    font.save(path)
+    # Read again from the file: a character that the desktop version can write must not become an empty box here.
+    lost = (kept & before) - {chr(c) for c in TTFont(path).getBestCmap()}
+    if lost:
+        raise SystemExit(f"{path.name}: missing {''.join(sorted(lost))}")
+
+
 def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
     """Copies `source` to `copy`, shrinks it there and imports it. `godot(project, *arguments)` runs the editor."""
     shutil.copytree(source, copy, ignore=shutil.ignore_patterns("test_*", "preview_*", "tests"))
@@ -30,5 +55,9 @@ def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
         for path in copy.glob(pattern):
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for name in MODELS:
-        change(copy / f"{name}.glb.import", SETTINGS)
+        change(copy / f"{name}.glb.import", BARE | PICTURES)
+    change(copy / "specials/rare.glb.import", BARE)
+    kept = characters(copy)
+    for name in FONTS:
+        shorten(copy / name, kept)
     godot(copy, "--import")
