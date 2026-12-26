@@ -35,8 +35,8 @@ const HOURS := {
 	},
 	# Work is on: orange light, clear air.
 	4: {
-		sky_top = Color("0c0706"), sky_mid = Color("2b130c"), sky_low = Color("8c3a16"),
-		mist = Color("653322"), shade = Color("190c0a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
+		sky_top = Color("0c0706"), sky_mid = Color("2b130c"), sky_low = Color("7c3213"),
+		mist = Color("542a1b"), shade = Color("190c0a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.345, .09, .0006), moon_tint = Color(1.05, .58, .26),
 		key = Color("eeeae6"), key_power = 1.95, rim = Color("ffd0a4"), rim_power = 3.1,
@@ -44,8 +44,8 @@ const HOURS := {
 		lamp = 1.6, stars = .0, wind = .6, embers = .45, storm = .0, lanterns = .0,
 	},
 	7: {
-		sky_top = Color("0d0807"), sky_mid = Color("32160d"), sky_low = Color("9c4418"),
-		mist = Color("6d3823"), shade = Color("1b0d0a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
+		sky_top = Color("0d0807"), sky_mid = Color("32160d"), sky_low = Color("883913"),
+		mist = Color("592c1c"), shade = Color("1b0d0a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.345, .09, .0006), moon_tint = Color(1.0, .60, .29),
 		key = Color("eeeae6"), key_power = 1.95, rim = Color("ffd4aa"), rim_power = 3.2,
@@ -54,8 +54,8 @@ const HOURS := {
 	},
 	# Every ladle runs.
 	8: {
-		sky_top = Color("110a06"), sky_mid = Color("3f1f0d"), sky_low = Color("b8621f"),
-		mist = Color("7a4526"), shade = Color("1f100a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
+		sky_top = Color("110a06"), sky_mid = Color("3f1f0d"), sky_low = Color("a05019"),
+		mist = Color("5e331d"), shade = Color("1f100a"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.345, .09, .0006), moon_tint = Color(.98, .64, .34),
 		key = Color("f0ebe4"), key_power = 1.95, rim = Color("ffdcb0"), rim_power = 3.2,
@@ -64,8 +64,8 @@ const HOURS := {
 	},
 	# White heat, and blow after blow on the roof.
 	10: {
-		sky_top = Color("150706"), sky_mid = Color("4f160c"), sky_low = Color("d2601f"),
-		mist = Color("8a3a22"), shade = Color("240c09"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
+		sky_top = Color("150706"), sky_mid = Color("4f160c"), sky_low = Color("b84c17"),
+		mist = Color("6a2c1b"), shade = Color("240c09"), ink_near = Color("0a0606"), ink_far = Color("1c0f0d"),
 		sun = Vector3(-.36, -.12, .060), sun_tint = Color(.0, .0, .0),
 		moon = Vector3(.345, .09, .0006), moon_tint = Color(.96, .66, .42),
 		key = Color("f0ebe6"), key_power = 1.95, rim = Color("ffe0bc"), rim_power = 3.3,
