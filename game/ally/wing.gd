@@ -5,6 +5,7 @@ extends Node3D
 signal shot(from: Vector3, to: Vector3)
 
 const Pawn := preload("res://ally/pawn.gd")
+const Numbers := preload("res://feel/numbers.gd")
 const EDGE := 14.0
 const CORNER := Vector3(EDGE, 0, EDGE)
 const RANGE := 9.0
@@ -220,6 +221,7 @@ func _shoot() -> void:
 	_from = _shoulder() + position + _aim * MOUTH
 	_to = _flat(target) + HIT_HEIGHT
 	_glow = STREAK
+	Numbers.tell(target, damage)
 	target.take_hit(damage) # May free any enemy, so nothing below touches the target.
 	shot.emit(_from, _to)
 
