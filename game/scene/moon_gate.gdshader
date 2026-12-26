@@ -13,7 +13,7 @@ void fragment() {
 	float vein = 1.-abs(texture(grain,p*.33+cloud*.07).g*2.-1.);
 	float seas = smoothstep(.38,.62,texture(grain,p*.16+vec2(.31,.62)).r);
 	float glow = exp(-length(p-vec2(.10,-.16))*1.9);
-	vec3 jade = mix(vec3(.006,.034,.034),vec3(.40,.60,.50),glow*(.16+.84*seas)*(.6+.8*cloud));
+	vec3 jade = mix(vec3(.006,.034,.034),vec3(.25,.47,.39),glow*(.16+.84*seas)*(.6+.8*cloud));
 	jade += vec3(.10,.20,.17)*smoothstep(.93,1.,vein)*glow;
 	// Rings of an old astrolabe, engraved.
 	float lines = 0.;
