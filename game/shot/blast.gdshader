@@ -1,32 +1,53 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+// On the ground: the pressure ring of an explosion, which stops at its real radius, and the scorch.
+// Drawn before all warnings of the enemies, so it never covers them.
+#include "res://fx/common.gdshaderinc"
 
-uniform float age;
-uniform float arrival;
-uniform bool boost;
+uniform float now;
+varying flat vec4 info; // kind, share of the life, power, seed
+varying vec2 face;
 
-float edge(float delta, float width) { return 1.0 - smoothstep(0.0, width, abs(delta)); }
+void vertex() {
+	vec3 form = MODEL_MATRIX[0].xyz; // half size, birth, life
+	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, seed
+	float t = (now - form.y) / form.z;
+	info = vec4(look.x, t, look.y, look.z);
+	vec3 at = MODEL_MATRIX[3].xyz + vec3(VERTEX.x, 0.0, VERTEX.y) * form.x * step(0.0, t) * step(t, 1.0);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
+	face = VERTEX.xy;
+}
+
+vec4 ring(vec2 p, float t) {
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float rough = noise(vec2(a * 5.0 + info.w * 20.0, t * 2.0)) * 0.6 + noise(vec2(a * 17.0, r * 5.0 + info.w * 9.0)) * 0.4;
+	float front = 0.90 * (1.0 - pow(1.0 - t, 3.2));
+	float behind = front - r;
+	float fade = 1.0 - smoothstep(0.35, 1.0, t);
+	vec3 c = (JADE * 1.05 + PALE * 0.35 * (1.0 - t)) * line(behind, 0.024) * (0.55 + 0.6 * rough);
+	c += JADE * info.z * line(behind - 0.075, 0.012) * 0.6;
+	float wake = smoothstep(0.0, 0.03, behind) * exp(-behind * mix(4.0, 9.0, t));
+	c += EMBER * wake * smoothstep(0.25, 0.75, rough) * (1.0 - smoothstep(0.1, 0.8, t)) * 1.1;
+	float dust = smoothstep(0.0, 0.05, behind) * exp(-behind * 5.0) * rough * fade * 0.30;
+	return over(glow(c, fade), vec4(INK * dust, dust));
+}
+
+vec4 scorch(vec2 p, float t) {
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float seed = info.w * 20.0;
+	float splash = noise(vec2(a * 3.0 + seed, 1.0)) * 0.5 + noise(vec2(a * 9.0 + seed, 5.0)) * 0.3 + noise(p * 5.0 + seed) * 0.4;
+	float d = r / (0.42 + 0.50 * splash);
+	float stain = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.35, 1.0, t));
+	float vein = 1.0 - smoothstep(0.02, 0.10, abs(noise(p * 6.0 + seed) - 0.5));
+	float heat = vein * (1.0 - smoothstep(0.3, 0.9, d)) * (1.0 - smoothstep(0.05, 0.45, t));
+	return over(glow(EMBER * 0.9, heat), vec4(INK, 1.0) * stain * 0.72);
+}
 
 void fragment() {
-    vec2 p = UV * 2.0 - 1.0;
-    float r = length(p);
-    float a = atan(p.y, p.x + 0.0001);
-    float t = smoothstep(arrival, 0.38, age);
-    float front = 0.90 * (1.0 - pow(1.0 - t, 4.0));
-    float wake = 0.74 * (1.0 - pow(1.0 - t, 2.0));
-    float fade = 1.0 - smoothstep(0.3, 1.0, t);
-    float cracks = sin(a * 17.0 - t) * sin(31.0 * a + t * 2.0) + 0.53 * cos(a * 8.0);
-    float trail = r - wake - cracks * 0.065;
-    vec3 red = vec3(2.2, 0.049, 0.01);
-    vec3 gold = vec3(2.85, 0.93, 0.052);
-    vec3 c = gold * edge(r - front, 0.031) + red * edge(r - front, 0.093);
-    c += vec3(2.8, 0.46, 0.03) * edge(r - front * 0.91, 0.014);
-    c += red * edge(trail, 0.125) + gold * edge(trail, 0.029) * smoothstep(-0.32, 0.81, cracks);
-    c += red * smoothstep(-0.07, 0.04, front - r) * (0.12 + 0.37 * max(cracks, 0.0));
-    // Cool the outer shock before the broken ember patches fade.
-    c *= fade;
-    c += red * edge(r - 0.52 - cracks * 0.14, 0.054) * smoothstep(0.21, 0.69, cracks) *
-        smoothstep(0.16, 0.63, t) * (1.0 - t) * (boost ? 1.54 : 1.0);
-    ALBEDO = c * smoothstep(arrival, arrival + 0.045, age);
-    ALPHA = 1.0;
+	float t = clamp(info.y, 0.0, 1.0);
+	vec4 c = info.x < 0.5 ? ring(face, t) : scorch(face, t);
+	ALBEDO = c.rgb;
+	ALPHA = clamp(c.a, 0.0, 1.0);
 }

@@ -1,119 +1,155 @@
-extends Node3D
-## One clock per trigger pull, including every secondary hit. Inheriting the
-## weapon's pause mode freezes the visuals in place during the upgrade menu.
+extends Node
+## One trigger pull. Collects what the weapon reports and passes it to the shared stage, which draws
+## and times everything. Cosmetic only: it never applies damage. Leaves after one unpaused frame.
 
 enum Type { BURST, LASER, CANNON }
-enum Flash { MUZZLE, HIT, ORB }
-const TINT := [Color("ff9b23"), Color("32ceff"), Color("ff3d0a")]
-const DURATION := [0.23, 0.32, 0.38]
-const ARRIVAL := [0.057, 0.0, 0.095]
-const FLIGHT := Vector2(0.052, 0.118)
-const PULSE := preload("res://shot/pulse.gdshader")
-const FLARE := preload("res://shot/flare.gdshader")
-const BLAST := preload("res://shot/blast.gdshader")
+const Stage := preload("res://fx/stage.gd")
+const TINT := [Color("ffb648"), Color("3df5d8"), Color("ff7a2a")]
+const FLIGHT := Vector2(0.075, 0.145) # Seconds of a sword wave for no distance and for the whole range.
+const REACH := 16.0
+const FADE := 0.13 # As in flare.gdshader.
+const WIDTH := Vector2(0.55, 1.1) # Half width of the wave: what the shot hits, plain and empowered.
+const SHOULDER := 0.95 # The blade is this far beside the middle of the mech.
+const DART_SPEED := 95.0 # Metres a second, as in flare.gdshader.
+const BEATS := [0.0, 0.04, 0.115, 0.155] # Two and two, like hooves.
+const FUSE := 0.095 # The shell of 炮 lands now. The weapon reports the explosion first.
 
 var _type: Type
 var _boost: bool
-var _age := 0.0
-var _materials: Array[ShaderMaterial] = []
-var _flashes: ShaderMaterial
-var _light: OmniLight3D
-var _orb: MeshInstance3D
-var _start: Vector3
-var _finish: Vector3
-
-static var _plane: PlaneMesh
-static var _billboard: QuadMesh
+var _hits: Array[Vector3] = []
+var _splash: Array[Vector3] = []
+var _marks: Array[Callable] = []
+var _center := Vector3.INF
 
 
 func _init(glyph: String, powered: bool, piercing: bool) -> void:
 	_type = Type.LASER if glyph == "車" else (Type.CANNON if glyph == "炮" else Type.BURST)
 	_boost = piercing if _type == Type.BURST else powered
-	if not _plane:
-		_plane = PlaneMesh.new()
-		_plane.size = Vector2.ONE
-		_billboard = QuadMesh.new()
-		_billboard.size = Vector2.ONE
-	_flashes = _material(PULSE)
-
-
-func _material(shader: Shader) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter(&"boost", _boost)
-	if shader != BLAST:
-		mat.set_shader_parameter(&"kind", _type)
-		mat.set_shader_parameter(&"flight", FLIGHT)
-	if shader != FLARE:
-		mat.set_shader_parameter(&"arrival", ARRIVAL[_type])
-	_materials.append(mat)
-	return mat
-
-
-func _layer(mesh: Mesh, mat: Material, point: Vector3, size: float) -> MeshInstance3D:
-	var layer := MeshInstance3D.new()
-	layer.mesh = mesh
-	layer.material_override = mat
-	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(layer)
-	layer.global_position = point
-	layer.scale = Vector3.ONE * size
-	return layer
-
-
-func _pulse(point: Vector3, size: float, role: Flash) -> MeshInstance3D:
-	var disc := _layer(_billboard, _flashes, point, size)
-	disc.set_instance_shader_parameter(&"role", role)
-	return disc
-
-
-func fire(origin: Vector3, endpoint: Vector3) -> void:
-	var axis := origin.direction_to(endpoint)
-	var span := origin.distance_to(endpoint)
-	# Fade in outside the chassis. Keep a readable short flash at contact range.
-	_start = origin + axis * minf(1.05 if _type == Type.CANNON else 0.86, span * 0.35)
-	_finish = endpoint
-	var mat := _material(FLARE)
-	var beam := _layer(_plane, mat, (_start + endpoint) * 0.5, 1.0)
-	var up := Vector3.RIGHT if absf(axis.y) > 0.99 else Vector3.UP
-	beam.global_basis = Basis.looking_at(axis, up)
-	beam.scale = Vector3(2.0 if _boost else 1.5, 1.0, _start.distance_to(endpoint))
-	beam.extra_cull_margin = 1.0
-	_pulse(_start, 1.8 if _boost else 1.44, Flash.MUZZLE)
-	if _type == Type.CANNON:
-		_orb = _pulse(_start, 2.25 if _boost else 1.75, Flash.ORB)
 
 
 func hit(point: Vector3, secondary := false) -> void:
-	_pulse(point, 1.02 if secondary else (2.25 if _boost else 1.75), Flash.HIT)
-	if not _light and (_type == Type.LASER or _boost):
-		_illuminate(point)
+	(_splash if secondary else _hits).append(point)
 
 
-func _illuminate(point: Vector3) -> void:
-	_light = OmniLight3D.new()
-	_light.light_color = TINT[_type]
-	_light.omni_range = 4.0 if _type == Type.CANNON else 2.6
-	_light.light_energy = 3.8 if ARRIVAL[_type] == 0.0 else 0.0
-	add_child(_light)
-	_light.global_position = point + Vector3.UP * 0.38
+## Optional: a hit with double damage, and one with the countering element in its colour.
+## Call them before `fire`, like `hit`.
+func critical(point: Vector3) -> void:
+	_marks.append(func(stage: Stage, delay: float) -> void:
+		stage.flare(Stage.CRITICAL, point, 1.35, 0.30, Vector3.ZERO, 0.0, delay)
+		stage.spray(Stage.GOLD, point, 9.0, 0.34, 11, Vector3.UP, delay))
+
+
+func counter(point: Vector3, tint: Color) -> void:
+	_marks.append(func(stage: Stage, delay: float) -> void:
+		var light := tint.srgb_to_linear()
+		stage.flare(Stage.COUNTER, point, 1.30, 0.36, Vector3(light.r, light.g, light.b), 0.0, delay))
 
 
 func detonate(center: Vector3, radius: float) -> void:
-	var mat := _material(BLAST)
-	_layer(_plane, mat, center + Vector3.UP * 0.065, radius * 2.22)
-	if not _light:
-		_illuminate(center + Vector3.UP * 0.8)
+	_center = center
+	var stage := _stage()
+	var big := radius > 2.6
+	stage.decal(Stage.SCORCH, center, radius * 0.62, 1.15, float(big), FUSE)
+	stage.decal(Stage.RING, center, radius * 1.111, 0.36, float(big), FUSE)
+	stage.flare(Stage.FIREBALL, center + Vector3.UP * 0.75, radius * 0.60, 0.42, Vector3.ZERO, float(big), FUSE)
+	stage.spray(Stage.EMBER, center + Vector3.UP * 0.4, 8.0 + radius * 2.2, 0.5, 12, Vector3.UP * 0.9, FUSE)
+	stage.pulse(center + Vector3.UP * 1.1, TINT[Type.CANNON], 4.5 if big else 3.0, radius * 1.9, 0.22, FUSE)
 
 
-func _process(delta: float) -> void:
-	_age += delta
-	if _age >= DURATION[_type]:
-		queue_free()
-		return
-	for mat in _materials:
-		mat.set_shader_parameter(&"age", _age)
-	if _light and _age >= ARRIVAL[_type]:
-		_light.light_energy = 3.8 * (1.0 - smoothstep(0.025, 0.18, _age - ARRIVAL[_type]))
-	if _orb:
-		_orb.global_position = _start.lerp(_finish, smoothstep(FLIGHT.x, FLIGHT.y, _age))
+## origin: the middle of the mech. muzzle: where the weapon really is, the tip of the swinging blade, the
+## barrels or the cannon. side: which blade swings, -1 left and 1 right. Without them 車 changes sides by
+## itself and the others begin in front of the mech.
+func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) -> void:
+	var stage := _stage()
+	var axis := origin.direction_to(endpoint)
+	var span := origin.distance_to(endpoint)
+	# Begins outside the chassis. Keep a readable short flash at contact range.
+	var start := origin + axis * minf(1.05 if _type == Type.CANNON else 0.86, span * 0.35)
+	if muzzle != Vector3.INF and _type != Type.LASER:
+		start = muzzle
+	match _type:
+		Type.LASER: _slash(stage, origin, endpoint, axis, muzzle, side)
+		Type.CANNON: _shell(stage, start, endpoint, axis)
+		_: _gallop(stage, start, endpoint, axis)
+	for point in _splash:
+		var away := point - _center if _center != Vector3.INF else axis
+		stage.flare(Stage.BLOW, point, 0.62, 0.20, away, 0.0, FUSE)
+		stage.spray(Stage.EMBER, point, 6.0, 0.30, 4, away.normalized() * 1.4, FUSE)
+	for mark in _marks:
+		mark.call(stage, _delay(span * 0.6))
+
+
+## When the visible shot has gone this far.
+func _delay(distance: float) -> float:
+	match _type:
+		Type.LASER: return distance / REACH * FLIGHT.y
+		Type.CANNON: return FUSE
+	return distance / DART_SPEED
+
+
+## 剑气: a cut beside the mech and the wave that it throws.
+func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vector3, blade: int) -> void:
+	stage.swings += 1
+	var right := axis.cross(Vector3.UP).normalized()
+	var side := float(blade) if blade else (1.0 if stage.swings % 2 else -1.0)
+	var lane := SHOULDER * side
+	var start := origin + axis * minf(0.55, origin.distance_to(end) * 0.3)
+	if tip != Vector3.INF:
+		# From the tip, wherever it is, and within a few metres onto the line that is really hit.
+		var reach := tip - origin
+		lane = reach.dot(right)
+		start = origin + axis * reach.dot(axis)
+		start.y = tip.y
+	var flight := lerpf(FLIGHT.x, FLIGHT.y, minf(1.0, start.distance_to(end) / REACH))
+	var half := WIDTH.y if _boost else WIDTH.x
+	var crossed := _boost and stage.swings % 3 == 0
+	var cut := side * (2.0 if _boost else 1.0) # As flare.gdshader reads it: the side and the power.
+	stage.streak(Stage.SWING, origin, origin + axis, 1.65 if _boost else 1.4, 0.22, cut, 0.0)
+	stage.streak(Stage.WAVE, start, end, half, flight + FADE, cut, 0.0, lane)
+	if crossed:
+		stage.streak(Stage.SWING, origin, origin + axis, 1.65, 0.22, -cut, 0.0)
+		stage.streak(Stage.WAVE, start, end, half, flight + FADE, -cut, 0.0, -lane)
+	for point in _hits:
+		var delay := flight * clampf((point - start).dot(axis) / maxf(start.distance_to(end), 0.1), 0.0, 1.0)
+		stage.flare(Stage.SLASH, point, 1.25 if _boost else 1.0, 0.28, axis, float(_boost) + float(crossed), delay, side)
+		stage.spray(Stage.JADE, point, 10.0, 0.30, 8 if _boost else 5, axis + right * side * 1.2, delay)
+	if crossed and _hits:
+		stage.pulse(_hits[0], TINT[_type], 2.0, 3.0, 0.16, flight * 0.5)
+
+
+func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
+	var side := axis.cross(Vector3.UP).normalized()
+	for i in BEATS.size():
+		var lane: float = [-0.5, 0.22, -0.22, 0.5][i]
+		stage.streak(Stage.DART, start, end, 0.13 if _boost else 0.105, 0.24, 0.0, BEATS[i], lane)
+		stage.flare(Stage.MUZZLE_DART, start + side * lane * 0.4, 0.62 if _boost else 0.48, 0.09, axis, 0.0, BEATS[i])
+	if _boost:
+		stage.streak(Stage.SPEAR, start, end, 0.46, 0.26)
+		stage.flare(Stage.MUZZLE_DART, start, 1.35, 0.16, axis)
+	for point in _hits:
+		var delay := start.distance_to(point) / DART_SPEED
+		stage.flare(Stage.STAR, point, 1.25 if _boost else 0.92, 0.22, axis, 0.0, delay)
+		stage.spray(Stage.GOLD, point, 12.0 if _boost else 9.0, 0.28, 9 if _boost else 6, axis * 1.8, delay)
+		if not _boost:
+			stage.flare(Stage.STAR, point + side * 0.22, 0.6, 0.16, axis, 0.0, delay + BEATS[2])
+	if _boost and _hits:
+		stage.pulse(_hits[0], TINT[_type], 2.2, 3.0, 0.14)
+
+
+func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
+	stage.flare(Stage.MUZZLE_SHELL, start, 1.45 if _boost else 1.15, 0.17, axis)
+	stage.flare(Stage.SHELL, start, 0.92 if _boost else 0.72, FUSE + 0.01, end - start)
+	stage.streak(Stage.SMOKE, start, end, 0.50 if _boost else 0.40, 0.42)
+	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, axis * 1.6)
+	if _center == Vector3.INF: # Too close to explode, or no target.
+		for point in _hits:
+			stage.flare(Stage.BLOW, point, 1.0, 0.24, axis, 0.0, FUSE)
+			stage.spray(Stage.EMBER, point, 9.0, 0.3, 8, axis * 1.4, FUSE)
+
+
+func _stage() -> Stage:
+	return Stage.of(get_parent().get_parent())
+
+
+func _process(_delta: float) -> void:
+	queue_free()
