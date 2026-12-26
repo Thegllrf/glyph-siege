@@ -189,7 +189,7 @@ func _warnings() -> void:
 		var general := _general(Vector3(11, 0, -7), pilot, luck)
 		var age := {}
 		var clock := 0.0
-		general._figure.wound(1.0)
+		general._figure.wound()
 		for i in 60 * 75:
 			if i == 60 * 25 or i == 60 * 50:
 				general.take_hit(90)

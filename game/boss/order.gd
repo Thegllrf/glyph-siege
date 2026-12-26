@@ -33,12 +33,13 @@ func _init() -> void:
 static func _shape() -> ArrayMesh:
 	if not _cast:
 		var cast := Armour.Cast.new()
-		cast.plate(Armour.GOLD, Vector3.ZERO, Vector3(1.36, 0.28, 2.5), 0.3, 0.05)
-		cast.plate(Armour.LACQUER, Vector3.ZERO, Vector3(1.18, 0.40, 2.3), 0.26, 0.05)
-		cast.plate(Armour.GLOW, Vector3(0, 0.19, 0.92), Vector3(0.7, 0.06, 0.07))
-		cast.plate(Armour.GLOW, Vector3(0, 0.19, -0.92), Vector3(0.7, 0.06, 0.07))
-		cast.plate(Armour.GOLD, Vector3(0, 0, 1.5), Vector3(0.5, 0.2, 0.7), 0.24, 0.03)
-		_cast = Armour._finish(cast)
+		const Smith := Armour.Smith
+		Smith.plate(cast, Smith.TRIM, Smith.GOLD, Vector3.ZERO, Vector3(1.36, 0.28, 2.5), 0.3, 0.05)
+		Smith.plate(cast, Smith.LACQUER, Smith.EDGE, Vector3.ZERO, Vector3(1.18, 0.40, 2.3), 0.26, 0.05)
+		cast.plate(Smith.SEAM, Vector3(0, 0.19, 0.92), Vector3(0.7, 0.06, 0.07))
+		cast.plate(Smith.SEAM, Vector3(0, 0.19, -0.92), Vector3(0.7, 0.06, 0.07))
+		Smith.plate(cast, Smith.TRIM, Smith.GOLD, Vector3(0, 0, 1.5), Vector3(0.5, 0.2, 0.7), 0.24, 0.03)
+		_cast = Smith.finish(cast)
 	return _cast
 
 
