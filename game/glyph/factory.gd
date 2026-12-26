@@ -6,12 +6,20 @@ const SOURCES := {
 	"弓": preload("res://glyph/models/bow.glb"),
 	"引": preload("res://glyph/models/draw.glb"),
 	"口": preload("res://glyph/models/maw.glb"),
+	"尸": preload("res://glyph/models/husk.glb"),
+	"死": preload("res://glyph/models/reaper.glb"),
+}
+const CHESS := {
+	"車": preload("res://glyph/models/chariot.glb"),
+	"馬": preload("res://glyph/models/horse.glb"),
+	"炮": preload("res://glyph/models/cannon.glb"),
 }
 const HEIGHT := {
+	"車": 2.36, "馬": 2.28, "炮": 2.25, "尸": 1.36, "死": 1.86,
 	"弓": 2.00, "引": 2.00, "口": 1.25, "刀": 1.47, "光": 2.00, "火": 2.00, "甲": 1.75,
 	"奶奶": 1.80, "熙": 2.40, "区": 1.60, "雨": 2.40, "鸡": 1.60,
 }
-const PLAYERS := ["弓", "引", "光", "火"]
+const PLAYERS := ["車", "馬", "炮", "弓", "引", "光", "火"]
 const LAMPS := {
 	"熙": [Vector2(-1.44, -1.32), Vector2(-0.47, -1.32), Vector2(0.47, -1.32), Vector2(1.44, -1.32)],
 	"雨": [Vector2(-0.72, 0.29), Vector2(0.72, 0.29), Vector2(-0.72, -0.64), Vector2(0.72, -0.64)],
@@ -32,7 +40,8 @@ static func make(text: String) -> Node3D:
 	if not HEIGHT.has(text):
 		push_warning("Unrecognized glyph %s, using 口" % text)
 		text = "口"
-	if not _meshes.has(text):
+	var chess := CHESS.has(text)
+	if not chess and not _meshes.has(text):
 		var source: Node3D
 		if text == "刀":
 			source = _blade()
@@ -43,20 +52,36 @@ static func make(text: String) -> Node3D:
 		_meshes[text] = _batch(source)
 		source.free()
 	var player := text in PLAYERS
-	var anchor: Node3D = LampRig.new() if LAMPS.has(text) else Node3D.new()
+	var anchor: Node3D
+	if chess:
+		anchor = ChessRig.new()
+	else:
+		anchor = LampRig.new() if LAMPS.has(text) else Node3D.new()
 	anchor.name = "Glyph_" + text
 	var mount := Hover.new()
 	mount.name = "Chassis"
 	mount.altitude = 1.25 if player else (1.06 if text == "甲" else 0.80)
-	if RARE_COLORS.has(text):
+	if RARE_COLORS.has(text) or text in ["尸", "死"]:
 		mount.altitude = HEIGHT[text] * 0.5 + 0.18
 	mount.phase = 0.0 if player else randf_range(0.0, TAU)
 	mount.position.y = mount.altitude
 	mount.rotation.x = deg_to_rad(-27.0)
 	anchor.add_child(mount)
-	var body := MeshInstance3D.new()
-	body.name = "Armor"
-	body.mesh = _meshes[text]
+	var body: MeshInstance3D
+	if chess:
+		var model := (CHESS[text] as PackedScene).instantiate()
+		var chassis := model.get_node("Chassis")
+		body = chassis.get_node("Armor")
+		for moving in chassis.get_children():
+			if moving != body:
+				moving.owner = null
+				moving.reparent(body, false)
+		chassis.remove_child(body)
+		model.free()
+	else:
+		body = MeshInstance3D.new()
+		body.name = "Armor"
+		body.mesh = _meshes[text]
 	var bounds := body.mesh.get_aabb()
 	var factor: float = HEIGHT[text] / bounds.size.y
 	body.scale = Vector3.ONE * factor
@@ -64,7 +89,7 @@ static func make(text: String) -> Node3D:
 	if not player:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var shadow := _make_shadow()
-		if text == "甲":
+		if text in ["甲", "死"]:
 			shadow.scale = Vector3(1.52, 1.0, 1.52)
 		elif text == "奶奶":
 			shadow.scale = Vector3(2.8, 1.0, 1.2)
@@ -72,7 +97,9 @@ static func make(text: String) -> Node3D:
 			shadow.scale = Vector3(1.9, 1.0, 1.9)
 		anchor.add_child(shadow)
 	mount.add_child(body)
-	if anchor is LampRig:
+	if anchor is ChessRig:
+		anchor.install(body, text)
+	elif anchor is LampRig:
 		anchor.install(body, text)
 	elif text == "鸡":
 		for side in [-1, 1]:
@@ -86,6 +113,111 @@ static func make(text: String) -> Node3D:
 			body.add_child(wing)
 			wing._process(0.0)
 	return anchor
+
+
+class ChessRig extends Node3D:
+	var drive: Drive
+
+	func install(armor: MeshInstance3D, text: String) -> void:
+		drive = Drive.new()
+		drive.name = "Drive"
+		drive.install(armor, text)
+		armor.add_child(drive)
+
+	func recoil(direction: Vector3) -> void:
+		drive.recoil(direction)
+
+	func empower() -> void:
+		drive.empower()
+
+
+# Keep the display rig self-contained when the hangar reparents Armor.
+# Chassis owns the camera-facing tilt. The drive moves its children only.
+class Drive extends Node:
+	var hull: MeshInstance3D
+	var rest: Vector3
+	var model: String
+	var iris: Node3D
+	var center: Vector3
+	var rails: Array[Node3D]
+	var fins: Array[Node3D]
+	var sockets: Array[Vector3]
+	var hinges: Array[Vector3]
+	var emitters: Array[StandardMaterial3D]
+	var age := 0.0
+	var charged := false
+	var deployment := 0.0
+	var kick := 0.0
+	var direction := Vector3.ZERO
+	var active := 0
+
+	func install(armor: MeshInstance3D, text: String) -> void:
+		hull = armor
+		model = text
+		rest = hull.position
+		iris = hull.get_node("Iris")
+		center = iris.position
+		for suffix in ["L", "R"]:
+			var rail := hull.get_node("Rail" + suffix) as Node3D
+			var fin := hull.get_node("Fin" + suffix) as Node3D
+			rails.append(rail)
+			sockets.append(rail.position)
+			fins.append(fin)
+			hinges.append(fin.position)
+		# Per-instance energy envelope, shared hard surfaces and geometry.
+		var copies := {}
+		var pieces := hull.get_children()
+		pieces.append(hull)
+		for part in pieces:
+			for s in part.mesh.get_surface_count():
+				var skin := part.mesh.surface_get_material(s) as StandardMaterial3D
+				if skin and skin.emission_enabled:
+					if not copies.has(skin):
+						var current := skin.duplicate() as StandardMaterial3D
+						copies[skin] = current
+						emitters.append(current)
+					part.set_surface_override_material(s, copies[skin])
+		_process(0.0)
+
+	func recoil(aim: Vector3) -> void:
+		direction = Vector3(aim.x, 0.0, aim.z).normalized()
+		kick = 1.0
+		active = 1 - active
+		_process(0.0)
+
+	func empower() -> void:
+		charged = true
+
+	func _process(delta: float) -> void:
+		age += delta
+		kick = move_toward(kick, 0.0, delta * (3.35 if model == "炮" else 5.9))
+		if charged:
+			deployment = minf(1.0, deployment + delta * 1.65)
+		var recoil_force := kick * kick
+		var slide := smoothstep(0.0, 0.67, deployment)
+		var unfold := smoothstep(0.24, 1.0, deployment)
+		var pulse := sin(deployment * PI)
+		var force := 0.136 if model == "炮" else 0.073
+		var mount := hull.get_parent() as Node3D
+		var local_aim := mount.basis.inverse() * direction if mount else direction
+		hull.position = rest - local_aim * force * recoil_force
+		iris.rotation.z += delta * (0.61 + 2.5 * unfold + 8.2 * kick + 6.0 * pulse)
+		iris.position = center + Vector3.BACK * (0.09 * unfold - 0.08 * recoil_force)
+		iris.scale = Vector3.ONE * (1.0 + 0.11 * unfold + 0.13 * pulse + 0.07 * kick)
+		for i in 2:
+			var side := float(2 * i - 1)
+			var fired := recoil_force if model != "馬" or active == i else 0.0
+			var expansion := 0.25 * slide + 0.07 * pulse
+			rails[i].position = sockets[i] + Vector3(
+				side * (expansion + 0.075 * fired),
+				(0.14 if model == "馬" else 0.04) * slide - 0.21 * fired,
+				0.12 * slide - 0.10 * fired)
+			rails[i].rotation.z = side * (-0.12 * unfold + 0.085 * fired)
+			fins[i].position = hinges[i] + Vector3(side * 0.12, -0.09, 0.04) * slide
+			fins[i].rotation.z = side * (0.08 + 0.86 * unfold + 0.23 * kick + 0.035 * sin(age * 3.5))
+		var power := 2.92 + 0.26 * sin(age * 3.1) + 2.15 * slide + 4.8 * pulse + 4.5 * kick
+		for glow in emitters:
+			glow.emission_energy_multiplier = power
 
 # Folded on reveal, two quick beats, then park the blades clear of 又 and 鸟.
 class Wing extends MeshInstance3D:
