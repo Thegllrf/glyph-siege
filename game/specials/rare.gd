@@ -16,6 +16,7 @@ const ROUGE := Color(1.0, 0.30, 0.56) # Red and orange on the ground mean danger
 const HP := {"奶奶": 3, "熙": 5, "区": 2, "雨": 4, "鸡": 2}
 const RAIN_RADIUS := 1.05
 const HOP_RADIUS := 1.15
+const DROP_TIME := 0.26 # A drop is seen for so long before it hits the ground.
 
 var alive := false
 var glyph := ""
@@ -38,6 +39,7 @@ var _step := 0
 var _rings: Array[MeshInstance3D] = []
 var _spark: MeshInstance3D
 var _spot: SpotLight3D
+var _drop: MeshInstance3D
 
 
 static func _static_init() -> void:
@@ -126,6 +128,7 @@ func _enter_form(text: String) -> void:
 
 func _clear_form() -> void:
 	_rings.clear()
+	_drop = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -273,23 +276,58 @@ func _rain(player: Vector3) -> void:
 	var rim := _rings[_step]
 	rim.scale.y = 1.0 + 3.0 * clampf(1.0 - left * 3.0, 0, 1)
 	if left > 0.0:
+		_fall_drop(rim.global_position, left / DROP_TIME)
 		return
+	if _drop:
+		_drop.queue_free()
+		_drop = null
 	var point := rim.global_position
 	point.y = 0
 	_step += 1
 	rim.queue_free()
-	var column := CylinderMesh.new()
-	column.top_radius = 0.22
-	column.bottom_radius = 0.75
-	column.height = 5.5
-	var jet := _effect(column, WATER)
-	jet.global_position = point + Vector3.UP * 2.75
-	var splash := jet.create_tween().set_parallel()
-	splash.tween_property(jet, "scale", Vector3(1.22, 0.01, 1.22), 0.23)
-	splash.tween_property(jet, "global_position", point, 0.23)
-	splash.chain().tween_callback(jet.queue_free)
+	_splash(point)
 	if player.distance_to(point) <= RAIN_RADIUS:
 		contact.emit()
+
+
+# `share` runs from 1, high above the mark, to 0 on the ground.
+func _fall_drop(point: Vector3, share: float) -> void:
+	if share > 1.0:
+		return
+	if not _drop:
+		_drop = _effect(Rig.mesh_of("雨", "Drop"), WATER)
+		_drop.scale = Vector3(1.7, 2.3, 1.7)
+		_fade_near(_drop)
+	_drop.global_position = Vector3(point.x, 0.4 + 6.0 * share, point.z)
+
+
+# A low crown of water, so that the field stays in view.
+func _splash(point: Vector3) -> void:
+	var crown := _ring(point + Vector3.UP * 0.1, RAIN_RADIUS * 0.45, WATER)
+	_fade_near(crown)
+	var wave := crown.create_tween()
+	wave.tween_property(crown, "scale", Vector3(2.2, 0.2, 2.2), 0.24).from(Vector3(0.5, 5.0, 0.5))
+	wave.tween_callback(crown.queue_free)
+	for i in 6:
+		var bead := _orb(WATER, 0.10)
+		_fade_near(bead)
+		var a := TAU * i / 6.0 + 0.3
+		var out := Vector3(cos(a), 0.0, sin(a)) * RAIN_RADIUS
+		var arc := func(t: float) -> void:
+			bead.global_position = point + out * (0.25 + 0.75 * t) + Vector3.UP * (0.1 + 2.6 * t * (1.0 - t))
+			bead.scale = Vector3.ONE * (1.0 - 0.8 * t)
+		arc.call(0.0)
+		var flight := bead.create_tween()
+		flight.tween_method(arc, 0.0, 1.0, 0.30)
+		flight.tween_callback(bead.queue_free)
+
+
+# Whatever comes close to the camera dissolves instead of covering the picture.
+func _fade_near(fx: MeshInstance3D) -> void:
+	var mat: StandardMaterial3D = fx.material_override
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 3.0
+	mat.distance_fade_max_distance = 6.5
 
 
 func _escape_frame(delta: float) -> void:

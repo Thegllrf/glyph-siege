@@ -45,6 +45,11 @@ static func _pieces(text: String) -> Dictionary:
 	return _kinds[text]
 
 
+## One piece of a body, for effects that go with it.
+static func mesh_of(text: String, id: String) -> Mesh:
+	return _pieces(text).pieces.filter(func(piece: Array) -> bool: return piece[0] == id)[0][1]
+
+
 func _init(text: String) -> void:
 	glyph = text
 	name = "Glyph_" + text
