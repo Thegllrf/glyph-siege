@@ -1,6 +1,10 @@
 shader_type spatial;
 // One paint for the whole army. blender/xuan/ranks.py says what the vertex channels mean:
 // COLOR paint with its shadow, UV metallic and glow, UV2 phase of the step and how planted a foot is.
+uniform float flash = 0.;
+uniform float tempo = 8.5;
+uniform float grounded = 0.;	// 1: the origin of the model is the board, even when the body rises above it.
+instance uniform float pace = 1.;	// 0: it stands.
 varying vec3 spot;
 
 float hash(vec3 p) {
@@ -22,11 +26,11 @@ void vertex() {
 	vec3 side = MODEL_MATRIX[0].xyz;
 	float size = length(side);
 	vec3 ahead = normalize(cross(side, vec3(0, 1, 0))) * size;
-	vec3 upright = side * VERTEX.x + vec3(0, size, 0) * VERTEX.y + ahead * VERTEX.z;
+	vec3 upright = side * VERTEX.x + vec3(0, size * VERTEX.y - grounded * MODEL_MATRIX[3].y, 0) + ahead * VERTEX.z;
 	VERTEX = mix(VERTEX, upright * mat3(MODEL_MATRIX) / (size * size), UV2.y);
-	float beat = TIME * 8.5 + NODE_POSITION_WORLD.x * 1.7 + NODE_POSITION_WORLD.z * 2.3 + UV2.x;
-	VERTEX.z += sin(beat) * .15 * UV2.y;
-	VERTEX.y += max(0., cos(beat)) * .12 * UV2.y;
+	float beat = TIME * tempo + NODE_POSITION_WORLD.x * 1.7 + NODE_POSITION_WORLD.z * 2.3 + UV2.x;
+	VERTEX.z += sin(beat) * .15 * UV2.y * pace;
+	VERTEX.y += max(0., cos(beat)) * .12 * UV2.y * pace;
 }
 
 void fragment() {
@@ -42,4 +46,5 @@ void fragment() {
 	METALLIC = mix(UV.x, .6, chip) * (1. - lamp);
 	ROUGHNESS = mix(.30, .62, wear);
 	EMISSION = COLOR.rgb * UV.y * (lamp * 1.7 + (1. - lamp) * (1. - chip)) + warm * .5;
+	EMISSION += flash * (vec3(1., .30, .12) * .55 + ALBEDO * .8);
 }
