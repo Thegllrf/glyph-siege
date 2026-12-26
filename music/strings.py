@@ -20,13 +20,26 @@ def _body(name):
     n = seconds(0.3)
     t = np.arange(n) / SR
     ir = sum(g * np.sin(2 * np.pi * f * t) * 10 ** (-3 * t / d) * (f / 800) ** 0.3 for f, g, d in modes)
-    ir = ir / np.sqrt((ir ** 2).sum())
-    return ir
+    return ir / np.sqrt((ir ** 2).sum())
+
+
+@functools.lru_cache(maxsize=None)
+def _wood(name, amount):
+    """String and body as one filter. Between two resonances the body would cancel the string and swallow single notes,
+    so its colour is kept between -3 and +4 dB and the phase is the smallest one that goes with it."""
+    n = 1 << 15
+    level = np.abs(1 + amount * np.fft.fft(_body(name), n))
+    f = np.abs(np.fft.fftfreq(n, 1 / SR))
+    middle = np.exp(np.log(level[(f > 80) & (f < 5000)]).mean())
+    level = np.clip(level / middle, 10 ** (-3 / 20), 10 ** (4 / 20))
+    fold = np.zeros(n)
+    fold[0], fold[1:n // 2], fold[n // 2] = 1, 2, 1
+    return np.fft.ifft(np.exp(np.fft.fft(np.fft.ifft(np.log(level)) * fold))).real[:seconds(0.25)]
 
 
 def body(x, name, amount):
     """Direct string plus the wood it is mounted on."""
-    return x + amount * signal.fftconvolve(x, _body(name))[:len(x)]
+    return signal.fftconvolve(x, _wood(name, amount))[:len(x)]
 
 
 def _loop(f, t60, bright):
@@ -70,18 +83,27 @@ def string(f, length, strokes, t60=3.0, bright=0.6, damp=None):
     return y[pad:pad + n]
 
 
-def pick(f, force, hard, place):
-    """What a nail or plectrum gives to the string: a short push, brighter when it is harder."""
+def pick(f, force, hard, place, warm=3.0):
+    """What a nail or plectrum gives to the string: a short push, brighter when it is harder.
+    Partials above `warm` times the note grow weaker."""
     period = SR / f
     n = max(32, int(period))
-    push = kit.noise(n) * np.hanning(n) ** 0.3
-    push = push - push.mean()
+    # The nail lets go: a narrow hump, the same for every stroke, so that the notes of a tune are equally full. A little
+    # noise on top, new every time. Noise alone gives every note other partials, some without their fundamental.
+    hump = np.zeros(n)
+    wide = max(4, int(period * 0.16))
+    hump[:wide] = np.hanning(wide + 2)[1:-1]
+    rough = kit.noise(n) * np.hanning(n) ** 0.3
+    push = hump / np.sqrt((hump ** 2).sum()) + 0.45 * rough / np.sqrt((rough ** 2).sum())
+    push = (push - push.mean()) * np.sqrt(n) * 0.6
     # The point of the pluck takes out the partials that have a node there.
     gap = max(1, int(period * place))
     comb = np.zeros(n + gap)
     comb[:n] += push
     comb[gap:] -= push
     cut = 900 + 9500 * hard * (0.35 + 0.65 * force)
+    k = np.exp(-2 * np.pi * f * warm / SR)
+    comb = signal.lfilter([1 - k], [1, -k], comb)
     return eq(comb, "low", cut) * force
 
 
@@ -96,7 +118,7 @@ def pipa(note, length=1.0, force=0.8, hold=None, roll=0.0, swell=None):
     out = 0
     for part, detune in ((0.62, -1.1), (0.38, 1.3)):
         own = f * 2 ** (detune / 1200)
-        strokes = [(0.0, pick(own, force, 0.95, 0.09))]
+        strokes = [(0.0, pick(own, force, 0.95, 0.09, 4.0))]
         if roll:
             t = 0.0
             i = 0
@@ -105,7 +127,7 @@ def pipa(note, length=1.0, force=0.8, hold=None, roll=0.0, swell=None):
                 i += 1
                 level = np.interp(t / hold, np.linspace(0, 1, len(swell)), swell) if swell else 1.0
                 finger = [0.62, 0.72, 0.66, 0.78, 1.0][i % 5]
-                strokes.append((t, pick(own, force * level * finger * kit.rng.uniform(0.88, 1.1), 0.8, 0.09 + 0.02 * kit.rng.random())))
+                strokes.append((t, pick(own, force * level * finger * kit.rng.uniform(0.88, 1.1), 0.8, 0.09 + 0.02 * kit.rng.random(), 4.0)))
         out = out + part * string(own, length, strokes, t60=min(2.6, 520 / f + 0.9), bright=0.30, damp=(hold, 0.12))
     # The nail on the wood.
     tick = kit.noise(seconds(0.012)) * np.exp(-np.arange(seconds(0.012)) / 60)
@@ -124,7 +146,7 @@ def zheng(note, length=2.5, force=0.8, slide=0.0, shake=0.0, hold=None, bend_tim
     for part, detune in ((0.6, -0.7), (0.4, 0.9)):
         own = f * 2 ** (detune / 1200)
         damp = (hold, 0.2) if hold else None
-        out = out + part * string(own, length * 1.08 + 0.02, [(0.0, pick(own, force, 0.75, 0.13))], t60=min(5.5, 900 / f + 1.6), bright=0.75, damp=damp)
+        out = out + part * string(own, length * 1.08 + 0.02, [(0.0, pick(own, force, 0.75, 0.13, 2.4))], t60=min(5.5, 900 / f + 1.6), bright=0.75, damp=damp)
     if slide or shake:
         t = np.arange(n) / SR
         cents = -slide * np.clip(1 - t / bend_time, 0, 1) ** 1.6
