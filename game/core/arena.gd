@@ -303,7 +303,8 @@ func preview(glyph: String, factory: Script) -> void:
 		child.hide()
 		child.queue_free()
 	var chassis: Node3D = factory.make(glyph)
-	chassis.position.y = -1.25
+	# Around the centre of its character. A mech with legs and head is taller than the old ones.
+	chassis.position.y = -chassis.get_node("Chassis").altitude
 	hero.add_child(chassis)
 
 
