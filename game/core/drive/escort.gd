@@ -1,25 +1,24 @@
 extends Node
-## Sends the enemies with a craft of their own between the waves: 弩, the ram and 砲.
+## Sends the enemies with a craft of their own between the waves: 弩, 冲 and 砲.
 signal sent(body: Node3D)
 
 enum { BOW, RAM, GUN }
 const TYPES := [preload("res://foes/crossbow.gd"), preload("res://foes/ram.gd"), preload("res://gunner/gunner.gd")]
 const SPEED: Array[float] = [3.2, 1.5, 2.2]
 const HEALTH: Array[float] = [3.0, 9.0, 4.0]
-const GROWTH := 0.35 # More health for each round after the third.
+const GROWTH := 0.35 # More health for each round after the fourth.
 const LEAD := 4.0 # Quiet seconds at the start and at the end of a round.
 const RIM := 13.0
 const CLEAR := 9.0 # Never closer to the player.
 ## Arrivals of each round in order, spread evenly over it.
 const ROSTER := [
-	[], [],
+	[], [], [],
+	[BOW, BOW, BOW],
 	[BOW, BOW],
-	[BOW, GUN, BOW],
-	[GUN, BOW],
-	[RAM, BOW, GUN, RAM],
-	[GUN, BOW, BOW, RAM, GUN],
-	[RAM, GUN, BOW, RAM, BOW, GUN],
-	[BOW, RAM, GUN, GUN, RAM, BOW, RAM, GUN],
+	[GUN, BOW, GUN, GUN],
+	[RAM, GUN, RAM, BOW, RAM],
+	[GUN, RAM, BOW, GUN, RAM, BOW],
+	[RAM, GUN, BOW, GUN, RAM, BOW, GUN, RAM],
 	[GUN, BOW, RAM, BOW],
 ]
 
@@ -81,6 +80,10 @@ func _send(kind: int, at: Vector3) -> void:
 		body.quarry = _keep
 	_waves.add_foe(body)
 	body.global_position = at
+	if kind == RAM:
+		body.besiege(_keep, _keep.RADIUS, atan2(at.z, at.x))
+	elif kind == BOW:
+		body.core = _keep # Its bolts end there.
 	_pilot.register_foe(body)
-	body.deploy(SPEED[kind], ceili(HEALTH[kind] * (1.0 + GROWTH * maxi(0, _round - 3))))
+	body.deploy(SPEED[kind], ceili(HEALTH[kind] * (1.0 + GROWTH * maxi(0, _round - 4))))
 	sent.emit(body)

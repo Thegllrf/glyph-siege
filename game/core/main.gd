@@ -39,8 +39,8 @@ const Siege := preload("res://core/drive/siege.gd")
 const SIEGE := preload("res://round/run.gd").SIEGE
 var siege: Siege
 ## What is new in each round.
-const NEWS := ["守住太极核心","五行敌人来袭，用相克的属性迎战","「弩」会远远瞄准，看到红线就躲","「砲」轰击地面，离开红圈","巨型「死」就要来了",
-	"攻城锤直冲核心，绕到侧面打","两路同时进攻","敌人越来越硬","最后的准备","敌将亲自出战"]
+const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
+	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
