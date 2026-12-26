@@ -9,5 +9,5 @@ void fragment() {
 	float d = front - r;
 	float trail = step(0.0, d) * exp(-d * 9.0);
 	float line = 1.0 - smoothstep(.0, .02, abs(d));
-	ALBEDO = (vec3(1.0, .46, .10) * trail * .55 + vec3(1.0, .80, .42) * line) * (1.0 - progress * progress);
+	ALBEDO = (vec3(1.0, .46, .10) * trail * .28 + vec3(1.0, .80, .42) * line) * (1.0 - progress * progress);
 }

@@ -58,4 +58,4 @@ func _draw(since: float) -> void:
 	var sink := smoothstep(0.25, LIFE, since)
 	_tablet.basis = Basis(Vector3.RIGHT, -0.22) * Basis(Vector3.BACK, 0.12) * Armour.UPRIGHT
 	_tablet.position = Vector3(0, 1.15 + HEIGHT * (1.0 - t * t) - 3.4 * sink, 0)
-	_skin.set_shader_parameter("flash", 0.7 * exp(-9.0 * maxf(0.0, since)))
+	_skin.set_shader_parameter("flash", 0.35 * exp(-9.0 * maxf(0.0, since)))
