@@ -11,6 +11,7 @@ signal cue(id: String)  # A sound of audio/foes.gd.
 const Mold := preload("res://gunner/mold.gd")
 const Factory := preload("res://glyph/factory.gd")
 const EDGE := 14.0
+const STAND := 0.36  # How high the legs carry the plate.
 const MARGIN := 1.0  # Where it digs in, the whole glyph stands on the board.
 const CORE_ROOM := 2.6  # The core stands at the origin.
 ## Distance to the prey: where it wants to stand, and how far that may drift before it moves again.
@@ -322,12 +323,13 @@ func _clear_shell() -> void:
 	_shell.hide()
 
 
-## Rocks while it walks. Dug in, it stands on its base plate and the barrel rises out of the 勹.
+## Rocks on its legs while it walks. Dug in, it kneels on its spade and the barrel rises out of the 勹.
 func _pose(delta: float) -> void:
 	var settle := smoothstep(0.0, 1.0, _dig)
 	var recoil := _kick * _kick
-	_body.position.y = (0.13 + absf(sin(_stride)) * 0.12) * (1.0 - settle) - 0.05 * recoil
-	_body.rotation.z = sin(_stride) * 0.075 * (1.0 - settle)
+	_body.position.y = (STAND + absf(sin(_stride)) * 0.08) * (1.0 - settle) - 0.05 * recoil
+	_body.rotation.z = sin(_stride) * 0.05 * (1.0 - settle)
+	_body.set_instance_shader_parameter(&"pace", 1.0 - settle)
 	_body.scale.y = 1.0 - 0.07 * recoil
 	var up := smoothstep(0.0, 1.0, _raise)
 	var aim := _flat((_mark_at if _flight >= 0.0 else _seen) - position).limit_length(12.0) if _seen.is_finite() else Vector3.ZERO
