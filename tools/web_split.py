@@ -54,7 +54,7 @@ def plan(script: pathlib.Path) -> dict[str, list[str]]:
 
 
 def split(pack: pathlib.Path, wanted: dict[str, list[str]]) -> dict[str, bytes]:
-    """"first" -> the pack to start with, then the others."""
+    """"first" -> the pack to start with, then the others but "unused"."""
     engine, files = read(pack)
 
     def imported(source: str) -> list[str]:
@@ -77,4 +77,4 @@ def split(pack: pathlib.Path, wanted: dict[str, list[str]]) -> dict[str, bytes]:
                     first[path] = blank
                 elif path.endswith(".oggvorbisstr"):
                     first[path] = silence
-    return {"first": write(engine, first)} | {name: write(engine, content) for name, content in packs.items()}
+    return {"first": write(engine, first)} | {name: write(engine, content) for name, content in packs.items() if name != "unused"}
