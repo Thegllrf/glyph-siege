@@ -158,6 +158,8 @@ func _process(_delta: float) -> void:
 		main.menu.queue_redraw()
 	if holding():
 		_plate.tell(share(_needs), trouble)
+		if main.menu.setup.is_visible_in_tree(): # Or the round would begin below the settings.
+			release()
 	_frames += 1
 	if _frames <= REST or main.mode in [main.Mode.RUNNING, main.Mode.LEAVING]:
 		return

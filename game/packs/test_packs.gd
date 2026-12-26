@@ -110,6 +110,14 @@ func _run() -> void:
 	Packs._land("snow")
 	await _frames(20)
 	_check(app.arena.field == 1 and app.arena._court.get_node("Rim") != rim, "and builds it again when all of it is there")
+	Packs.expect(["foundry"])
+	Options.tier = 2
+	app.start(app.SIEGE)
+	_check(app.packs.holding() and app.mode == app.Mode.TITLE, "the title waits too")
+	app.menu.setup.open()
+	Packs._land("foundry")
+	await _frames(20)
+	_check(app.mode == app.Mode.TITLE and not app.packs.holding() and Packs.has("foundry"), "who opens the settings meanwhile calls it off")
 	Options.tier = 0
 	Packs._shares.clear()
 	Packs.page = null
