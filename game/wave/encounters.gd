@@ -44,7 +44,7 @@ func depart(seconds: float, killed: bool) -> void:
 		return
 	if killed:
 		defeated += 1
-	var gap := 2.8 if active == "奶奶" and killed else 1.4
+	var gap := 4.4 if active == "奶奶" and killed else 1.4
 	next_at = seconds + gap
 	if not drill and index < order.size():
 		next_at = maxf(next_at, SURVIVAL_TIMES[index])

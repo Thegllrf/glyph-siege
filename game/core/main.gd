@@ -4,6 +4,8 @@ enum Mode { TITLE, RUNNING, PAUSED, CHOICE, RESULT, LEAVING }
 const Arena := preload("res://core/arena.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
+const RarePanel := preload("res://core/rare_panel.gd")
+const Receipt := preload("res://loot/receipt.gd")
 const PILOT := "res://pilot/pilot.tscn"
 const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
@@ -26,6 +28,8 @@ var run: CanvasLayer
 var factory: Script
 var chassis: Node3D
 var evolved := false
+var scanner := RarePanel.new()
+var receipt: Node3D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -35,6 +39,7 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 20
 	add_child(overlay)
+	overlay.add_child(scanner)
 	overlay.add_child(menu)
 	menu.select.connect(_action)
 	menu.muted = muted
@@ -56,7 +61,7 @@ func _select_chassis(glyph: String) -> void:
 	arena.preview(glyph,load(FACTORY))
 
 func start(seconds: int) -> void:
-	if mode != Mode.TITLE or seconds not in [60,180]:
+	if mode != Mode.TITLE or seconds not in [30,60,180]:
 		return
 	for path in [PILOT,WEAPON,WAVES,ROUND,FACTORY]:
 		if not ResourceLoader.exists(path):
@@ -86,6 +91,9 @@ func start(seconds: int) -> void:
 	waves.connect("spawned",_spawn)
 	waves.connect("player_hit",run.hurt)
 	waves.connect("enemy_down",run.add_kill)
+	waves.rare_arrived.connect(_rare_arrived)
+	waves.rare_left.connect(_rare_left)
+	waves.drill_ended.connect(run.finish_drill)
 	run.connect("evolved",_evolve)
 	run.connect("ended",_end)
 	run.connect("retry",_reload.bind(seconds))
@@ -94,8 +102,45 @@ func start(seconds: int) -> void:
 	run.connect("offer",_offer)
 	run.connect("picked",_pick)
 	run.begin(seconds)
+	if seconds == 30:
+		pilot.get_node("Camera").fov = 30.0
 	waves.start(pilot,seconds)
 	sfx.cue("start")
+
+func _rare_arrived(unit: Node3D, glyph: String, number: int) -> void:
+	scanner.track(unit,number)
+	unit.cue.connect(sfx.cue)
+	unit.changed.connect(_change_form)
+	match glyph:
+		"奶奶":
+			run.announce("奶奶出现了！击破后拾取医药费")
+			sfx.cue("coin")
+		"熙":
+			run.announce("「熙」正在蓄力，留意外甲")
+		"雨":
+			run.announce("「雨」锁定地面，移出蓝圈")
+
+func _change_form(glyph: String) -> void:
+	run.announce("外甲炸裂！追击「区」" if glyph == "区" else "雨壳脱落！避开「鸡」的落点")
+
+func _rare_left(glyph: String, killed: bool, at: Vector3) -> void:
+	scanner.clear()
+	if not killed:
+		run.announce("稀有机体已逃离")
+	elif glyph == "奶奶" and not is_instance_valid(receipt):
+		receipt = Receipt.new()
+		arena.add_child(receipt)
+		receipt.global_position = at
+		receipt.collected.connect(_collect, CONNECT_ONE_SHOT)
+		receipt.setup(pilot)
+		run.announce("靠近金色票据，拾取医药费")
+	elif duration == 30:
+		run.announce("已击破「区」" if glyph == "熙" else "已击破「鸡」")
+
+func _collect() -> void:
+	if mode == Mode.RUNNING:
+		run.collect_fee()
+		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
 	sfx.cue("cannon" if selected=="火" else ("pierce" if piercing else "bolt"))
@@ -142,6 +187,10 @@ func _pick(kind: String) -> void:
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
+	scanner.clear()
+	waves.clear_rare()
+	if is_instance_valid(receipt):
+		receipt.queue_free()
 	get_tree().paused = true
 	sfx.cue("evolve" if won else "end")
 
@@ -165,6 +214,7 @@ func _action(action: String) -> void:
 	match action:
 		"short": start(60)
 		"long": start(180)
+		"drill": start(30)
 		"pause":
 			if mode == Mode.RUNNING:
 				mode = Mode.PAUSED
@@ -200,6 +250,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			start(60)
 		elif key == KEY_2:
 			start(180)
+		elif key == KEY_3:
+			start(30)
 		elif key in [KEY_Q,KEY_E]:
 			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),3)])
 	elif key in [KEY_ESCAPE,KEY_P]:

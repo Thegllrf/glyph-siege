@@ -24,7 +24,7 @@ func _initialize() -> void:
 	book.depart(10.0,true)
 	check(book.defeated == 1, "No duplicate score")
 	check(book.poll(11.0,true).is_empty(), "Allow time to collect")
-	check(book.poll(13.0,true) == "熙", "Second encounter")
+	check(book.poll(14.5,true) == "熙", "Second encounter")
 	book.depart(15.0,false)
 	check(book.poll(17.0,true) == "雨", "Third encounter")
 	book.depart(24.0,true)
