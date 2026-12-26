@@ -131,9 +131,10 @@ func _resolve_timeout(run_id: int) -> void:
 		_finish(duration != 30 and hp > 0)
 
 
-## The final boss is down, there is nothing left to wait for.
+## The final boss is down, there is nothing left to wait for. If the clock ended the round first,
+## the call can still come after the player went on.
 func win_siege() -> void:
-	if duration == SIEGE and not finished and hp > 0:
+	if duration == SIEGE and not finished and not endless and hp > 0:
 		held = Schedule.count()
 		_finish(true)
 
