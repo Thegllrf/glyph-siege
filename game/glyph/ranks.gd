@@ -18,6 +18,9 @@ const RUST := Color("4a2618")
 const EMBER := Color("ff4312")
 const SUN := Vector2(-0.45, 0.89)
 
+## Machines from blender/xuan/ranks.py, one mesh each, already in metres.
+const FORGED := preload("res://glyph/models/ranks.glb")
+
 static var _meshes := {}
 static var _skin: ShaderMaterial
 
@@ -39,6 +42,12 @@ static func has(text: String) -> bool:
 
 ## `height` is the height of the character in metres. Horns, legs and claws reach beyond it.
 static func mesh(text: String, height: float) -> ArrayMesh:
+	if _meshes.is_empty():
+		var crate := FORGED.instantiate()
+		for part in crate.find_children("*", "MeshInstance3D"):
+			part.mesh.surface_set_material(0, skin())
+			_meshes[String(part.name)] = part.mesh
+		crate.free()
 	if not _meshes.has(text):
 		_meshes[text] = new()._build(text, height)
 	return _meshes[text]
