@@ -19,6 +19,7 @@ const HOP_RADIUS := 1.15
 const DROP_TIME := 0.26 # A drop is seen for so long before it hits the ground.
 
 static var _haze: StandardMaterial3D
+static var _clear: ShaderMaterial # Of the falling drops.
 static var _cone_mesh: ArrayMesh
 static var _disc_mesh: ArrayMesh
 
@@ -33,6 +34,7 @@ var guarded: bool:
 var _target: Node3D
 var _model: Node3D
 var _hp := 0
+var pecking := false ## While 鸡 lands on the player and hits.
 var _age := 0.0
 var _clock := 0.0
 var _protection := 0.0
@@ -62,7 +64,7 @@ static func _prepare() -> void:
 	tree.root.get_camera_3d().add_child(stand)
 	stand.position.z = -6.0
 	var pieces := [Rig.new("鸡")]
-	for paint: StandardMaterial3D in [_flat(GOLD), _faded(_flat(GOLD)), null]:
+	for paint: Material in [_flat(GOLD), _faded(_flat(GOLD)), _water(), null]:
 		var fx := MeshInstance3D.new()
 		fx.mesh = SphereMesh.new() if paint else _cone()
 		fx.material_override = paint
@@ -168,6 +170,8 @@ func take_hit(amount: int) -> void:
 	_hp = maxi(floor_hp, _hp - amount)
 	if glyph == "雨":
 		_lamps(_hp)
+		if _hp > 0:
+			_smear()
 	if _hp > 0:
 		if _model is Rig:
 			_model.hurt()
@@ -364,7 +368,7 @@ func _fall_drop(point: Vector3, share: float) -> void:
 	if not _drop:
 		_drop = _effect(Rig.mesh_of("雨", "Drop"), WATER)
 		_drop.scale = Vector3(1.7, 2.3, 1.7)
-		_faded(_drop.material_override)
+		_drop.material_override = _water()
 	_drop.global_position = Vector3(point.x, 0.4 + 6.0 * share, point.z)
 
 
@@ -386,6 +390,23 @@ func _splash(point: Vector3) -> void:
 		arc.call(0.0)
 		var flight := bead.create_tween()
 		flight.tween_method(arc, 0.0, 1.0, 0.30)
+		flight.tween_callback(bead.queue_free)
+
+
+# The make-up of 雨 flies: drops of blue and pink paint from her face.
+func _smear() -> void:
+	var face := global_position + Vector3(0.0, 3.2, 0.7)
+	for i in 10:
+		var bead := _orb(ROUGE if i % 2 else WATER, 0.09)
+		_faded(bead.material_override)
+		var a := TAU * i / 10.0 + 0.2
+		var out := Vector3(cos(a) * 1.5, 0.9 + 0.5 * sin(a), 0.5 + 0.3 * sin(a * 2.0))
+		var arc := func(t: float) -> void:
+			bead.global_position = face + out * t * 1.2 + Vector3.DOWN * 3.4 * t * t
+			bead.scale = Vector3(1.0, 1.0 + 1.6 * t, 1.0) * (1.15 - 0.85 * t)
+		arc.call(0.0)
+		var flight := bead.create_tween()
+		flight.tween_method(arc, 0.0, 1.0, 0.45)
 		flight.tween_callback(bead.queue_free)
 
 
@@ -434,7 +455,9 @@ func _hops(player: Vector3) -> void:
 		_step += 1
 		_rings.pop_back().queue_free()
 		if player.distance_to(_destination) <= HOP_RADIUS:
+			pecking = true
 			contact.emit()
+			pecking = false
 
 
 static func _flat(color: Color) -> StandardMaterial3D:
@@ -445,6 +468,13 @@ static func _flat(color: Color) -> StandardMaterial3D:
 	mat.emission = color
 	mat.emission_energy_multiplier = 1.6
 	return mat
+
+
+static func _water() -> ShaderMaterial:
+	if not _clear:
+		_clear = ShaderMaterial.new()
+		_clear.shader = preload("res://specials/water.gdshader")
+	return _clear
 
 
 # Whatever comes close to the camera dissolves instead of covering the picture.

@@ -9,35 +9,32 @@ signal cue(id: String)  # A sound of audio/foes.gd.
 
 const Factory := preload("res://glyph/factory.gd")
 const Hull := preload("res://foes/hull.gd")
+const Army := preload("res://foes/army.gd")
 const EDGE := 14.0
-const FLASH_TIME := 0.09
 
 var alive := false
 var steering := Vector3.ZERO
 var quarry: Node3D
 var berth := Vector3.ZERO  # Place at the core, relative to its centre.
 var element := ""
+## What foes/trooper.gd shows: how far it is wound up, striking, hurt and broken, and where it heads.
+var figure := Vector4.ZERO
+var heading := 0.0
 var _ring := 0.0
 var _hp := 1
 var _speed := 1.0
 var _remain := 0.0
-var _flash := 0.0
-var _pulse: Tween
 var _mount: Node3D
-var _rig := Node3D.new()  # The machine below the character, turned towards its target.
-var _parts: Array[MeshInstance3D] = []
+var _rig := Node3D.new()  # Carries what is not part of the machine, turned towards its target.
 
 
-func _build(mount: Node3D, height: float, glyph: StringName, machine: StringName, shadow: float) -> void:
-	_mount = mount
-	_mount.name = "Chassis"
-	_mount.position.y = height
-	_mount.rotation.x = deg_to_rad(-9.0)
+func _build(text: String, shadow: float) -> void:
+	_mount = Army.figure(text)
+	_mount.turn = INF
 	add_child(_mount)
 	add_child(_rig)
-	_parts.append(Hull.piece(glyph, &"hull", _mount))
-	_parts.append(Hull.piece(machine, &"hull", _rig))
 	var skirt := Factory._make_shadow()
+	skirt.name = "Skirt"
 	skirt.scale = Vector3(shadow, 1.0, shadow)
 	add_child(skirt)
 
@@ -47,8 +44,6 @@ func deploy(speed: float, health: int) -> void:
 	_hp = health
 	alive = true
 	add_to_group(&"mobs")
-	scale = Vector3.ONE * 0.10
-	_bump(0.18)
 
 
 # Go for the core instead of the player.
@@ -70,12 +65,7 @@ func take_hit(amount: int) -> void:
 		_flinch()
 		return
 	retire()
-	if _pulse:
-		_pulse.kill()
-	var collapse := create_tween().set_parallel()
-	collapse.tween_property(self, "scale", Vector3.ONE * 0.015, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	collapse.tween_property(self, "rotation:z", 0.7, 0.16)
-	collapse.chain().tween_callback(queue_free)
+	Army.Trooper.fell(self)
 	destroyed.emit()
 
 
@@ -88,35 +78,17 @@ func retire() -> void:
 # The round is over: disappear without counting as a kill, even while the game pauses.
 func withdraw() -> void:
 	retire()
-	if _pulse:
-		_pulse.kill()
 	var sink := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	sink.tween_property(self, "scale", Vector3.ONE * 0.015, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	sink.tween_callback(queue_free)
 
 
 func _flinch() -> void:
-	scale = Vector3.ONE * 1.16
-	_bump(0.11)
-	_flash = FLASH_TIME
-	for part in _parts:
-		part.material_override = Hull.skin(&"hurt")
-
-
-func _bump(time: float) -> void:
-	if _pulse:
-		_pulse.kill()
-	_pulse = create_tween()
-	_pulse.tween_property(self, "scale", Vector3.ONE, time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	figure.z = 1.0
 
 
 func _cool(delta: float) -> void:
-	if _flash <= 0.0:
-		return
-	_flash -= delta
-	if _flash <= 0.0:
-		for part in _parts:
-			part.material_override = Hull.skin(&"hull")
+	figure.z = move_toward(figure.z, 0.0, delta * 7.0)
 
 
 func _besieging() -> bool:

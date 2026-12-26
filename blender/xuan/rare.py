@@ -94,15 +94,21 @@ class Form(Machine):
         root = bpy.data.objects.new(self.name, None)
         root['pivot'], root['glyph'] = self.pivot*k, self.glyph
         bpy.context.scene.collection.objects.link(root)
-        verts, polys = [], []
-        for pieces in self.nodes.values():
-            for piece in pieces:
-                base = len(verts)
-                verts += [Vector(v) for v in piece.verts]
-                polys += [[base + j for j in f] for f in piece.soup.faces]
-        polys.append(range(len(verts), len(verts) + 4))
-        verts += [Vector(v) for v in ((-14, 0, -14), (-14, 0, 14), (14, 0, 14), (14, 0, -14))]
-        tree = BVHTree.FromPolygons(verts, [list(f) for f in polys])
+        when = {name: notes.get('when', '') for name, notes in self.notes.items()}
+        trees = {}
+
+        def around(stage):
+            """Everything that is there in one stage: pieces of different stages must not shade each other."""
+            verts, polys = [], []
+            for name, pieces in self.nodes.items():
+                for piece in pieces if not when.get(name) or stage in when[name] else ():
+                    base = len(verts)
+                    verts += [Vector(v) for v in piece.verts]
+                    polys += [[base + j for j in f] for f in piece.soup.faces]
+            polys.append(range(len(verts), len(verts) + 4))
+            verts += [Vector(v) for v in ((-14, 0, -14), (-14, 0, 14), (14, 0, 14), (14, 0, -14))]
+            return BVHTree.FromPolygons(verts, [list(f) for f in polys])
+
         rng = np.random.default_rng(7)
         z, a = rng.random(32), rng.random(32)*tau
         dome = np.stack([np.sqrt(z)*np.cos(a), np.sqrt(z)*np.sin(a), np.sqrt(1 - z)], 1)
@@ -111,7 +117,7 @@ class Form(Machine):
         def open_(p, n):
             x = unit(np.cross(n, (0, 1, 0) if abs(n[1]) < .9 else (1, 0, 0)))
             way = dome @ np.stack([x, np.cross(n, x), n])
-            hits = [tree.ray_cast(Vector(p + n*.02), Vector(w), far)[3] for w in way]
+            hits = [trees[stage].ray_cast(Vector(p + n*.02), Vector(w), far)[3] for w in way]
             return np.mean([1. if h is None else min(1., h/far)**.7 for h in hits])
 
         def views(turn):
@@ -131,6 +137,9 @@ class Form(Machine):
 
         for name, pieces in self.nodes.items():
             turn = self.notes[name].pop('turn', 50)
+            stage = (when.get(name) or '4')[0]
+            if stage not in trees:
+                trees[stage] = around(stage)
             look, own = views(turn), None
             if turn < 360:
                 own = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.verts], [[o + j for j in f] for q, o in zip(pieces, np.cumsum([0] + [len(q.verts) for q in pieces])) for f in q.soup.faces])
@@ -705,84 +714,304 @@ RAIN = [([(912, -96), (1188, -96)], None, None), ([(941, -352), (941, -143)], 26
         ([(929, -153), (1158, -153), (1158, -326), (1142, -340), (1100, -338)], None, 26), ([(1050, -96), (1050, -350)], None, 26)]
 DROPS = ((972, -192, 1026, -233), (1078, -192, 1132, -233), (972, -255, 1026, -296), (1078, -255, 1132, -296))
 AZURE = dict(
-    pale=('5CB4FF', .30, .30, .34), shade=('1C62C8', .50, .36, .12), gold=('9CC8E8', .95, .26, .12), jade=('123F86', .60, .28, .04),
-    obsidian=('0A101C', .55, .26), edge=('46648C', .90, .30, .05), frame=('1E2836', .82, .44), rubber=('0C0F14', .0, .80), red=('E0A81E', .5, .30),
-    steel=('A8BCD0', 1., .20), ink=('BDF0FF', 0., .4, 1.), arc=('E8FCFF', 0., .4, 1.), ember=('46C8FF', 0., .4, .9), sun=('FFC23A', 0., .4, .8),
+    pale=('5CB4FF', .30, .30, .34), shade=('1C62C8', .50, .36, .12), gold=('C4D6F4', .90, .24, .12), jade=('173F92', .60, .26, .05),
+    obsidian=('0A101E', .55, .26), edge=('5A78B0', .90, .28, .06), frame=('1E2838', .82, .42), rubber=('0C0F14', .0, .80), red=('B884E0', .5, .30, .05),
+    steel=('A8BCD0', 1., .20), pearl=('DCE2F6', .35, .26, .10), silk=('8FB4EE', .25, .34, .10), plum=('B0559C', .40, .30, .12), paper=('3F6FD0', .10, .55, .22), petal=('B86AB4', .10, .55, .26), veil=('E07CB8', .10, .50, .30),
+    ink=('BDF0FF', 0., .4, 1.), arc=('E8FCFF', 0., .4, 1.), ember=('46C8FF', 0., .4, .9), sun=('9AF0FF', 0., .4, 1., 1), blush=('F08CD0', 0., .4, .8),
     lamp1=('52E4FF', 0., .3, 1., 1), lamp2=('52E4FF', 0., .3, 1., 2), lamp3=('52E4FF', 0., .3, 1., 3), lamp4=('52E4FF', 0., .3, 1., 4),
-    crack1=('FFD84A', 0., .4, 1., 14), crack2=('FFD84A', 0., .4, 1., 13), crack3=('FFD84A', 0., .4, 1., 12))
-JAG = (0., .20, -.16, .22, -.18, .16, -.20, .14, 0.)
+    crack1=('FFE27A', 0., .4, 1., 14), crack2=('FFE27A', 0., .4, 1., 13), crack3=('FFE27A', 0., .4, 1., 12), cold=('CBB4FF', 0., .4, 1., 1), fang=('EEF2FF', .3, .3, .55))
+JAG = (0., .16, -.14, .18, -.15, .14, -.16, .12, 0.)
+POLE = (-.36, .44, -.82)                     # which way the umbrella leans over the shoulder, also in rare_rig.gd
+
+
+def petal(long, wide, thick=.12, lift=.0):
+    """Cross-sections of an armour plate shaped like a petal, for hull()."""
+    return ((0, wide*.55, thick*.8, -.06, .03), (long*.38, wide*.92, thick*1.2, -.07, .12 + lift), (long*.74, wide, thick, -.06, .12 + lift), (long, wide*.12, thick*.4, -.04, .01))
+
+
+def ribbon(rows, face, finish, up):
+    """A painted patch on a face. Rows from the inner to the outer end: x, then y of its lower and upper edge."""
+    s = Soup()
+    for (xa, la, ha), (xb, lb, hb) in zip(rows, rows[1:]):
+        for k in range(3):
+            y = lambda low, high, t: low + (high - low)*t
+            quad = [face(xa, y(la, ha, k/3), up), face(xb, y(lb, hb, k/3), up), face(xb, y(lb, hb, (k + 1)/3), up), face(xa, y(la, ha, (k + 1)/3), up)]
+            quad = quad if (xb - xa) > 0 else quad[::-1]
+            s.add(quad, [(0, .05, 1)]*4, [(0, 0)]*4, [(0, 0)]*4, finish)
+    return s
+
+
+def painted(m, stage, put, o, f):
+    """The mask of 雨 by the lamps that are lit. 4: perfect. 3: the paint of one eye runs. 2: both run, lipstick on the
+    cheek, a crack, angry brows. 1: the mask gapes along its seams, with teeth of steel and the machine behind it."""
+    q = m.node('Face%d' % stage, o(0, 8.0, .1), True, on='Head', turn=80, when=str(stage))
+    rows = [(1.43, .13, .30), (1.37, .27, .39), (1.24, .41, .46), (1.04, .53, .52), (.80, .60, .55), (.56, .62, .555), (.30, .60, .54), (.06, .56, .50), (-.06, .52, .46)]
+    ys, ws, zs = np.array(rows[::-1]).T
+    face = lambda x, y, up=0.: (x, -y, np.interp(y, ys, zs)*np.sqrt(max(0., 1 - (x/(1.02*np.interp(y, ys, ws)))**2)**.8) + up)
+    turn = np.linspace(-pi*.5, pi*.5, 11)
+    shell = lambda rows: FINE(Soup(), [[(w*sin(a), -y, z*cos(a)**.8 if abs(a) < 1.57 else 0.) for a in turn] + [(w*.9, -y, -.30), (-w*.9, -y, -.30)] for y, w, z in rows], ['pearl']*10 + ['obsidian']*3, 0, cap_fin='obsidian' if stage == 1 else 'pearl', crease=60)
+    line = lambda pts, thick, finish, up=.012: put(q, wire([face(x, y, up) for x, y in pts], thick, finish), f)
+    patch = lambda pts, finish, up: put(q, ribbon(pts, face, finish, up), f)
+    run = lambda x, top, end, wide, tint, up: patch([(x - wide, end - .12, top), (x - wide*.4, end, top), (x + wide*.4, end - .02, top), (x + wide, end - .16, top)], tint, up)
+    lids = {4: (.705, .668, .645, .628, .590), 3: (.705, .655, .625, .612, .585), 2: (.690, .600, .560, .560, .570), 1: (.735, .700, .655, .605, .545)}[stage]
+    lows = {4: (.725, .762, .764, .722, .625), 3: (.725, .762, .764, .722, .625), 2: (.730, .785, .790, .745, .630), 1: (.750, .752, .735, .690, .610)}[stage]
+    brow = {2: [(.09, .565), (.22, .485), (.38, .385), (.54, .335)], 1: [(.06, .640), (.22, .535), (.40, .375), (.56, .215)]}.get(stage, [(.13, .455), (.24, .375), (.36, .355), (.51, .425)])
+    put(q, shell(rows if stage > 1 else [(1.00, .545, .522)] + rows[4:]), f)
+    put(q, hull(((.44, .030, .02, -.06, .01), (.84, .060, .09, -.06, .03), (.93, .045, .02, -.06, .01)), 'pearl', 'pearl', trim=None, bevel=.01), f @ move(0, 0, .53))
+    for e in (-1, 1):
+        gone = stage == 1 and e < 0
+        if not gone:
+            # Paint of the opera: a veil of plum around the eye, up to the temple, then the eye and a willow brow.
+            patch([(e*.10, .76, .66), (e*.20, .87, .52), (e*.32, .90, .45), (e*.44, .85, .37), (e*.55, .71, .33)], 'veil', .006)
+            patch([(e*x, y + .022, lid - .035) for x, y, lid in zip((.12, .19, .28, .38, .50), lows, lids)], 'obsidian', .014)
+            patch([(e*x, y, lid) for x, y, lid in zip((.15, .20, .28, .36, .46), lows, lids)], 'sun' if stage > 1 else 'cold', .024)
+            lid = lambda x: np.interp(abs(x), (.15, .20, .28, .36, .46), lids)
+            for size, tint, up in ((.082, 'shade', .032), (.042, 'ink', .040)) if stage > 1 else ():       # the lens
+                patch([(e*(.285 + size*x), .690 + size*.9*h, max(lid(.285 + size*x), .690 - size*.9*h)) for x, h in ((-1, .02), (-.7, .71), (0, 1), (.7, .71), (1, .02))], tint, up)
+            line([(e*x, y - .012) for x, y in zip((.11, .20, .28, .38, .56), (*lids[:4], .50))], .046, 'obsidian', .030)
+            line([(e*.17, .610), (e*.29, .565), (e*.42, .535)], .014, 'plum', .012)
+            line([(e*x, y) for x, y in brow], (.024, .024, .040, .052)[4 - stage], 'obsidian', .016)
+            line([(e*.50, .66), (e*.44, .95)] + ([(e*.27, 1.20), (e*.13, 1.28)] if stage > 1 else []), .014, 'obsidian', .004)      # seams of the mask
+        put(q, bolt(.05, 'gold'), f @ move(e*.50, -.98, .20) @ spin(e*62, 'y'))
+        if stage < 3 or stage == 3 and e > 0:           # the paint runs like colours in the rain
+            low = .98 if stage == 1 else 1.40
+            for x, top, end, wide, tint, up in ((.38, .74, 1.13, .060, 'veil', .008), (.19, .76, 1.06, .042, 'shade', .010), (.29, .76, 1.24, .034, 'obsidian', .012), (.46, .64, .94, .026, 'obsidian', .012)) + (((.10, .72, 1.00, .030, 'shade', .013),) if stage < 3 else ()):
+                if not gone:
+                    run(e*x, top, min(end + (.05 if stage < 3 and x < .3 else 0), low), wide*(1.25 if stage < 3 else 1), tint, up)
+    if stage > 1:
+        line([(0, 1.17), (0, 1.40)], .014, 'obsidian', .004)
+        ends, dip = {4: (1.046, 0), 3: (1.092, 0), 2: (1.150, -.02)}[stage]
+        for tint, low, high in (('plum', 1.105 + dip, 1.060 + dip), ('blush', 1.165 + dip, 1.112 + dip)):   # two small plates as a mouth
+            patch([(-.155, ends + .006, ends - .006), (-.06, low - .012, high - .010), (0, low, high), (.06, low - .012, high - .010), (.155, ends + .006, ends - .006)], tint, .022)
+        put(q, stack([(.055, 0), (.03, .05)], 8, 'blush', bevel=0), f @ move(0, -.26, .52))
+    if stage == 2:
+        patch([(-.50, .86, .80), (-.40, .97, .84), (-.26, 1.07, .92), (-.10, 1.14, 1.05)], 'plum', .018)     # lipstick on the cheek
+        line([(-.33, -.02), (-.24, .13), (-.32, .25), (-.20, .38), (-.24, .47)], .030, 'obsidian', .010)
+        line([(-.24, .13), (-.10, .20), (-.05, .32)], .020, 'obsidian', .010)
+    if stage < 4:                           # the lashes that are left; one hangs down
+        for e, i in {3: ((-1, 0), (-1, 1), (-1, 2), (1, 0), (1, 1)), 2: ((-1, 0), (-1, 2), (1, 1)), 1: ((1, 2),)}[stage]:
+            root = np.array(face(e*(.41 + .065*i), .592 - .040*i, .03))
+            path = lambda t, root=root, e=e, i=i: root + np.array((e*(.20 + .05*i)*t, ((.02 + .06*i)*t + .10*t*t)*(1 if (e, i) != (1, 1) else -2.2), .16*t*(1 - .5*t)))
+            put(q, leaf(path, prof((0, .032), (1, .005)), flat(.020), (0, 1, .2), ('obsidian', 'plum', 'obsidian', 'obsidian'), stations=4, ridge=0, seam=0, bevel=0), f)
+    if stage == 1:
+        # Porcelain is gone around one eye: ribs of steel and a bare lens. Below, the jaw hangs open.
+        hole = [(-.57, .60, .16), (-.49, .84, .02), (-.36, .78, -.03), (-.26, .92, .06), (-.14, .66, .12), (-.05, .52, .30)]
+        patch(hole, 'obsidian', .010)
+        line([(x, y) for x, y, _ in hole], .022, 'edge', .012)
+        line([(x, y) for x, _, y in hole], .022, 'edge', .012)
+        for y in (.16, .30, .44):
+            line([(-.50, y + .05), (-.30, y), (-.14, y + .06)], .030, 'steel', .02)
+        lens = f @ move(-.31, -.66, .46) @ spin(-24, 'y')
+        put(q, stack([(.19, -.04), (.20, .05), (.14, .10)], 14, 'steel', edge='edge', bevel=.015), lens)
+        put(q, stack([(.115, .06), (.07, .14)], 12, 'cold', bevel=0), lens)
+        line([(.05, .02), (.14, .18), (.05, .30), (.16, .46)], .026, 'obsidian', .010)
+        put(q, hull(((.90, .44, .10, -.30, .02), (1.62, .30, .02, -.30, .02)), 'obsidian', 'obsidian', trim=None, bevel=.02), f)
+        tooth = lambda x, y, tip, z: plate([(x - .062, y), (x + .062, y), (x*.96, tip)][::1 if tip > y else -1], z - .05, z + .015, 'fang', edge='fang', bevel=0)
+        for i in range(7):
+            x = -.42 + .14*i
+            put(q, tooth(x, -1.00, -1.17 - .05*(i % 2), face(x, 1.0)[2] - .03), f)
+        jaw = m.node('Jaw', o(0, 7.75, -.10), True, on='Head', turn=80, when='1')
+        drop = f @ move(0, -.30, -.02)
+        put(jaw, shell(rows[:3] + [(1.06, .525, .518)]), drop)
+        for i in range(6):
+            x = -.35 + .14*i
+            put(jaw, tooth(x, -1.06, -.90 + .04*(i % 2), face(x, 1.06)[2] - .03), drop)
+        for e in (-1, 1):
+            put(jaw, wire([(e*.49, -.80, .16), (e*.47, -1.16, .20)], .045, 'steel'), drop)
+        put(jaw, ribbon([(.05, 1.30, 1.07), (.12, 1.36, 1.07), (.20, 1.22, 1.07), (.30, 1.18, 1.07)], face, 'plum', .012), drop)
+        put(jaw, ribbon([(-.30, 1.16, 1.07), (-.22, 1.27, 1.07), (-.12, 1.20, 1.07)], face, 'shade', .012), drop)
+
+
+def corset(m, node):
+    """Pulls the corset in at the waist, together with the character on it."""
+    def slim(p):
+        x, y, z = p
+        return np.array((x*np.interp(y, (2.2, 2.8, 3.3, 3.9, 4.6, 5.4, 6.3, 7.), (.90, .80, .745, .775, .87, .98, 1.05, 1.06)), y, z + .16*np.interp(y, (2.4, 3.5, 5.4, 6.4), (0, 0, 1, .4))))
+    e = 1e-3
+    for piece in m.nodes[node]:
+        turned = [[None]*len(f) for f in piece.soup.faces]
+        for i, f in enumerate(piece.soup.faces):
+            for j, v in enumerate(f):
+                q = piece.verts[v]
+                jac = np.array([(slim(q + d) - slim(q - d))/(2*e) for d in np.eye(3)*e]).T
+                turned[i][j] = unit(np.linalg.inv(jac).T @ np.array(piece.normals[i][j]))
+        piece.normals = turned
+        piece.verts = np.array([slim(q) for q in piece.verts])
+
+
+def pendant(m, node, at, long, k=1., light='ember'):
+    """A string with drops on it, as on the headdress of an opera singer."""
+    x, y, z = at
+    m.put(node, wire([(x, y, z), (x, y - long, z)], .035*k, 'gold'))
+    for i, t in enumerate((.42, .72, 1.)):
+        r = (.055, .070, .10)[i]*k
+        m.put(node, stack([(.01, -r*1.9), (r*.8, -r*.5), (r, .3*r), (r*.4, r)], 8, ('pearl', 'pearl', light)[i], bevel=0), move(x, y - long*t, z) @ spin(90, 'x'))
 
 
 def cloud():
-    """雨: a siege shell under an armoured canopy. The four drops are its lamps; when they are out, the light of what
-    sits inside shows through the cracks. It has the feet of a bird."""
-    m = Form('雨', 'Cloud', 3.9, .43, AZURE)
-    y0, rx, ry = 3.80, 3.25, 2.95
-    seam = [(x, y0 - ry + 2*ry*i/(len(JAG) - 1)) for i, x in enumerate(JAG)]
-    k = (4.70 - .43)/256.                   # pixels of the character to units
+    """雨: a dancer in armour, with an umbrella of steel ribs, long sleeves of light plates and a skirt of petals.
+    The four drops are its lamps; when they are out, light shows through the cracks of the corset."""
+    m = Form('雨', 'Cloud', 4.45, .41, AZURE)
+    cy = 4.62
+    k = (4.4 - .43)/256.                    # pixels of the character to units
+    y0, y1 = 2.42, 6.80
+    seam = [(x, y0 + (y1 - y0)*i/(len(JAG) - 1)) for i, x in enumerate(JAG)]
+    dark = {f: 'obsidian' for f in ('pale', 'shade', 'gold', 'ink')}
     for e, name, own in ((-1, 'HalfL', (0, 1, 3)), (1, 'HalfR', (2,))):
-        c = m.node(name, (e*1.5, y0, -.5), True)
-        rim = [(e*rx*sin(a), y0 - ry*cos(a)) for a in np.linspace(0, pi, 11)][1:-1]
-        # Starts at the widest point: from there every corner of the crack can be seen, which a cap needs.
-        o = rim[4:] + seam[::-1] + rim[:4]
-        o = o if e > 0 else o[::-1][-1:] + o[::-1][:-1]
-        m.put(c, slab(o, 0, -.60, 'frame', 'obsidian', 'edge', .03, back=[(-3.0, .42), (-2.3, .74), (-1.2, .96)]))
-        hoop = [(e*(rx + .12)*sin(a), y0 - (ry + .12)*cos(a)) for a in np.linspace(.06, pi - .06, 13)]
-        inner = [(x*.92, y0 + (y - y0)*.92) for x, y in hoop]
-        for i in range(12):                 # the rim in twelve plates with gaps
-            q = [hoop[i], hoop[i + 1], inner[i + 1], inner[i]]
-            mid = np.mean(q, 0)
-            q = [tuple(mid + (np.array(p) - mid)*.95) for p in q]
-            m.put(c, slab(q if e > 0 else q[::-1], -.70, .14, 'jade' if i % 3 else 'steel', 'obsidian', 'gold', .03))
-            if i % 3 == 1:
-                m.put(c, bolt(.08, 'gold'), move(*mid, .14))
-        for y in (2.0, 3.0, 4.6, 5.5):
-            m.put(c, plate([(e*1.55 - 1.2, y - .08), (e*1.55 + 1.2, y - .08), (e*1.55 + 1.2, y + .08), (e*1.55 - 1.2, y + .08)], -.58, -.34, 'frame', bevel=0))
+        c = m.node(name, (e*1.2, 4.5, -.5), True)
+        # The corset: wide shoulders, a narrow waist. Starts at the waist, from where a cap can see every corner.
+        o = [(e*1.42, 4.02), (e*2.26, 5.60), (e*2.40, 6.25), (e*1.95, 6.70)] + seam[::-1] + [(e*1.80, 2.42), (e*2.02, 2.80)]
+        o = o if e > 0 else o[:1] + o[:0:-1]
+        m.put(c, slab(o, 0, -.56, 'obsidian', 'obsidian', 'gold', .035, back=[(-1.9, .50), (-1.5, .74), (-.9, .95)]))
+        curve = [(e*2.02, 2.80, .05), (e*1.55, 3.55, .10), (e*1.44, 4.02, .12), (e*1.62, 4.50, .12), (e*2.26, 5.60, .08), (e*2.38, 6.22, .04)]
+        m.put(c, wire(curve, .10, 'pearl'))
+        for i, y in enumerate((3.35, 3.72, 4.08, 4.44)):    # stays of the waist
+            w = (1.62, 1.46, 1.40, 1.52)[i]
+            m.put(c, wire([(e*.12, y - .16, .03), (e*w*.6, y - .06, .04), (e*w*.96, y + .10, .02)], .06, 'jade' if i % 2 else 'plum'))
+        bolts(m, c, [(e*1.96, 2.92), (e*2.14, 5.70), (e*2.24, 6.18), (e*1.88, 6.55)], .03, .075, 'pearl')
         if e > 0:
             for name_, (i, j) in (('crack1', (5, 8)), ('crack2', (0, 3)), ('crack3', (3, 5))):
-                m.put(c, wire([(x*1.05, y, .05) for x, y in seam[i:j + 1]], .10, name_))
+                m.put(c, wire([(x*1.05, y, .04) for x, y in seam[i:j + 1]], .10, name_))
                 for x, y in seam[i + 1:j + 1]:
-                    m.put(c, wire([(x*1.05, y, .03), (x + .55, y + .22, .03)], .05, name_))
-        for i in range(3):                  # layered side armour
-            a, b = np.array((e*(2.75 + .22*i), 5.9 - .55*i, -.50 - .42*i)), np.array((e*(3.95 + .10*i), 3.7 - .75*i, -.35 - .50*i))
-            f, n = bone(a, b, (e*.75, .1, 1)), dist(a, b)
-            for q in range(3):
-                sec = ((n*(.30*q) - .05, .60, .13 + .07*q, -.12, .08), (n*(.30*q + .20), .68, .17 + .07*q, -.12, .10), (n*(.30*q + .40), .52, .10 + .07*q, -.10, .04))
-                m.put(c, hull(sec, ('jade', 'obsidian', 'jade')[q], 'obsidian', trim='gold', bevel=.03), f)
-        for row in written(RAIN, 4.70, 0, 3.72, .215, own, slot=.055, deep=.26):
-            m.put(c, row, move(0, 0, .03))
+                    m.put(c, wire([(x*1.05, y, .03), (x + .50, y + .20, .03)], .05, name_))
+        # Each stroke on a dark plate of its own: those at the sides hang free beside the waist, like a robe.
+        for row in written(RAIN, 4.62, 0, cy, .335, own, slot=.05, deep=.14):
+            row.finish = [dark.get(f, f) for f in row.finish]
+            m.put(c, row, move(0, 0, -.02))
+        for row in written(RAIN, 4.40, 0, cy, .215, own, slot=.055, deep=.26):
+            m.put(c, row, move(0, 0, .05))
+        for y in (5.05, 3.25):              # struts to the free strokes
+            rod(m, c, [(e*1.1, y, -.30), (e*1.95, y + .08, -.12)], .07, 'frame', 'edge', 6)
         for n, (xa, ya, xb, yb) in enumerate(DROPS):
             if (n % 2 == 1) == (e > 0):
-                a, b = (np.array(((x - 1050)*k, (y + 224)*k + 3.72)) for x, y in ((xa, ya), (xb, yb)))
+                a, b = (np.array(((x - 1050)*k, (y + 224)*k + cy)) for x, y in ((xa, ya), (xb, yb)))
                 d = unit(b - a)
                 w = np.array((-d[1], d[0]))
-                shape = lambda g: [tuple(p) for p in (a - d*g, a + (b - a)*.45 - w*(.17 + g), a + (b - a)*.80 - w*(.25 + g), b + d*(.10 + g) - w*.12, b + d*(.10 + g) + w*.12, a + (b - a)*.80 + w*(.25 + g), a + (b - a)*.45 + w*(.17 + g))]
-                m.put(c, slab(shape(.11), -.40, .20, 'steel', 'obsidian', 'gold', .03))
-                m.put(c, slab(shape(-.01), .10, .30, 'lamp%d' % (n + 1), 'lamp%d' % (n + 1), 'lamp%d' % (n + 1), .05))
-    # ---- the canopy: twelve plates round a launcher with four barrels
-    h = m.node('Hat', (0, 6.55, -.90), True)
-    f = move(0, 6.95, -.95) @ spin(-90, 'x')
-    m.put(h, stack([(2.2, -.32), (3.05, -.04), (3.05, .02), (2.2, .10)], 24, 'frame', edge='edge', bevel=0), f)
-    for i in range(12):
-        lat = [(3.30, -.10), (3.16, .16), (2.10, .66), (1.05, 1.02)]
-        tile = lambda r, z, g=.045: [((r - s)*cos(a), (r - s)*sin(a), z - t) for a, s, t in ((tau*(i + g)/12, 0, 0), (tau*(i + 1 - g)/12, 0, 0), (tau*(i + 1 - g)/12, .10, .16), (tau*(i + g)/12, .10, .16))]
-        m.put(h, loft(Soup(), [tile(r, z) for r, z in lat], ['jade' if i % 2 else 'obsidian', 'frame', 'frame', 'frame'], .03, edge=['gold', 'gold', 'frame', 'frame'], crease=20), f)
-        a = tau*(i + .5)/12
-        m.put(h, bolt(.08, 'gold'), f @ move(2.75*cos(a), 2.75*sin(a), .34))
-        if i % 2:
-            m.put(h, stack([(.10, -.42), (.15, -.22), (.10, -.08)], 8, 'ember', bevel=0), f @ move(3.05*cos(a), 3.05*sin(a), 0))
-    m.put(h, stack([(1.12, .92), (1.20, 1.08), (1.0, 1.24)], 16, 'obsidian', edge='gold', bevel=.03), f)
-    for i in range(4):
-        g = f @ move(.48*cos(tau*(i + .5)/4), .48*sin(tau*(i + .5)/4), 1.15)
-        m.put(h, stack([(.32, 0), (.32, .70), (.37, .74), (.37, .92)], 12, 'steel', edge='gold', bevel=.02), g)
-        m.put(h, stack([(.27, .90), (.24, .94)], 12, 'ink', bevel=0), g)
-    m.put(h, hull(((0, 1.15, .62, -.60, .10), (.55, 1.05, .56, -.60, .10)), 'obsidian', 'obsidian', trim='edge', bevel=.04), move(0, 6.95, -.55))
+                shape = lambda g: [tuple(p) for p in (a - d*g, a + (b - a)*.45 - w*(.16 + g), a + (b - a)*.80 - w*(.23 + g), b + d*(.10 + g) - w*.11, b + d*(.10 + g) + w*.11, a + (b - a)*.80 + w*(.23 + g), a + (b - a)*.45 + w*(.16 + g))]
+                m.put(c, slab(shape(.09), -.30, .18, 'pearl', 'obsidian', 'gold', .03))
+                m.put(c, slab(shape(-.01), .08, .28, *['lamp%d' % (n + 1)]*3, .05))
+        for i in range(4):                  # a collar of petals
+            f = move(e*(.36 + .62*i), 7.02 - .10*i*i, .22 - .20*i) @ spin(e*(6 + 15*i), 'y') @ spin(-e*(4 + 13*i)) @ spin(-24, 'x')
+            m.put(c, hull(petal(.88, .42), 'pearl' if i % 2 else 'jade', 'obsidian', trim='plum' if i % 2 else 'gold', bevel=.03), f)
+            m.put(c, bolt(.06, 'plum' if i % 2 == 0 else 'gold'), f @ move(0, -.42, .16))
+        corset(m, c)
+    # ---- arms: one holds the umbrella over the shoulder, one is stretched out with the hand turned up
+    for side, e, elbow, wrist, way in (('L', -1, (-3.35, 5.25, -.10), (-4.10, 6.10, .55), (-.55, .8, .35)), ('R', 1, (3.35, 4.95, .10), (2.62, 6.00, 1.02), (-.35, .85, -.2))):
+        a = m.node('Arm' + side, (e*2.45, 6.25, -.55), True, turn=100)
+        shoulder = np.array((e*2.45, 6.25, -.55))
+        elbow, wrist = np.array(elbow), np.array(wrist)
+        m.put(a, drum(.30, .50), move(*shoulder))
+        for i in range(2):
+            m.put(a, hull(petal(1.05 - .15*i, .52 - .06*i, .16), 'jade' if i else 'pearl', 'obsidian', trim='gold' if i else 'plum', bevel=.03), bone(shoulder + (e*(.02 + .16*i), .34 - .30*i, .10 + .05*i), elbow + (e*.35, .1, .2), (e*.5, .3, 1)))
+        n = dist(shoulder, elbow)
+        m.put(a, hull(((.1, .15, .16, -.16, .02), (n*.5, .19, .19, -.19, .04), (n - .1, .12, .13, -.13, .02)), 'obsidian', 'obsidian', trim='edge', bevel=.02), bone(shoulder, elbow))
+        m.put(a, drum(.17, .36), move(*elbow))
+        n = dist(elbow, wrist)
+        m.put(a, hull(((.05, .15, .16, -.15, .02), (n*.55, .24, .24, -.22, .05), (n, .30, .28, -.26, .05)), 'silk', 'obsidian', trim='gold', bevel=.025), bone(elbow, wrist))
+        if e > 0:
+            hand(m, a, wrist, unit(way), .92)
+        else:                               # an open hand, the fingers spread like the leaves of an orchid
+            up = unit(way)
+            m.put(a, hull(((0, .13, .10, -.10, .02), (.24, .20, .10, -.08, .03), (.40, .17, .07, -.05, .02)), 'pearl', 'obsidian', trim='gold', bevel=.02), bone(wrist, wrist + up*.40))
+            for i, (turn_, long, curl) in enumerate(((-.62, .62, .10), (-.22, .74, .02), (.16, .60, .46), (.55, .40, .60))):
+                root, d = wrist + up*.36 + np.array((.11*(i - 1.5), .0, .0)), unit(up + np.array((turn_, 0, 0)))
+                path = lambda t, root=root, d=d, long=long, curl=curl: root + d*long*t + np.array((0, -.10, curl))*long*t*t
+                m.put(a, leaf(path, prof((0, .055), (.6, .045), (1, .010)), flat(.05), (1, 0, 0), ('pearl', 'pearl', 'jade', 'jade'), stations=6, ridge=0, seam=0, bevel=0))
+        # The sleeve: four plates that hang from the wrist, each on the one before.
+        on, at = 'Arm' + side, wrist + (e*.10, -.05, -.02)
+        for i in range(4):
+            s = m.node('Slv%s%d' % (side, i), at, True, on=on, turn=120)
+            w, long = .36 + .07*i, .92
+            m.put(s, hull(((-.04, w*.90, .06, -.05, .02), (long*.5, w*1.02, .09, -.05, .04), (long - .05, w*1.10, .06, -.05, .02)), ('pearl', 'silk', 'silk', 'pearl')[i], 'jade', back='silk', trim='gold' if i < 3 else 'plum', bevel=.025), move(*at))
+            m.put(s, wire([(-w*.55, -.08, .10), (-w*.62, -long*.88, .10)], .035, 'plum'), move(*at))
+            m.put(s, wire([(w*.55, -.08, .10), (w*.62, -long*.88, .10)], .035, 'plum'), move(*at))
+            on, at = s, at + (e*.03, -long, 0)
+    # ---- the skirt: two rows of petals from the hips
+    s = m.node('Skirt', (0, 2.9, -.75), True, turn=70)
+    m.put(s, stack([(1.40, -.2), (1.56, .1), (1.34, .3)], 16, 'frame', edge='gold', stretch=(1.15, .70)), move(0, 2.65, -.95) @ spin(-90, 'x'))
+    for row, (count, span, long, wide, tilt, y) in enumerate(((9, 104, 2.45, .70, -40, 2.62), (8, 92, 1.65, .60, -50, 2.76))):
+        for i in range(count):
+            a = -span + 2*span*i/(count - 1)
+            f = move(sin(radians(a))*1.58, y, cos(radians(a))*.90 - 1.18 + .10*row) @ spin(a, 'y') @ spin(tilt, 'x')
+            odd = i % 2 == row
+            m.put(s, hull(petal(long, wide, .11), ('jade' if odd else 'obsidian') if row == 0 else ('silk' if odd else 'jade'), 'obsidian', trim='gold' if row == 0 else 'pearl', bevel=.03), f)
+            m.put(s, wire([(0, -.25, .15), (0, -long*.80, .16)], .04, 'blush' if row and odd else 'ember'), f)
+            m.put(s, stack([(.02, -.12), (.08, 0), (.02, .08)], 6, 'pearl', bevel=0), f @ move(0, -long - .02, .02) @ spin(90, 'x'))
+    # ---- the head: a mask with two long eyes, a headdress with pendants
+    h = m.node('Head', (0, 6.95, -.35), True, turn=80)
+    big = move(0, 6.95, -.35) @ np.diag((1.24, 1.24, 1.16, 1.)) @ move(0, -6.95, .35)
+    put = lambda node, soup, at=np.eye(4): m.put(node, soup, big @ at)
+    o = lambda x, y, z: tuple((big @ np.array((x, y, z, 1.)))[:3])
+    put(h, stack([(.22, -.2), (.17, .15), (.24, .32)], 10, 'frame', edge='gold'), move(0, 6.95, -.35) @ spin(-90, 'x'))
+    f = move(0, 8.62, -.22) @ spin(-4, 'x')
+    put(h, hull(((0, .56, .10, -.74, .02), (.55, .62, .06, -.80, .02), (1.05, .40, .02, -.56, .02)), 'obsidian', 'obsidian', trim=None, bevel=.03), f @ move(0, 0, -.10))
     for e in (-1, 1):
-        optic(m, h, (e*.48, 6.62, .22), .20, .30, lens='sun')
-    d = m.node('Drop', (0, 8.9, -.95), True, turn=180)
-    m.put(d, stack([(.10, -.34), (.30, -.10), (.26, .14), (.02, .70)], 10, 'ink', bevel=0), move(0, 8.9, -.95) @ spin(-90, 'x'))
+        put(h, hull(((0, .17, .15, -.40, .05), (.80, .22, .17, -.42, .06), (1.35, .08, .10, -.20, .03)), 'obsidian', 'obsidian', trim=None, bevel=.02), f @ move(e*.68, -.10, .02) @ spin(e*7))
+        put(h, wire([(e*.66, -.16, .24), (e*.70, -.80, .26), (e*.62, -1.34, .16)], .03, 'plum'), f)
+        for i in range(2):                  # the hair: loops at the back
+            put(h, ring(.40 - .06*i, .20, .16, 14, 'obsidian', 'gold'), f @ move(e*(.56 + .10*i), .02 + .42*i, -.62) @ spin(e*34, 'y'))
+        t = m.node('Tass' + 'LxR'[e + 1], o(e*.80, 8.52, .10), True, on='Head', turn=100, when='43' if e < 0 else '432')
+        pendant(m, t, o(e*.80, 8.52, .10), 1.55, 1.3, 'ember')
+        pendant(m, t, o(e*.98, 8.52, -.04), 1.15, 1.1, 'blush')
+    l = m.node('Lids', o(0, 8.02, .20), True, on='Head', turn=80, when='4')
+    for e in (-1, 1):                       # lashes, three at the outer end of each eye
+        for i in range(3):
+            x, y = .41 + .065*i, .592 - .040*i
+            root = (f @ np.array((e*x, -y, .555*(1 - (x/.63)**2)**.4 + .03, 1.)))[:3]
+            path = lambda t, root=root, e=e, i=i: root + np.array((e*(.20 + .05*i)*t, (.02 + .06*i)*t + .10*t*t, .16*t*(1 - .5*t)))
+            put(l, leaf(path, prof((0, .032), (1, .005)), flat(.020), (0, 1, .2), ('obsidian', 'plum', 'obsidian', 'obsidian'), stations=4, ridge=0, seam=0, bevel=0))
+    for stage in (4, 3, 2, 1):
+        painted(m, stage, put, o, f)
+    c = m.node('Crown', o(0, 8.60, -.20), True, on='Head', turn=80)
+    put(c, stack([(.78, -.10), (.84, .02), (.76, .14)], 20, 'jade', edge='pearl', stretch=(1, .92), bevel=.03), f @ move(0, -.04, -.10) @ spin(-90, 'x'))
+    fan = m.node('Fan', o(0, 8.60, -.20), True, on='Crown', turn=80, when='432')
+    for i in range(9):                      # a fan of plates with a pearl on each; half of it is lost at the end
+        a = radians(18 + 144*i/8)
+        long = .58 + .42*sin(a)**3
+        root, way = np.array((.66*cos(a), 8.62 + .10*sin(a), .16 - .30*abs(cos(a)))), np.array((cos(a)*.9, sin(a), .10))
+        path = lambda t, root=root, way=way, long=long: root + way*long*t
+        n = fan if i in (0, 2, 3, 4, 7) else c
+        put(n, leaf(path, prof((0, .09), (.55, .17), (1, .03)), flat(.05), (-sin(a), cos(a), 0), ('plum', 'plum', 'frame', 'frame') if i % 2 else ('jade', 'silk', 'frame', 'frame'), stations=5, ridge=0, seam=0, bevel=.012))
+        put(n, stack([(.004, -.10), (.07, -.07), (.10, 0), (.07, .07), (.004, .10)], 8, 'ink' if i % 2 == 0 else 'pearl', bevel=0), move(*(root + way*(long + .06))))
+    put(c, stack([(.17, 0), (.20, .06), (.10, .14)], 10, 'gold', edge='pearl', bevel=.02), f @ move(0, .08, .70))
+    put(c, stack([(.09, .12), (.05, .20)], 8, 'blush', bevel=0), f @ move(0, .08, .70))
+    for side in 'LR':                       # what is left of a sleeve
+        at = np.array(m.joints['Slv%s3' % side][0])
+        g = m.node('Rag' + side, at, True, on='Slv%s2' % side, turn=120, when='1')
+        for x, long, w in ((-.42, .95, .13), (-.10, .40, .15), (.20, .72, .10), (.45, .28, .12)):
+            m.put(g, hull(((-.04, w, .05, -.04, .02), (long*.6, w*.8, .06, -.04, .02), (long, w*.15, .03, -.03, .01)), 'pearl' if x < 0 else 'silk', 'jade', back='silk', trim='plum', bevel=.015), move(*(at + (x, 0, 0))) @ spin(x*22))
+    # ---- the umbrella: twelve panels on ribs, held at the right wrist
+    grip, axis = np.array((2.58, 6.24, 1.02)), unit(POLE)
+    for torn in (False, True):
+        u = m.node('Torn' if torn else 'Umbrella', grip, True, turn=360, when='1' if torn else '432')
+        rod(m, u, [grip - axis*1.2, grip + axis*4.7], .07, 'obsidian', 'gold', 8)
+        m.put(u, stack([(.10, 0), (.14, .10), (.03, .46)], 8, 'pearl', bevel=0), kit_along(grip + axis*4.65, axis))
+        m.put(u, stack([(.12, 0), (.12, .30)], 8, 'plum', edge='gold'), kit_along(grip - axis*1.25, axis))
+        f = kit_along(grip + axis*4.15, axis)
+        curve = [(3.05, -.62), (2.55, -.26), (1.70, .10), (.75, .38), (.16, .50)]
+        for i in range(12):
+            lost, bent = torn and i in (1, 2, 5, 8, 9, 11), torn and i % 3 == 0
+            a0, a1 = tau*(i + .02)/12, tau*(i + .98)/12
+            tile = lambda r, z: [(r*cos(a), r*sin(a), z - t) for a, t in ((a0, 0), (a1, 0), (a1, .06), (a0, .06))]
+            if not torn or i in (0, 4, 7):
+                m.put(u, loft(Soup(), [tile(r, z) for r, z in curve[:2]], ['pearl', 'gold', 'silk', 'gold'], 0, edge='gold', crease=30, cap_fin='plum'), f)
+            if not lost:
+                m.put(u, loft(Soup(), [tile(r, z) for r, z in curve[1:]], ['plum' if i % 3 == 0 else 'jade', 'gold', 'petal' if i % 3 == 0 else 'paper', 'gold'], 0, edge='gold', crease=30), f)
+            rib = [(r*cos(tau*i/12), r*sin(tau*i/12), z - .10) for r, z in ([(2.05, 1.25), (2.35, .55)] + curve[2:] if bent else curve)]
+            rod(m, u, [f[:3, :3] @ p + f[:3, 3] for p in rib], .045, 'obsidian', 'gold', 5)
+            stay = [(.12*cos(tau*i/12), .12*sin(tau*i/12), -1.15), (1.70*cos(tau*i/12), 1.70*sin(tau*i/12), -.02)]
+            rod(m, u, [f[:3, :3] @ p + f[:3, 3] for p in stay], .035, 'steel', 'edge', 5)
+            if not bent:
+                m.put(u, stack([(.01, -.24), (.08, -.05), (.09, .03), (.03, .11)], 7, 'ember', bevel=0), f @ move(3.06*cos(tau*i/12), 3.06*sin(tau*i/12), -.72))
+        m.put(u, stack([(.20, -.10), (.20, .10)], 10, 'gold', edge='pearl', bevel=.02), f @ move(0, 0, -1.18))
+    d = m.node('Drop', grip + axis*4.4, True, turn=180)
+    m.put(d, stack([(.10, -.34), (.30, -.10), (.26, .14), (.02, .70)], 10, 'ink', bevel=0), move(*(grip + axis*4.4)) @ spin(-90, 'x'))
+    # ---- two slender feet, of which only the tips show under the petals
     for side, e in (('L', -1), ('R', 1)):
-        bird_leg(m, side, e, (1.30, 1.60, -1.45), (1.62, 1.10, -.50), (1.62, .46, -.95), 1.55, 1.12, 'red', 'jade')
+        g = m.node('Foot' + side, (e*.62, 2.3, -.85), turn=100)
+        rod(m, g, [(e*.62, 2.3, -.85), (e*.62, 1.2, -.70), (e*.62, .30, -.85)], [.17, .15, .10], 'obsidian', 'edge', 8)
+        m.put(g, hull(petal(1.35, .30, .30), 'pearl', 'obsidian', trim='plum', bevel=.03), move(e*.62, .06, -.95) @ spin(-90, 'x'))
+        m.put(g, stack([(.03, -.10), (.11, 0), (.03, .12)], 8, 'blush', bevel=0), move(e*.62, .20, .42))
     return m
 
 
