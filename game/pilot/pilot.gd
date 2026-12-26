@@ -10,6 +10,7 @@ const OVERHEAD := Vector3(0,16.8,16.6)
 var _pivot := Vector3.ZERO
 var _blend := 0.0
 var wide := false
+var haste := 7.4 # How fast the view changes. specials/peck.gd raises it for a moment.
 var _seal := ShaderMaterial.new()
 var _mount: Node3D
 var _rig: Node3D
@@ -79,7 +80,7 @@ func _follow(delta: float) -> void:
 	_seal.set_shader_parameter("elapsed",_clock)
 	_pivot = _pivot.lerp(global_position, 1.0 - exp(-11.0 * delta))
 	var old := _blend
-	_blend = lerpf(_blend, float(wide), 1.0 - exp(-7.4 * delta))
+	_blend = lerpf(_blend, float(wide), 1.0 - exp(-haste * delta))
 	if absf(float(wide)-_blend)<.001:
 		_blend = float(wide)
 	if old != _blend:
