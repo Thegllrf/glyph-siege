@@ -7,7 +7,7 @@ extends Node
 
 const Deck := preload("res://audio/score/deck.gd")
 const Pieces := preload("res://audio/score/pieces.gd")
-const PIECE := {"title": "a", "win": "a", "fight": "b", "boss": "c", "defeat": "c"}
+const PIECE := {"title": "a", "win": "a", "fight": "b", "boss": "c", "defeat": "c", "rest": ""} # rest: 將 has fallen, the victory comes in a moment.
 const TITLE := ["calm", "theme", "bright", "theme"] # One turn each, so that the theme grows out of its calm form and goes back.
 const GENERAL := ["hymn", "storm"] # 將. In its last rage only the hymn.
 const LATE := 0.5 # From this share of a round on the storm begins,
@@ -181,6 +181,10 @@ func _fight(app: Node) -> void:
 				state = "storm"
 			return
 		_leave_boss()
+		if run.settled:
+			part = "rest"
+			state = ""
+			return
 	part = "fight"
 	if app.siege and _due < INF:
 		state = "calm" # It holds its breath until the boss is there.
@@ -214,6 +218,8 @@ func _lead() -> void:
 				deck.go(state, part == "title" or _entrance == "general")
 			return
 		_plan()
+	if part == "rest" and not is_instance_valid(deck):
+		return
 	if not is_instance_valid(deck) or deck.now() >= _bridge.at:
 		_begin()
 
@@ -226,7 +232,7 @@ func _plan() -> void:
 	_bridge = {"to": part, "at": 0.0, "take": "", "late": 0.0}
 	var old := deck if is_instance_valid(deck) else null
 	var beat: float = old._piece.beat if old else 0.0
-	if _playing == "boss" and (_fell or part != "fight"):
+	if _playing == "boss" and (_fell or part not in ["fight", "title"]):
 		beat *= 0.5 # The beats of C are long.
 	var line := old.next(beat) if old else 0.0
 	_bridge.at = line
@@ -254,6 +260,10 @@ func _plan() -> void:
 			if old:
 				_bridge.at = old.now()
 				old.close(line, _last_word("fall"))
+		"rest":
+			if old:
+				old.close(line, _last_word("down"))
+			_bridge.at = INF
 		"win", "defeat":
 			_bridge.take = "a/win" if part == "win" else "c/defeat"
 			if old:
