@@ -2,11 +2,12 @@ extends SceneTree
 ## Pictures of a rare enemy in the running game, from both cameras and close up. Needs a window.
 ## godot --path game -s res://specials/preview.gd -- 奶奶 <folder> [times=0.3,1.2,2.0] [hits=2.5] [end=9] [film]
 ## mech=象: the machine of the player, which is also shown close up, at the same distance, for comparison.
-## hits: seconds at which it loses all it may lose. film: every third frame of the low view as well.
+## hits: seconds at which it loses all it may lose. film: 30 pictures a second from a camera that goes along,
+## while the player chases it (start Godot with --fixed-fps 60). lod: how early it gets simpler with the distance.
 const Rare := preload("res://specials/rare.gd")
 var app: Node
 var folder := ""
-var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬"}
+var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬", "lod": ""}
 
 func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true) # Keys typed elsewhere stay there.
@@ -63,8 +64,12 @@ func _run() -> void:
 	var hits: Array = Array(opt.hits.split(",", false)).map(func(t: String) -> float: return float(t))
 	var at := foe.global_position
 	await _close(close, app.pilot.global_position, opt.mech + "-close", [app.overlay, app.run, foe])
+	var lens := at
 	for frame in int(float(opt.end) * 60):
 		_resume()
+		if opt.lod and is_instance_valid(foe):
+			for part: Node in foe.find_children("*", "MeshInstance3D", true, false):
+				part.lod_bias = float(opt.lod)
 		app.run.hp = app.run.max_hp
 		if is_instance_valid(foe) and foe.is_inside_tree():
 			at = foe.global_position
@@ -72,8 +77,18 @@ func _run() -> void:
 				hits.pop_front()
 				foe.take_hit(999)
 		await physics_frame
-		if opt.film and frame % 3 == 0:
-			await _shoot("film-%04d" % (frame / 3))
+		if opt.film:
+			if is_instance_valid(foe) and foe.alive:
+				foe._age = minf(foe._age, 3.0) # It may not leave the board.
+				var way := Vector3(-3.4, 0, 1.0) + (Vector3(1.0, 0, 0.4) if frame > 150 and frame < 330 else Vector3.ZERO)
+				app.pilot.global_position = app.pilot.global_position.lerp(at + way, 0.05)
+			lens = lens.lerp(at, 0.08)
+			close.global_position = lens + Vector3(-0.4, 3.0, 9.6)
+			close.look_at(lens + Vector3(-0.6, 1.3, 0.0))
+			close.current = true
+			app.overlay.hide()
+			if frame % 2 == 0:
+				await _shoot("film-%04d" % (frame / 2))
 		if times and frame >= times[0] * 60:
 			var label := "%s-%.1f" % [args[0], times.pop_front()]
 			paused = true

@@ -67,7 +67,13 @@ def drum(radius, length, rim='gold', sides=12):
     return s.bend(lambda p: turn @ p)
 
 
-kit.stack, kit.ring, kit.drum = stack, ring, drum       # three parts that are lighter than those of the kit
+def loft(soup, rings, fins, bevel=.012, *args, **opts):
+    """Without the finest chamfers: in the game they are less than half a pixel wide."""
+    return FINE(soup, rings, fins, bevel if bevel >= .02 else 0, *args, **opts)
+
+
+FINE = kit.loft
+kit.stack, kit.ring, kit.drum, kit.loft = stack, ring, drum, loft       # lighter than those of the kit
 
 
 class Form(Machine):
