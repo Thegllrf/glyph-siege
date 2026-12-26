@@ -1,5 +1,5 @@
 extends Control
-## The shop between two rounds, and with `shopping` false the same page as an overview during a fight.
+## The shop between two rounds and the field manual during a fight.
 ## A passive view: it emits what the player wants and shows whatever the next `present` contains.
 signal sell(index: int, all: bool)
 signal buy(index: int)
@@ -60,6 +60,7 @@ var _buttons := {}
 var _boxes := {}
 var _card_under := -1
 var _tile_under := -1
+var _manual := preload("res://bazaar/manual.gd").new()
 
 
 func _init() -> void:
@@ -91,6 +92,10 @@ func present(state: Dictionary) -> void:
 	var old := _state
 	_state = state.duplicate(true)
 	_state.merge(BLANK.duplicate(true))
+	if not _state.shopping and (not visible or old.shopping or old.round != _state.round):
+		_manual.start(_state)
+	if _state.shopping:
+		mouse_default_cursor_shape = CURSOR_ARROW
 	if visible:
 		_compare(old)
 	else:
@@ -110,8 +115,9 @@ func _open() -> void:
 	_fresh = true
 	_beats.clear()
 	_kick("open", 0.14)
-	for i in _state.offers.size():
-		_turn(i, {})
+	if _state.shopping:
+		for i in _state.offers.size():
+			_turn(i, {})
 
 
 ## Starts a reaction for everything that the player should notice.
@@ -188,14 +194,30 @@ func _process(delta: float) -> void:
 	var at := get_local_mouse_position() * FRAME / size
 	var before := [_card_under, _tile_under]
 	_card_under = -1
-	for i in _state.offers.size():
-		if Rect2(SHELF + Vector2(i * STEP, 0), CARD).has_point(at):
-			_card_under = i
+	if _state.shopping:
+		for i in _state.offers.size():
+			if Rect2(SHELF + Vector2(i * STEP, 0), CARD).has_point(at):
+				_card_under = i
+	else:
+		var target := _manual.hit(at)
+		if target != _manual.hover:
+			_manual.hover = target
+			queue_redraw()
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if target >= 0 else CURSOR_ARROW
 	_tile_under = -1
 	for i in _state.owned.size():
 		if _tile(i).has_point(at):
 			_tile_under = i
 	if before != [_card_under, _tile_under]:
+		queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _state.shopping or not _ready_for_input():
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_manual.click(event.position * FRAME / size)
+		accept_event()
 		queue_redraw()
 
 
@@ -205,6 +227,12 @@ func _input(event: InputEvent) -> void:
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 		return
 	var code: Key = event.keycode
+	if not _state.shopping and (code in [KEY_Q, KEY_E, KEY_LEFT, KEY_RIGHT, KEY_HOME] or code in _manual.ELEMENT_KEYS):
+		get_viewport().set_input_as_handled()
+		if not event.echo and _guard <= 0.0:
+			_manual.key(code)
+			queue_redraw()
+		return
 	var digit := maxi([KEY_1, KEY_2, KEY_3, KEY_4].find(code), [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(code))
 	if digit < 0: # Layouts on which Shift changes the key itself.
 		digit = [KEY_1, KEY_2, KEY_3, KEY_4].find(event.physical_keycode)
@@ -319,6 +347,8 @@ func _refresh() -> void:
 
 func _enable(what: String, usable: bool, affordable := true) -> void:
 	var b: Button = _buttons[what]
+	# A disabled shop button must not absorb a click on the manual underneath.
+	b.mouse_filter = MOUSE_FILTER_STOP if _state.shopping or what == "Close" else MOUSE_FILTER_IGNORE
 	# Disabling also drops a press that began before this page opened.
 	b.disabled = not usable or _guard > 0.0
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND if usable and affordable else CURSOR_ARROW
@@ -462,9 +492,12 @@ func _draw() -> void:
 	_plate(Rect2(32, 20, 1536, 860), Color("0c1516fa"), BRASS, 32)
 	_plate(Rect2(40, 28, 1520, 844), Color("0d1718ea"), HAIR, 27)
 	_heading()
-	_shelf()
-	_counter()
-	_ledger()
+	if _state.shopping:
+		_shelf()
+		_counter()
+		_ledger()
+	else:
+		_manual.draw(self, _state.stock)
 	_bag()
 	_sheet()
 	_exit()
@@ -472,7 +505,7 @@ func _draw() -> void:
 
 func _heading() -> void:
 	var shopping: bool = _state.shopping
-	_label("字铺" if shopping else "行囊", 72, 90, 54, PAPER, 140, 0.0, true)
+	_label("字铺" if shopping else "战策", 72, 90, 54, PAPER, 140, 0.0, true)
 	draw_rect(Rect2(196, 42, 33, 58), CINNABAR)
 	draw_rect(Rect2(199, 45, 27, 52), Color("f6ce98"), false, 1)
 	for i in 2:
@@ -790,6 +823,11 @@ func _bag() -> void:
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
 	_label(note, 1232, 633, 21, tone, 400, 1.0)
 	# Empty drawers, as many as still fit.
+	if owned.is_empty() and not _state.shopping:
+		_plate(BAG.grow(-4), Color("101b1c"), Color("344547"), 12)
+		_label("尚未装备道具", 953, 738, 28, PAPER, 430, 0.5, true)
+		_label("回合结束后，到字铺卖出令牌、购入道具", 953, 783, 21, FADED, 498, 0.5)
+		return
 	var drawer := owned.size()
 	while BAG.grow(1).encloses(_tile(drawer)):
 		_plate(_tile(drawer), Color("0f191a"), Color("1f2a29"), 7, 1)
