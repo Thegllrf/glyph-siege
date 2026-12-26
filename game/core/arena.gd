@@ -128,13 +128,13 @@ func showroom() -> void:
 	cam.fov = 36
 	var lens := CameraAttributesPractical.new()
 	lens.dof_blur_far_enabled = true
-	lens.dof_blur_far_distance = 9.8
+	lens.dof_blur_far_distance = 12.
 	lens.dof_blur_far_transition = 6.8
 	lens.dof_blur_amount = .20
 	cam.attributes = lens
-	cam.position = Vector3(0,2.75,7.1)
+	cam.position = Vector3(-.42,2.7,9.6)
 	menu_set.add_child(cam)
-	cam.look_at(Vector3(0,1.6,0))
+	cam.look_at(Vector3(-.42,1.62,0))
 	if DisplayServer.get_name() != "headless":
 		_view = preload("res://core/drive/horizon.gd").new()
 		add_child(_view)
