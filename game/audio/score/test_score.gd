@@ -408,6 +408,8 @@ func _playing() -> void:
 	stage.state = "calm"
 	_check(await _until(func() -> bool: return plays.call("fight", "calm"), 8.0), "changing often does no harm")
 	_check(await _until(func() -> bool: return stage.get_child_count() == 1, 12.0), "the others are gone")
+	var players := stage.find_children("*", "AudioStreamPlayer", true, false)
+	_check(players.size() > 2 and players.all(func(player: Node) -> bool: return player.bus == &"Music"), "the volume of the music counts for all of it")
 	stage._paused = true
 	_check(await _until(func() -> bool: return is_equal_approx(stage._level.volume_db, Stage.LOW) and absf(stage._door.cutoff_hz - Stage.DOOR) < 1.0), "low and behind a door in the pause menu")
 	stage._paused = false

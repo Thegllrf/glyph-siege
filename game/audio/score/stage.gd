@@ -163,13 +163,13 @@ func _fight(app: Node) -> void:
 	var run: Node = app.run
 	var number: int = run.held + 1
 	if app.siege:
-		var general: bool = number % app.siege.BOSS_ROUND == 0
-		var giant: Node = app.siege.giant if is_instance_valid(app.siege.giant) else null
+		var giant: Node = app.siege.giant if is_instance_valid(app.siege.giant) and app.siege.giant.alive else null
+		var general: bool = giant.has_signal(&"summon") if giant else number % app.siege.BOSS_ROUND == 0
 		var landing: float = app.arrival.LANDING["將" if general else "死"] if app.arrival else 0.3
 		_due = app.siege._guest_at + landing - run.elapsed
-		if giant and giant.alive or _due <= RUSH:
+		if giant or _due <= RUSH:
 			if part != "boss":
-				if giant and giant.alive: # Nobody knew that it would come.
+				if giant: # Nobody knew that it would come.
 					_due = landing
 				_fell = false
 				_entrance = "general" if general else "rise"
