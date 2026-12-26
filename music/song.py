@@ -161,21 +161,15 @@ class Song:
         return notes
 
 
-BLEND = 256 # What Godot's Ogg player blends at the end of its beats.
-
-
 def pack(folder, song, loops, takes, leads):
     """What the game plays: NAME_game_STATE.wav and NAME_game.json, for ogg.py.
     `leads`: beats that a take sounds before the bar line it belongs to."""
     folder = pathlib.Path(folder)
-    note = {"bpm": song.bpm, "beats": round(len(next(iter(loops.values()))) / SR / song.beat), "loops": sorted(loops), "takes": {}}
+    note = {"bpm": song.bpm, "beats": round(len(next(iter(loops.values()))) / SR / song.beat), "loops": sorted(loops), "samples": len(next(iter(loops.values()))), "takes": {}}
     for state, x in loops.items():
-        # Vorbis is wrong in the last samples of a file. So the loop goes on for a tenth of a second, and Godot, which jumps back
-        # on the beat, adds the next 256 samples while they fall to zero: the start of the file rises by the same line.
+        # An encoder is wrong in the last samples of a file. So the loop goes on for a tenth of a second, and ogg.py cuts it there.
         more = seconds(0.1)
-        whole = np.concatenate([x, x[:more] * np.linspace(1, 0, more)[:, None]])
-        whole[:BLEND] *= (np.arange(BLEND) / BLEND)[:, None]
-        kit.save(folder / f"{song.name}_game_{state}.wav", whole)
+        kit.save(folder / f"{song.name}_game_{state}.wav", np.concatenate([x, x[:more] * np.linspace(1, 0, more)[:, None]]))
     for name, x in takes.items():
         kit.save(folder / f"{song.name}_game_{name}.wav", x)
         note["takes"][name] = {"lead": leads.get(name, 0), "seconds": round(len(x) / SR, 2)}
