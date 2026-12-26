@@ -8,6 +8,7 @@ var _text: String
 func _init(text: String) -> void:
 	_text = text
 	mouse_filter = MOUSE_FILTER_IGNORE
+	add_to_group("report") # run.gd takes it away when the fight goes on.
 
 
 func _ready() -> void:

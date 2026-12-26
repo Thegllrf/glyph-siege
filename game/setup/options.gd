@@ -1,9 +1,10 @@
 extends RefCounted
-## What the player chose on the settings page, and how far each mech got in the ten rounds.
+## What the player chose on the settings page, the difficulty, and how far each mech got in the ten rounds.
 ## Everything is static: the scene is loaded anew for every game.
 
 const Relief := preload("res://core/drive/relief.gd")
-const ROUNDS := 10
+const Tiers := preload("res://round/tiers.gd")
+const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
 const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1}
@@ -11,7 +12,9 @@ const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full
 
 static var path := "user://setup.json" # Empty: nothing is read or written.
 static var values := DEFAULTS.duplicate()
-static var best := {} # Glyph -> [furthest round reached, games won]
+static var best := {} # Glyph -> [furthest round reached, games won] on the first difficulty.
+static var higher := {} # The same for "車 困难" and so on.
+static var tier := 0
 static var _loaded := false
 static var _glyph := "" # The mech that began the running game, and its record before.
 static var _before := 0
@@ -33,7 +36,40 @@ static func load_once() -> void:
 	for key: String in DEFAULTS:
 		values[key] = _whole(data, key, LIMITS[key][0], LIMITS[key][1], DEFAULTS[key])
 	for glyph: String in GLYPHS:
-		best[glyph] = [_whole(data, glyph + " round", 0, ROUNDS, 0), _whole(data, glyph + " wins", 0, 1 << 30, 0)]
+		best[glyph] = _record_of(data, glyph)
+		for level: Dictionary in Tiers.LEVELS.slice(1):
+			higher[glyph + " " + level.name] = _record_of(data, glyph + " " + level.name)
+	tier = _whole(data, "tier", 0, Tiers.LEVELS.size() - 1, 0)
+	if not is_open(tier):
+		tier = 0
+
+
+static func _record_of(data: Dictionary, id: String) -> Array:
+	return [_whole(data, id + " round", 0, FURTHEST, 0), _whole(data, id + " wins", 0, 1 << 30, 0)]
+
+
+## A difficulty opens with a victory of any mech on the one before.
+static func is_open(number: int) -> bool:
+	return number == 0 or GLYPHS.any(func(glyph: String) -> bool: return _of(glyph, number - 1)[1] > 0)
+
+
+## False if it is still closed.
+static func choose(number: int) -> bool:
+	load_once()
+	if not is_open(number):
+		return false
+	tier = number
+	save()
+	return true
+
+
+## The record of a mech on one difficulty, to read and to write.
+static func _of(glyph: String, number := tier) -> Array:
+	return (best if number == 0 else higher).get_or_add(glyph + _suffix(number), [0, 0])
+
+
+static func _suffix(number: int) -> String:
+	return " " + Tiers.LEVELS[number].name if number else ""
 
 
 static func _whole(data: Dictionary, key: String, low: int, high: int, otherwise: int) -> int:
@@ -45,9 +81,11 @@ static func save() -> void:
 	if path == "":
 		return
 	var data := values.duplicate()
-	for glyph: String in best:
-		data[glyph + " round"] = best[glyph][0]
-		data[glyph + " wins"] = best[glyph][1]
+	data.tier = tier
+	for book: Dictionary in [best, higher]:
+		for id: String in book:
+			data[id + " round"] = book[id][0]
+			data[id + " wins"] = book[id][1]
 	# A crash while writing must not cost the old file.
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if file and file.store_string(JSON.stringify(data, "\t")):
@@ -93,27 +131,33 @@ static func begin_round(glyph: String, number: int) -> void:
 	load_once()
 	if number == 1:
 		_glyph = glyph
-		_before = best[glyph][0]
-	_reached = clampi(number, 1, ROUNDS)
-	if _reached > best[_glyph][0]:
-		best[_glyph][0] = _reached
+		_before = _of(glyph)[0]
+	_reached = clampi(number, 1, FURTHEST)
+	if _reached > _of(_glyph)[0]:
+		_of(_glyph)[0] = _reached
 		save()
 
 
 ## The game is over: counts a win and says it in one line for the report.
 static func finish(won: bool) -> String:
+	var who := "「%s」%s" % [_glyph, _suffix(tier).strip_edges()]
 	if won:
-		best[_glyph][1] += 1
+		var next := mini(tier + 1, Tiers.LEVELS.size() - 1)
+		var closed := not is_open(next)
+		_of(_glyph)[1] += 1
 		save()
-		return "「%s」第 %d 次通关" % [_glyph, best[_glyph][1]]
+		return "%s第 %d 次通关%s" % [who, _of(_glyph)[1], "，「%s」已开放" % Tiers.LEVELS[next].name if closed else ""]
 	if _reached > _before:
-		return "「%s」新纪录：到达第 %d 回合" % [_glyph, _reached]
-	return "「%s」到达第 %d 回合，最远第 %d 回合" % [_glyph, _reached, best[_glyph][0]]
+		return "%s新纪录：到达第 %d 回合" % [who, _reached]
+	return "%s到达第 %d 回合，最远第 %d 回合" % [who, _reached, _of(_glyph)[0]]
 
 
-## For the title.
+## For the title, on the chosen difficulty.
 static func record(glyph: String) -> String:
 	load_once()
-	if best[glyph][1] > 0:
-		return "通关 %d 次" % best[glyph][1]
-	return "最远 %d 回合" % best[glyph][0] if best[glyph][0] > 0 else "尚无纪录"
+	var result := _of(glyph)
+	if result[0] > Tiers.ROUNDS:
+		return "无尽 %d 回合" % result[0]
+	if result[1] > 0:
+		return "通关 %d 次" % result[1]
+	return "最远 %d 回合" % result[0] if result[0] > 0 else "尚无纪录"
