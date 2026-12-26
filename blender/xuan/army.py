@@ -26,7 +26,7 @@ VENT, BARK, STONE, WATER, FLAME = 1., 2., 3., 4., 5.
 STEEL, BRIGHT = '6A6F7B', 'A3A8B4'
 DEEP = '24262D'
 ARMOUR, FRAME, ROD = ('484C56', '2B2E36'), ('1E2026', LACQUER), ('9DA2AE', '6C717D')
-NARROW = .058       # Plates whose middle is nearer to the rim stay plain.
+NARROW = .080       # Plates whose middle is nearer to the rim stay plain.
 CHANNELS = ('sin', 'cos', 'bob', 'idle', 'warn', 'strike', 'hit', 'fall', 'roll')
 
 
@@ -103,7 +103,33 @@ class Trooper(Machine):
     def write(self):
         poses = [{**j, 'poses': {k: [float(x) for v in p for x in v] for k, p in j['poses'].items()}} for j in self.joints]
         self.notes = {'character': self.size, 'ground': float(self.ground), 'joints': json.dumps(poses), **self.gait}
+        self.hollow()
         super().write()
+
+    def hollow(self):
+        """Leaves out what is buried in the same limb: faces from which no ray gets out."""
+        verts, polys = [], []
+        for p, *_ in self.faces:
+            polys.append(range(len(verts), len(verts) + len(p)))
+            verts += [Vector(q) for q in p]
+        tree = BVHTree.FromPolygons(verts, [list(q) for q in polys])
+        rng = np.random.default_rng(3)
+        ways = rng.normal(size=(60, 3))
+        ways /= np.linalg.norm(ways, axis=1)[:, None]
+
+        def seen(own, p, n, limb):
+            middle = p.mean(0)
+            for q in (middle, *(p*.85 + middle*.15)):
+                at = Vector(q + n*.004)
+                for w in ways:
+                    _, _, hit, far = tree.ray_cast(at, Vector(w if w @ n > 0 else -w), .5)
+                    if hit is None or hit == own or self.faces[hit][5] != limb:
+                        return True
+            return False
+
+        keep = [i for i, f in enumerate(self.faces) if i in self.pins or seen(i, f[0], f[1], f[5])]
+        self.pins = {keep.index(i): j for i, j in self.pins.items()}
+        self.faces, self.rims = [self.faces[i] for i in keep], [self.rims[i] for i in keep]
 
     def cast(self, name, faces, home, notes, tree, local):
         super().cast(name, faces, home, {**notes, **self.notes}, tree, local)
@@ -434,7 +460,7 @@ def fire():
         # The fire stands in the bowl but belongs to the face, so it never gets in front of the character.
         for x, y, z, h, w, lean in ((0, .10, -.62, 1.62, .27, .04), (-.30, .06, -.56, 1.26, .22, -.16), (.32, .06, -.58, 1.36, .23, .18), (-.52, .02, -.62, .92, .19, -.26), (.54, .02, -.60, .98, .19, .24),
                                     (-.16, .08, -.92, 1.30, .22, -.10), (.20, .08, -.94, 1.16, .21, .10)):
-            tongue(m, (x, y, z), h, w, (lean, -.16), tint=('FF9A2C', 'FF5A10', 'E0100C'))
+            tongue(m, (x, y, z), h, w, (lean, -.16), tint=('FF9A2C', 'FF5A10', 'E00C12'))
         m.plate([(-.30, -.56), (.30, -.56), (.52, -.20), (.46, .30), (.20, .66), (-.20, .66), (-.46, .30), (-.52, -.20)], -.16, -.02, .05)
         m.limb((0, -.10, -.14), (0, -.14, -.62), (.16, .14, .16), (.16, .14, .16), (IRON, LACQUER), (0, 1, 0))
         for x, y, h, w, lean in ((-.66, -.16, .56, .11, -.22), (.66, -.16, .52, .11, .24)):
@@ -811,7 +837,7 @@ def shard(m, base, tip, wide, paint, twist=0.):
 
 def earth():
     """土, the hill: rock in an iron frame on four pillars, a range of peaks on its back. Every step shakes it."""
-    m = Trooper('土', .88, .08, .60, light='FFA63C', tempo=5., stride=.16, step=.16)
+    m = Trooper('土', .88, .08, .60, light='FFA43C', tempo=5., stride=.16, step=.16)
     m.joint('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 6), (0, 0, 0)), warn=((-16, 0, 0), (0, .10, -.10)), strike=((20, 0, 0), (0, -.14, .14)),
             hit=((-4, 0, 3), (0, 0, -.03)), fall=((14, 0, 10), (0, -.56, 0)))
     m.joint('face', (0, -.4, 0), None, bob=((0, 0, 0), (0, .05, 0)), sin=((0, 0, 5), (0, 0, 0)), warn=((-8, 0, 0), (0, .10, -.08)), strike=((10, 0, 0), (0, -.12, .12)), hit=((-4, 0, 3), (0, 0, -.03)), fall=((30, 0, 12), (0, -.55, .10)))
@@ -846,7 +872,7 @@ def earth():
                 fist = lambda k, y: [(e*1.06 + x*k, y, .0 + w*k) for x, w in ((-.12, .22), (.12, .22), (.21, .08), (.20, -.14), (.10, -.21), (-.10, -.21), (-.20, -.14), (-.21, .08))]
                 m.loft([fist(.80, -.68), fist(1.06, -.58), fist(1., -.38), fist(.66, -.26)], CLAY, metal=STONE)
                 m.loft([fist(1.10, -.54), fist(1.09, -.44)], ARMOUR, (False, False))
-        m.style = inlaid('C08A48', 'E6B87A', '7C5226', '3C2612', 'FFA63C', STONE, (ARMOUR[0], LACQUER), .20, .016)
+        m.style = inlaid('C08A48', 'E6B87A', '7C5226', '3C2612', 'FFA43C', STONE, (ARMOUR[0], LACQUER), .20, .016)
         m.carry([([(-.96, .36), (.96, .36)], [.42, .46], [.26]), ([(0, 1.32), (0, -1.10)], [.44, .48], [.66]),
                  ([(-1.36, -1.14), (1.36, -1.14)], [.46, .52], [.30, .70])], 1.40)
     return m
@@ -871,12 +897,12 @@ def blaze():
         # Chimneys behind the shoulders.
         tube(m, [(e*.52, 1.60, -.72), (e*.60, 2.20, -.80), (e*.62, 2.56, -.82), (e*.62, 2.58, -.82), (e*.62, 2.40, -.82)], [.15, .15, .20, .16, .12], ARMOUR, 7, (1, 0, 0), caps=(True, False))
         tube(m, [(e*.565, 1.92, -.76), (e*.57, 2.00, -.765)], [.175, .175], m.light, 7, (1, 0, 0), metal=0., glow=1.)
-        tongue(m, (e*.62, 2.44, -.82), .86, .15, (e*.12, -.24), 5, ('FF9A2C', 'FF5A10', 'E0100C'))
+        tongue(m, (e*.62, 2.44, -.82), .86, .15, (e*.12, -.24), 5, ('FF9A2C', 'FF5A10', 'E00C12'))
         for i, (z, f) in enumerate(((.40, .62), (-.56, -.80))):
             shank(m, 'leg%d%d' % (i, e > 0), pi*((e > 0) ^ (i > 0)), [(e*.54, .84, z*.8), (e*1.08, .82, z*1.1), (e*1.10, 0, f)], (.21, .22), (.21, .21), toes=((-32, 0, 32), .38, .09))
     with m.on('face', frame=m.chest):
         for x, y, z, h, w, lean in ((0, .60, -.86, 1.90, .32, .04), (-.40, .52, -.80, 1.50, .28, -.26), (.42, .52, -.82, 1.62, .28, .28), (-.18, .60, -1.16, 1.52, .28, -.14), (.24, .60, -1.18, 1.40, .26, .14)):
-            tongue(m, (x, y, z), h, w, (lean, -.18), tint=('FF9A2C', 'FF5A10', 'E0100C'))
+            tongue(m, (x, y, z), h, w, (lean, -.18), tint=('FF9A2C', 'FF5A10', 'E00C12'))
         casing(m, [(-.50, -1.0), (.50, -1.0), (.86, -.62), (.76, .06), (.66, .62), (.30, .98), (-.30, .98), (-.66, .62), (-.76, .06), (-.86, -.62)], .66, .72)
         for e in (-1, 1):
             # Vents of the furnace, shoulders, and fists that are burning cups.
@@ -892,7 +918,7 @@ def blaze():
                 for a in range(3):
                     x, z = cos(a*2.09)*.30, -sin(a*2.09)*.30
                     m.spike((x, .06, z), (x*1.3, .36, z*1.3), .055, (BRIGHT, STEEL))
-                tongue(m, (0, .04, 0), .60, .19, (e*.10, -.10), 5, ('FF9A2C', 'FF5A10', 'E0100C'))
+                tongue(m, (0, .04, 0), .60, .19, (e*.10, -.10), 5, ('FF9A2C', 'FF5A10', 'E00C12'))
         m.style = flaming
         m.carry(flame(0, .86, .86, .60, .32, False) + flame(0, -.86, 1.10, .62, .34, False), 2.05)
     return m
@@ -945,18 +971,18 @@ def crossbow():
     for e in (-1, 1):
         vent(m, mirror([(.425, .62, .20), (.425, .62, -.34), (.425, .80, -.34), (.425, .80, .20)], e))
     # The mast and the turntable of the ballista.
-    tube(m, [(0, .86, -.26), (0, 2.28, -.50)], [.20, .17], FRAME, 8, (0, 0, 1))
+    tube(m, [(0, .86, 0), (0, 2.34, 0)], [.19, .16], FRAME, 8, (0, 0, 1))
     for e in (-1, 1):
-        piston(m, (e*.26, .88, -.44), (e*.20, 2.18, -.62), .055)
-    tube(m, [(0, 2.24, -.50), (0, 2.34, -.50), (0, 2.40, -.50)], [.34, .36, .26], ARMOUR, 8, (0, 0, 1))
-    m.frame = aim = m.board @ move(0, 2.46, -.50) @ turn('x', 9) @ move(0, -2.24, .16)
-    m.joint('stock', (0, 2.24, -.16), warn=((-3, 0, 0), (0, 0, 0)), strike=((-7, 0, 0), (0, 0, -.12)))
+        piston(m, (e*.27, .88, -.08), (e*.20, 2.24, -.02), .05)
+    tube(m, [(0, 2.30, 0), (0, 2.40, 0), (0, 2.46, 0)], [.30, .32, .22], ARMOUR, 8, (0, 0, 1))
+    m.frame = aim = m.board @ move(0, 2.52, 0) @ turn('x', 9) @ move(0, -2.24, -.42)
+    m.joint('stock', (0, 2.24, .42), warn=((-3, 0, 0), (0, 0, 0)), strike=((-7, 0, 0), (0, 0, -.12)))
     with m.on('stock', frame=aim):
         m.limb((0, 2.28, -.78), (0, 2.28, .74), (.15, .17, .14), (.12, .14, .11), ARMOUR, (0, 1, 0))
         for e in (-1, 1):
             m.limb((e*.12, 2.42, -.62), (e*.11, 2.42, .82), (.040,)*3, (.05,)*3, (STEEL, ARMOUR[0]), (0, 1, 0))
-        box(m, (-.17, 2.16, -1.0), (.17, 2.44, -.66), ARMOUR)
-        m.face([(.10, 2.24, -1.004), (-.10, 2.24, -1.004), (-.10, 2.34, -1.004), (.10, 2.34, -1.004)], m.light, 0., 1.)
+        box(m, (-.17, 2.16, -.86), (.17, 2.44, -.56), ARMOUR)
+        m.face([(.10, 2.24, -.864), (-.10, 2.24, -.864), (-.10, 2.34, -.864), (.10, 2.34, -.864)], m.light, 0., 1.)
     for e in (-1, 1):
         name = 'bow%d' % (e > 0)
         m.joint(name, (e*.14, 2.32, .62), 'stock', warn=((0, e*24, 0), (0, 0, 0)), strike=((0, e*-9, 0), (0, 0, 0)))
