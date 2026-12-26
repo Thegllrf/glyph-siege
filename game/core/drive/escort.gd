@@ -1,6 +1,7 @@
 extends Node
 ## Sends the enemies with a craft of their own between the waves: 弩, 冲 and 砲.
 signal sent(body: Node3D, glyph: String)
+signal cue(id: String)
 
 enum { BOW, RAM, GUN }
 const GLYPHS := ["弩", "冲", "砲"] # In the order of the types.
@@ -86,5 +87,6 @@ func _send(kind: int, at: Vector3) -> void:
 	elif kind == BOW:
 		body.core = _keep # Its bolts end there.
 	_pilot.register_foe(body)
+	body.cue.connect(cue.emit)
 	body.deploy(SPEED[kind], ceili(HEALTH[kind] * (1.0 + GROWTH * maxi(0, _round - 4))))
 	sent.emit(body, GLYPHS[kind])

@@ -58,6 +58,7 @@ func _test() -> void:
 	_misses()
 	_circles()
 	_core()
+	_sounds()
 	await _leaving()
 	await _pause()
 	core.queue_free()
@@ -254,6 +255,26 @@ func _core() -> void:
 	_run([lost], far, 8.0)
 	_check(events.is_empty() or events.count("contact") == events.size(), "no strike without a core: %s" % [events])
 	lost.free()
+
+
+func _sounds() -> void:
+	var heard: Array[String] = []
+	var at: Array[float] = []
+	var gun := _gun(Vector3(0, 0, -5.5))
+	gun.cue.connect(func(id: String) -> void:
+		heard.append(id)
+		at.append(clock))
+	_run([gun], [HERE], 9.0, func(): return heard.size() >= 3)
+	_check(heard == ["gun_shot", "gun_whistle", "gun_impact"], "sounds of one shell: %s" % [heard])
+	_check(absf(at[1] - at[0] - 0.6) < 0.03 and absf(at[2] - at[0] - Gunner.FLIGHT) < 0.03, "whistle at the top, impact on landing")
+	# Killed with a shell in the air: no impact.
+	_run([gun], [HERE], 1.0)
+	heard.clear()
+	_run([gun], [HERE], 9.0, func(): return gun._flight > 0.8)
+	gun.retire()
+	_run([gun], [HERE], 2.0)
+	_check(heard == ["gun_shot", "gun_whistle"], "silent once it is gone: %s" % [heard])
+	gun.free()
 
 
 func _leaving() -> void:
