@@ -16,7 +16,7 @@ const SETUP := [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY
 const RESULT := [KEY_ENTER, KEY_ESCAPE, KEY_R, KEY_TAB, KEY_SPACE, KEY_1, KEY_E, KEY_E, KEY_E, KEY_N]
 ## Pressed in the moment in which a round ends, a page opens or a game is over.
 const EDGE := [KEY_N, KEY_N, KEY_SPACE, KEY_G, KEY_1, KEY_4, KEY_ESCAPE, KEY_ENTER, KEY_TAB, KEY_Z]
-const LIMITS := {"nodes": 9999, "mobs": 200, "score": 4, "overlay": 40, "arena": 200}
+const LIMITS := {"nodes": 9999, "mobs": 200, "score": 8, "overlay": 40, "arena": 200}
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var app: Node

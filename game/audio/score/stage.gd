@@ -190,7 +190,7 @@ func show_name() -> void:
 		_sign.add_theme_constant_override("outline_size", 10)
 		layer.add_child(_sign)
 	_sign.text = "音乐  ·  " + Pieces.LIST[Options.values.piece].name
-	_sign.position = Vector2(960, 112 if state == "title" else 24) # Free on every page, beside the clock or under the strip.
+	_sign.position = Vector2(960, 112 if state == "title" else 24) # Off the mech tiles and the keys: beside the clock, or under the strip of the title page.
 	_sign.modulate.a = 1.0
 	if _fade:
 		_fade.kill()
