@@ -95,7 +95,7 @@ void fragment() {
 	float vein = 1.-abs(texture(grain,(p+sink*.18)*.045+roll*3.1).g*2.-1.);
 	stone += vec3(.014,.046,.058)*smoothstep(.970,1.,vein)*smoke;
 	stone *= mix(.55,1.,smoothstep(.06,.62,cut)); // Dark towards the grooves.
-	stone *= mix(1.30,.66,smoothstep(3.,16.,r));
+	stone *= mix(1.50,.76,smoothstep(3.,16.,r));
 	float current = 1.-abs(texture(grain,vec2(p.x*.030-drift*.004,p.y*.17)+fine.rg*.03).r*2.-1.);
 	stone = mix(stone,vec3(.003,.018,.018)+vec3(.005,.043,.037)*smoothstep(.86,1.,current),river);
 

@@ -17,11 +17,11 @@ uniform float drift;
 varying vec3 world;
 
 vec2 broad_at() {
-	return world.xz*.0088+vec2(drift*.0011,-drift*.0005)+(upper ? vec2(.37,.11) : vec2(0.));
+	return world.xz*.0060+vec2(drift*.0011,-drift*.0005)+(upper ? vec2(.37,.11) : vec2(0.));
 }
 
 vec2 small_at() {
-	return world.zx*.0245+vec2(-drift*.0009,drift*.0023);
+	return world.zx*.0150+vec2(-drift*.0009,drift*.0023);
 }
 
 // The sheets really rise and fall, or they would be flat lines from the low camera.
@@ -36,8 +36,8 @@ void vertex() {
 void fragment() {
 	vec3 broad = texture(billow,broad_at()).rgb;
 	vec3 small = texture(billow,small_at()).rgb;
-	float h = broad.r*.70+small.r*.30;
-	vec2 slope = (broad.gb-.5)*1.5+(small.bg-.5)*.9;
+	float h = broad.r*.74+small.r*.26;
+	vec2 slope = (broad.gb-.5)*1.35+(small.bg-.5)*.6;
 	vec3 d = world-CAMERA_POSITION_WORLD;
 	float far = length(d);
 	float air = smoothstep(55.,150.,far);
@@ -51,10 +51,12 @@ void fragment() {
 	float lit = smoothstep(.10,.95,dot(normal,toward));
 	float top = smoothstep(.34,.86,h);
 
-	// Deep valleys, a body in the colour of the air, heads that catch the light.
-	vec3 col = mix(shade*.55,mist*.62,top);
-	col = mix(col,mist*1.12,lit*top*.75);
-	col += tint*pow(lit,2.5)*top*(.050+.16*exp(-abs(at-lamp.x)*2.2));
+	// Deep valleys, a body in the colour of the air, heads that catch the light. Close to the board they
+	// stay dim, so that the eye stays on it.
+	float away = smoothstep(18.,75.,far);
+	vec3 col = mix(shade*.60,mist*mix(.40,.62,away),top);
+	col = mix(col,mist*mix(.66,1.05,away),lit*top*.75);
+	col += tint*pow(lit,2.5)*top*(.050+.16*exp(-abs(at-lamp.x)*2.2))*mix(.28,1.,away);
 	col = mix(col,mix(mist*.86,sky_low,.35)+tint*.10*exp(-abs(at-lamp.x)*3.),air*.72);
 	col += vec3(1.,.55,.42)*exp(-pow((at-flash.x)*3.,2.))*flash.y*lit*top*.22*smoothstep(40.,100.,far);
 	ALBEDO = col;
