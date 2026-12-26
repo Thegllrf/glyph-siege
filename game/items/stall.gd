@@ -39,6 +39,8 @@ func open(round_number: int) -> void:
 	_fill()
 	_arm(1.0 if _round == 1 else ARM_CHANCE)
 	var slot := _chance.randi_range(0, SLOTS - 1)
+	if offers[slot].arm:
+		slot = (slot + 1) % SLOTS
 	if _round >= FIND_ROUND and _chance.randf() < FIND_CHANCE and not offers[slot].locked and _new(FIND):
 		offers[slot] = _offer(FIND)
 
