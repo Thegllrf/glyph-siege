@@ -60,7 +60,7 @@ static func _stroke(index: int) -> Dictionary:
 	var top := DEPTH * 0.5
 	cast.frame = _lying(center)
 	# A black rim behind the stroke sets it off from the disc.
-	Smith.ribbon(cast, Smith.LACQUER, Smith.EDGE, points, points.map(func(_p: Vector2) -> float: return width * 0.76), top - 0.16, DEPTH - 0.1, 0.05, 0.7)
+	Smith.ribbon(cast, Smith.LACQUER, Smith.EDGE, points, points.map(func(_p: Vector2) -> float: return width * 0.76), top - 0.16, DEPTH - 0.1, 0.05, 0.7, 0.0, true)
 	Smith.stroke(cast, points, width, top, DEPTH - 0.2, false, 3.4, Smith.BLOOD)
 	# Aged gold only holds the ends and the knees.
 	for end in [0, points.size() - 1]:
@@ -88,7 +88,7 @@ static func _plate(data: Array) -> Dictionary:
 	var center := (from + to) * 0.5
 	var cast := Cast.new()
 	cast.frame = _lying(center)
-	Smith.ribbon(cast, Smith.IRON, Smith.GOLD, [from, to], [width * 0.62, width * 0.62], 0.04, 0.16, 0.04, 0.7)
+	Smith.ribbon(cast, Smith.IRON, Smith.GOLD, [from, to], [width * 0.62, width * 0.62], 0.04, 0.16, 0.04, 0.7, 0.0, true)
 	Smith.ribbon(cast, Smith.BLOOD, Smith.GLINT, [from, to], [width * 0.48, width * 0.48], 0.09, 0.06, 0.03, 0.7, 0.09)
 	return {"mesh": Smith.finish(cast), "at": Vector3(center.x, center.y, DEPTH * 0.5 + 0.2), "stage": data[4]}
 

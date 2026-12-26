@@ -34,6 +34,6 @@ Metal lacquer(vec3 color, vec3 place, float size, float rim) {
 	m.albedo = mix(m.albedo, vec3(.05, .035, .035), chip * .85) + vec3(.13, .07, .05) * rim;
 	m.metallic = mix(.62, .10, enamel) + .2 * gold;
 	m.roughness = mix(.34 + .30 * wear, .24 + .20 * wear, enamel);
-	m.light = tint * enamel * (1. - chip) * .26 + tint * gold * .06;
+	m.light = tint * enamel * (1. - chip) * .22 + tint * gold * .06;
 	return m;
 }
