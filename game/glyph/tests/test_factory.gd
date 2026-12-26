@@ -83,6 +83,8 @@ func _run() -> void:
 			diff = minf(diff, 1.0 - diff) * 360.0
 			var floor_deg := 30.0 if (a == "火" and b == "土") or (a == "土" and b == "火") else 15.0
 			_check(diff >= floor_deg, "Lamps of %s and %s are too close in hue (%.1f deg)" % [a, b, diff])
+	for text in ["車", "馬", "炮"]:
+		_check_cart(text)
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
 
@@ -211,7 +213,7 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		drive._process(1.0 / 60.0)
 	_check(armor.rotation.z < -0.08, "No lean into the movement")
 	_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
-	_check(drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
+	_check(not drive.limbs.has("Head") or drive.cart or drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
 	for i in 120:
 		drive._process(1.0 / 60.0)
 	_check(armor.transform.is_equal_approx(start), "Does not come to rest")
@@ -256,3 +258,103 @@ func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshI
 	unit.call("empower")
 	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
 	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
+
+
+func _part(host: Node3D, part_name: String, at: Vector3, size := Vector3(0.2, 0.2, 0.2), offset := Vector3.ZERO) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	var arrays := box.get_mesh_arrays()
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		arrays[Mesh.ARRAY_VERTEX][i] += offset
+	var skin := StandardMaterial3D.new()
+	skin.emission_enabled = true
+	var view := MeshInstance3D.new()
+	view.name = part_name
+	view.mesh = ArrayMesh.new()
+	view.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	view.mesh.surface_set_material(0, skin)
+	view.position = at
+	host.add_child(view)
+	return view
+
+
+## A bare machine with a cart, as the scripts in blender/xuan build them.
+func _machine(text: String) -> Node3D:
+	var unit := Factory.ChessRig.new()
+	var mount := Node3D.new()
+	mount.name = "Chassis"
+	mount.position.y = 1.7
+	unit.add_child(mount)
+	var armor := _part(mount, "Armor", Vector3.ZERO, Vector3(4, 4, 0.2))
+	armor.scale = Vector3.ONE * 0.5
+	_part(armor, "Iris", Vector3(0, 0, 0.1))
+	for i in 10:
+		_part(armor, "Stroke_%d" % (i + 1), Vector3(-1.0 + 0.2 * i, -1.2, 0.2))
+	var cart := _part(armor, "Cart", Vector3(0, -2.0, 0), Vector3(3, 1, 6), Vector3(0, 0, -3))
+	for side in ["L", "R"]:
+		var x := 1.0 if side == "R" else -1.0
+		_part(cart, "Fin" + side, Vector3(x, 1, -5))
+		_part(cart, "Wheel" + side, Vector3(2.5 * x, 0, -1), Vector3(0.3, 2.0, 2.0))
+		var arm := _part(armor if text == "車" else cart, "Arm" + side, Vector3(1.6 * x, 1.0, -0.5))
+		var fore := _part(arm, "Fore" + side, Vector3(0.6 * x, -0.6, 0.2))
+		_part(fore, "Rail" + side, Vector3(0.1 * x, -0.4, 0.6), Vector3(0.3, 0.1, 4.0), Vector3(0, 0, 1.9))
+	root.add_child(unit)
+	unit.install(armor, text)
+	return unit
+
+
+## The cart stays level and in its place, the plate leans, the turret looks all round.
+func _check_cart(text: String) -> void:
+	Factory.Rig._tips.erase(text)
+	var unit := _machine(text)
+	var drive := unit.drive as Factory.Rig
+	var mount := unit.get_node("Chassis") as Node3D
+	var armor := mount.get_node("Armor") as MeshInstance3D
+	var cart := armor.get_node("Cart") as MeshInstance3D
+	_check(is_equal_approx(Factory._sole(armor), -3.0), "Lowest point of the wheels: %.2f" % Factory._sole(armor))
+	var place := Vector3(0, 1.7 - 1.0, 0)
+	for tilt: float in [-9.0, -32.0]:
+		mount.rotation.x = deg_to_rad(tilt)
+		drive._process(1.0)
+		_check(cart.global_position.distance_to(place) < 0.001, "The cart of %s slides by %.3f" % [text, cart.global_position.distance_to(place)])
+		_check(cart.global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "The cart of %s is not level" % text)
+		_check(armor.global_basis.y.angle_to(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tilt))) < 0.001, "The plate of %s does not lean" % text)
+		if text == "馬":
+			for number in [7, 10]:
+				_check(armor.get_node("Stroke_%d" % number).global_basis.y.normalized().dot(Vector3.UP) > 0.9999, "Dot %d leans" % number)
+			_check(armor.get_node("Stroke_6").global_basis.y.normalized().dot(Vector3.UP) < 0.995, "Stroke 6 does not lean")
+		if text == "車":
+			_check_blades(unit, drive)
+			continue
+		for turn in 8:
+			var aim := Vector3.BACK.rotated(Vector3.UP, turn * TAU / 8.0)
+			unit.recoil(-aim)
+			drive._process(0.1)
+			unit.recoil(aim)
+			var gun: Vector3 = (unit.muzzle() - drive.rails[drive.active].global_position).normalized()
+			_check((gun * Vector3(1, 0, 1)).normalized().dot(aim) > 0.9999, "%s: the gun is off the aim, side %d" % [text, turn])
+			var high: float = Factory.Rig.LIFT[text].y if turn == 0 else Factory.Rig.LIFT[text].x
+			_check(turn not in [0, 4] or absf(asin(gun.y) - high) < 0.03, "%s: the gun is raised by %.2f, side %d" % [text, asin(gun.y), turn])
+			drive._process(1.0)
+			unit.track(-aim)
+			for i in 30:
+				drive._process(1.0 / 60.0)
+			gun = (unit.muzzle() - drive.rails[drive.active].global_position) * Vector3(1, 0, 1)
+			_check(gun.normalized().dot(-aim) > 0.999, "%s: the turret does not follow the target" % text)
+			unit.track(Vector3.ZERO)
+		drive._process(3.0)
+	# Towards the camera the top of the wheels goes ahead.
+	var wheel := cart.get_node("WheelR") as MeshInstance3D
+	drive._process(3.0)
+	var before := wheel.global_basis.y.normalized()
+	for i in 3:
+		unit.position.z += Factory.Rig.TOP_SPEED / 60.0
+		drive._process(1.0 / 60.0)
+	_check(wheel.global_basis.y.normalized().z > before.z + 0.01, "The wheels of %s do not roll ahead" % text)
+	for i in 60:
+		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
+		drive._process(1.0 / 60.0)
+	_check(absf(cart.global_position.y - place.y) < 0.08, "The cart of %s leaves the ground" % text)
+	_check(cart.global_basis.y.normalized().dot(Vector3.UP) > 0.999, "The cart of %s leans in the curve" % text)
+	unit.free()
+	Factory.Rig._tips.erase(text)
