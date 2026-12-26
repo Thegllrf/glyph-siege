@@ -59,7 +59,7 @@ func _review() -> void:
 		await _run(4)
 		await _shot("3-blocked-" + view)
 		await _run(40)
-		app.pilot.global_position = Vector3(2, 0, -11)
+		app.pilot.global_position = Vector3(5, 0, -4)
 		await _run(30)
 		struck.take_hit(2)
 		await _run(2)

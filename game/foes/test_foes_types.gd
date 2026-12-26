@@ -200,7 +200,7 @@ func _volley() -> void:
 				by[foe] = true
 	_check(shots.size() > 40 and by.size() == 12, "%d shots by %d" % [shots.size(), by.size()])
 	for i in range(1, shots.size()):
-		_check((shots[i] - shots[i - 1]) * TICK > Crossbow.STAGGER - 0.03, "never in the same instant")
+		_check((shots[i] - shots[i - 1]) * TICK > 0.35, "never in the same instant")
 	for foe in pack:
 		foe.free()
 	events.clear()
