@@ -4,9 +4,10 @@ extends RefCounted
 
 const FORGED := preload("res://foes/army.glb")
 const Trooper := preload("res://foes/trooper.gd")
-const CHANNELS := ["sin", "cos", "bob", "idle", "warn", "strike", "hit", "fall", "roll"]
+const CHANNELS := ["sin", "cos", "bob", "idle", "roll", "warn", "strike", "hit", "fall"]
 const JOINTS := 20  # As in the shader.
 const ROOM := 1.2  # How far a pose reaches beyond the mesh at rest.
+const FAR := 0.005  # Beyond the distance where a pixel is this large, in metres, the fine parts are left out.
 
 static var _meshes := {}
 
@@ -40,7 +41,7 @@ static func _all() -> Dictionary:
 		var crate := FORGED.instantiate()
 		for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
 			var notes: Dictionary = part.get_meta(&"extras")
-			var made: ArrayMesh = part.mesh
+			var made := _with_far(part.mesh, notes["far"])
 			made.surface_set_material(0, _skin(notes))
 			made.set_meta(&"character", Vector2(notes["character"][0], notes["character"][1]))
 			made.set_meta(&"ground", notes["ground"])
@@ -50,13 +51,25 @@ static func _all() -> Dictionary:
 	return _meshes
 
 
+## The fine parts come last in the mesh, so the view from far away is its beginning.
+static func _with_far(source: ArrayMesh, triangles: int) -> ArrayMesh:
+	var arrays := source.surface_get_arrays(0)
+	var whole: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var custom := source.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {FAR: whole.slice(0, triangles * 3)}, custom)
+	return made
+
+
 static func _skin(notes: Dictionary) -> ShaderMaterial:
 	var hinges := PackedVector4Array()
 	var phases := PackedFloat32Array()
+	var posed := PackedInt32Array()
 	var turns := PackedVector3Array()
 	var slides := PackedVector3Array()
 	hinges.resize(JOINTS)
 	phases.resize(JOINTS)
+	posed.resize(JOINTS)
 	turns.resize(JOINTS * CHANNELS.size())
 	slides.resize(JOINTS * CHANNELS.size())
 	var joints: Array = JSON.parse_string(notes["joints"])
@@ -65,6 +78,7 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 		var joint: Dictionary = joints[i]
 		hinges[i] = Vector4(joint["at"][0], joint["at"][1], joint["at"][2], joint["under"])
 		phases[i] = joint["phase"]
+		posed[i] = int(not joint["poses"].is_empty())
 		for channel: String in joint["poses"]:
 			var pose: Array = joint["poses"][channel]
 			var at := i * CHANNELS.size() + CHANNELS.find(channel)
@@ -74,6 +88,7 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 	skin.shader = preload("res://foes/army.gdshader")
 	skin.set_shader_parameter(&"joint", hinges)
 	skin.set_shader_parameter(&"phase", phases)
+	skin.set_shader_parameter(&"posed", posed)
 	skin.set_shader_parameter(&"turns", turns)
 	skin.set_shader_parameter(&"slides", slides)
 	skin.set_shader_parameter(&"ground", notes["ground"])
