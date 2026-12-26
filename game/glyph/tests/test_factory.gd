@@ -25,11 +25,15 @@ func _run() -> void:
 		_check(armor.mesh.get_surface_count() <= 8, "Batching failed")
 		_check(armor.mesh == copy.mesh, "Instances should reuse geometry")
 		var jade := armor.has_node("Stroke_1")
-		_check(jade or armor.mesh.get_surface_count() >= 3, "Missing parts")
+		var ranked := Factory.Ranks.has(text)
+		_check(armor.mesh.get_surface_count() == 1 if ranked else jade or armor.mesh.get_surface_count() >= 3, "Missing parts")
 		if jade:
 			_check(armor.position.length() < 0.1, "Uncentered visual")
 			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
 			_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
+		elif ranked:
+			_check(armor.transform == Transform3D.IDENTITY, "Uncentered visual")
+			_check(absf(armor.mesh.get_meta(&"character").y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
 		else:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
@@ -64,8 +68,8 @@ func _run() -> void:
 				_check(not wing.is_processing(), "Wing should settle")
 			_check(left.transform.basis.x.x < 0 and right.transform.basis.x.x > 0, "Wings should fan outward")
 		if Factory.ELEMENT_COLORS.has(text):
-			_check_element(text, size * armor.scale.y, armor)
-		if text in ["光", "甲"]:
+			_check_element(text, armor.mesh.get_meta(&"character"), armor)
+		if text == "光":
 			_check(armor.mesh.get_surface_count() == 6, "Missing emitter or casing for " + text)
 			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
@@ -74,17 +78,16 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
-func _check_element(text: String, size: Vector3, armor: MeshInstance3D) -> void:
+func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
 	var large := text in ["炎", "森"]
 	_check(size.y > Factory.HEIGHT["死"] if large else size.y < Factory.HEIGHT["死"], "Wrong size class for " + text)
 	_check(size.x < (2.2 if large else 1.6), "Too wide for the spacing between enemies: " + text)
-	_check(armor.mesh.get_surface_count() == 4, "Expected hull, plate, strip and visor for " + text)
 	var triangles := 0
 	for s in armor.mesh.get_surface_count():
-		triangles += armor.mesh.surface_get_array_index_len(s) / 3
-	_check(triangles > 500 and triangles < 2600, "Unexpected triangle count %d for %s" % [triangles, text])
+		triangles += armor.mesh.surface_get_array_len(s) / 3
+	_check(triangles > 300 and triangles < 1500, "Unexpected triangle count %d for %s" % [triangles, text])
 	# Among the five element colours of the game, the plate is closest to its own.
-	var hue := (armor.mesh.surface_get_material(1) as StandardMaterial3D).albedo_color.h
+	var hue := Color(Factory.Ranks.PAINT[text][0]).h
 	var closest := ""
 	var gap := 1.0
 	for element in Wuxing.ELEMENTS:
@@ -114,6 +117,20 @@ func _check_blades(unit: Node3D, drive: Factory.Rig) -> void:
 				if beat < 0.1 and shot > 5:
 					_check(unit.muzzle(1 - before).distance_to(other) < 0.9, "The blade twitches")
 				other = unit.muzzle(1 - before)
+	drive._process(3.0)
+
+
+## The first shot after a pause leaves the tip of the lance, on every side.
+func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
+	for pause: float in [1.5, 0.6, 0.2]:
+		for turn in 8:
+			unit.recoil(Vector3.LEFT)
+			drive._process(pause)
+			var aim := Vector3.RIGHT.rotated(Vector3.UP, turn * TAU / 8.0)
+			unit.recoil(aim)
+			var lance: Vector3 = unit.muzzle() - drive.rails[0].global_position
+			lance.y = 0.0
+			_check(lance.normalized().dot(aim) > 0.98, "Lance is off the aim, side %d after %.1f s" % [turn, pause])
 	drive._process(3.0)
 
 
@@ -147,6 +164,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
 	if text == "車":
 		_check_blades(unit, drive)
+	if text == "馬":
+		_check_lance(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0

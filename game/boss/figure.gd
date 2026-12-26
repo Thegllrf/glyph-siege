@@ -30,7 +30,6 @@ var _sparks := CPUParticles3D.new()
 var _blast := CPUParticles3D.new()
 var _pillar := MeshInstance3D.new()
 var _fire := ShaderMaterial.new()
-var _gauge := MeshInstance3D.new()
 var _clock := 0.0
 var _flash := 0.0
 var _spin := 0.0
@@ -89,15 +88,6 @@ func _init() -> void:
 	_pillar.top_level = true
 	_pillar.hide()
 	add_child(_pillar)
-	var strip := QuadMesh.new()
-	strip.size = Vector2(4.8, 0.30)
-	var face := ShaderMaterial.new()
-	face.shader = preload("res://giant/gauge.gdshader")
-	_gauge.mesh = strip
-	_gauge.material_override = face
-	_gauge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_gauge.position = Vector3(0, 6.6, 0.6)
-	add_child(_gauge) # It stays level while the body leans.
 
 
 func _piece(mesh: Mesh, at: Vector3, from: int) -> MeshInstance3D:
@@ -149,9 +139,8 @@ func _emit(jet: CPUParticles3D, amount: int, life: float, pull: float, speed: Ve
 	_body.add_child(jet)
 
 
-func wound(level: float) -> void:
+func wound() -> void:
 	_flash = 1.0
-	_gauge.material_override.set_shader_parameter("level", level)
 
 
 ## The next stage: its plates come off and the light changes.
@@ -163,10 +152,6 @@ func shed() -> void:
 		if plate.get_meta(&"stage") == stage:
 			plates.erase(plate)
 			_throw(plate, _dice.randf_range(0.0, 0.22), 2.6, _dice.randf_range(1.5, 4.0), 1.6)
-
-
-func stand_down() -> void:
-	_gauge.hide()
 
 
 ## `t` runs from 0 to 1 while a blow is announced. `since` counts from the last one.
