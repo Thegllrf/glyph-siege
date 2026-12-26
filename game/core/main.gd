@@ -35,6 +35,10 @@ const Forge := preload("res://core/drive/forge.gd")
 var forge: Forge
 const Siege := preload("res://core/drive/siege.gd")
 var siege: Siege
+const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
+const Rack := preload("res://swap/rack.gd")
+var rack: Rack
+var tiles: Control
 var ended_at := 0
 var overlay := CanvasLayer.new()
 
@@ -96,7 +100,7 @@ func start(seconds: int) -> void:
 	add_child(run)
 	run.chassis = selected
 	weapon.configure(selected)
-	pilot.fire_interval = {"車":0.39,"馬":0.36,"炮":0.56}[selected]
+	pilot.fire_interval = INTERVALS[selected]
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
 	pilot.configure_view(selected, chassis, seconds == 30)
@@ -126,6 +130,14 @@ func start(seconds: int) -> void:
 		arena.add_child(siege)
 		siege.setup(pilot,run,forge,waves,overlay)
 		siege.resumed.connect(_next_round)
+		siege.levelled.connect(_level_up,CONNECT_DEFERRED)
+		rack = Rack.new()
+		arena.add_child(rack)
+		rack.setup(pilot,factory,selected)
+		rack.adopt(chassis)
+		rack.changed.connect(_swapped)
+		tiles = preload("res://swap/tiles.gd").new()
+		overlay.add_child(tiles)
 		radar.keep = siege.keep
 	waves.start(pilot,seconds)
 	sfx.cue("start")
@@ -170,7 +182,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue("cannon" if selected=="炮" else ("pierce" if piercing else "bolt"))
+	sfx.cue("cannon" if run.chassis=="炮" else ("pierce" if piercing else "bolt"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
@@ -190,10 +202,29 @@ func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
 		return
 	evolved = true
-	chassis.empower()
+	if rack:
+		rack.empower()
+	else:
+		chassis.empower()
 	pilot.set_evolved()
 	weapon.upgrade()
 	sfx.cue("evolve")
+
+func _swapped(glyph: String) -> void:
+	chassis = rack.chassis
+	run.chassis = glyph
+	run.get_node("HUD").queue_redraw()
+	weapon.configure(glyph)
+	forge.rebase(INTERVALS[glyph])
+	pilot.configure_view(glyph,chassis,pilot.wide)
+	if evolved:
+		weapon.upgrade()
+		pilot.set_evolved()
+	sfx.cue("start")
+
+func _process(_delta: float) -> void:
+	if tiles and mode == Mode.RUNNING:
+		tiles.show_state(rack.glyph,rack.cooldown)
 
 func _flight_ui(enabled:bool) -> void:
 	radar.visible = enabled
@@ -201,6 +232,7 @@ func _flight_ui(enabled:bool) -> void:
 		forge.belt.visible = enabled
 	if siege:
 		siege.show_hud(enabled)
+		tiles.visible = enabled
 	scanner.queue_redraw()
 
 func _open_shop() -> void:
@@ -226,20 +258,34 @@ func _close_shop() -> void:
 	sfx.cue("start")
 
 func _intermission(_number: int) -> void:
-	mode = Mode.PREP
 	waves.halt()
-	_flight_ui(false)
-	get_tree().paused = true
-	run.hide()
+	_hold()
 	siege.intermission()
 	sfx.cue("evolve")
 
+# Deferred: the level is reached inside the hit that destroys an enemy.
+func _level_up() -> void:
+	if mode == Mode.RUNNING and not run.finished and siege.track.pending > 0:
+		_hold()
+		siege.level_up()
+		sfx.cue("evolve")
+
+func _hold() -> void:
+	mode = Mode.PREP
+	_flight_ui(false)
+	get_tree().paused = true
+	run.hide()
+
 func _next_round() -> void:
+	var fresh: bool = siege.fresh
 	get_tree().paused = false
 	run.show()
 	_flight_ui(true)
 	mode = Mode.RUNNING
-	run.announce("第 %d 回合开始  ·  守住太极核心" % (run.held+1))
+	if siege.track.pending > 0:
+		_level_up.call_deferred() # Reached with the last hit of the round.
+	if fresh:
+		run.announce("第 %d 回合开始  ·  守住太极核心" % (run.held+1))
 	sfx.cue("start")
 
 func _end(won: bool) -> void:
@@ -324,6 +370,8 @@ func _input(event: InputEvent) -> void:
 		elif key == KEY_SPACE:
 			if forge.cast():
 				sfx.cue("evolve")
+		elif card >= 0 and rack:
+			rack.swap(Rack.GLYPHS[card])
 		elif key == KEY_G and siege:
 			if siege.release():
 				sfx.cue("cannon")

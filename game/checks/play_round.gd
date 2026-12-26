@@ -151,6 +151,7 @@ func shop() -> void:
 		press((KEY_0 + pick) as Key)
 	elif page_frames == 60:
 		press(KEY_ENTER)
+		page_frames = 0 # Several levels at once open the same page again.
 
 ## Towards a place 4 m from the raider that is closest to the core.
 func defend(here: Vector2) -> Vector2:
@@ -201,6 +202,8 @@ func _process(_delta: float) -> bool:
 		steer()
 		if siege and siege.step:
 			shop()
+		else:
+			page = 0
 		if frames > (duration + 20) * 60:
 			problems.append("round did not end")
 			results.append(false)

@@ -1,25 +1,33 @@
 extends Node
 ## Owns the core, the pause between two rounds and everything that is deployed there.
 signal resumed()
+## The caller stops the fight and answers with level_up().
+signal levelled()
 
-enum Step { FIGHT, TRADE, UPGRADE, DEPLOY }
+enum Step { FIGHT, TRADE, UPGRADE, DEPLOY, LEVEL }
 const Elements := preload("res://phases/elements.gd")
 const Wing := preload("res://ally/wing.gd")
 const TRADE_SECONDS := 40.0
 const CARD_SECONDS := 25.0
+const LEVEL_SECONDS := 20.0
 const MAX_LIVES := 1
 const MAX_WINGS := 2
 
 var step := Step.FIGHT
+var fresh := true # The last break was between two rounds.
 var keep := preload("res://keep/core.gd").new()
 var bar := preload("res://keep/bar.gd").new()
 var edict := preload("res://edict/edict.gd").new()
 var tile := preload("res://edict/tile.gd").new()
 var prep := preload("res://prep/panel.gd").new()
+var track := preload("res://level/track.gd").new()
+var meter := preload("res://level/bar.gd").new()
 var wings: Array[Node3D] = []
 var _pilot: Node3D
 var _run: CanvasLayer
 var _forge: Node
+var _hand: Array = []
+var _chance := RandomNumberGenerator.new()
 
 func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay: CanvasLayer) -> void:
 	_pilot = pilot
@@ -31,7 +39,11 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
 	waves.keep_hit.connect(keep.hurt)
-	forge.gathered.connect(keep.feed)
+	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi"))))
+	forge.track = track
+	_chance.seed = randi()
+	waves.enemy_down.connect(track.gain.bind(1))
+	track.levelled.connect(func(_level: int) -> void: levelled.emit())
 	forge.tuned.connect(func(index: int) -> void: keep.tint(Elements.COLORS[index]))
 	keep.tint(Elements.COLORS[forge.active])
 	add_child(edict)
@@ -39,6 +51,8 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	edict.spent.connect(tile.show_charges)
 	overlay.add_child(bar)
 	bar.watch(keep)
+	overlay.add_child(meter)
+	meter.watch(track)
 	overlay.add_child(tile)
 	tile.show_charges(edict.charges)
 	overlay.add_child(prep)
@@ -48,19 +62,49 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 func show_hud(enabled: bool) -> void:
 	bar.visible = enabled
 	tile.visible = enabled
+	meter.visible = enabled
 
 func release() -> bool:
 	return edict.release(_pilot.global_position)
 
 func intermission() -> void:
+	fresh = true
 	step = Step.TRADE
 	_forge.restock(_run.held)
 	_forge.open_shop("第 %d 回合守住了。卖出五行，换取强化。" % _run.held)
 	prep.present_header(_run.held, TRADE_SECONDS)
 
+func level_up() -> void:
+	fresh = false
+	step = Step.LEVEL
+	_hand = track.deal(_chance, _run.hp < _run.MAX_HP, keep.hp < keep.max_hp)
+	prep.present(prep.LEVEL, track.level - track.pending + 1, _hand, LEVEL_SECONDS)
+
+func _learn(index: int) -> void:
+	var card: Dictionary = _hand[index]
+	var before := {}
+	for stat: String in ["heal", "core_heal", "edict"]:
+		before[stat] = track.bonus(stat)
+	track.take(card.id)
+	_run.hp = mini(_run.MAX_HP, _run.hp + int(track.bonus("heal") - before.heal))
+	keep.repair(int(track.bonus("core_heal") - before.core_heal))
+	var orders := int(track.bonus("edict") - before.edict)
+	if orders:
+		edict.charges += orders
+		tile.show_charges(edict.charges)
+	_forge.apply()
+	if track.pending > 0:
+		level_up()
+		return
+	step = Step.FIGHT
+	prep.close()
+	resumed.emit()
+
 ## Leaves the current step without a choice.
 func advance() -> void:
 	match step:
+		Step.LEVEL:
+			_learn(0) # A level is never lost, also when the time runs out.
 		Step.TRADE:
 			_forge.close_shop()
 			_forge.belt.hide()
@@ -75,6 +119,9 @@ func advance() -> void:
 			resumed.emit()
 
 func _choose(index: int) -> void:
+	if step == Step.LEVEL:
+		_learn(index)
+		return
 	if step == Step.UPGRADE:
 		_run.upgrade(_run.UPGRADES[index])
 		_forge.apply()

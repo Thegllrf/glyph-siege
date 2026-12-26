@@ -134,6 +134,41 @@ func _test() -> void:
 		key(KEY_R)
 		await _settle()
 		app=current_scene
+	key(KEY_2)
+	check(app.rack.glyph=="馬" and app.run.chassis=="馬" and app.weapon._glyph=="馬" and app.chassis==app.rack.chassis,"Change the mech")
+	check(is_equal_approx(app.pilot.fire_interval,.36) and not app.weapon._upgraded,"Rate of fire of the new mech")
+	key(KEY_3)
+	check(app.rack.glyph=="馬","Changing has a cooldown")
+	app.run.add_kill()
+	app.run.kills=7
+	app.run.add_kill()
+	for i in 100:
+		await physics_frame
+	key(KEY_KP_3)
+	check(app.run.chassis=="炮" and app.weapon._upgraded,"Evolution stays after a change")
+	app.siege.track.gain(app.siege.track.next_xp()-app.siege.track.xp)
+	await _wait(2)
+	check(paused and app.siege.step==4 and app.siege.prep.visible and not app.tiles.visible,"A level opens the choice")
+	var at_level: float = app.run.elapsed
+	key(KEY_2)
+	check(app.siege.step==4,"Guard against keys still held")
+	await _wait(20)
+	check(app.run.elapsed==at_level,"The clock waits for the choice")
+	key(KEY_2)
+	check(not paused and app.siege.step==0 and app.siege.track.pending==0 and app.tiles.visible,"Back to the fight")
+	var taken := 0
+	for id in app.siege.track.CARDS:
+		taken += app.siege.track.rank(id)
+	check(taken==1,"One card taken")
+	app.siege.track.gain(app.siege.track.next_xp()*2+20)
+	await _wait(2)
+	var pending: int = app.siege.track.pending
+	await _wait(20)
+	key(KEY_ENTER)
+	check(pending==2 and paused and app.siege.step==4 and app.siege.track.pending==1,"Two levels, two choices")
+	await _wait(20)
+	key(KEY_1)
+	check(not paused and app.siege.track.pending==0,"Both levels used")
 	key(KEY_P)
 	key(KEY_H)
 	await _settle()

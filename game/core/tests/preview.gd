@@ -78,6 +78,13 @@ func _review() -> void:
 	await _shot("03-paused")
 	held = false
 	app._action("resume")
+	app.siege.track.gain(60)
+	await process_frame
+	await _shot("04-level")
+	app.siege._choose(1)
+	app.rack.swap("馬")
+	await _play(30)
+	await _shot("04-swap")
 	app.run._physics_process(45)
 	await _play(22)
 	await _shot("04-evolved")
