@@ -1,11 +1,11 @@
 extends Control
-## Three tiles for the mechs: the active one is lit, the others fill up during the cooldown.
+## A tile for each mech: the active one is lit, the others fill up during the cooldown.
 
 const Rack := preload("res://swap/rack.gd")
 const FRAME := Vector2(1600, 900)
-const BOX := Rect2(38, 730, 200, 54)
+const BOX := Rect2(38, 730, 269, 54)
 const TILE := Vector2(62, 54)
-const COLORS := [Color("8cdbc9"), Color("efca84"), Color("ff9061")]
+const COLORS := [Color("8cdbc9"), Color("efca84"), Color("ff9061"), Color("a5d970")]
 const WHITE := Color("fff4da")
 const MUTED := Color("c3c8b9")
 const EDGE := Color("86724e")
@@ -39,8 +39,8 @@ func _text(message: String, x: float, y: float, px: int, color: Color, font: Fon
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
-	for i in 3:
-		var a := BOX.position + Vector2(i * (BOX.size.x - TILE.x) * 0.5, 0)
+	for i in Rack.GLYPHS.size():
+		var a := BOX.position + Vector2(i * (BOX.size.x - TILE.x) / (Rack.GLYPHS.size() - 1), 0)
 		var b := a + TILE
 		var path := PackedVector2Array([a + Vector2(9, 0), Vector2(b.x, a.y),
 			b - Vector2(0, 9), b - Vector2(9, 0), Vector2(a.x, b.y), a + Vector2(0, 9)])

@@ -34,6 +34,37 @@ func _target(x: float, z: float) -> Target:
 	return mob
 
 
+## 象: a ring around the mech without a limit on the number of enemies.
+func _stamps(weapon: Node3D) -> void:
+	weapon.configure("象")
+	_check(is_equal_approx(weapon.reach(), 3.2), "reach of the stamp")
+	var ring: Array[Target] = []
+	for i in 30:
+		var turn := i * TAU / 30.0
+		ring.append(_target(3.1 * cos(turn), 3.1 * sin(turn)))
+	var beyond := _target(3.3, 0)
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	_check(ring.all(func(m: Target) -> bool: return m.hits == 1) and beyond.hits == 0, "a stamp hits everyone in the ring")
+	weapon.upgrade()
+	for i in 2:
+		weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	_check(ring[0].hits == 3 and beyond.hits == 2, "larger ring")
+	await create_timer(0.3).timeout
+	_check(is_equal_approx(ring[0].position.x, 3.1), "nobody flies before the third stamp")
+	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
+	await create_timer(0.3).timeout
+	_check(absf(ring[0].position.length() - 4.6) < 0.05 and absf(ring[7].position.length() - 4.6) < 0.05, "thrown back 1.5 m")
+	weapon.blast = 0.5
+	weapon.pierce = 2
+	_check(is_equal_approx(weapon.reach(), 4.2 * 1.6), "items widen the ring")
+	weapon.blast = 0.0
+	weapon.pierce = 0
+	for mob in get_nodes_in_group(&"mobs"):
+		mob.remove_from_group(&"mobs")
+	weapon.configure("炮")
+	_check(weapon.reach() == 16.0, "reach of the others")
+
+
 func _test() -> void:
 	var weapon := preload("res://shot/weapon.tscn").instantiate()
 	root.add_child(weapon)
@@ -118,6 +149,7 @@ func _test() -> void:
 	_check(close.hits == 2 and beside.hits == 1, "blast at minimum distance")
 	for mob in get_nodes_in_group(&"mobs"):
 		mob.remove_from_group(&"mobs")
+	await _stamps(weapon)
 	var row := [_target(4, 0), _target(5, 0), _target(6, 0)]
 	for glyph in ["馬", "弓", "光", "火"]:
 		weapon.configure(glyph)
