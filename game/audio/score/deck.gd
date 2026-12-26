@@ -159,7 +159,7 @@ func _follow(time: float) -> void:
 	var part := clampf((time + 0.012 - (_change.at - EARLY - FADE)) / FADE, 0.0, 1.0)
 	for id: String in _gains:
 		if id == to:
-			_gains[id] = part
+			_gains[id] = maxf(_gains[id], part) # A change that is taken back halfway leaves no hole.
 		elif _gains[id] > 0.0:
 			_gains[id] = minf(_gains[id], 1.0 - part)
 	if heard in AFTER and _change.stroke == "":

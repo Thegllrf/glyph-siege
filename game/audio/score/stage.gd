@@ -11,10 +11,10 @@ const MANY := 50 # or with this many enemies. It stays until the round is over.
 const LOOK := 0.25 # Seconds between two counts.
 const LOW := -7.0 # dB under the pause menu and the shop during a fight.
 ## Events that the music makes room for: dB, seconds.
-const BIG := {"edict_strike": [6.0, 1.2], "giant_strike": [4.0, 0.7], "giant_fall": [7.0, 2.0], "core_low": [6.0, 1.5], "core_lost": [8.0, 2.0], "mortar": [3.0, 0.5]}
+const BIG := {"edict_strike": [6.0, 1.2], "giant_strike": [4.0, 0.7], "giant_fall": [7.0, 2.0], "core_low": [6.0, 1.5], "core_lost": [8.0, 2.0], "mortar": [3.0, 0.5],
+	"gun_whistle": [6.0, 0.8]} # The warning before an enemy shell comes down.
 
-## Loaded once per process and shared by every restart: id -> piece with its streams.
-static var shelf := {}
+var shelf := {} # id -> piece with its streams, once it has been loaded.
 
 var old := Old.new()
 var deck: Deck
@@ -36,7 +36,9 @@ var _look := 0.0
 var _sign: Label
 
 
+## Before the game quits. Twice, because the first pass of the mixer may have been under way when the players stopped.
 static func settle() -> void:
+	Old.settle()
 	Old.settle()
 
 

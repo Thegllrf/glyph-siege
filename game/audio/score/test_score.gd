@@ -168,7 +168,11 @@ func _changes() -> void:
 	deck.go("boss")
 	await _until(func() -> bool: return deck._gains.boss > 0.1)
 	deck.go("calm")
-	_check(await _until(func() -> bool: return _alone(deck, "calm")), "back in the middle of a change")
+	var least := 1.0
+	while not _alone(deck, "calm") and deck.now() < deck._change.get("at", 0.0) + 1.0:
+		await process_frame
+		least = minf(least, maxf(deck._gains.calm, deck._gains.boss))
+	_check(_alone(deck, "calm") and least > 0.4, "back in the middle of a change, without a hole: %.2f" % least)
 	for i in 400:
 		deck.go(Deck.ORDER[i % 5] if i % 7 else "win")
 		if i % 5 == 0:
@@ -307,11 +311,11 @@ func _playing() -> void:
 		_check(await _until(func() -> bool: return is_instance_valid(stage.deck) and stage.deck._piece.id == Pieces.LIST[piece].id and stage.deck.now() > 0.05, 10.0), "%s plays" % Pieces.LIST[piece].name)
 		_check(stage.deck.heard == "battle" and _in_step(stage.deck), "from the present state")
 	_check(await _until(func() -> bool: return stage.get_children().filter(func(node: Node) -> bool: return node is Deck).size() == 1), "the others are gone")
-	Stage.shelf = {}
+	stage.shelf = {}
 	for piece in [2, 1, 2, 0, 1]: # Faster than the loader.
 		Options.values.piece = piece
 		await process_frame
-	_check(await _until(func() -> bool: return is_instance_valid(stage.deck) and stage.deck._piece.id == "b" and stage._asked.is_empty(), 10.0) and Stage.shelf.size() == 3, "steps quickly through all")
+	_check(await _until(func() -> bool: return is_instance_valid(stage.deck) and stage.deck._piece.id == "b" and stage._asked.is_empty(), 10.0) and stage.shelf.size() == 3, "steps quickly through all")
 	Options.values.piece = 3
 	stage.music(2)
 	await process_frame
@@ -324,4 +328,3 @@ func _playing() -> void:
 	Options.values.piece = 0
 	stage.free()
 	Stage.settle()
-	Stage.shelf = {}
