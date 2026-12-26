@@ -48,6 +48,7 @@ var rack: Rack
 var tiles: Control
 const Elements := preload("res://phases/elements.gd")
 const BLOOD := Color("ff5338") # Enemies without an element.
+const JADE := Color("66f2cd")
 var shatter: Node3D
 var shake: Node
 var ended_at := 0
@@ -152,6 +153,10 @@ func start(seconds: int) -> void:
 		siege.bazaar.closed.connect(_close_shop)
 		siege.cue.connect(sfx.cue)
 		siege.felled.connect(_shatter)
+		siege.keep.grown.connect(func(_level: int) -> void: arena.pulse(JADE))
+		siege.cue.connect(func(id: String) -> void:
+			if id in ["core_hit","core_low","core_lost"]:
+				arena.pulse(BLOOD))
 		weapon.countered.connect(siege.pops.show_at)
 		forge.belt.counters = true
 		# The first model of a glyph takes several milliseconds to build.
@@ -169,6 +174,7 @@ func start(seconds: int) -> void:
 	waves.start(pilot,seconds)
 	if siege:
 		siege.begin()
+		arena.mood(1,0.0)
 		run.announce("第 1 回合  ·  " + NEWS[0])
 	sfx.cue("round_start" if siege else "start")
 	sfx.music(2 if seconds == 60 else 1)
@@ -322,6 +328,7 @@ func _next_round() -> void:
 	_flight_ui(true)
 	mode = Mode.RUNNING
 	siege.begin()
+	arena.mood(run.held+1,6.0)
 	run.announce("第 %d 回合开始  ·  %s" % [run.held+1,NEWS[run.held]])
 	sfx.cue("round_start")
 	sfx.music(1 + mini(2,run.held/3))

@@ -324,14 +324,14 @@ class Machine:
 
 # ------------------------------------------------------------ strokes
 
-def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=.24, z=0., light='ink', lean=.4, res=3.5, clasp=None):
+def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.032, deep=.24, z=0., light='ink', lean=.4, res=3.5, clasp=None):
     """One stroke of a character as jade armour with a light seam along its centre line.
 
     points  corners of the stroke in writing order, (x, y)
     width   half width: a number, or a function of the distance from the start
     taper   (start, end): None is a slanted cut, a number the length of a brush point
     cuts    distances at which the armour is split by a slanted gap
-    clasp   finish of the thin bands that hold the plates on both sides of a cut, or None
+    clasp   has no effect any more: bands across a stroke cut the character
     """
     p = np.array(points, float)
     legs = np.linalg.norm(np.diff(p, axis=0), axis=1)
@@ -359,12 +359,12 @@ def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=
 
     def ring(s, side, cut=0., sink=0.):
         h = half(s)
-        c, k = min(slot, .30*h), min(max(h/.18, .08), 1.1)
+        c, k = min(slot, .18*h), min(max(h/.18, .08), 1.1)
         top = deep*k - sink
         w = h - c
         out = []
-        for x, y in ((c + w*.40, -.20*k), (c, -.10*k), (c, top - .028*k), (c + .20*w, top), (c + w*.74, top - .008*k),
-                     (h, top - .10*k), (h, top - .17*k), (h - .16*w, top - .19*k), (h - .10*w, -.12*k)):
+        for x, y in ((c + w*.40, -.20*k), (c, -.10*k), (c, top - .028*k), (c + .16*w, top), (c + w*.66, top - .010*k),
+                     (h, top - .13*k), (h, top - .19*k), (h - .16*w, top - .21*k), (h - .10*w, -.12*k)):
             q, n = frame(min(max(s + cut*x, 0), total)) if cut else frame(s)
             q = q + n*side*x
             out.append((q[0], q[1], y + z))
@@ -385,24 +385,16 @@ def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=
             rings = [ring(a, side, ca, .05 if i or not taper[0] else 0)] + ([ring(a + .05, side, ca)] if i or not taper[0] else [])
             rings += [ring(s, side) for s in sorted(inner)]
             rings += ([ring(b - .05, side, cb)] if cb else []) + [ring(b, side, cb, .05 if cb else 0)]
-            part = loft(Soup(), rings, ['frame', 'frame', 'shade', 'pale', 'pale', 'pale', 'gold', 'frame', 'frame'], .011,
-                        edge=['frame', 'frame', 'pale', 'pale', 'pale', 'pale', 'gold', 'frame', 'frame'], cap_fin='shade', crease=26)
+            part = loft(Soup(), rings, ['frame', 'frame', 'shade', 'pale', 'shade', 'frame', 'gold', 'frame', 'frame'], .011,
+                        edge=['frame', 'frame', 'pale', 'pale', 'pale', 'frame', 'gold', 'frame', 'frame'], cap_fin='shade', crease=26)
             solid.join(part)
-        for c in cuts if clasp else ():
-            for at_ in (c - gap/2 - .055, c + gap/2 + .055):
-                rows = []
-                for ds in (-.013, .013):
-                    r_ = [ring(at_ + ds, side, lean*side)[j] for j in (2, 3, 4, 5)]
-                    up = [(x, y, q + .010) for x, y, q in r_]
-                    rows.append([*up, *[(x, y, q - .03) for x, y, q in r_[::-1]]])
-                solid.join(loft(Soup(), rows, clasp, 0, cap_fin=clasp))
     # The seam lies deep in the slot, as wide as the slot is.
     lo, hi = (taper[0] or 0)*.45 + .03, total - (taper[1] or 0)*.45 - .03
     marks = sorted({lo, hi, *[c for c in at[1:-1]], *np.linspace(lo, hi, max(2, ceil((hi - lo)*2)))})
     rows = []
     for s in marks:
         q, n = frame(s)
-        c, k = min(slot, .30*half(s))*1.3, min(half(s)/.18, 1.)
+        c, k = min(slot, .18*half(s))*1.25, min(half(s)/.18, 1.)
         rows.append([(*(q + n*e*c), z + y*k) for e, y in ((1, .11), (0, .13), (-1, .11), (0, .02))])
     loft(seam, rows, light, 0)
     return solid.join(seam)
@@ -484,7 +476,7 @@ def drum(radius, length, rim='gold', sides=14):
     """A load-bearing joint along X, with a hub and a rim on both ends."""
     h = length/2
     s = Soup()
-    s.join(stack([(radius*.86, -h*.62), (radius*.86, h*.62)], sides, 'frame'),
+    s.join(stack([(radius*.86, -h*.62), (radius*.86, h*.62)], sides, 'frame', bevel=0),
            *[stack([(radius*.80, e*h*.55), (radius, e*h*.68), (radius, e*h*.92), (radius*.86, e*h)], sides, 'obsidian', edge=rim) for e in (1, -1)],
            *[stack([(radius*.42, e*h*.95), (radius*.42, e*h*1.10), (radius*.30, e*h*1.14)], 8, 'frame', edge=rim, bevel=.008) for e in (1, -1)])
     turn = spin(90, 'y')[:3, :3]
@@ -1146,7 +1138,7 @@ def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=.35, 
     # Dusk: the sun stands low behind the machine, so that its shadow runs to the camera.
     lamp('SUN', (-11*side, 10, 4.6), 6.5, 'FFD9A6', .012)
     lamp('AREA', (8*side, -10, 7), 1500, 'F2F7F2', 3.5, (0, 0, .3))
-    lamp('AREA', (6*side, 8, 4), 1800, '9FF0E4', 3)
+    lamp('AREA', (6*side, 8, 4), 800, '9FF0E4', 3)
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, low - hover))
     m, tree = fresh('Ground')
     close(tree, principled(tree, Base_Color=srgb('4A5450'), Roughness=.95, Specular_IOR_Level=.15))
@@ -1166,7 +1158,7 @@ def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=.35, 
         if only and name not in only:
             continue
         opened(v)
-        save(folder / (name + '.png'), develop(shoot(folder, (.70*side*size, -1.28*size, low + .16*size), (.05*side*size, 0, mid - .02*size), 33, px(1600, 1200), n)[..., :3]))
+        save(folder / (name + '.png'), develop(shoot(folder, (.70*side*size, -1.28*size, low + .16*size), (.05*side*size, 0, mid - .02*size), 37, px(1600, 1200), n)[..., :3]))
     opened(0.)
     top.rotation_euler = (radians(90), 0, 0)
 
