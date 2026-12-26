@@ -2,6 +2,7 @@ extends RefCounted
 ## Cues for the siege: the core, the edict, the giant, the wingman, and the marks between rounds.
 
 const Kit := preload("res://audio/kit.gd")
+const Foes := preload("res://audio/foes.gd")
 const PEAK := 0.8
 
 
@@ -23,6 +24,7 @@ static func build() -> Dictionary:
 		"wing_shot": [_wing_shot, -24.0],
 		"swap": [_swap, -15.0],
 	}
+	cues.merge(Foes.cues())
 	var ids := cues.keys()
 	var made := []
 	made.resize(ids.size())

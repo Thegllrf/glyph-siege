@@ -71,6 +71,7 @@ func _test() -> void:
 	_bolt_ends()
 	_armour()
 	_ramming()
+	_sounds()
 	_cost()
 	await _weapon()
 	await _pause()
@@ -348,6 +349,32 @@ func _ramming() -> void:
 		foe.advance(TICK, away, away)
 	_check(foe.alive and events.is_empty(), "no strike without a core")
 	foe.free()
+
+
+func _sounds() -> void:
+	var known := preload("res://audio/synth.gd").cue_ids()
+	var heard: Array[String] = []
+	var note := func(id: String) -> void:
+		_check(id in known, "unknown cue " + id)
+		heard.append(id)
+	var bow := _foe(Crossbow, Vector3(0, 0, -8))
+	bow.cue.connect(note)
+	var player := Vector3(0, 0, 0.5)
+	_check(_until(bow, player, func() -> bool: return heard.size() == 1), "a crossbow draws")
+	_tick(bow, Crossbow.AIM_TIME + 0.05, player)
+	_check(heard == ["bow_draw", "bow_shot"], "then it shoots: %s" % [heard])
+	bow.free()
+	heard.clear()
+	var ram := _foe(Ram, Vector3(0, 0, -8))
+	ram.cue.connect(note)
+	events.clear()
+	var ahead := Vector3(0, 0, 9)
+	_check(_until(ram, ahead, func() -> bool: return "strike 5" in events) and heard == ["ram_charge"], "a ram sounds its horn once before the blow: %s" % [heard])
+	ram._yaw = 0.0
+	ram.take_hit(3)
+	_check(heard == ["ram_charge", "ram_clang"], "a hit on the armour rings: %s" % [heard])
+	ram.free()
+	events.clear()
 
 
 func _cost() -> void:

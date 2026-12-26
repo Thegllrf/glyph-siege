@@ -43,6 +43,7 @@ func take_hit(amount: int) -> void:
 		_guard_left = GUARD_TIME
 		_guard.show()
 		blocked.emit()
+		cue.emit("ram_clang")
 		amount = 1
 	super(amount)
 
@@ -93,6 +94,7 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 			if siege and gap <= RUNUP:
 				_phase = Phase.BRACE
 				_remain = BRACE_TIME
+				cue.emit("ram_charge")
 		Phase.BRACE:
 			if _remain <= 0.0:
 				_phase = Phase.CHARGE
