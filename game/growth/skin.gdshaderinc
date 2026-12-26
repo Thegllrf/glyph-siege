@@ -13,12 +13,12 @@ uniform float depth = .6; // 1 with 30 tokens.
 uniform float front = 9.; // The new material rises from the ground to this height, in metres.
 
 const vec3 TRIM[5] = {vec3(1.,.90,.62), vec3(.30,.62,.22), vec3(.52,.78,.95), vec3(.95,.36,.08), vec3(.62,.40,.20)};
-const vec3 PANEL[5] = {vec3(.42,.30,.12), vec3(.02,.26,.06), vec3(.02,.13,.34), vec3(.30,.05,.01), vec3(.24,.13,.05)};
+const vec3 PANEL[5] = {vec3(.42,.30,.12), vec3(.02,.26,.06), vec3(.02,.13,.34), vec3(.17,.030,.006), vec3(.24,.13,.05)};
 const vec3 METAL[5] = {vec3(2.3,2.0,1.5), vec3(.8,1.5,.9), vec3(.8,1.4,2.3), vec3(1.3,.8,.7), vec3(2.6,1.8,1.2)};
 const vec3 GLOW[5] = {vec3(1.,.80,.36), vec3(.05,1.,.22), vec3(.05,.52,1.), vec3(1.,.24,.02), vec3(.95,.42,.10)};
 // The lines in the dark metal: how dense, how fast they flow, how bright.
 const vec3 GRAIN[5] = {vec3(.5,7.,.5), vec3(1.5,.8,1.5), vec3(1.1,1.6,1.1), vec3(1.9), vec3(1.2)};
-const vec2 LINES[5] = {vec2(.35,.35), vec2(.05,.75), vec2(.55,.65), vec2(.22,1.), vec2(0.,.45)};
+const vec2 LINES[5] = {vec2(.35,.35), vec2(.05,.75), vec2(.55,.65), vec2(.22,1.5), vec2(0.,.6)};
 
 varying vec3 place;
 varying float high;

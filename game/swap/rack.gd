@@ -79,12 +79,9 @@ func adopt(built: Node3D) -> void:
 	_mechs[glyph] = Body.new(glyph, built)
 
 
-## All machines by their character. The same ones for the whole game.
-func units() -> Dictionary:
-	var result := {}
-	for text: String in _mechs:
-		result[text] = _mechs[text].unit
-	return result
+## The four machines by their characters. See body.gd.
+func bodies() -> Dictionary:
+	return _mechs
 
 
 func swap(next: String) -> bool:

@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
 
-kit.HEX.update(steel='E6DDC2', ice='6FB6DC', leaf='1C8A4C', stone='5E4C3A', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
+kit.HEX.update(steel='E6DDC2', ice='6FB6DC', leaf='1C8A4C', stone='51473D', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
 kit.SURFACE.update(steel=(.9, .24), ice=(.2, .12), leaf=(.15, .34), stone=(.0, .80))
 kit.SOLID = tuple(kit.SURFACE)
 kit.LIGHTS = kit.LIGHTS + ('frost', 'sprout', 'clay', 'blaze', 'plume')
