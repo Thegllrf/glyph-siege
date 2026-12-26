@@ -95,6 +95,7 @@ func _test() -> void:
 	for i in 3:
 		await physics_frame
 	check(app.weapon.damage==2 and is_equal_approx(pilot.fire_interval,.39*pow(.9,3)) and is_equal_approx(pilot.move_speed,7.2),"Revert only temporary bonuses")
+	run.invulnerable = 0.
 	run.hurt(1)
 	check(run.shields==0 and run.hp==5,"One shield consumed")
 	run._physics_process(1.)
