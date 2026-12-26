@@ -7,7 +7,6 @@ const Next := preload("res://feel/next.gd")
 const Edge := preload("res://feel/edge.gd")
 const Trail := preload("res://feel/trail.gd")
 const Rise := preload("res://feel/rise.gd")
-const Radar := preload("res://core/drive/radar.gd")
 const Options := preload("res://setup/options.gd")
 
 var checks := 0
@@ -164,6 +163,7 @@ func _numbers() -> void:
 
 
 func _radar() -> void:
+	var Radar: GDScript = app.radar.get_script() # Loaded without the game it is still in use at the end.
 	var seen := {}
 	for script: Script in Radar.SIGNS:
 		seen[Radar.SIGNS[script]] = script.can_instantiate()
