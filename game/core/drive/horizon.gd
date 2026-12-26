@@ -2,6 +2,7 @@ extends Node3D
 ## Everything beyond the board, from near to far: watchtowers and bridges, ruins of older
 ## battles, four layers of ink mountains, the sea of clouds and the sky. No collisions.
 const Relics := preload("res://scene/relics.gd")
+const Fields := preload("res://scene/fields.gd")
 const INK := Color("26383a")
 const TILE := Color("35484a")
 const GILT := Color("b99a68")
@@ -22,21 +23,45 @@ func open(world: Environment) -> void:
 	# would cost a whole extra pass over the screen, only for the fog in front of it.
 	world.background_mode = Environment.BG_KEEP
 	evening = get_parent().evening
-	if _cast.is_empty():
-		_cast = {towers=_towers(),mountains=_mountains(),dome=_dome(),motes=_motes()}
-	_show(_cast.towers,"res://scene/relic.gdshader")
-	_show(_cast.mountains,"res://scene/ridge.gdshader")
-	for upper in [false,true]:
-		var sheet := PlaneMesh.new()
-		sheet.size = Vector2(300,210)
-		sheet.subdivide_width = 75
-		sheet.subdivide_depth = 53
-		var sea := _show(sheet,"res://scene/sea.gdshader")
-		sea.position = Vector3(0,-9.0 if upper else -14.0,-58)
-		sea.sorting_offset = 0.0 if upper else -400.0
-		sea.material_override.set_shader_parameter("upper",upper)
-	_show(_cast.dome,"res://scene/heaven.gdshader").extra_cull_margin = 16384
-	_show(_cast.motes,"res://scene/motes.gdshader").extra_cull_margin = 30
+	match get_parent().field:
+		Fields.SNOW:
+			_snow()
+		Fields.FOUNDRY:
+			_foundry()
+		_:
+			_show(_piece("towers",_towers),"res://scene/relic.gdshader")
+			_show(_piece("mountains",_mountains),"res://scene/ridge.gdshader")
+			_sheet("res://scene/sea.gdshader",-14.0,false)
+			_sheet("res://scene/sea.gdshader",-9.0,true)
+			_show(_piece("motes",_motes),"res://scene/motes.gdshader").extra_cull_margin = 30
+	_show(_piece("dome",_dome),"res://scene/heaven.gdshader").extra_cull_margin = 16384
+
+func _piece(name: String, make: Callable) -> Mesh:
+	if not _cast.has(name):
+		_cast[name] = make.call()
+	return _cast[name]
+
+## A cold valley: the gate of the pass and the long wall, snow on the ground and in the air.
+func _snow() -> void:
+	_show(Fields.mesh("res://scene/snow/pass.glb"),"res://scene/relic.gdshader")
+	_show(_piece("mountains",_mountains),"res://scene/ridge.gdshader").material_override.set_shader_parameter("snow",1.0)
+	_sheet("res://scene/snow/drifts.gdshader",-9.4,false)
+	_sheet("res://scene/sea.gdshader",-15.0,true)
+	_show(_piece("motes",_motes),"res://scene/motes.gdshader").extra_cull_margin = 30
+	_show(_piece("flakes",_flakes),"res://scene/snow/flakes.gdshader").extra_cull_margin = 16384
+
+func _foundry() -> void:
+	pass
+
+func _sheet(path: String, level: float, upper: bool) -> void:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(300,210)
+	sheet.subdivide_width = 75
+	sheet.subdivide_depth = 53
+	var sea := _show(sheet,path)
+	sea.position = Vector3(0,level,-58)
+	sea.sorting_offset = 0.0 if upper else -400.0
+	sea.material_override.set_shader_parameter("upper",upper)
 
 func _exit_tree() -> void:
 	if evening:
@@ -129,6 +154,20 @@ func _motes() -> Mesh:
 		if far:
 			home = Vector3(dice.randf_range(-62,48),dice.randf_range(-6,0),dice.randf_range(-78,-34))
 		tool.set_color(Color(1,1,1,1 if far else 0))
+		tool.set_uv2(Vector2(dice.randf(),0))
+		for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
+			tool.set_uv(corner)
+			tool.add_vertex(home)
+	return tool.commit()
+
+## Places in a box of 1 by 1 by 1. The shader hangs the box around the camera.
+func _flakes() -> Mesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	for i in 1100:
+		var home := Vector3(dice.randf(),dice.randf(),dice.randf())
 		tool.set_uv2(Vector2(dice.randf(),0))
 		for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
 			tool.set_uv(corner)
