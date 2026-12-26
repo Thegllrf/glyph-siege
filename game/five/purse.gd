@@ -116,6 +116,7 @@ func prices() -> Array:
 func trade(index: int, all := false) -> int:
 	var earned := wheel.sell(index, all)
 	wallet += earned
+	_refresh()
 	return earned
 
 
