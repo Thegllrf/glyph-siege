@@ -6,6 +6,7 @@ const Stage := preload("res://fx/stage.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
 const RarePanel := preload("res://core/rare_panel.gd")
+const Names := preload("res://core/names.gd")
 const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const PILOT := "res://pilot/pilot.tscn"
@@ -68,6 +69,7 @@ var arrival: Node3D # Of 死 and 將.
 var ending: Node3D
 
 func _ready() -> void:
+	get_window().title = Names.FULL
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(arena)
@@ -103,7 +105,7 @@ func start(seconds: int) -> void:
 		return
 	for path in [PILOT,WEAPON,WAVES,ROUND,FACTORY]:
 		if not ResourceLoader.exists(path):
-			OS.alert("尚未合入战斗模块，缺少文件 " + path,"汉字机甲")
+			OS.alert("尚未合入战斗模块，缺少文件 " + path,Names.FULL)
 			return
 	duration = seconds
 	mode = Mode.RUNNING

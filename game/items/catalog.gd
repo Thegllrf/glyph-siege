@@ -35,7 +35,7 @@ const KEYS := {
 	"edict_round": ["每回合天令", ""],
 	"wing": ["僚机「卒」", ""],
 	"wing_damage": ["僚机伤害", ""],
-	"mechs": ["可换机甲", " 台"],
+	"mechs": ["按 1 到 4 换机甲", null],
 	"arm": ["副武器", " 级"], # A second weapon. What a level does is in arms/roster.gd.
 }
 
@@ -126,7 +126,10 @@ static func lines(id: String, owned := 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var stats: Dictionary = ITEMS[id].stats
 	for key: String in stats:
-		result.append({"text": "%s %s" % [KEYS[key][0], amount(key, stats[key])], "good": stats[key] > 0})
+		var text := KEYS[key][0] as String
+		if KEYS[key][1] != null: # Otherwise the words say it all.
+			text += " " + amount(key, stats[key])
+		result.append({"text": text, "good": stats[key] > 0})
 	return result
 
 
