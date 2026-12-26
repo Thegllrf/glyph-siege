@@ -25,6 +25,8 @@ var folder: String
 var arena := preload("res://core/arena.gd").new()
 var stage: Node3D
 var sheet := SubViewport.new()
+var face := Vector3.ZERO
+var halves: Array[Node3D] = [] # Two versions of one figure, shown left and right of the middle.
 var cam := Camera3D.new()
 var cover := Control.new()
 var serif: Font = load("res://fonts/serif.tres")
@@ -65,6 +67,7 @@ func _run() -> void:
 		for kind: String in opt.size.split(","):
 			await _render(plan, kind)
 		stage.queue_free()
+		halves.clear()
 		await process_frame
 	quit()
 
@@ -79,9 +82,16 @@ func _render(plan: String, kind: String) -> void:
 		old.free()
 	if kind not in BARE:
 		_title(plan, kind, Vector2(size * SCALE))
-	for i in 8:
-		await RenderingServer.frame_post_draw
-	var picture := sheet.get_texture().get_image()
+	var picture := await _picture()
+	if halves:
+		halves[1].hide()
+		halves[0].show()
+		picture = await _picture()
+		halves[0].hide()
+		halves[1].show()
+		var other := await _picture()
+		var from := picture.get_width() / 2
+		picture.blit_rect(other, Rect2i(from, 0, from, picture.get_height()), Vector2i(from, 0))
 	picture.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)
 	picture.convert(Image.FORMAT_RGBA8 if kind == "logo" else Image.FORMAT_RGB8)
 	picture.save_png(folder.path_join("%s_%s_%dx%d.png" % [plan, kind, size.x, size.y]))
@@ -89,6 +99,12 @@ func _render(plan: String, kind: String) -> void:
 	if kind == "small" and opt.fit == "1":
 		picture.resize(120, 45, Image.INTERPOLATE_LANCZOS)
 		picture.save_png(folder.path_join("%s_small_120x45.png" % plan))
+
+
+func _picture() -> Image:
+	for i in 8:
+		await RenderingServer.frame_post_draw
+	return sheet.get_texture().get_image()
 
 
 # --- The machines -------------------------------------------------------------------------------------------------
@@ -193,6 +209,93 @@ func _view_c(kind: String, wide: float) -> void:
 		_look(Vector3(-0.6, 0.5, 13.4), Vector3(0.3, 2.9, 0), 33.0)
 
 
+## D: the rare enemies as on a theatre poster, 雨 in the middle. The models are those of the branch in --path.
+func _guest(text: String, at: Vector3, turn: float, big: float, clock := 0.0, lamps := 4) -> Node3D:
+	var guest: Node3D = load("res://specials/rare_rig.gd").new(text)
+	stage.add_child(guest)
+	guest.position = at
+	guest.rotation.y = turn
+	guest.scale = Vector3.ONE * big
+	guest.clock = clock
+	guest.gaze = at + Vector3(0, 0, 9)
+	guest.get_node("Chassis").rotation.x = -0.03
+	if text == "雨":
+		guest.set_lamps(lamps)
+	for part: GeometryInstance3D in guest.find_children("*", "GeometryInstance3D", true, false):
+		part.lod_bias = 8.0
+	return guest
+
+
+func _plan_d1() -> void:
+	arena.mood(1, 0)
+	_guest("雨", Vector3(0.35, 0.55, 3.0), 0.0, 1.45)
+	_guest("奶奶", Vector3(-4.0, 0, 1.6), 0.24, 1.35)
+	_guest("熙", Vector3(4.1, 0, 1.8), -0.22, 1.4, 1.7)
+	_mech("車", Vector3(-0.1, 0, 7.4), 0.0, 0.52)
+	_lamp(Vector3(-1.5, 4.2, 8.0), Color("ffe9cf"), 3.0, 10.0)
+	_lamp(Vector3(3.0, 1.6, 7.0), Color("ff9ad0"), 1.4, 7.0)
+	for i in 60:
+		await physics_frame
+
+
+func _view_d1(kind: String, wide: float) -> void:
+	_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 47.5)
+	if wide > 2.0:
+		_look(Vector3(0, 2.0, 14.0), Vector3(0, 3.0, 0), 27.0)
+
+
+func _plan_d2() -> void:
+	arena.mood(8, 0)
+	_guest("雨", Vector3(2.7, 0, 5.0), -0.12, 1.34)
+	_guest("奶奶", Vector3(-3.2, 0, 2.6), 0.18, 1.7)
+	_guest("熙", Vector3(0.95, 3.1, -5.0), 0.0, 1.5, 1.7)
+	_lamp(Vector3(-1.5, 4.0, 9.5), Color("ffe9cf"), 3.0, 10.0)
+	_lamp(Vector3(4.0, 2.0, 8.0), Color("9ad4ff"), 1.6, 7.0)
+	_lamp(Vector3(0.8, 5.5, -1.5), Color("ffb0dc"), 4.0, 8.0)
+	for i in 60:
+		await physics_frame
+
+
+func _view_d2(kind: String, wide: float) -> void:
+	_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 47.0)
+	if wide > 2.0:
+		_look(Vector3(0, 2.0, 14.0), Vector3(0, 3.0, 0), 27.0)
+
+
+## Half of her face with perfect make-up, half of it ruined: the same pose twice, each shown on one side of the picture.
+func _plan_d3() -> void:
+	arena.mood(10, 0)
+	halves = [_guest("雨", Vector3(0, 0, 4.0), 0.0, 2.6), _guest("雨", Vector3(0, 0, 4.0), 0.0, 2.6)]
+	for i in 60:
+		await physics_frame
+	for i in 2:
+		var half := halves[i]
+		half.set_process(false)
+		half._body.transform = Transform3D.IDENTITY
+		half.get_node("Chassis").rotation.x = 0.0
+		for piece: Node3D in half._stages:
+			piece.visible = "41"[i] in half._stages[piece]
+		var head: Node3D = half._part("Head")
+		head.position = half._homes.Head
+		head.rotation = Vector3.ZERO
+		half._part("Lids").rotation.x = 0.0
+		half._part("Crown").rotation.z = 0.0
+		half._part("Crown").position = half._homes.Crown
+		half._part("Jaw").rotation.x = 0.16
+		for side: String in ["TassL", "TassR"]:
+			half._part(side).rotation = Vector3.ZERO
+		half._part("Face1").set_instance_shader_parameter(&"lamps", 1.0)
+	face = halves[0]._part("Head").global_position
+	_lamp(face + Vector3(-3.5, 2.5, 5.0), Color("ffe9cf"), 3.0, 11.0)
+	_lamp(face + Vector3(4.0, -1.0, 3.0), Color("ff4a2a"), 5.0, 9.0)
+
+
+func _view_d3(kind: String, wide: float) -> void:
+	_look(face + Vector3(0, 0.4, 9.0), face + Vector3(0, -0.45, 0), 34.0)
+	if wide > 2.0:
+		_look(face + Vector3(0, 0.4, 9.0), face + Vector3(0, 0.35, 0), 22.0)
+
+
 # --- The title ----------------------------------------------------------------------------------------------------
 
 ## Where the name stands: its middle as a share of the picture, its width as a share, the number of lines,
@@ -200,6 +303,9 @@ func _view_c(kind: String, wide: float) -> void:
 const PLACES := {
 	"a": {"main": [0.5, 0.70, 0.70], "small": [0.5, 0.50, 0.93]},
 	"b": {"main": [0.5, 0.21, 0.74, 1, 0.885], "small": [0.5, 0.50, 0.93]},
+	"d1": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
+	"d2": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
+	"d3": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
 	"c": {"main": [0.235, 0.45, 0.385, 2], "small": [0.5, 0.50, 0.93]},
 }
 
