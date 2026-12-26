@@ -1,9 +1,14 @@
 shader_type spatial;
 // 卒 in obsidian, jade and gold. The vertex channels are those of the army, see blender/xuan/ranks.py:
 // COLOR paint with its shadow, UV metallic and glow, UV2 phase of the step and how planted a foot is.
-instance uniform float beat = 0.;	// Grows with the way it runs.
-instance uniform float pace = 0.;	// 0: it stands.
-instance uniform float heat = 0.;	// 1: it has just shot.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OWN uniform	// See foes/crowd.gd.
+#else
+#define OWN instance uniform
+#endif
+OWN float beat = 0.;	// Grows with the way it runs.
+OWN float pace = 0.;	// 0: it stands.
+OWN float heat = 0.;	// 1: it has just shot.
 
 #include "res://scene/renderer.gdshaderinc"
 

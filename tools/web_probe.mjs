@@ -1,0 +1,187 @@
+// Plays an export for the browser in Chrome and prints what the game measures.
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--shot=file.png] [--keep] [words for web_probe.gd]
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+function watch(cold) {
+	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null };
+	window.shaders = count;
+	const gl = WebGL2RenderingContext.prototype;
+	const timed = (name) => {
+		const real = gl[name];
+		gl[name] = function (...args) {
+			const since = performance.now();
+			const answer = real.apply(this, args);
+			count.blocked += performance.now() - since;
+			return answer;
+		};
+	};
+	const open = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, attributes) {
+		if (kind === 'webgl2' && attributes) count.attributes ??= { ...attributes };
+		return open.call(this, kind, attributes);
+	};
+	const real = { source: gl.shaderSource, attach: gl.attachShader, link: gl.linkProgram, feedback: gl.transformFeedbackVaryings };
+	gl.shaderSource = function (shader, text) {
+		shader.text = text;
+		if (cold) text = text.replace(/void main\(\)\s*\{/, (head) => head + (this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? `gl_PointSize = ${cold}.5;` : `if (gl_FragCoord.x == -${cold}.5) discard;`));
+		return real.source.call(this, shader, text);
+	};
+	gl.attachShader = function (program, shader) {
+		(program.texts ??= [])[this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? 0 : 1] = shader.text;
+		return real.attach.call(this, program, shader);
+	};
+	gl.transformFeedbackVaryings = function (program, varyings, mode) {
+		Object.assign(program, { feedback: varyings, feedbackMode: mode });
+		return real.feedback.call(this, program, varyings, mode);
+	};
+	gl.linkProgram = function (program) {
+		count.links++;
+		const key = JSON.stringify([...program.texts, program.feedback ?? null, program.feedbackMode ?? null]);
+		count.programs.set(key, (count.programs.get(key) ?? 0) + 1);
+		return real.link.call(this, program);
+	};
+	for (const name of ['getShaderParameter', 'getProgramParameter', 'getUniformLocation', 'getUniformBlockIndex', 'compileShader', 'useProgram']) timed(name);
+	let last = 0;
+	setInterval(() => {
+		if (count.links === last) return;
+		last = count.links;
+		console.log(`programs ${count.links}, ${count.programs.size} different, blocked ${(count.blocked / 1000).toFixed(1)} s, not warm ${window.warmPrograms?.missed ?? 0}`);
+	}, 1000);
+	// The list for game/warm/programs.js. Shaders share most of their lines.
+	count.list = () => {
+		const lines = new Map();
+		const rows = (text) => text.split('\n').map((line) => lines.get(line) ?? (lines.set(line, lines.size), lines.size - 1));
+		const programs = [...count.programs].map(([key, times]) => {
+			const [vertex, fragment, varyings, mode] = JSON.parse(key);
+			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times };
+		});
+		return JSON.stringify({ attributes: count.attributes, lines: [...lines.keys()], programs });
+	};
+}
+
+// Adds what this run has seen to the list for game/warm/programs.js.
+function record(file, seen) {
+	const lines = new Map();
+	const all = new Map();
+	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
+		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
+		for (const { vertex, fragment, varyings, mode, times } of list.programs) {
+			const program = { vertex: rows(vertex), fragment: rows(fragment), varyings, mode };
+			const key = JSON.stringify(program);
+			all.set(key, { ...program, times: Math.max(times, all.get(key)?.times ?? 0) });
+		}
+	}
+	const text = JSON.stringify({ attributes: seen.attributes, lines: [...lines.keys()], programs: [...all.values()] });
+	fs.writeFileSync(file, text);
+	console.log(`${all.size} programs, ${(text.length / 1048576).toFixed(1)} MB in ${file}`);
+}
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const [folder, ...rest] = process.argv.slice(2);
+const flag = (name, other) => (rest.find((w) => w.startsWith(`--${name}`)) ?? `=${other}`).split('=')[1] ?? true;
+const words = rest.filter((w) => !w.startsWith('--'));
+const [wide, high] = String(flag('size', '1600x900')).split('x').map(Number);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' };
+
+const server = http.createServer((ask, answer) => {
+	const name = decodeURIComponent(new URL(ask.url, 'http://x').pathname);
+	if (name === '/probe.html') {
+		// The page that is handed out, with a script that plays put into the file system of the engine.
+		const page = fs.readFileSync(path.join(folder, 'index.html'), 'utf8')
+			.replace("await engine.preloadFile(buffer, 'index.pck')", "$&\nawait engine.preloadFile('/probe.gd', '/probe.gd')")
+			.replace("args: ['--main-pack', 'index.pck']", `args: ${JSON.stringify(['--main-pack', 'index.pck', '-s', '/probe.gd', '--', ...words])}`)
+			.replace("show('ready')\n", "$&\nconsole.log(`at ${(performance.now() / 1000).toFixed(1)} s: page ready, programs failed: ${window.warmPrograms?.failed ?? 0}`); setTimeout(() => start(false), 200)\n")
+			.replace('if (!FILES.warm)', rest.includes('--unwarmed') ? 'if (true)' : '$&');
+		answer.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
+		return;
+	}
+	const file = name === '/probe.gd' ? path.join(here, 'web_probe.gd') : path.join(folder, path.normalize(name));
+	if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return void answer.writeHead(404).end();
+	answer.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': fs.statSync(file).size });
+	fs.createReadStream(file).pipe(answer);
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'web-probe-'));
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+	`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
+	'--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--force-device-scale-factor=1',
+	...(rest.includes('--uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+	`--window-size=${wide},${high + 87}`, '--window-position=20,40', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const address = await new Promise((done, fail) => {
+	let text = '';
+	chrome.stderr.on('data', (part) => {
+		text += part;
+		const found = text.match(/DevTools listening on (ws:\S+)/);
+		if (found) done(found[1]);
+	});
+	chrome.on('exit', () => fail(new Error('Chrome ended: ' + text.slice(-500))));
+});
+const port = new URL(address).port;
+let page;
+for (let i = 0; !page && i < 50; i++) {
+	await new Promise((done) => setTimeout(done, 200));
+	page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+}
+const socket = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((done, fail) => Object.assign(socket, { onopen: done, onerror: fail }));
+let count = 0;
+const waiting = new Map();
+const send = (method, params = {}) => new Promise((done) => {
+	waiting.set(++count, done);
+	socket.send(JSON.stringify({ id: count, method, params }));
+});
+const started = Date.now();
+const seen = new Map();
+let finish;
+const over = new Promise((done) => (finish = done));
+const say = (text) => {
+	seen.set(text, (seen.get(text) ?? 0) + 1);
+	if (seen.get(text) <= 1) console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}  ${text}`);
+	if (text.includes('MARK profile')) send('Profiler.start');
+	if (text.trim() === 'DONE') finish();
+};
+socket.onmessage = ({ data }) => {
+	const message = JSON.parse(data);
+	if (message.id) waiting.get(message.id)?.(message.result ?? message.error);
+	if (message.method === 'Runtime.consoleAPICalled') say(message.params.args.map((a) => a.value ?? a.description).join(' ').split('\n').slice(0, 3).join(' | '));
+	if (message.method === 'Runtime.exceptionThrown') say('EXCEPTION ' + message.params.exceptionDetails.exception?.description?.split('\n')[0]);
+};
+await send('Runtime.enable');
+await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: wide, height: high, deviceScaleFactor: 1, mobile: false });
+if (flag('slow', '')) await send('Emulation.setCPUThrottlingRate', { rate: Number(flag('slow', 1)) });
+await send('Profiler.enable');
+await send('Profiler.setSamplingInterval', { interval: 500 });
+// Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
+// browser and of the system, as on the machine of somebody who opens the page for the first time.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
+const limit = Number(flag('limit', 150)) * 1000;
+if (flag('profile', '')) {
+	await new Promise((done) => setTimeout(done, Number(flag('after', 0)) * 1000));
+	await send('Profiler.start');
+}
+await Promise.race([over, new Promise((done) => setTimeout(() => done(console.log('time is up')), limit))]);
+if (flag('profile', '')) {
+	const { profile: taken } = await send('Profiler.stop');
+	fs.writeFileSync(flag('profile', ''), JSON.stringify(taken));
+}
+if (flag('record', '')) {
+	const { result } = await send('Runtime.evaluate', { expression: 'window.shaders.list()', returnByValue: true });
+	record(flag('record', ''), JSON.parse(result.value));
+}
+if (flag('shot', '')) {
+	const { data } = await send('Page.captureScreenshot', { format: 'png' });
+	fs.writeFileSync(flag('shot', ''), Buffer.from(data, 'base64'));
+}
+for (const [text, times] of seen) if (times > 1) console.log(`${String(times).padStart(5)} x ${text.slice(0, 160)}`);
+socket.close();
+chrome.kill();
+server.close();
+await new Promise((done) => (chrome.exitCode === null ? chrome.on('exit', done) : done()));
+fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+process.exit(0);

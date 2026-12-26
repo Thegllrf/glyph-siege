@@ -3,9 +3,14 @@ shader_type spatial;
 // paint with its shadow, UV = (metallic, glow; above a half it is a lamp), UV2 = (number of the lamp, roughness).
 // COLOR.a is 1 on metal and paint, less on wool and cloth: it says how firmly a point is held.
 // Lamp 0 always shines, lamps from 1 shine up to `lamps`, a crack 10 + n shines when lamp n is out.
-instance uniform float lamps = 4.;	// With a fraction the last one glimmers.
-instance uniform float flash = 0.;
-instance uniform float fluff = 0.;	// How far the wool of 鸡 stands out: COLOR.a falls from 1 to .2 along a strand.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OWN uniform	// See foes/crowd.gd.
+#else
+#define OWN instance uniform
+#endif
+OWN float lamps = 4.;	// With a fraction the last one glimmers.
+OWN float flash = 0.;
+OWN float fluff = 0.;	// How far the wool of 鸡 stands out: COLOR.a falls from 1 to .2 along a strand.
 varying vec3 spot;
 
 #include "res://scene/renderer.gdshaderinc"
