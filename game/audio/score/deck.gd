@@ -208,9 +208,16 @@ func _apply() -> void:
 		base += _db(_leaving / _span)
 	for id: String in _loops:
 		var gain: float = _gains[id]
-		_loops[id].volume_db = maxf(SILENT, base + _db(sin(gain * PI / 2.0))) if gain > 0.0 else SILENT
+		_set_volume(_loops[id], maxf(SILENT, base + _db(sin(gain * PI / 2.0))) if gain > 0.0 else SILENT)
 	for i in 2:
-		_voices[i].volume_db = maxf(SILENT, base + _db(_rings[i]))
+		_set_volume(_voices[i], maxf(SILENT, base + _db(_rings[i])))
+
+
+## Only what changes. Godot gives a playing sound a new record with every call, also for the same volume, and frees the old one two
+## frames later, whether the mixer still reads it or not: that has crashed it on a busy machine.
+func _set_volume(player: AudioStreamPlayer, db: float) -> void:
+	if not is_equal_approx(player.volume_db, db):
+		player.volume_db = db
 
 
 func _db(gain: float) -> float:
