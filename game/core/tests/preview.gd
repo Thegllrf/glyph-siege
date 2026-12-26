@@ -81,6 +81,7 @@ func _review() -> void:
 	await _shot("03-paused")
 	held = false
 	app._action("resume")
+	app.siege.bag.add("type")
 	app.rack.swap("馬")
 	await _play(30)
 	await _shot("03-swap")
