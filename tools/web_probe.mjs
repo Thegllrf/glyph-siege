@@ -64,44 +64,46 @@ function watch(cold) {
 			return plain.apply(this, args);
 		};
 	};
-	after('useProgram', (program) => { now.program = program; });
-	after('bindVertexArray', (layout) => { now.layout = layout; });
-	after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
-	after('enable', (what) => { if (what === 3042) now.blend = true; });
-	after('disable', (what) => { if (what === 3042) now.blend = false; });
-	after('blendFunc', (a, b) => { now.func = [a, b, a, b]; });
-	after('blendFuncSeparate', (...all) => { now.func = all; });
-	after('blendEquation', (a) => { now.sum = [a, a]; });
-	after('blendEquationSeparate', (...all) => { now.sum = all; });
-	after('colorMask', (...all) => { now.mask = all; });
-	const formats = new WeakMap();
-	const bound = {};
-	after('bindTexture', (target, texture) => { bound[target] = texture; });
-	after('bindRenderbuffer', (target, buffer) => { bound.buffer = buffer; });
-	const image = (target) => bound[target >= 34069 && target <= 34074 ? 34067 : target];
-	after('texImage2D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
-	after('texImage3D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
-	after('texStorage2D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
-	after('texStorage3D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
-	after('renderbufferStorage', (target, format) => { formats.set(bound.buffer, [format, 0]); });
-	after('renderbufferStorageMultisample', (target, samples, format) => { formats.set(bound.buffer, [format, samples]); });
-	const drawn = new Set();
-	const look = function (mode) {
-		if (!now.program?.entry || now.program.feedback) return;
-		const key = [id(now.program), id(now.layout), id(now.target), now.blend, now.func, now.sum, now.mask, mode].join();
-		if (drawn.has(key)) return;
-		drawn.add(key);
-		const part = (point) => formats.get(this.getFramebufferAttachmentParameter(36009, point, 36049)) ?? null;
-		const colors = now.target ? this.getParameter(this.DRAW_BUFFER0) === 0 ? [] : [0, 1, 2, 3].map((i) => (this.getParameter(this.DRAW_BUFFER0 + i) ? part(36064 + i) : null)).filter((f, i, all) => all.slice(i).some(Boolean)) : 'page';
-		const layout = [];
-		for (let i = 0; i < 16; i++) {
-			const get = (what) => this.getVertexAttrib(i, what);
-			if (get(34338)) layout.push([i, get(34339), get(34341), get(34922), get(35069), get(34340), get(35070)]);
-		}
-		now.program.entry.draws.add(JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
-			depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null }));
-	};
-	for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) after(name, look);
+	if (window.probeRecords) {
+		after('useProgram', (program) => { now.program = program; });
+		after('bindVertexArray', (layout) => { now.layout = layout; });
+		after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
+		after('enable', (what) => { if (what === 3042) now.blend = true; });
+		after('disable', (what) => { if (what === 3042) now.blend = false; });
+		after('blendFunc', (a, b) => { now.func = [a, b, a, b]; });
+		after('blendFuncSeparate', (...all) => { now.func = all; });
+		after('blendEquation', (a) => { now.sum = [a, a]; });
+		after('blendEquationSeparate', (...all) => { now.sum = all; });
+		after('colorMask', (...all) => { now.mask = all; });
+		const formats = new WeakMap();
+		const bound = {};
+		after('bindTexture', (target, texture) => { bound[target] = texture; });
+		after('bindRenderbuffer', (target, buffer) => { bound.buffer = buffer; });
+		const image = (target) => bound[target >= 34069 && target <= 34074 ? 34067 : target];
+		after('texImage2D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
+		after('texImage3D', (target, level, format) => { if (level === 0 && image(target)) formats.set(image(target), [format, 0]); });
+		after('texStorage2D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
+		after('texStorage3D', (target, levels, format) => { formats.set(image(target), [format, 0]); });
+		after('renderbufferStorage', (target, format) => { formats.set(bound.buffer, [format, 0]); });
+		after('renderbufferStorageMultisample', (target, samples, format) => { formats.set(bound.buffer, [format, samples]); });
+		const drawn = new Set();
+		const look = function (mode) {
+			if (!now.program?.entry || now.program.feedback) return;
+			const key = [id(now.program), id(now.layout), id(now.target), now.blend, now.func, now.sum, now.mask, mode].join();
+			if (drawn.has(key)) return;
+			drawn.add(key);
+			const part = (point) => formats.get(this.getFramebufferAttachmentParameter(36009, point, 36049)) ?? null;
+			const colors = now.target ? this.getParameter(this.DRAW_BUFFER0) === 0 ? [] : [0, 1, 2, 3].map((i) => (this.getParameter(this.DRAW_BUFFER0 + i) ? part(36064 + i) : null)).filter((f, i, all) => all.slice(i).some(Boolean)) : 'page';
+			const layout = [];
+			for (let i = 0; i < 16; i++) {
+				const get = (what) => this.getVertexAttrib(i, what);
+				if (get(34338)) layout.push([i, get(34339), get(34341), get(34922), get(35069), get(34340), get(35070)]);
+			}
+			now.program.entry.draws.add(JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
+				depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null }));
+		};
+		for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) after(name, look);
+	}
 	for (const name of ['getShaderParameter', 'getProgramParameter', 'getUniformLocation', 'getUniformBlockIndex', 'compileShader', 'useProgram']) timed(name);
 	let last = 0;
 	setInterval(() => {
@@ -217,7 +219,7 @@ await send('Profiler.enable');
 await send('Profiler.setSamplingInterval', { interval: 500 });
 // Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
 // browser and of the system, as on the machine of somebody who opens the page for the first time.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
 if (flag('profile', '')) {
