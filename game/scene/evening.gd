@@ -149,6 +149,8 @@ func dress(skin: ShaderMaterial) -> ShaderMaterial:
 		names.append(uniform.name)
 	if "grain" in names:
 		skin.set_shader_parameter(&"grain", preload("res://scene/grain.png"))
+	if "billow" in names:
+		skin.set_shader_parameter(&"billow", preload("res://scene/billow.png"))
 	_skins.append([skin, names])
 	_paint(skin, names, true)
 	return skin
