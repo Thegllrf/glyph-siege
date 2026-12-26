@@ -41,7 +41,7 @@ window.warmPrograms = async function (canvas, url, onProgress) {
 			const program = gl.createProgram();
 			build(program, ...parts, mode);
 			waiting.push(program);
-			for (const draw of draws ?? []) if (draw.colors !== 'page') looks.push([program, draw]);
+			for (const draw of draws ?? []) if (varyings || draw.colors !== 'page') looks.push([program, draw, varyings, mode]);
 			const same = ready.get(key(...parts)) ?? [];
 			ready.set(key(...parts), [...same, program]);
 		}
@@ -120,6 +120,7 @@ async function drawOnce(gl, looks, onLeft) {
 
 	const targets = new Map();
 	const target = ({ colors, depth, stencil }) => {
+		if (colors === 'page') return null;
 		const name = JSON.stringify([colors, depth, stencil]);
 		if (targets.has(name)) return targets.get(name);
 		const buffer = gl.createFramebuffer();
@@ -140,8 +141,14 @@ async function drawOnce(gl, looks, onLeft) {
 	gl.viewport(0, 0, 4, 4);
 	gl.vertexAttribI4ui(15, 0, 0, 0, 0); // The engine's colour of an instance, for what has none.
 	const used = new Set();
+	const written = [0, 1, 2, 3].map(() => gl.createBuffer()); // Particles do not draw but write into buffers.
+	for (const buffer of written) {
+		gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buffer);
+		gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, 4096, gl.DYNAMIC_COPY);
+	}
+	gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
 	for (let i = 0; i < looks.length; i++) {
-		const [program, { mode, layout, blend, mask, ...kind }] = looks[i];
+		const [program, { mode, layout, blend, mask, ...kind }, varyings, split] = looks[i];
 		gl.useProgram(program);
 		if (!used.has(program)) {
 			used.add(program);
@@ -153,6 +160,7 @@ async function drawOnce(gl, looks, onLeft) {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, target(kind));
 		const vertices = gl.createVertexArray();
 		gl.bindVertexArray(vertices);
+		gl.bindBuffer(gl.ARRAY_BUFFER, points);
 		for (const [at, size, type, normalized, whole, stride, divisor] of layout) {
 			gl.enableVertexAttribArray(at);
 			if (whole) gl.vertexAttribIPointer(at, size, type, stride, 0);
@@ -165,7 +173,18 @@ async function drawOnce(gl, looks, onLeft) {
 			gl.blendEquationSeparate(...blend.slice(4));
 		}
 		gl.colorMask(...mask);
-		gl.drawArraysInstanced(mode, 0, 3, 1);
+		if (varyings) {
+			const buffers = split === gl.SEPARATE_ATTRIBS ? varyings.length : 1;
+			for (let b = 0; b < buffers; b++) gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, b, written[b]);
+			gl.enable(gl.RASTERIZER_DISCARD);
+			gl.beginTransformFeedback(mode);
+			gl.drawArrays(mode, 0, 3);
+			gl.endTransformFeedback();
+			gl.disable(gl.RASTERIZER_DISCARD);
+			for (let b = 0; b < buffers; b++) gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, b, null);
+		} else {
+			gl.drawArraysInstanced(mode, 0, 3, 1);
+		}
 		gl.deleteVertexArray(vertices);
 		if (i % 6 === 5 || i === looks.length - 1) { // Not faster than the card, so that the bar keeps moving.
 			const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -193,6 +212,7 @@ async function drawOnce(gl, looks, onLeft) {
 	gl.bindBuffer(gl.ARRAY_BUFFER, null);
 	gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, null);
 	gl.deleteBuffer(points);
+	for (const buffer of written) gl.deleteBuffer(buffer);
 	gl.deleteBuffer(block);
 	kinds.forEach(([, place], unit) => {
 		gl.activeTexture(gl.TEXTURE0 + unit);
