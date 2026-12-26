@@ -2,17 +2,23 @@ extends Node3D
 
 signal destroyed
 signal contact
+signal strike(amount: int)  # Lands on the core. contact is the player.
 
 const WARNING_TIME := 0.60
 const DASH_TIME := 0.42
 const DASH_SPEED := 18.0
 const REACH := 0.87
+const ELITE_STRIKE := 3
 
 enum Phase { CHASE, WARNING, DASH, RECOIL }
 
 var alive := false
 var steering := Vector3.ZERO
+var quarry: Node3D
+var berth := Vector3.ZERO  # Place at the core, relative to its centre.
 var _knife := false
+var _elite := false
+var _ring := 0.0
 var _hp := 1
 var _speed := 1.0
 var _phase := Phase.CHASE
@@ -23,6 +29,7 @@ var _warning: MeshInstance3D
 
 func deploy(knife: bool, speed: float, elite := false) -> void:
 	_knife = knife and not elite
+	_elite = elite
 	_hp = 4 if elite else (2 if knife else 1)
 	_speed = speed * (0.72 if elite else 1.0)
 	alive = true
@@ -32,12 +39,28 @@ func deploy(knife: bool, speed: float, elite := false) -> void:
 	if _knife:
 		_create_warning()
 
+# Walk to the core instead of the player, and strike it from its ring.
+func besiege(core: Node3D, ring: float, angle: float) -> void:
+	quarry = core
+	_ring = ring
+	berth = Vector3(cos(angle), 0, sin(angle)) * ring * 0.8
+
 func retire() -> void:
 	alive = false
 	if is_in_group("mobs"):
 		remove_from_group("mobs")
 	if _warning:
 		_warning.hide()
+
+# The round is over: disappear without counting as a kill, even while the game pauses.
+func withdraw() -> void:
+	retire()
+	var sink := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	sink.tween_property(self, "scale", Vector3.ONE * 0.015, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	sink.tween_callback(queue_free)
+
+func is_knife() -> bool:
+	return _knife
 
 func take_hit(amount: int) -> void:
 	if not alive or amount <= 0:
@@ -54,7 +77,7 @@ func take_hit(amount: int) -> void:
 	collapse.chain().tween_callback(queue_free)
 	destroyed.emit()
 
-func advance(delta: float, target: Vector3) -> void:
+func advance(delta: float, target: Vector3, player := target) -> void:
 	var offset := target - global_position
 	offset.y = 0.0
 	_remain -= delta
@@ -83,15 +106,24 @@ func advance(delta: float, target: Vector3) -> void:
 				_rearm = 1.2
 	position.x = clampf(position.x, -14.0, 14.0)
 	position.z = clampf(position.z, -14.0, 14.0)
-	offset = target - global_position
-	offset.y = 0
-	if _phase != Phase.RECOIL and offset.length_squared() < REACH * REACH:
-		_direction = -offset.normalized() if offset.length_squared() > 0.001 else Vector3.RIGHT
-		_phase = Phase.RECOIL
-		_remain = 0.32
-		if _warning:
-			_warning.hide()
+	if _phase == Phase.RECOIL:
+		return
+	if _ring > 0 and is_instance_valid(quarry) and _bounce(quarry.global_position, _ring):
+		strike.emit(ELITE_STRIKE if _elite else 1)
+	elif _bounce(player, REACH):
 		contact.emit()
+
+func _bounce(point: Vector3, reach: float) -> bool:
+	var offset := point - global_position
+	offset.y = 0
+	if offset.length_squared() >= reach * reach:
+		return false
+	_direction = -offset.normalized() if offset.length_squared() > 0.001 else Vector3.RIGHT
+	_phase = Phase.RECOIL
+	_remain = 0.32
+	if _warning:
+		_warning.hide()
+	return true
 
 func _create_warning() -> void:
 	_warning = MeshInstance3D.new()
