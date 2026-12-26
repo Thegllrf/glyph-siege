@@ -100,6 +100,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
+	escort.cue.connect(cue.emit)
 	escort.sent.connect(func(body: Node3D, glyph: String) -> void:
 		_watch(body)
 		body.destroyed.connect(func() -> void: felled.emit(body.global_position, glyph, 1.6), CONNECT_ONE_SHOT)
