@@ -51,7 +51,7 @@ const ALONE_TEXT := {
 const WORDS := {
 	"杏": {"rows": ["木", "口"], "element": "木", "cd": 40, "act": [["heal", 9]],
 		"short": "回血", "line": "杏林春暖：每 {cd} 秒给核心回 {0} 点"},
-	"呆": {"rows": ["口", "木"], "element": "木", "cd": 50, "act": [["hit", 7], ["stun", 18]],
+	"呆": {"rows": ["口", "木"], "element": "木", "cd": 50, "act": [["hit", 8], ["stun", 18]],
 		"short": "定住一个", "line": "每 {cd} 秒打 {0} 点，让对面随机一个字发呆 {1s} 秒"},
 	"林": {"rows": ["木木"], "element": "木", "cd": 28, "act": [["grove", 3]],
 		"short": "连打", "line": "每 {cd} 秒打 {0} 点，场上每有一个木行的字再多 1 点"},
@@ -83,7 +83,7 @@ const WORDS := {
 		"short": "五行回血", "line": "以和为贵：每 {cd} 秒回血，己方的字每有一种五行就回 {0} 点"},
 	"仙": {"rows": ["人山"], "element": "土", "cd": 45, "act": [["heal", 6]], "always": ["ward", 25],
 		"short": "危急救命", "line": "每 {cd} 秒回 {0} 点；核心第一次低于三成时，立刻回 {1}%"},
-	"岩": {"rows": ["山", "石"], "element": "土", "cd": 40, "act": [["shield", 13]],
+	"岩": {"rows": ["山", "石"], "element": "土", "cd": 40, "act": [["shield", 14]],
 		"short": "加盾", "line": "每 {cd} 秒给核心加 {0} 点盾"},
 	"砲": {"rows": ["石包"], "element": "土", "cd": 45, "act": [["smash", 15]],
 		"short": "砸盾", "line": "每 {cd} 秒抛石砸 {0} 点，砸在盾上算双倍"},
@@ -148,7 +148,12 @@ static func beginning_with(piece: String) -> Array:
 		for word: String in WORDS:
 			if WORDS[word].has("rows"):
 				for cells in shapes(word):
-					_patterns.get_or_add(cells[0][2], [[], []])[0 if cells.size() == 3 else 1].append([word, cells])
+					var list: Array = _patterns.get_or_add(cells[0][2], [[], []])[0 if cells.size() == 3 else 1]
+					# Left and right comes before top and bottom.
+					if WORDS[word].rows.size() == 1:
+						list.push_front([word, cells])
+					else:
+						list.append([word, cells])
 	return _patterns.get(piece, [[], []])
 
 
@@ -181,7 +186,7 @@ static func shapes(word: String) -> Array:
 static func recipe(word: String) -> String:
 	var data: Dictionary = WORDS[word]
 	if data.has("frame"):
-		return "%s 里放 %s" % [data.frame[0], data.frame[1]]
+		return "%s 里放 %s" % ["方框" if data.frame[0] == "囗" else data.frame[0], data.frame[1]]
 	var rows: Array = data.rows
 	if rows.size() == 1:
 		return "左 %s 右 %s" % [rows[0][0], rows[0][1]]
