@@ -33,6 +33,14 @@ func _review() -> void:
 	print("Loaded title")
 	app.sfx.muted = true
 	await _shot("01-title")
+	for i in [1,2,0]:
+		_click(Vector2(194+194*i,321))
+		var glyph: String = ["弓","光","火"][i]
+		if app.selected!=glyph:
+			push_error("Cannot select "+glyph)
+			quit(1)
+			return
+		await _shot("01-"+glyph)
 	_click(Vector2(328,601))
 	if app.duration!=180:
 		push_error("Cannot activate long mode")

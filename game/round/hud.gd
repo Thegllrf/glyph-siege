@@ -12,6 +12,28 @@ const INK := Color("061421ef")
 const DIM := Color("020914c9")
 const CARD := Color("0c2134")
 const ACTIVE := Color("123447")
+const VIOLET := Color("b69cff")
+const EMBER := Color("ff9061")
+const WEAPONS := {
+	"弓": {
+		"color": CYAN, "boost": GOLD,
+		"title": ["改装为「引」", "贯穿箭"],
+		"detail": ["自动瞄准最近的敌机", "每 3 箭触发一次，最多命中 3 台"],
+		"notice": "弓   →   引      贯穿箭已装填",
+	},
+	"光": {
+		"color": VIOLET, "boost": CYAN,
+		"title": ["激光", "宽幅激光"],
+		"detail": ["每束直线穿透，最多命中 2 台", "光束加宽，最多穿透 4 台"],
+		"notice": "激光加宽，最多穿透 4 台",
+	},
+	"火": {
+		"color": EMBER, "boost": GOLD,
+		"title": ["聚能炮", "重型聚能炮"],
+		"detail": ["爆炸半径 2.25，最多波及另 4 台", "爆炸半径 3.25，最多波及另 7 台"],
+		"notice": "爆炸扩大，最多波及另 7 台",
+	},
+}
 const TITLES := ["高速装填", "破甲弹头", "应急护盾"]
 const DETAILS := ["射击间隔缩短 25%", "每次命中伤害 +1", "抵消下一次伤害"]
 const OFFER_BOXES := [Rect2(304, 377, 308, 190), Rect2(646, 377, 308, 190), Rect2(988, 377, 308, 190)]
@@ -106,7 +128,8 @@ func _draw() -> void:
 
 
 func _playing() -> void:
-	var accent := GOLD if run.upgraded else CYAN
+	var weapon: Dictionary = WEAPONS[run.chassis]
+	var accent: Color = weapon.boost if run.upgraded else weapon.color
 	var hp_color := RED if run.hp <= 2 else CYAN
 	var remaining := ceili(run.duration - run.elapsed)
 	if run.feedback_time > 0.0:
@@ -116,7 +139,7 @@ func _playing() -> void:
 		draw_rect(Rect2(Vector2.ZERO, FRAME), Color(flash, 0.90 * amount), false, 22)
 	_panel(Rect2(38, 30, 365, 85), INK, EDGE)
 	_panel(Rect2(50, 41, 65, 63), CARD, accent, 9)
-	_text("引" if run.upgraded else "弓", 82, 88, 42, accent, true)
+	_text(run.current_glyph, 82, 88, 42, accent, true)
 	_text("机体耐久", 134, 66, 22, WHITE)
 	_text("%d / %d" % [run.hp, run.MAX_HP], 326, 66, 22, hp_color)
 	for i in run.MAX_HP:
@@ -134,20 +157,26 @@ func _playing() -> void:
 	_text("%03d" % run.kills, 1484, 87, 43, WHITE, true)
 	_panel(Rect2(38, 790, 377, 79), INK, EDGE)
 	draw_rect(Rect2(48, 809, 4, 41), accent)
-	if run.upgraded:
-		_text("贯穿箭", 71, 825, 24, GOLD)
-		_text("每 3 箭触发一次，最多命中 3 台", 71, 853, 20, WHITE)
-		if not run.chosen.is_empty():
-			var title: String = TITLES[run.UPGRADES.find(run.chosen)]
-			if run.chosen == "shield" and not run.shield:
-				title = "护盾已消耗"
-			_text(title, 324, 824, 19, MUTED, true)
-	else:
-		_text("改装为「引」", 71, 825, 24, CYAN)
-		_text("击破 %d / %d 台，或生存 45 秒" % [run.kills, run.EVOLVE_KILLS], 71, 853, 20, WHITE)
+	var tier := int(run.upgraded)
+	_text(weapon.title[tier], 71, 825, 24, accent)
+	_text(weapon.detail[tier], 71, 853, 20, WHITE)
+	if not run.upgraded:
+		var progress := "击破 %d/%d 或存活 %d 秒" % [run.kills, run.EVOLVE_KILLS, run.EVOLVE_SECONDS]
+		_text(progress, 307, 824, 18, MUTED, true)
+	elif not run.chosen.is_empty():
+		var title: String = _upgrade_title(run.UPGRADES.find(run.chosen))
+		if run.chosen == "shield" and not run.shield:
+			title = "护盾已消耗"
+		_text(title, 324, 824, 19, MUTED, true)
 	if run.evolution_time > 0.0:
-		_panel(Rect2(563, 714, 474, 68), INK, GOLD)
-		_text("弓   →   引      贯穿箭已装填", 800, 759, 30, GOLD, true)
+		_panel(Rect2(563, 714, 474, 68), INK, accent)
+		_text(weapon.notice, 800, 759, 30, accent, true)
+
+
+func _upgrade_title(index: int) -> String:
+	if run.chassis == "光":
+		return ["快速充能", "激光增幅", "应急护盾"][index]
+	return TITLES[index]
 
 
 func _chooser() -> void:
@@ -162,7 +191,7 @@ func _chooser() -> void:
 		_panel(rect, ACTIVE if hot else CARD, tint if hot else EDGE)
 		draw_rect(Rect2(x - 44, 376, 88, 4), tint)
 		_text("[ %d ]" % (i + 1), x, 428, 24, tint, true)
-		_text(TITLES[i], x, 482, 34, WHITE, true)
+		_text(_upgrade_title(i), x, 482, 34, WHITE, true)
 		_text(DETAILS[i], x, 531, 22, MUTED, true)
 	_text("战斗已暂停     按数字键 1 / 2 / 3 或点击选择", 800, 634, 22, MUTED, true)
 
@@ -175,7 +204,7 @@ func _results() -> void:
 	_text("战   斗   报   告", 800, 278, 22, MUTED, true)
 	_text("生存成功" if run.won else "机体损毁", 800, 361, 60, tint, true)
 	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed)), str(run.kills), "引" if run.upgraded else "弓"]
+	var stats := [_clock(floori(run.elapsed)), str(run.kills), run.current_glyph]
 	for i in 3:
 		var x := 580 + i * 220
 		_text(["生存时间", "击破数", "最终机体"][i], x, 439, 21, MUTED, true)

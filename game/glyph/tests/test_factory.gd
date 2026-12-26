@@ -12,7 +12,7 @@ func _check(ok: bool, description: String) -> void:
 		failures += 1
 
 func _run() -> void:
-	for text in ["弓", "引", "口", "刀"]:
+	for text in ["弓", "引", "口", "刀", "光", "火", "甲"]:
 		var unit := Factory.make(text)
 		var duplicate_unit := Factory.make(text)
 		root.add_child(unit)
@@ -27,6 +27,11 @@ func _run() -> void:
 		_check(armor.transform * armor.mesh.get_aabb().get_center() == Vector3.ZERO, "Uncentered visual")
 		_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
+		_check(unit.has_node("Skirt") == (text in ["口", "刀", "甲"]), "Wrong unit class for " + text)
+		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
+		if text in ["光", "火", "甲"]:
+			_check(armor.mesh.get_surface_count() == 6, "Missing emitter or casing for " + text)
+			_check(armor.global_position.y > 1.0, "New glyph too close to floor")
 		unit.free()
 		duplicate_unit.free()
 	print("Glyph factory test failures: ", failures)

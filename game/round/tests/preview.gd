@@ -1,4 +1,4 @@
-# Run manually for image review. Usage: godot --path game -s res://round/tests/preview.gd -- /path/to/empty/output
+# Usage: godot --path game -s res://round/tests/preview.gd -- /path/to/empty/output [弓|光|火]
 extends SceneTree
 
 var run
@@ -17,11 +17,14 @@ func _shot(section: String) -> void:
 
 
 func _review() -> void:
-	if OS.get_cmdline_user_args().size() != 1:
+	var args := OS.get_cmdline_user_args()
+	if args.size() not in [1, 2]:
 		push_error("Provide a screenshot output directory after --")
 		quit(1)
 		return
 	run = preload("res://round/run.tscn").instantiate()
+	if args.size() == 2:
+		run.chassis = args[1]
 	root.add_child(run)
 	run.set_physics_process(false)
 	run.begin(180)

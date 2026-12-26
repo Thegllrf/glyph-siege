@@ -12,6 +12,7 @@ const FACTORY := "res://glyph/factory.gd"
 
 static var pending_duration := 0
 static var muted := false
+static var selected := "弓"
 
 var mode := Mode.TITLE
 var duration := 0
@@ -44,6 +45,15 @@ func _ready() -> void:
 		start(seconds)
 	else:
 		arena.showroom()
+		_select_chassis(selected)
+
+func _select_chassis(glyph: String) -> void:
+	if mode != Mode.TITLE or not glyph in Menu.GLYPHS:
+		return
+	selected = glyph
+	menu.selected = Menu.GLYPHS.find(glyph)
+	menu.queue_redraw()
+	arena.preview(glyph,load(FACTORY))
 
 func start(seconds: int) -> void:
 	if mode != Mode.TITLE or seconds not in [60,180]:
@@ -66,10 +76,13 @@ func start(seconds: int) -> void:
 	arena.add_child(weapon)
 	arena.add_child(waves)
 	add_child(run)
-	chassis = factory.make("弓")
+	run.chassis = selected
+	weapon.configure(selected)
+	pilot.fire_interval = {"弓":0.36,"光":0.39,"火":0.56}[selected]
+	chassis = factory.make(selected)
 	pilot.add_child(chassis)
 	pilot.connect("fire",_fire)
-	weapon.discharged.connect(func(piercing: bool): sfx.cue("pierce" if piercing else "bolt"))
+	weapon.discharged.connect(_discharge)
 	waves.connect("spawned",_spawn)
 	waves.connect("player_hit",run.hurt)
 	waves.connect("enemy_down",run.add_kill)
@@ -84,6 +97,9 @@ func start(seconds: int) -> void:
 	waves.start(pilot,seconds)
 	sfx.cue("start")
 
+func _discharge(piercing: bool) -> void:
+	sfx.cue("cannon" if selected=="火" else ("pierce" if piercing else "bolt"))
+
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
 		weapon.shoot(origin,direction)
@@ -95,9 +111,10 @@ func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
 		return
 	evolved = true
-	chassis.queue_free()
-	chassis = factory.make("引")
-	pilot.add_child(chassis)
+	if selected == "弓":
+		chassis.queue_free()
+		chassis = factory.make("引")
+		pilot.add_child(chassis)
 	pilot.set_evolved()
 	weapon.upgrade()
 	chassis.scale = Vector3(.63,1.25,.8)
@@ -141,6 +158,10 @@ func _swap() -> void:
 	get_tree().reload_current_scene()
 
 func _action(action: String) -> void:
+	if action in Menu.GLYPHS:
+		_select_chassis(action)
+		sfx.cue("start")
+		return
 	match action:
 		"short": start(60)
 		"long": start(180)
@@ -179,6 +200,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			start(60)
 		elif key == KEY_2:
 			start(180)
+		elif key in [KEY_Q,KEY_E]:
+			_action(Menu.GLYPHS[posmod(menu.selected + (1 if key==KEY_E else -1),3)])
 	elif key in [KEY_ESCAPE,KEY_P]:
 		if mode == Mode.RESULT:
 			_reload(0)
