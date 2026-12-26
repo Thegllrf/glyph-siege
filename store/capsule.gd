@@ -80,6 +80,7 @@ func _render(plan: String, kind: String) -> void:
 	var size: Vector2i = SIZES[kind]
 	sheet.size = size * SCALE
 	sheet.transparent_bg = kind == "logo"
+	sheet.disable_3d = kind == "logo"
 	stage.visible = kind != "logo"
 	call("_view_" + plan, kind, float(size.x) / size.y)
 	for old in cover.get_children():
@@ -235,7 +236,7 @@ const TROUPE := {
 	"雨": [[Vector3(0.35, 1.0, 2.6), 0.0, 1.42], [Vector3(0.1, 2.75, 0.5), 0.0, 1.5]],
 	"奶奶": [[Vector3(-4.1, 0.1, 1.6), 0.24, 1.38], [Vector3(-2.05, 0.1, 2.6), 0.16, 0.98]],
 	"熙": [[Vector3(4.2, 0.1, 1.8), -0.22, 1.42], [Vector3(2.35, 0.1, 2.9), -0.16, 1.05]],
-	"車": [[Vector3(0.2, 0.62, 6.6), 0.0, 0.46], [Vector3(0.1, 0.0, 6.4), 0.0, 0.5]],
+	"車": [[Vector3(0.2, 0.62, 6.6), 0.0, 0.46], [Vector3(0.42, 0.0, 6.4), 0.0, 0.42]],
 }
 
 
@@ -261,6 +262,7 @@ func _view_d1(kind: String, wide: float) -> void:
 		if text != "車":
 			troupe[text]._last = troupe[text].global_position
 			troupe[text].gaze = way[0] + Vector3(0, 0, 9)
+			troupe[text].visible = not kind.ends_with("icon")
 	_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 50.0)
 	match kind:
 		"small":
@@ -272,9 +274,13 @@ func _view_d1(kind: String, wide: float) -> void:
 		"background":
 			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 50.0)
 		"vertical":
-			_look(Vector3(0, 1.8, 15.0), Vector3(0, 2.4, 0), 47.0)
+			_look(Vector3(0.1, 1.8, 16.2), Vector3(0.1, 2.55, 0), 51.0)
 		"library":
-			_look(Vector3(0, 1.8, 16.0), Vector3(0, 2.5, 0), 50.0)
+			_look(Vector3(0.1, 1.8, 17.2), Vector3(0.1, 2.5, 0), 51.0)
+		"icon", "app_icon": # Only our own machine, close.
+			troupe["車"].position = Vector3(0, 0, 5.0)
+			troupe["車"].scale = Vector3.ONE
+			_look(Vector3(0, 1.5, 14.2), Vector3(0, 1.32, 5.0), 21.0)
 
 
 func _plan_d2() -> void:
@@ -338,7 +344,7 @@ const PLACES := {
 	"b": {"main": [0.5, 0.21, 0.74, 1, 0.885], "small": [0.5, 0.50, 0.93]},
 	"d1": {
 		"main": [0.5, 0.765, 0.58], "small": [0.5, 0.50, 0.93], "header": [0.5, 0.755, 0.50],
-		"vertical": [0.5, 0.785, 0.88], "library": [0.5, 0.785, 0.90],
+		"vertical": [0.5, 0.80, 0.88], "library": [0.5, 0.80, 0.90],
 	},
 	"d2": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
 	"d3": {"main": [0.5, 0.735, 0.62], "small": [0.5, 0.50, 0.93]},
