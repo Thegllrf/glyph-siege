@@ -112,10 +112,10 @@ static func is_full() -> bool:
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 
-## The player of the music gets the music bus, every other one below `sfx` the bus for sounds.
+## Every player below `sfx` gets the bus for sounds. The players of the music choose theirs themselves.
 static func route(sfx: Node) -> void:
 	for player: AudioStreamPlayer in sfx.find_children("*", "AudioStreamPlayer", true, false):
-		player.bus = &"Music" if player.get_parent() == sfx.score else &"Sound"
+		player.bus = &"Sound"
 
 
 static func _bus(bus: String) -> int:
