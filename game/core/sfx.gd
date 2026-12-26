@@ -2,7 +2,7 @@ extends Node
 ## Plays the effects of audio/synth.gd. All of them are loaded at the start, nothing is allocated during combat.
 
 const Synth := preload("res://audio/synth.gd")
-const Music := preload("res://audio/music.gd")
+const Music := preload("res://audio/score/stage.gd")
 const VOICE_COUNT := 12
 const MIN_PITCH := 0.5
 const MAX_PITCH := 2.0
@@ -39,7 +39,7 @@ const DRIFT := 0.03 # How far the pitch of a single event may be off, a crowd tw
 var voices: Array[AudioStreamPlayer] = []
 var clips := {}
 var index := 0
-var score := Music.new()
+var score: Music # The one of the whole program.
 var _time := 0.0
 var _heard := {} # Cue -> [time it was last played, how many dB softer the next one is, its last take].
 var _parts := {} # Voice -> [cue, volume without the dip].
@@ -52,7 +52,8 @@ var _dice := RandomNumberGenerator.new()
 var muted := false:
 	set(value):
 		muted = value
-		score.muted = value
+		if score:
+			score.muted = value
 		if muted:
 			_silence()
 
@@ -66,12 +67,12 @@ static func combo_pitch(streak: int) -> float:
 
 
 func _init() -> void:
-	add_child(score)
 	add_child(preload("res://audio/ears.gd").new())
 
 
-func music(intensity: int) -> void:
-	score.music(intensity)
+## The music looks for itself what it has to play.
+func music(_intensity: int) -> void:
+	pass
 
 
 func _silence() -> void:
@@ -92,6 +93,10 @@ func _is_headless_dummy() -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	score = Music.shared()
+	score.muted = muted
+	if not score.is_inside_tree():
+		get_tree().root.add_child.call_deferred(score)
 	clips = Synth.build_bank()
 	# Accelerated headless matches can finish before the dummy mixer drains.
 	# Never enqueue playback when the process has no audio output.

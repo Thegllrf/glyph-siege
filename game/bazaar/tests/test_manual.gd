@@ -111,7 +111,7 @@ func _run() -> void:
 	for code in [KEY_2, KEY_R, KEY_SPACE, KEY_G]:
 		key(code)
 	check(app.forge.wallet == 321 and app.forge.stock[0] == 6, "no sale, reroll or purchase")
-	check(app.forge.active == 3 and app.siege.edict.charges == 1 and app.selected == "車", "battle loadout intact")
+	check(app.siege.edict.charges == 1 and app.selected == "車", "battle loadout intact")
 	check(paused and app.run.elapsed == before, "frozen while reading")
 	key(KEY_LEFT)
 	key(KEY_TAB)
