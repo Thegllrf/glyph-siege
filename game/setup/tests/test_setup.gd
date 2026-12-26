@@ -3,7 +3,9 @@ extends SceneTree
 const Options := preload("res://setup/options.gd")
 const Relief := preload("res://core/drive/relief.gd")
 const Result := preload("res://setup/result.gd")
-const FILE := "user://test_setup.json"
+const Store := preload("res://save/store.gd")
+const FOLDER := "user://test_setup"
+const FILE := FOLDER + "/settings.json"
 
 var failures := 0
 var checks := 0
@@ -49,12 +51,20 @@ func click(at: Vector2) -> void:
 	mouse(at, false)
 
 
-## As if the game started with this file.
+## As if the game started with this text in both files.
 func start_with(text: String) -> void:
-	var file := FileAccess.open(FILE, FileAccess.WRITE)
-	file.store_string(text)
-	file.close()
+	clear()
+	for path: String in [FILE, FOLDER.path_join(Store.PROGRESS)]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
 	again()
+
+
+func clear() -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	for name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER.path_join(name))
 
 
 func again() -> void:
@@ -67,15 +77,17 @@ func again() -> void:
 
 func _test() -> void:
 	Options.load_once()
-	check(Options.path == "", "a script never touches the file of the player")
+	check(Options.folder == "", "a script never touches the files of the player")
 	check(Options.values == Options.DEFAULTS, "defaults")
-	Options.path = FILE
+	Options.folder = FOLDER
+	Store.old_home = FOLDER
 	_files()
 	_records()
 	_effects()
 	await _page()
 	await _main()
-	DirAccess.remove_absolute(FILE)
+	clear()
+	DirAccess.remove_absolute(FOLDER)
 	print("Setup checks: %d passed, %d failed" % [checks - failures, failures])
 	quit(1 if failures else 0)
 
@@ -85,7 +97,7 @@ func _files() -> void:
 	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"shake\": null, \"車 round\": 9999, \"tier\": 2}"]:
 		start_with(text)
 		check(Options.values == Options.DEFAULTS and Options.best == NONE and Options.tier == 0, "a broken file gives the defaults: " + text)
-	DirAccess.remove_absolute(FILE)
+	clear()
 	again()
 	check(Options.values == Options.DEFAULTS, "no file")
 	start_with("{\"music\": 30, \"sound\": 700}")
