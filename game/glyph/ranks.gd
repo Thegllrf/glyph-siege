@@ -8,7 +8,7 @@ extends RefCounted
 const PAINT := {
 	"尸": ["8a1208", "d03416", "ff4a16"], "口": ["8a1208", "d03416", "ff4a16"],
 	"刀": ["a01e08", "f0641f", "ff8a2a"], "甲": ["660b16", "b82426", "ff3a1a"], "死": ["620812", "b81c1e", "ff3512"],
-	"金": ["a86a04", "eb9a18", "ffab1e"], "木": ["08642a", "1ba64a", "39ff78"], "水": ["0a4896", "2878d2", "2fb0ff"],
+	"金": ["9c6604", "dd8c0c", "ffa010"], "木": ["08642a", "1ba64a", "39ff78"], "水": ["0a4896", "2878d2", "2fb0ff"],
 	"火": ["c2380a", "ff7a20", "ffa21c"], "土": ["6c3c18", "b0703a", "ffa04a"],
 	"炎": ["c03006", "ff8018", "ffc22a"], "森": ["075824", "20aa4a", "9cff3a"],
 }
@@ -180,7 +180,7 @@ func _stroke(path: Array, wide: Array, breaks := []) -> void:
 	marks.append(1.0)
 	for i in marks.size() - 1:
 		var plate := _slice(line, halves, marks[i] * total + (0.028 if i else 0.0), marks[i + 1] * total - (0.028 if i < marks.size() - 2 else 0.0))
-		_bar(plate[0], plate[1], 0.27 + 0.02 * (i % 2), 0.17, 0.085, enamel, edge, enamel.darkened(0.68), 0.15, 0.07)
+		_bar(plate[0], plate[1], 0.27 + 0.02 * (i % 2), 0.17, 0.085, enamel, edge, enamel.darkened(0.68), 0.15, 0.10)
 	var seam := _slice(line, halves, total * 0.10, total * 0.90)
 	var thin: Array[float] = []
 	for h: float in seam[1]:

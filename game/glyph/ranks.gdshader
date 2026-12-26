@@ -22,5 +22,5 @@ void fragment() {
 	ALBEDO = mix(paint, COLOR.rgb, lamp);
 	METALLIC = max(UV.x, chip * 0.6);
 	ROUGHNESS = mix(0.34, 0.60, max(worn, chip));
-	EMISSION = COLOR.rgb * UV.y * 3.4 * (1.0 - chip);
+	EMISSION = COLOR.rgb * UV.y * 2.3 * (1.0 - chip);
 }
