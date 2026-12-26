@@ -9,7 +9,6 @@ const WHITE := Color("fff4da")
 const MUTED := Color("c3c8b9")
 const EDGE := Color("86724e")
 const INK := Color("091312e5")
-const DIM := Color("050c0cd5")
 const CARD := Color("101e1f")
 const ACTIVE := Color("253934")
 const EMBER := Color("ff9061")
@@ -41,14 +40,13 @@ const WEAPONS := {
 }
 const Tiers := preload("res://round/tiers.gd")
 const Options := preload("res://setup/options.gd")
-## 再次出击 and 返回主菜单, and with 继续无尽 in front of them after a victory over the ten rounds.
-const BOXES := [Rect2(500, 545, 310, 68), Rect2(830, 545, 270, 68)]
-const WON_BOXES := [Rect2(712, 545, 230, 68), Rect2(956, 545, 184, 68), Rect2(460, 545, 238, 68)]
+const Report := preload("res://finale/report.gd")
 
 @onready var run = get_parent()
 var _replay: Button
 var _menu: Button
 var _endless: Button
+var facts := {} # What the player did in the ten rounds, for the report.
 
 
 func _ready() -> void:
@@ -80,7 +78,7 @@ func _place(button: Button, area: Rect2) -> void:
 
 
 func _layout() -> void:
-	var boxes := WON_BOXES if _can_go_on() else BOXES
+	var boxes := Report.WON_BOXES if _can_go_on() else Report.BOXES
 	for i in boxes.size():
 		_place([_replay, _menu, _endless][i], boxes[i])
 	queue_redraw()
@@ -127,7 +125,7 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	if run.finished:
-		_results()
+		Report.draw(self)
 	else:
 		_playing()
 
@@ -204,38 +202,3 @@ func _playing() -> void:
 		var width := clampf(get_theme_default_font().get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+68,274,700)
 		_panel(Rect2(800-width*.5,110,width,51),INK,GOLD)
 		_text(message,800,144,23,GOLD,true)
-
-
-func _results() -> void:
-	draw_rect(Rect2(Vector2.ZERO, FRAME), DIM)
-	var tint := CYAN if run.won else RED
-	_panel(Rect2(427, 211, 746, 466), INK, EDGE, 30.0)
-	draw_rect(Rect2(710, 209, 180, 5), tint)
-	_text("战   斗   报   告", 800, 278, 22, MUTED, true)
-	var siege: bool = run.duration == run.SIEGE
-	var result := "生存成功" if run.won else "机体损毁"
-	if run.endless:
-		result = "无尽第 %d 回合" % (run.held + 1)
-	elif siege and run.won:
-		result = "核心守住了"
-	elif run.core_lost:
-		result = "太极核心失守"
-	if run.duration == 30 and run.hp > 0:
-		result = "演练完成" if run.won else "演练未完成"
-	_text(result, 800, 361, 60, tint, true)
-	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed - run.skipped)), str(run.kills), str(run.held) if run.endless else "%d / %d" % [run.held, run.Schedule.count()] if siege else run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
-	for i in 4:
-		var x := 560 + i * 160
-		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "守住回合" if siege else "最终机体", "本局金币" if run.duration == 30 else "余款（文）"][i], x, 439, 21, MUTED, true)
-		_text(stats[i], x, 491, 37, GOLD if i == 3 else WHITE, true)
-	var boxes := WON_BOXES if _can_go_on() else BOXES
-	var again: Rect2 = boxes[0]
-	var menu: Rect2 = boxes[1]
-	_panel(again, Color("a3fff7") if _replay.is_hovered() else CYAN, CYAN)
-	_panel(menu, ACTIVE if _menu.is_hovered() else CARD, CYAN if _menu.is_hovered() else EDGE)
-	_text("再次出击   ENTER", again.get_center().x, 589, 26 if boxes.size() == 2 else 23, INK, true)
-	_text("返回主菜单", menu.get_center().x, 589, 26 if boxes.size() == 2 else 23, WHITE, true)
-	if boxes.size() > 2:
-		_panel(boxes[2], Color("ffdfa1") if _endless.is_hovered() else GOLD, GOLD)
-		_text("继续无尽   E", boxes[2].get_center().x, 589, 25, INK, true)
