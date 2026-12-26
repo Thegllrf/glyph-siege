@@ -1,6 +1,6 @@
 extends Node3D
 
-enum Mode { TITLE, RUNNING, PAUSED, CHOICE, RESULT, LEAVING }
+enum Mode { TITLE, RUNNING, PAUSED, WORKSHOP, CHOICE, RESULT, LEAVING }
 const Arena := preload("res://core/arena.gd")
 const Menu := preload("res://core/menu.gd")
 const Effects := preload("res://core/sfx.gd")
@@ -31,13 +31,15 @@ var evolved := false
 var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
+const Forge := preload("res://core/drive/forge.gd")
+var forge: Forge
+var overlay := CanvasLayer.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(arena)
 	add_child(sfx)
-	var overlay := CanvasLayer.new()
 	overlay.layer = 20
 	add_child(overlay)
 	overlay.add_child(radar)
@@ -110,6 +112,11 @@ func start(seconds: int) -> void:
 	run.connect("offer",_offer)
 	run.connect("picked",_pick)
 	run.begin(seconds)
+	if seconds != 30:
+		forge = Forge.new()
+		arena.add_child(forge)
+		forge.setup(pilot,weapon,run,overlay)
+		forge.panel.closed.connect(_close_shop)
 	waves.start(pilot,seconds)
 	sfx.cue("start")
 
@@ -145,7 +152,11 @@ func _rare_left(glyph: String, killed: bool, at: Vector3) -> void:
 
 func _collect() -> void:
 	if mode == Mode.RUNNING:
+		var before: int = run.coins
 		run.collect_fee()
+		if forge and run.coins>before:
+			forge.credit(run.coins-before)
+			run.announce("医药费 +%d 文，已入账" % run.coins)
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
@@ -162,6 +173,8 @@ func _spawn(body: Node3D, glyph: String) -> void:
 	var model: Node3D = factory.make(nameplate)
 	body.add_child(model)
 	pilot.register_foe(model)
+	if forge:
+		body.destroyed.connect(forge.on_kill.bind(body),CONNECT_ONE_SHOT)
 
 func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
@@ -172,11 +185,37 @@ func _evolve() -> void:
 	weapon.upgrade()
 	sfx.cue("evolve")
 
+func _flight_ui(enabled:bool) -> void:
+	radar.visible = enabled
+	if forge:
+		forge.belt.visible = enabled
+	scanner.queue_redraw()
+
+func _open_shop() -> void:
+	if not forge or mode != Mode.RUNNING:
+		return
+	mode = Mode.WORKSHOP
+	_flight_ui(false)
+	get_tree().paused = true
+	run.hide()
+	forge.open_shop()
+	sfx.cue("start")
+
+func _close_shop() -> void:
+	if mode != Mode.WORKSHOP:
+		return
+	forge.close_shop()
+	get_tree().paused = false
+	run.show()
+	_flight_ui(true)
+	mode = Mode.RUNNING
+	sfx.cue("start")
+
 func _offer() -> void:
 	if mode != Mode.RUNNING:
 		return
 	mode = Mode.CHOICE
-	radar.hide()
+	_flight_ui(false)
 	get_tree().paused = true
 	sfx.cue("start")
 
@@ -189,7 +228,7 @@ func _pick(kind: String) -> void:
 		"shield": pass # Managed by the round, including consumption.
 		_: return
 	mode = Mode.RUNNING
-	radar.show()
+	_flight_ui(true)
 	get_tree().paused = false
 	sfx.cue("evolve")
 
@@ -199,7 +238,7 @@ func _end(won: bool) -> void:
 	waves.clear_rare()
 	if is_instance_valid(receipt):
 		receipt.queue_free()
-	radar.hide()
+	_flight_ui(false)
 	get_tree().paused = true
 	sfx.cue("evolve" if won else "end")
 
@@ -228,12 +267,12 @@ func _action(action: String) -> void:
 			if mode == Mode.RUNNING:
 				mode = Mode.PAUSED
 				get_tree().paused = true
-				radar.hide()
+				_flight_ui(false)
 				menu.set_view(true)
 		"resume":
 			if mode == Mode.PAUSED:
 				menu.hide()
-				radar.show()
+				_flight_ui(true)
 				get_tree().paused = false
 				mode = Mode.RUNNING
 		"retry": _reload(duration)
@@ -249,6 +288,35 @@ func _action(action: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.RUNNING:
 		_action("pause")
+
+# Tab has a built-in focus action, so catch the workshop keys before GUI handling.
+func _input(event: InputEvent) -> void:
+	if not forge or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	var key: Key = event.keycode
+	var slot := Forge.HOTKEYS.find(key)
+	if mode == Mode.WORKSHOP:
+		if key in [KEY_TAB,KEY_ESCAPE]:
+			_close_shop()
+		elif slot >= 0:
+			forge.sell(slot)
+		elif key in [KEY_1,KEY_2,KEY_3]:
+			forge.buy(key-KEY_1)
+		else:
+			return
+	elif mode == Mode.RUNNING:
+		if key == KEY_TAB:
+			_open_shop()
+		elif slot >= 0:
+			forge.tune(slot)
+		elif key == KEY_SPACE:
+			if forge.cast():
+				sfx.cue("evolve")
+		else:
+			return
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -270,7 +338,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_reload(0)
 		elif mode in [Mode.PAUSED,Mode.RUNNING]:
 			_action("resume" if mode == Mode.PAUSED else "pause")
-	elif key == KEY_C and mode == Mode.RUNNING:
+	elif key == KEY_F and mode == Mode.RUNNING:
 		pilot.switch_view()
 	elif key == KEY_R and mode in [Mode.PAUSED,Mode.RESULT]:
 		_reload(duration)

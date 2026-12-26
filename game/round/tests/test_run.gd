@@ -132,6 +132,16 @@ func _test() -> void:
 		run.hurt(5)
 		run.request_exit(true)
 		check(events == ["lost", "retry"], "restart guard cleared")
+	reset(180)
+	run.shield = true
+	run._physics_process(90)
+	run.choose("shield")
+	check(run.shield and run.reserve_shield, "keep prior earth shield")
+	run.hurt(1)
+	check(run.shield and not run.reserve_shield and run.hp == 5, "consume first layer only")
+	run._physics_process(.6)
+	run.hurt(1)
+	check(not run.shield and run.hp == 5, "consume second layer")
 	for chassis in ["馬", "炮"]:
 		run.chassis = chassis
 		reset()
