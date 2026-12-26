@@ -26,9 +26,9 @@ const SIEGE_CAP := 120
 ## speed: the slowest 口 in metres per second. health: of 口, 五行, 刀 and the elites.
 const ROUNDS := [
 	{"news": "尸群列队逼近，守住太极核心", "crowd": 14, "beat": 2.1, "group": 4, "core": 0.4, "raiders": 4, "lanes": 1, "forms": ["file"],
-		"crests": [{"arc": 7}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.3, "health": [1, 1, 2, 4]},
+		"crests": [{"arc": 7}], "knives": 0.0, "kin": 0.25, "elites": 0.0, "speed": 1.3, "health": [1, 1, 2, 4]},
 	{"news": "「刀」加入，看到红线就横移", "crowd": 20, "beat": 2.1, "group": 5, "core": 0.4, "raiders": 5, "lanes": 1, "forms": ["file", "arc"],
-		"crests": [{"arc": 12}], "knives": 0.3, "kin": 0.0, "elites": 0.0, "speed": 1.25, "health": [1, 1, 2, 4]},
+		"crests": [{"arc": 12}], "knives": 0.3, "kin": 0.35, "elites": 0.0, "speed": 1.25, "health": [1, 1, 2, 4]},
 	{"news": "五行敌人来袭，打倒它们收集令牌", "crowd": 29, "beat": 2.0, "group": 6, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["arc", "file"],
 		"crests": [{"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.0, "speed": 1.25, "health": [1, 2, 2, 5]},
 	{"news": "精英「炎」「森」压阵，两翼夹击", "crowd": 35, "beat": 2.0, "group": 7, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["file", "pincer"],

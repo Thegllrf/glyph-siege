@@ -79,11 +79,13 @@ func wave(center: Vector3, radius: float) -> void:
 		var index: int = elements[i]
 		_stage().pulse(center + Vector3.UP * 1.2, Elements.COLORS[index], 5.0, radius * 1.6, 0.4, 0.08 * i)
 		_stage().decal(Stage.RING, center, radius * (0.6 + 0.1 * i), 0.5, 1.0, 0.08 * i)
+		if index == 3:
+			_burn(center, radius)
+			continue
 		for mob in _near(center, radius):
 			match index:
 				1: _mend()
 				2: _freeze(mob)
-				3: _burn(_ground(mob), 0.6)
 				4: _push(mob)
 				0: mob.take_hit(maxi(1, int(_weapon.damage)))
 
@@ -165,7 +167,7 @@ func _physics_process(delta: float) -> void:
 func _flare_up(flame: Dictionary) -> void:
 	var stage := _stage()
 	stage.decal(Stage.SCORCH, flame.at, flame.radius * 0.8, 0.6)
-	stage.spray(Stage.EMBER, flame.at + HEIGHT * 0.5, 4.0 + 2.0 * flame.radius, 0.35, 8, Vector3.UP)
+	stage.spray(Stage.EMBER, flame.at + HEIGHT * 0.5, minf(10.0, 4.0 + 2.0 * flame.radius), 0.35, 8, Vector3.UP)
 	for mob: Node3D in _near(flame.at, flame.radius):
 		mob.take_hit(maxi(1, int(_weapon.damage / 2)))
 		if flame.feeds:

@@ -181,6 +181,8 @@ func start(seconds: int) -> void:
 		rack.changed.connect(_swapped)
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
+		tiles.offset_top = 82 # No weapon panel below them.
+		tiles.offset_bottom = 82
 		radar.keep = siege.keep
 	waves.start(pilot,seconds)
 	if siege:

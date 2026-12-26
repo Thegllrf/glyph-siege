@@ -214,13 +214,11 @@ static func _extra(fate: Dictionary) -> int:
 static func outcome(before: Array, after: Array) -> String:
 	var old := stats_of(before)
 	var new := stats_of(after)
-	var parts: Array[String] = []
+	var to := title(read(after))
+	var parts: Array[String] = ["命格不变" if to == title(read(before)) else "命格变成「%s」" % to]
 	for i in 5:
 		if amount(i, old) != amount(i, new):
 			parts.append("%s %s → %s" % [NAMES[i], amount(i, old), amount(i, new)])
-	var from := title(read(before))
-	var to := title(read(after))
-	parts.append("命格不变" if from == to else "命格变成「%s」" % to)
 	return "，".join(parts)
 
 

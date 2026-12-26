@@ -27,6 +27,8 @@ func _run() -> void:
 	_counter()
 	_selling()
 	_turning()
+	_services()
+	_texts()
 	print("Element checks: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -161,3 +163,29 @@ func _turning() -> void:
 			ring.turn(at, 3)
 			at = Wheel.FEEDS[at]
 		_check(at == from and ring.held[from] == 3, "Five turns lead back")
+
+
+func _services() -> void:
+	var wheel := Wheel.new()
+	wheel.gain(3, 5)
+	wheel.restock(2)
+	var price := wheel.turn_price()
+	_check(wheel.pay_turn(3) == Wheel.TURN and wheel.held == [0, 0, 0, 2, 3], "One turn moves three")
+	_check(wheel.turn_price() == price + Wheel.TURN_STEP, "The next one costs more")
+	_check(wheel.pay_turn(3) == 2 and wheel.pay_turn(3) == 0 and wheel.turn_price() == price + 2 * Wheel.TURN_STEP, "or what is left")
+	_check(wheel.call_price() == Wheel.CALL_PRICE + 2 * Wheel.CALL_STEP, "Calling costs more in later rounds")
+	_check(not wheel.call_in(5) and wheel.called == -1 and wheel.call_in(2) and not wheel.call_in(1) and wheel.called == 2, "One call in a break")
+	wheel.bonus = 3
+	_check(wheel.price(4) == Wheel.PRICE + 3 and wheel.sell(4) == Wheel.PRICE + 3, "Items raise the price")
+	wheel.restock(3)
+	_check(wheel.called == -1 and wheel.turn_price() == price, "Everything starts again in the next break")
+
+
+func _texts() -> void:
+	_check(Wheel.outcome([0, 5, 0, 5, 0], [0, 5, 0, 4, 0]) == "命格变成「未成形」，射速 +12% → +8%", "A sale: " + Wheel.outcome([0, 5, 0, 5, 0], [0, 5, 0, 4, 0]))
+	_check(Wheel.outcome([0, 0, 0, 20, 5], [0, 0, 0, 20, 4]) == "命格不变，核心耐久 +15 → +12", "Another: " + Wheel.outcome([0, 0, 0, 20, 5], [0, 0, 0, 20, 4]))
+	for counts: Array in [[0, 0, 0, 0, 0], [0, 0, 0, 12, 0], [0, 6, 0, 6, 0], [0, 0, 6, 5, 0], [9, 9, 9, 9, 9]]:
+		var fate := Wheel.read(counts)
+		var text := Wheel.effect(fate)
+		_check(text.length() <= 30 and (fate.kind == Wheel.NONE or "%d%%" % roundi(Wheel.odds(fate) * 100) in text), "Effect: " + text)
+	_check("−20%" in Wheel.effect(Wheel.read([0, 0, 6, 5, 0])) and "木火 +20%" in Wheel.effect(Wheel.read([0, 6, 0, 6, 0])), "Shares in the text")

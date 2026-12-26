@@ -46,3 +46,14 @@ func shop() -> void:
 	tokens.assign(kept)
 	if way != "sell" and rerolls == 0 and page_frames % 60 == 0:
 		print("  way=%s tokens=%s %s" % [way, kept, Wheel.title(Wheel.read(kept))])
+
+
+## The great strike, into a crowd or at a core in need.
+func _process(delta: float) -> bool:
+	var done: bool = super(delta)
+	if not done and siege and siege.step == 0 and not paused and siege.edict.charges > 0 and Engine.get_process_frames() % 30 == 0:
+		var near := get_nodes_in_group("mobs").filter(func(mob: Node3D) -> bool:
+			return mob.global_position.distance_to(current_scene.pilot.global_position) < siege.edict.RADIUS)
+		if near.size() >= 14 or near.size() >= 6 and siege.keep.hp * 2 < siege.keep.max_hp:
+			press(KEY_SPACE)
+	return done
