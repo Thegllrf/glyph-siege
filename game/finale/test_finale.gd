@@ -144,6 +144,7 @@ func _victory() -> void:
 	check(app.mode == app.Mode.PREP and eye.current and ending._age < 0.0, "the endless rounds take the camera back")
 	check(app.pilot.global_position == spot and wing.position == before, "and the mech stands where it was")
 	check(app.arena.evening.now == sky and app.chassis.process_mode == Node.PROCESS_MODE_INHERIT, "below the old sky")
+	check(app.rack.process_mode == Node.PROCESS_MODE_PAUSABLE and app.siege.keep.process_mode == Node.PROCESS_MODE_PAUSABLE, "a pause holds everything again")
 	check(app.weapon.visible and app.siege.pops.visible and app.forge._drops.visible, "nothing stays hidden")
 	check(ending.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).is_empty(), "nothing stays behind")
 	while app.siege.step == app.siege.Step.LEVEL:

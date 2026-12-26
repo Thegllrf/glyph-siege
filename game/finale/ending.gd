@@ -122,7 +122,7 @@ func _wake(on: bool) -> void:
 	if kind == Kind.WON:
 		_app.chassis.process_mode = now
 		if _app.rack:
-			_app.rack.process_mode = now # A change of the mech comes to its end.
+			_app.rack.process_mode = PROCESS_MODE_ALWAYS if on else PROCESS_MODE_PAUSABLE # A change of the mech comes to its end.
 	if _app.siege:
 		_app.siege.keep.process_mode = PROCESS_MODE_ALWAYS if on else PROCESS_MODE_PAUSABLE
 		var giant: Variant = _app.siege.giant
