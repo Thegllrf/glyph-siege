@@ -14,24 +14,52 @@ const Rare := preload("res://specials/rare.gd")
 const EDGE := 14.0
 const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
-# With a core, by round. The beats are slower than above because every leak costs core health.
-const SIEGE_BEATS := [1.1, 1.4, 1.25]
-const SIEGE_SHARE := [0.4, 0.65, 0.7]  # The part of the 口 that walks to the core.
+const SIEGE_CAP := 120
+## The siege, one line per round. Every enemy value of the ten rounds is here.
+## news: what is new, for the announcement. crowd: how many alive at once the round aims for.
+## beat: seconds between two groups at that number. group: 口 in one group.
+## core: share of the groups that walks to the core, in as many files at once as there are lanes.
+## raiders: how many of them there may be at once. A front comes on top.
+## forms: shapes in which the others come for the player. crests: the peaks, each followed by a lull.
+## knives: 刀 per group. kin: share of the groups with an element. elites: 炎 or 森 per group.
+## speed: the slowest 口 in metres per second. health: of 口, 五行, 刀 and the elites.
+const ROUNDS := [
+	{"news": "尸群列队逼近，守住太极核心", "crowd": 14, "beat": 2.1, "group": 4, "core": 0.4, "raiders": 4, "lanes": 1, "forms": ["file"],
+		"crests": [{"arc": 7}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.4, "health": [1, 1, 2, 4]},
+	{"news": "「刀」加入，看到红线就横移", "crowd": 20, "beat": 2.1, "group": 5, "core": 0.4, "raiders": 5, "lanes": 1, "forms": ["file", "arc"],
+		"crests": [{"arc": 12}], "knives": 0.3, "kin": 0.0, "elites": 0.0, "speed": 1.45, "health": [1, 1, 2, 4]},
+	{"news": "五行敌人来袭，用相克的属性迎战", "crowd": 29, "beat": 2.0, "group": 6, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["arc", "file"],
+		"crests": [{"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.0, "speed": 1.5, "health": [1, 2, 2, 5]},
+	{"news": "精英「炎」「森」压阵，两翼夹击", "crowd": 35, "beat": 2.0, "group": 7, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["file", "pincer"],
+		"crests": [{"pincer": 16}, {"front": 8}], "knives": 0.3, "kin": 0.4, "elites": 0.1, "speed": 1.5, "health": [1, 2, 3, 6]},
+	{"news": "尸群合围，从缺口冲出去", "crowd": 42, "beat": 2.0, "group": 7, "core": 0.3, "raiders": 5, "lanes": 1, "forms": ["arc", "file"],
+		"crests": [{"ring": 18}, {"ring": 20}], "knives": 0.3, "kin": 0.4, "elites": 0.08, "speed": 1.55, "health": [2, 3, 3, 7]},
+	{"news": "两路同时进攻核心", "crowd": 52, "beat": 1.9, "group": 8, "core": 0.5, "raiders": 6, "lanes": 2, "forms": ["file", "arc"],
+		"crests": [{"pincer": 20}, {"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.08, "speed": 1.6, "health": [2, 3, 4, 8]},
+	{"news": "刀阵突袭，别停在原地", "crowd": 62, "beat": 1.8, "group": 8, "core": 0.35, "raiders": 5, "lanes": 2, "forms": ["arc", "pincer"],
+		"crests": [{"knives": 3, "arc": 14}, {"ring": 22}], "knives": 0.5, "kin": 0.5, "elites": 0.08, "speed": 1.65, "health": [2, 4, 4, 10]},
+	{"news": "五行大军压境", "crowd": 74, "beat": 1.8, "group": 9, "core": 0.4, "raiders": 5, "lanes": 2, "forms": ["file", "pincer", "arc"],
+		"crests": [{"front": 8}, {"ring": 24}], "knives": 0.4, "kin": 0.75, "elites": 0.08, "speed": 1.7, "health": [2, 4, 5, 12]},
+	{"news": "合围与正面强攻同时到来", "crowd": 82, "beat": 1.7, "group": 10, "core": 0.4, "raiders": 5, "lanes": 2, "forms": ["pincer", "arc", "file"],
+		"crests": [{"ring": 20, "front": 8}, {"pincer": 28}], "knives": 0.4, "kin": 0.6, "elites": 0.08, "speed": 1.7, "health": [3, 5, 5, 14]},
+	{"news": "最后一阵，「將」亲自出战", "crowd": 82, "beat": 1.7, "group": 10, "core": 0.3, "raiders": 4, "lanes": 2, "forms": ["file", "arc", "pincer"],
+		"crests": [{"ring": 24}, {"knives": 3, "front": 8}], "knives": 0.4, "kin": 0.6, "elites": 0.06, "speed": 1.75, "health": [3, 6, 6, 16]},
+]
+const RARE_ROUNDS := [3, 6, 8]
+const OPENING := 1.0
+const DRIFT := 0.45  # From one group to the next. The open side moves slowly around the player.
+const LULL := 4.0
+const RUSH := 10.0  # The last seconds of every round but the first.
 const MARCH_PACE := 1.4
-const LANE_SPREAD := 0.16
 const LANE_BEATS := 6
-# A quiet start, so that the first form is seen before the evolution at eight kills.
-const SIEGE_SQUAD := 2
-const SIEGE_WARMUP := 6
 const PLAYER_GAP := 7.0
-# From round 2 part of the 口 belongs to one of the 五行. The element changes with the lane,
-# so that tuning once answers a whole group.
+const REACH := 10.0  # From the player to the shapes around them.
+const RING_GAP := 1.3
+const SPARE := 8  # Places below the cap for single arrivals: the rare one and add_foe.
 const Wuxing := preload("res://wuxing/wuxing.gd")
-const SIEGE_KIN := [0.0, 0.4, 0.55]
-const KIN_HEALTH := [1, 2, 3]
-const KIN_ELITES := {"炎": 6, "森": 6}
+const ELITES := ["炎", "森"]
 
-@export_range(1, 100) var max_alive := 60
+@export_range(1, 120) var max_alive := 60
 
 var _pilot: Node3D
 var _duration := 0.0
@@ -39,47 +67,71 @@ var _elapsed := 0.0
 var _next_beat := 0.0
 var _beat := 0
 var _angle := 0.0
-var _swarm: Array[Drone] = []
+var _swarm: Array[Node3D] = []
 var _separation_timer := 0.0
+var _round := 0
+var _began := 0.0
+var _ends := 0.0
+var _crests: Array[float] = []
+var _orders: Array[Dictionary] = []  # Units on their way: at, kind, point, marches.
+var _owed := {}
 var _lane := 0.0
-var _owed := 0.0
 var _marched := 0
 var _kin := 0
-var _kin_owed := 0.0
 var schedule := Encounters.new()
 var rare: Node3D
 var keep: Node3D  # The core, set before start. Without one everything hunts the player.
 
 func start(player: Node3D, duration: int) -> void:
 	clear_rare()
-	schedule.begin(duration)
-	for child in get_children():
-		if child is Drone:
-			child.retire()
-			child.queue_free()
+	for unit in _swarm + get_children():
+		if unit is Drone or unit in _swarm:
+			unit.retire()
+			unit.queue_free()
 	_swarm.clear()
+	_orders.clear()
 	_pilot = player
 	_duration = duration
 	_elapsed = 0.0
 	_beat = 0
 	_next_beat = 1.15
 	_separation_timer = 0.0
-	_angle = randf_range(0.0, TAU)
-	_owed = 0.0
-	_marched = 0
-	_kin_owed = 0.0
+	_round = 0
+	_ends = 0.0
 	if is_instance_valid(keep):
+		schedule.begin_siege()
+		_owed.clear()
+		_angle = randf_range(0.0, TAU)
+		_lane = randf_range(0.0, TAU)
 		_kin = randi() % Wuxing.ELEMENTS.size()
+		max_alive = SIEGE_CAP
+		return
+	schedule.begin(duration)
+	_angle = randf_range(0.0, TAU)
 	if schedule.drill:
 		return
-	for i in mini(max_alive, SIEGE_SQUAD if is_instance_valid(keep) else 8):
+	for i in mini(max_alive, 8):
 		_spawn(_angle + TAU * i / 8.0, 6.5 + (i % 3) * 1.65, false)
 
+func begin_round(number: int, seconds: float) -> void:
+	_round = clampi(number, 1, ROUNDS.size())
+	_began = _elapsed
+	_ends = _elapsed + seconds
+	_next_beat = _elapsed + OPENING
+	_beat = 0
+	_orders.clear()
+	_crests.clear()
+	var peaks: Array = ROUNDS[_round - 1].crests
+	for i in peaks.size():
+		_crests.append(_elapsed + (seconds - RUSH) * (i + 1) / (peaks.size() + 0.5))
+	schedule.book(_elapsed + seconds * 0.5 if _round in RARE_ROUNDS else INF)
+
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(_pilot) or _elapsed >= _duration:
+	var siege := is_instance_valid(keep)
+	if not is_instance_valid(_pilot) or (_elapsed >= _duration and not siege):
 		return
 	_elapsed += delta
-	if _elapsed >= _duration:
+	if _elapsed >= _duration and not siege:
 		return
 	if not schedule.ended:
 		var next := schedule.poll(_elapsed, _swarm.size() < max_alive)
@@ -89,42 +141,71 @@ func _physics_process(delta: float) -> void:
 			drill_ended.emit(schedule.defeated == Encounters.ROSTER.size())
 	if schedule.drill:
 		return
+	if siege:
+		_release()
 	if _elapsed >= _next_beat:
-		_emit_wave()
+		if not siege:
+			_emit_wave()
+		elif _elapsed < _ends:
+			_emit_group()
+		elif _duration == Encounters.SURVIVAL:
+			begin_round(_round + 1, 60.0) # The main scene of 0.5.0 does not call the rounds.
 	_separation_timer -= delta
 	if _separation_timer <= 0:
 		_separate()
 		_separation_timer = 0.08
 	# A signal receiver can kill, pause or remove a unit during this step.
-	for drone in _swarm.duplicate():
-		if is_instance_valid(drone) and drone.alive and not get_tree().paused:
-			drone.advance(delta, _heading(drone), _pilot.global_position)
+	for unit in _swarm.duplicate():
+		if is_instance_valid(unit) and unit.alive and not get_tree().paused:
+			unit.advance(delta, _heading(unit), _pilot.global_position)
 
 # End of a round. The rare one leaves as if it had escaped, so its panel closes too.
 func halt() -> void:
-	for drone in _swarm:
-		drone.withdraw()
+	for unit in _swarm.duplicate():
+		unit.withdraw()
 	_swarm.clear()
+	_orders.clear()
 	if is_instance_valid(rare):
 		var unit := rare
 		unit.retire()
 		_depart(unit, false)
 		unit.queue_free()
 	_next_beat = _elapsed + 1.5
+	_ends = _elapsed
 
-func _heading(drone: Drone) -> Vector3:
+## Takes a unit with the surface of a drone into the swarm. One without a parent enters at the
+## edge, any other stays where it is. It hunts the player unless its quarry is the core. The
+## caller deploys it and shows its model.
+func add_foe(foe: Node3D) -> void:
+	if not foe.get_parent():
+		add_child(foe)
+		foe.global_position = _entry(_lane)
+	if not is_instance_valid(foe.quarry):
+		foe.quarry = _pilot
+	elif foe.quarry == keep:
+		foe.besiege(keep, keep.RADIUS, _lane)
+	foe.destroyed.connect(_on_destroyed.bind(foe))
+	foe.contact.connect(_on_contact)
+	foe.strike.connect(keep_hit.emit)
+	foe.tree_exiting.connect(_swarm.erase.bind(foe))
+	_swarm.append(foe)
+
+func _heading(unit: Node3D) -> Vector3:
 	var prey := _pilot.global_position
 	if not is_instance_valid(keep):
 		return prey
 	var core := keep.global_position
-	if drone.quarry == keep:
-		return core + drone.berth
+	if unit.quarry == keep:
+		return core + unit.berth
 	# Hunters walk around the core. A 刀 needs its true line for the dash.
-	var path := prey - drone.global_position
-	var along := (core - drone.global_position).dot(path) / maxf(path.length_squared(), 0.01)
-	var side := drone.global_position + path * along - core
+	var here := unit.global_position
+	var path := prey - here
+	var along := (core - here).dot(path) / maxf(path.length_squared(), 0.01)
+	if along <= 0 or along >= 1:
+		return prey
+	var side := here + path * along - core
 	var room: float = keep.RADIUS + 0.9
-	if drone.is_knife() or along <= 0 or along >= 1 or side.length() > room:
+	if side.length() > room or (unit is Drone and unit.is_knife()):
 		return prey
 	return core + (side if side.length() > 0.01 else path.cross(Vector3.UP)).normalized() * room
 
@@ -135,24 +216,156 @@ func _emit_wave() -> void:
 	var count := 2 + int(_beat % 3 == 0) + int(local_time > 40.0 or stage > 1)
 	if _beat % 9 == 8:
 		count += 3
-	if is_instance_valid(keep) and _beat < SIEGE_WARMUP:
-		count = 1
 	_angle += GOLDEN_ANGLE
-	if _beat % LANE_BEATS == 0:
-		_lane = _angle
-		_kin += 1
 	for i in count:
 		if _swarm.size() + int(is_instance_valid(rare)) >= max_alive:
 			break
 		var flank := PI if i >= 2 else 0.0
 		var knife := stage > 0 and i == 0 and _beat % (5 - stage) == 0
 		var elite := stage > 0 and i == 1 and _beat % 14 == 0
-		if is_instance_valid(keep) and not knife and _marches(stage, elite):
-			_spawn_marcher(stage, elite)
-			continue
 		_spawn(_angle + flank + randf_range(-0.28, 0.28), 8.0 + (i % 2) * 2.1, knife, elite)
-	_next_beat = _elapsed + (SIEGE_BEATS if is_instance_valid(keep) else BEATS)[stage]
+	_next_beat = _elapsed + BEATS[stage]
 	_beat += 1
+
+# One group of the siege. The element and the lane hold for a few groups, so that tuning once
+# answers all of them and the player can step into the way.
+func _emit_group() -> void:
+	var plan: Dictionary = ROUNDS[_round - 1]
+	if _beat % LANE_BEATS == 0:
+		_lane += GOLDEN_ANGLE
+		_kin += 1
+	_beat += 1
+	_angle += DRIFT
+	var kind: String = Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()] if _due("kin", plan.kin) else "口"
+	var raiders := mini(plan.group, plan.raiders - _raiders())
+	var rest := 0.0
+	if not _crests.is_empty() and _elapsed >= _crests[0]:
+		var peak: Dictionary = plan.crests[plan.crests.size() - _crests.size()]
+		_crests.pop_front()
+		for form: String in peak:
+			_shape(form, peak[form], kind)
+		rest = LULL
+	elif raiders > 1 and _due("core", plan.core):
+		_shape("lanes", raiders, kind)
+	else:
+		_shape(plan.forms[_beat % plan.forms.size()], plan.group, kind)
+	_shape("knives", _due("knives", plan.knives), "刀")
+	for i in _due("elites", plan.elites):
+		_order(0.0, ELITES[_beat % 2], _entry(_lane), true)
+	# Faster while the board is empty and slower while it is full: the crowd stays near the plan
+	# for weak and for strong mechs.
+	var swell := minf(1.0, 0.4 + (_elapsed - _began) / 15.0)
+	var pace := clampf(pow(_swarm.size() / (plan.crowd * swell), 2.0), 0.4, 3.0)
+	if _round > 1 and _elapsed > _ends - RUSH:
+		pace *= 0.5
+	_next_beat = _elapsed + plan.beat * pace + rest
+
+func _raiders() -> int:
+	return _swarm.reduce(func(sum: int, unit: Node3D) -> int: return sum + int(unit.quarry == keep), 0)
+
+func _due(what: String, share: float) -> int:
+	var total: float = _owed.get(what, 0.0) + share
+	_owed[what] = total - floorf(total)
+	return int(total)
+
+func _shape(form: String, count: int, kind: String) -> void:
+	match form:
+		"file":
+			_file(_angle, count, kind, false)
+		"arc":
+			_arc(_angle, count, kind)
+		"pincer":
+			_arc(_angle, ceili(count / 2.0), kind)
+			_arc(_angle + PI, count / 2, kind)
+		"knives":
+			_arc(_angle + PI / 2.0, count, "刀")
+		"ring":
+			# The gap points to the middle of the board, where there is room to break out.
+			var out := (-_pilot.global_position).rotated(Vector3.UP, randf_range(-0.5, 0.5))
+			for i in count:
+				_around(atan2(out.z, out.x) + RING_GAP / 2.0 + (TAU - RING_GAP) * (i + 0.5) / count, i * 0.02, kind)
+		"front":
+			# A line along one side of the board, never the one where the player stands.
+			var axis := Vector3.RIGHT.rotated(Vector3.UP, roundf(_angle / (PI / 2.0)) * PI / 2.0)
+			if axis.dot(_pilot.global_position) > EDGE - PLAYER_GAP - 1.0:
+				axis = -axis
+			for i in count:
+				var place := (i - (count - 1) / 2.0) * minf(1.8, 2.0 * EDGE / count)
+				_order(absf(place) * 0.05, kind, axis * EDGE + axis.cross(Vector3.UP) * place, true)
+		"lanes":
+			var lanes: int = ROUNDS[_round - 1].lanes
+			for i in lanes:
+				_file(_lane + PI * 0.6 * i, ceili(count / float(lanes)), kind, true)
+
+# Two abreast from one point at the edge.
+func _file(angle: float, count: int, kind: String, marches: bool) -> void:
+	var gate := _entry(angle)
+	var side := (Vector3.BACK if absf(gate.x) >= absf(gate.z) else Vector3.RIGHT) * 0.85
+	for i in count:
+		_order((i / 2) * 0.55, kind, gate + (side if i % 2 else -side), marches)
+
+func _arc(angle: float, count: int, kind: String) -> void:
+	if _room(angle) < PLAYER_GAP + 1.0:
+		angle += PI
+	for i in count:
+		var offset := i - (count - 1) / 2.0
+		_around(angle + offset * 1.7 / REACH, absf(offset) * 0.05, kind)
+
+func _around(angle: float, delay: float, kind: String) -> void:
+	var reach := minf(REACH, _room(angle))
+	var point := _pilot.global_position + Vector3(cos(angle), 0, sin(angle)) * reach
+	# Where the edge is too close to the player they come from farther along it.
+	_order(delay, kind, point if reach >= PLAYER_GAP else _entry(angle), false)
+
+# From the player to the edge of the board.
+func _room(angle: float) -> float:
+	var axis := Vector3(cos(angle), 0, sin(angle))
+	var here := _pilot.global_position
+	return minf((EDGE - here.x * signf(axis.x)) / maxf(absf(axis.x), 0.001), (EDGE - here.z * signf(axis.z)) / maxf(absf(axis.z), 0.001))
+
+# A point at the edge, on the other side if the player is close to this one.
+func _entry(angle: float) -> Vector3:
+	var point := _edge_point(angle)
+	return point if point.distance_to(_pilot.global_position) >= PLAYER_GAP + 1.0 else -point
+
+func _edge_point(angle: float) -> Vector3:
+	var axis := Vector3(cos(angle), 0, sin(angle))
+	return axis * EDGE / maxf(absf(axis.x), absf(axis.z))
+
+func _order(delay: float, kind: String, point: Vector3, marches: bool) -> void:
+	point.x = clampf(point.x, -EDGE, EDGE)
+	point.z = clampf(point.z, -EDGE, EDGE)
+	_orders.append({"at": _elapsed + delay, "kind": kind, "point": point, "marches": marches})
+
+# At most one unit per step, so that a large group costs no visible hitch.
+func _release() -> void:
+	for i in _orders.size():
+		var order := _orders[i]
+		if order.at <= _elapsed:
+			_orders.remove_at(i)
+			if _swarm.size() < max_alive - SPARE:
+				_enlist(order.kind, order.point, order.marches)
+			return
+
+func _enlist(kind: String, point: Vector3, marches: bool) -> void:
+	var plan: Dictionary = ROUNDS[_round - 1]
+	if point.distance_to(_pilot.global_position) < PLAYER_GAP:
+		point = _entry(atan2(point.z, point.x)) # The player ran towards it.
+	var drone := Drone.new()
+	add_child(drone)
+	drone.global_position = point
+	add_foe(drone)
+	var speed: float = plan.speed * randf_range(1.0, 1.35)
+	if marches:
+		_marched += 1
+		# Fan out over the near side of the ring instead of queueing on one spot.
+		var fan := (fmod(_marched * 0.618, 1.0) - 0.5) * 2.4
+		drone.besiege(keep, keep.RADIUS, atan2(point.z, point.x) + fan)
+		speed *= MARCH_PACE
+	drone.deploy(kind == "刀", speed, kind in ELITES)
+	var tier := 3 if kind in ELITES else (2 if kind == "刀" else (1 if kind in Wuxing.ELEMENTS else 0))
+	drone.attune(Wuxing.element_of(kind) if tier % 2 else "", plan.health[tier])
+	spawned.emit(drone, kind)
 
 func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
 	var origin := _pilot.global_position
@@ -165,72 +378,17 @@ func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
 		point.z = origin.z - (point.z - origin.z)
 	_deploy(point, knife, elite)
 
-func _marches(stage: int, elite: bool) -> bool:
-	if elite:
-		return true
-	_owed += SIEGE_SHARE[stage]
-	if _owed < 1.0:
-		return false
-	_owed -= 1.0
-	return true
-
-# Core-bound units enter at the edge of the board. The lane holds for a few beats so that
-# the player can read it and step in; the last round opens a second one.
-func _spawn_marcher(stage: int, elite: bool) -> void:
-	_marched += 1
-	var angle := _lane + randf_range(-LANE_SPREAD, LANE_SPREAD)
-	if stage > 1 and _marched % 2 == 0:
-		angle += PI * 0.6
-	var point := _edge_point(angle)
-	if point.distance_to(_pilot.global_position) < PLAYER_GAP:
-		angle += PI
-		point = _edge_point(angle)
-	# Fan out over the near side of the ring instead of queueing on one spot.
-	var fan := (fmod(_marched * 0.618, 1.0) - 0.5) * 2.4
-	_deploy(point, false, elite, angle + fan)
-
-func _edge_point(angle: float) -> Vector3:
-	var axis := Vector3(cos(angle), 0, sin(angle))
-	return axis * EDGE / maxf(absf(axis.x), absf(axis.z))
-
-func _deploy(point: Vector3, knife: bool, elite: bool, berth := INF) -> void:
+func _deploy(point: Vector3, knife: bool, elite: bool) -> void:
 	var drone := Drone.new()
 	add_child(drone)
 	drone.global_position = point
-	drone.destroyed.connect(_on_destroyed.bind(drone))
-	drone.contact.connect(_on_contact)
-	drone.quarry = _pilot
-	var speed := randf_range(1.45, 2.15) + _elapsed * 0.006
-	if is_finite(berth):
-		drone.besiege(keep, keep.RADIUS, berth)
-		drone.strike.connect(keep_hit.emit)
-		speed *= MARCH_PACE
-	drone.deploy(knife, speed, elite)
-	var glyph := "甲" if elite else ("刀" if knife else "口")
-	if is_instance_valid(keep) and not knife:
-		glyph = _attune(drone, glyph)
-	_swarm.append(drone)
-	spawned.emit(drone, glyph)
+	add_foe(drone)
+	drone.deploy(knife, randf_range(1.45, 2.15) + _elapsed * 0.006, elite)
+	spawned.emit(drone, "甲" if elite else ("刀" if knife else "口"))
 
-func _attune(drone: Drone, glyph: String) -> String:
-	var stage := mini(2, int(_elapsed / 60.0))
-	if stage == 0:
-		return glyph
-	if glyph == "甲":
-		var name: String = KIN_ELITES.keys()[_beat % 2]
-		drone.attune(Wuxing.element_of(name), KIN_ELITES[name])
-		return name
-	_kin_owed += SIEGE_KIN[stage]
-	if _kin_owed < 1.0:
-		return glyph
-	_kin_owed -= 1.0
-	var kind: String = Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()]
-	drone.attune(kind, KIN_HEALTH[stage])
-	return kind
-
-func _on_destroyed(drone: Drone) -> void:
-	if _swarm.has(drone):
-		_swarm.erase(drone)
+func _on_destroyed(unit: Node3D) -> void:
+	if _swarm.has(unit):
+		_swarm.erase(unit)
 		enemy_down.emit()
 
 func _on_contact() -> void:
@@ -277,20 +435,39 @@ func clear_rare() -> void:
 		unit.queue_free()
 	schedule.ended = true
 
+# Only neighbours in a grid as wide as the reach of the push are compared. Lowest index first:
+# the order of the sums is part of the result.
 func _separate() -> void:
-	for drone in _swarm:
-		drone.steering = Vector3.ZERO
+	var places := PackedVector2Array()
+	var pushes := PackedVector2Array()
+	pushes.resize(_swarm.size())
+	var cells := {}
 	for i in _swarm.size():
-		var a := _swarm[i]
-		for j in range(i):
-			var b := _swarm[j]
-			var diff := a.position - b.position
+		var at := _swarm[i].position
+		var place := Vector2(at.x, at.z)
+		places.append(place)
+		var cell := Vector2i((place * Vector2(1.0, 0.79) / 1.61).floor())
+		var near := PackedInt32Array()
+		for x in 3:
+			for y in 3:
+				var key := cell + Vector2i(x - 1, y - 1)
+				if cells.has(key):
+					near.append_array(cells[key])
+		near.sort()
+		for j in near:
+			var diff := place - places[j]
 			# Oblique projection compresses depth. Leave more space between rows.
-			diff.z *= 0.79
+			diff.y *= 0.79
 			var dist_sq := diff.length_squared()
 			if dist_sq > 1.60 * 1.60:
 				continue
-			var push := Vector3.RIGHT if dist_sq < 0.00001 else diff.normalized()
+			var push := Vector2.RIGHT if dist_sq < 0.00001 else diff.normalized()
 			push *= (1.60 - sqrt(dist_sq)) * 2.8
-			a.steering += push
-			b.steering -= push
+			pushes[i] += push
+			pushes[j] -= push
+		if cells.has(cell):
+			cells[cell].append(i)
+		else:
+			cells[cell] = PackedInt32Array([i])
+	for i in _swarm.size():
+		_swarm[i].steering = Vector3(pushes[i].x, 0, pushes[i].y)
