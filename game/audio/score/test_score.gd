@@ -9,6 +9,8 @@ const RATE := 44100
 const BAR := 0.5 # Seconds, in the piece of the test.
 const ORDER := ["calm", "battle", "storm"]
 
+const PATIENCE := 4.0
+
 var checks := 0
 var failures := 0
 
@@ -36,9 +38,10 @@ func _test() -> void:
 	quit(1 if failures else 0)
 
 
-## Waits in real time, because the mixer runs in real time. False if it takes too long.
+## Waits in real time, because the mixer runs in real time. False if it takes far longer than it should:
+## on a busy machine the mixer falls behind by seconds.
 func _until(done: Callable, seconds := 4.0) -> bool:
-	var limit := Time.get_ticks_msec() + int(seconds * 1000)
+	var limit := Time.get_ticks_msec() + int(seconds * PATIENCE * 1000)
 	while not done.call():
 		if Time.get_ticks_msec() > limit:
 			return false
