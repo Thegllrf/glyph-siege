@@ -75,3 +75,18 @@ jobs:
           wait
           test "$(grep -l '^bot=' logs/*.log | wc -l)" -eq 4
           test ! -e logs/failed
+
+      - name: Take pictures
+        run: |
+          mkdir shots
+          status=0
+          timeout 300 "$PWD/build/Windows/汉字机甲.exe" --fixed-fps 60 -s "$(cygpath -m "$PWD/.github/checks/capture.gd")" -- "$(cygpath -m "$PWD/shots")" > shots/log.txt 2>&1 || status=$?
+          cat shots/log.txt
+          exit $status
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-pictures
+          path: shots
+          retention-days: 7
