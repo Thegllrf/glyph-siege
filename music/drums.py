@@ -32,10 +32,10 @@ def skin(f, force=1.0, t60=0.9, drop=0.5, glide=0.045, hard=0.5, knock=0.5, leng
 
 def big(force=1.0, f=54.0):
     """大鼓: a skin of 1.5 m, felt more than heard, with weight on the beat."""
-    out = skin(f, force, t60=1.5, drop=0.65, glide=0.05, hard=0.35, knock=0.55)
+    out = skin(f, force, t60=1.5, drop=0.65, glide=0.05, hard=0.5, knock=0.9)
     t = np.arange(len(out)) / SR
-    out += 0.45 * force * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.4 * np.exp(-t / 0.03))) / SR) * np.exp(-t / 0.35)
-    return kit.drive(out, 1.3)
+    out += 0.3 * force * np.sin(2 * np.pi * np.cumsum(f * (1 + 0.4 * np.exp(-t / 0.03))) / SR) * np.exp(-t / 0.35)
+    return eq(eq(kit.drive(out, 1.5), "bell", 170, 0.8, 4), "bell", 2400, 0.7, 4)
 
 
 def tang(force=1.0, f=104.0):
@@ -103,11 +103,11 @@ def _bronze(f, count, spread, t60, high_loss, bloom, length, tilt, slide=0.0):
 
 def great_gong(force=1.0, length=5.0):
     """大锣: a dark stroke that opens up into a roar."""
-    out = _bronze(72, 150, 60, 4.5, 0.42, 0.55, length, 0.62)
+    out = _bronze(72, 170, 75, 4.5, 0.42, 0.45, length, 0.30)
     n = len(out)
     t = np.arange(n) / SR
     low = np.sin(2 * np.pi * 73.4 * t) * np.exp(-t / 1.3) + 0.6 * np.sin(2 * np.pi * 110.3 * t) * np.exp(-t / 1.0)
-    out += 0.55 * low[:, None]
+    out += 0.25 * low[:, None]
     out[-4410:] *= np.linspace(1, 0, 4410)[:, None]
     return out / np.abs(out).max() * force
 
