@@ -4,10 +4,12 @@ extends SceneTree
 ## mech=象: the machine of the player, which is also shown close up, at the same distance, for comparison.
 ## hits: seconds at which it loses all it may lose. film: 30 pictures a second from a camera that goes along,
 ## while the player chases it (start Godot with --fixed-fps 60). lod: how early it gets simpler with the distance.
+## duel: the film shows the game as the player sees it. keys=11,13: seconds at which F is pressed.
+## hit: what each hit takes. back: distance of the close picture. face=3.4: one more picture, from near, at this height.
 const Rare := preload("res://specials/rare.gd")
 var app: Node
 var folder := ""
-var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬", "lod": ""}
+var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬", "lod": "", "face": "", "back": "8.0", "hit": "999", "duel": "", "keys": ""}
 
 func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true) # Keys typed elsewhere stay there.
@@ -21,13 +23,18 @@ func _shoot(label: String) -> void:
 # Everything in `away` would stand in front of it.
 func _close(lens: Camera3D, at: Vector3, label: String, away: Array) -> void:
 	var usual := root.get_camera_3d()
-	lens.global_position = at + Vector3(0.9, 2.6, 8.0)
-	lens.look_at(at + Vector3.UP * 1.6)
+	lens.global_position = at + Vector3(0.9, 2.6, float(opt.back))
+	lens.look_at(at + Vector3.UP * (1.6 + 0.12 * (float(opt.back) - 8.0)))
 	lens.current = true
 	for other: Node in away:
 		other.hide()
 	await process_frame
 	await _shoot(label)
+	if opt.face:
+		lens.global_position = at + Vector3(0.5, float(opt.face) + 0.3, 3.4)
+		lens.look_at(at + Vector3.UP * float(opt.face))
+		await process_frame
+		await _shoot(label.replace("-close", "-face"))
 	for other: Node in away:
 		other.show()
 	usual.current = true
@@ -57,6 +64,12 @@ func _run() -> void:
 	var foe := Rare.new()
 	app.waves.add_child(foe)
 	foe.global_position = app.pilot.global_position + Vector3(5.6, 0, -4.6)
+	if opt.duel: # As in the game: it hits, the panel shows it, and the player's own camera looks on.
+		foe.global_position = app.pilot.global_position + Vector3(3.3, 0, -2.6)
+		foe.contact.connect(app.waves._on_contact)
+		app.waves.rare_arrived.emit(foe, args[0], 1)
+		app.pilot.switch_view()
+		app.pilot._blend = 0.0
 	foe.deploy(args[0], app.pilot)
 	var close := Camera3D.new()
 	close.fov = 32.0
@@ -76,13 +89,25 @@ func _run() -> void:
 			at = foe.global_position
 			if hits and frame >= hits[0] * 60:
 				hits.pop_front()
-				foe.take_hit(999)
+				foe.take_hit(int(opt.hit))
 		await physics_frame
 		if opt.film:
 			app.waves.set_physics_process(false) # Nobody else comes.
 			for other: Node in get_nodes_in_group("mobs"):
 				if other != foe:
 					other.free()
+			for time: String in opt.keys.split(",", false):
+				if frame == int(float(time) * 60):
+					var event := InputEventKey.new()
+					event.keycode = KEY_F
+					event.pressed = true
+					root.push_input(event, true)
+			if opt.duel:
+				if is_instance_valid(foe) and foe.glyph == "鸡":
+					app.run.invulnerable = 0.0
+				if frame % 2 == 0:
+					await _shoot("film-%04d" % (frame / 2))
+				continue
 			if is_instance_valid(foe) and foe.alive:
 				foe._age = minf(foe._age, 3.0) # It may not leave the board.
 				var near := 3.0 if frame > 170 and frame < 330 else 5.6
