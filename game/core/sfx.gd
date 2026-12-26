@@ -18,9 +18,9 @@ const CROWD_VOICES := 12
 const WEAR := 2.0
 const MAX_WEAR := 9.0
 const REST := 8.0
-## Warnings, and for how many seconds everything else is DIP dB softer.
-const WARNINGS := {"core_low": 1.2, "ram_charge": 0.8, "gun_whistle": 0.55, "edict_charge": 0.66}
-const DIP := 5.0
+## Warnings and wounds, and for how many seconds everything else is DIP dB softer.
+const WARNINGS := {"core_low": 1.2, "ram_charge": 0.8, "gun_whistle": 0.55, "edict_charge": 0.66, "core_hit": 0.3, "hit": 0.2}
+const DIP := 6.0
 const DIP_IN := 100.0 # dB per second
 const DIP_OUT := 25.0
 const AGAIN := 0.3 # The same warning, in seconds.
