@@ -26,7 +26,7 @@ var alive := false
 var max_hp := HEALTH
 var hp := HEALTH
 var _phase := Phase.IDLE
-var _quarry: Node3D
+var quarry: Node3D
 var _clock := 0.0
 var _remain := 0.0
 var _since_blow := 9.0
@@ -87,8 +87,8 @@ func _overlay(mesh: Mesh, shader: Shader, host: Node3D) -> MeshInstance3D:
 	return view
 
 
-func deploy(quarry: Node3D) -> void:
-	_quarry = quarry
+func deploy(target: Node3D) -> void:
+	quarry = target
 	hp = max_hp
 	alive = true
 	_phase = Phase.WALK
@@ -166,13 +166,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _act(delta: float) -> void:
-	if not is_instance_valid(_quarry):
+	if not is_instance_valid(quarry):
 		_phase = Phase.IDLE
 		_gait = move_toward(_gait, 0.0, delta * 3.0)
 		_mark.hide()
 		return
 	var reach: float = _radius()
-	var offset := _flat(_quarry.global_position - global_position)
+	var offset := _flat(quarry.global_position - global_position)
 	var gap := offset.length() - reach
 	if not offset.is_zero_approx():
 		_heading = offset.normalized()
@@ -195,7 +195,7 @@ func _act(delta: float) -> void:
 			elif _remain <= 0.0:
 				_phase = Phase.WARN
 				_remain = WARNING
-				_mark.global_position = _quarry.global_position - _heading * reach
+				_mark.global_position = quarry.global_position - _heading * reach
 				_mark.global_position.y = 0.06
 				_mark.show()
 		Phase.WARN:
@@ -203,7 +203,7 @@ func _act(delta: float) -> void:
 				_phase = Phase.REST
 				_remain = STRIKE_EVERY - WARNING
 				_since_blow = 0.0
-				if _flat(_quarry.global_position - _mark.global_position).length() <= MARK_RADIUS + reach:
+				if _flat(quarry.global_position - _mark.global_position).length() <= MARK_RADIUS + reach:
 					_striking = true
 					contact.emit()
 					_striking = false
@@ -264,11 +264,11 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 	var from := piece.global_position
 	var spot := global_position + _flat(from - global_position) * 1.1
 	spot += Vector3(_dice.randf_range(-0.3, 0.3), 0, _dice.randf_range(-0.5, 0.5) * (1.0 + from.y * 0.5))
-	if is_instance_valid(_quarry):
+	if is_instance_valid(quarry):
 		var clear := _radius() + spread
-		var apart := _flat(spot - _quarry.global_position)
+		var apart := _flat(spot - quarry.global_position)
 		if apart.length() < clear:
-			spot = _flat(_quarry.global_position) + (apart.normalized() if apart else -_heading) * clear
+			spot = _flat(quarry.global_position) + (apart.normalized() if apart else -_heading) * clear
 	var bound := EDGE - spread
 	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound))
 	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-0.2, 0.2))
@@ -279,7 +279,7 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 
 
 func _radius() -> float:
-	var own: Variant = _quarry.get(&"RADIUS")
+	var own: Variant = quarry.get(&"RADIUS")
 	return own if own != null else QUARRY_RADIUS
 
 

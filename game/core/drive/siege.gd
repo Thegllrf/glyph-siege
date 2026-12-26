@@ -13,6 +13,11 @@ const CARD_SECONDS := 25.0
 const LEVEL_SECONDS := 20.0
 const MAX_LIVES := 1
 const MAX_WINGS := 2
+const Giant := preload("res://giant/giant.gd")
+const GIANT_AT := 130.0 # In round 3.
+const GIANT_STRIKE := 6
+const GIANT_WORTH := 10
+const GIANT_STEP := 0.83
 
 var step := Step.FIGHT
 var fresh := true # The last break was between two rounds.
@@ -30,12 +35,26 @@ var _forge: Node
 var _hand: Array = []
 var _struck_at := -1.0
 var _alarmed := false
+var _waves: Node3D
+var _step_at := 0.0
+var _trail := Vector3.ZERO
+var giant: Node3D
+var pops := preload("res://core/drive/pops.gd").new()
+var barrage := preload("res://core/drive/barrage.gd").new()
+var _warned := false
 var _chance := RandomNumberGenerator.new()
 
 func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay: CanvasLayer) -> void:
 	_pilot = pilot
 	_run = run
 	_forge = forge
+	_waves = waves
+	Giant.Plating.parts() # Builds the shared meshes now and not in the middle of round 3.
+	add_child(pops)
+	add_child(barrage)
+	barrage.setup(pilot)
+	barrage.locked.connect(_locked)
+	barrage.struck.connect(_shelled)
 	add_child(keep)
 	keep.begin()
 	keep.struck.connect(_core_struck)
@@ -64,6 +83,52 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	overlay.add_child(prep)
 	prep.chosen.connect(_choose)
 	prep.skipped.connect(advance)
+
+func _physics_process(_delta: float) -> void:
+	if not _run or _run.finished:
+		return
+	if not giant and _run.elapsed >= GIANT_AT:
+		_send_giant()
+	elif is_instance_valid(giant) and giant.alive and _run.elapsed >= _step_at:
+		if not giant.global_position.is_equal_approx(_trail):
+			cue.emit("giant_step")
+		_trail = giant.global_position
+		_step_at = _run.elapsed + GIANT_STEP
+
+func _locked() -> void:
+	cue.emit("edict_charge")
+	if not _warned:
+		_warned = true
+		_run.announce("停留太久，炮击已锁定！离开红圈")
+
+func _shelled(hit: bool) -> void:
+	cue.emit("mortar")
+	if hit:
+		_waves.player_hit.emit(1)
+
+func _send_giant() -> void:
+	giant = Giant.new()
+	add_child(giant)
+	# From the side away from the player, but never from behind the low camera.
+	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -6.0)
+	_pilot.register_foe(giant)
+	giant.contact.connect(_giant_strike)
+	giant.destroyed.connect(_giant_down)
+	giant.deploy(keep)
+	_run.announce("巨型「死」正走向太极核心！")
+	cue.emit("core_low")
+
+func _giant_strike() -> void:
+	cue.emit("giant_strike")
+	keep.hurt(GIANT_STRIKE)
+	if giant.strikes(_pilot.global_position):
+		_waves.player_hit.emit(1)
+
+func _giant_down() -> void:
+	cue.emit("giant_fall")
+	_run.announce("巨型「死」已倒下！")
+	track.gain(GIANT_WORTH)
+	_waves.enemy_down.emit()
 
 ## Many enemies can hit within one second, which should not become noise.
 func _core_struck(_amount: int, left: int) -> void:

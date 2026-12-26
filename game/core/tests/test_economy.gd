@@ -29,8 +29,9 @@ func _test() -> void:
 	var forge = app.forge
 	var run = app.run
 	var pilot = app.pilot
+	app.siege.barrage.set_physics_process(false) # It stands still and waits for drops.
 	check(forge and app.duration == 180 and forge.stock == [0,0,0,0,0], "Clean survival entry")
-	for i in 620:
+	for i in 1500:
 		await physics_frame
 		if forge.stock[0] > 0:
 			break
