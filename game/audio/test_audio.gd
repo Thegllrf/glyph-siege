@@ -11,6 +11,10 @@ const EXPECTED_LEGACY := [
 const EXPECTED_NEW := [
 	"shell", "flash", "laser", "gallop", "mortar", "element", "award",
 ]
+const EXPECTED_SIEGE := [
+	"core_hit", "core_low", "core_lost", "level_up", "round_start", "round_won",
+	"edict_charge", "edict_strike", "giant_step", "giant_strike", "giant_fall", "wing_shot", "swap",
+]
 
 var checks := 0
 var failures := 0
@@ -32,13 +36,15 @@ func _check(ok: bool, description: String) -> void:
 
 
 func _test() -> void:
-	# 1. Cue registry completeness (12 legacy + 7 new = 19)
+	# 1. Cue registry completeness (12 legacy + 7 new + 13 siege = 32)
 	var ids := Synth.cue_ids()
-	_check(ids.size() == 19, "cue_ids returns all 19 cues")
+	_check(ids.size() == 32, "cue_ids returns all 32 cues")
 	for id in EXPECTED_LEGACY:
 		_check(ids.has(id), "legacy cue listed: " + id)
 	for id in EXPECTED_NEW:
 		_check(ids.has(id), "new cue listed: " + id)
+	for id in EXPECTED_SIEGE:
+		_check(ids.has(id), "siege cue listed: " + id)
 
 	# 2. Build bank & verify global RNG is undisturbed
 	seed(123456)
@@ -54,8 +60,8 @@ func _test() -> void:
 		actual_rng.append(randf())
 	_check(actual_rng == expected_rng, "build_bank does not disturb global randf()")
 
-	# 3. Validate all 19 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
-	_check(bank_a.size() == 19 and bank_b.size() == 19, "both banks contain 19 cues")
+	# 3. Validate all 32 waves: format, mix_rate, non-empty, non-silent, bounded, deterministic
+	_check(bank_a.size() == 32 and bank_b.size() == 32, "both banks contain 32 cues")
 	for id in ids:
 		_check(bank_a.has(id) and bank_b.has(id), "bank contains cue: " + id)
 		var entry_a: Array = bank_a[id]
@@ -76,6 +82,12 @@ func _test() -> void:
 		_check(float(info["peak_amplitude"]) > 0.05 and float(info["peak_amplitude"]) <= 1.0, "healthy peak amplitude for: " + id)
 		_check(wave_a.data == wave_b.data, "deterministic byte-identical output for: " + id)
 		_check(wave_a != wave_b, "build_bank constructs fresh deterministic waves for: " + id)
+
+	# Siege cues leave 1 dB of headroom and neither start nor end with a click.
+	for id in EXPECTED_SIEGE:
+		var wave: AudioStreamWAV = bank_a[id][0]
+		_check(float(Synth.validate_wave(wave)["peak_amplitude"]) < 0.89, "headroom for: " + id)
+		_check(absi(wave.data.decode_s16(0)) < 1700 and absi(wave.data.decode_s16(wave.data.size() - 2)) < 60, "no click at the ends of: " + id)
 
 	# 4. Validate edge cases on Synth.validate_wave
 	var null_info := Synth.validate_wave(null)
@@ -101,7 +113,7 @@ func _test() -> void:
 	_check(sfx.has_cue("shell") and sfx.has_cue("flash") and not sfx.has_cue("nonexistent"), "has_cue works pre-ready")
 	root.add_child(sfx)
 	_check(sfx.process_mode == Node.PROCESS_MODE_ALWAYS, "sfx processes while paused")
-	_check(sfx.clips.size() == 19, "sfx pre-bakes all 19 clips at ready")
+	_check(sfx.clips.size() == 32, "sfx pre-bakes all 32 clips at ready")
 	_check(sfx.has_cue("bolt") and sfx.has_cue("shell") and sfx.has_cue("flash") and sfx.has_cue("award"), "has_cue reports all expected cues")
 	_check(not sfx.has_cue("nonexistent"), "has_cue rejects unknown cue")
 	if DisplayServer.get_name() == "headless" and AudioServer.get_driver_name() == "Dummy":
