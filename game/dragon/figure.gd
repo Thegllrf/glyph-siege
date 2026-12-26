@@ -7,6 +7,8 @@ const Shard := preload("res://boss/shard.gd")
 const Chain := preload("res://dragon/chain.gd")
 const FLOAT := 0.2
 const EDGE := 14.0
+## Its size in the high view, where the head would leave the picture otherwise.
+const ABOVE := 0.88
 const PILLAR := 12.0
 ## The first part of the fall, in which the links blow up one by one.
 const WRITHE := 1.6
@@ -38,6 +40,7 @@ var _flash := 0.0
 var _yaw := 0.0
 var _bank := 0.0
 var _slump := 0.0
+var _size := 1.0
 var _dice := RandomNumberGenerator.new()
 
 
@@ -155,22 +158,23 @@ func pose(delta: float, drift: Vector3, rise: float, jaw: float, heat: float, lo
 	var shake := (0.05 * _flash + 0.02 * heat) * sin(_clock * 71.0)
 	_body.basis = Basis(Vector3.BACK, _bank + 0.025 * sin(_clock * 1.1)) * Basis(Vector3.UP, 0.05 * sin(_clock * 0.8))
 	_body.position = Vector3(shake, FLOAT + rise + 0.16 * sin(_clock * 1.7), 0)
+	_size = lerpf(1.0, ABOVE, clampf(inverse_lerp(-9.0, -32.0, rotation_degrees.x), 0.0, 1.0))
 	# Stunned it hangs to one side and its head sinks.
 	_slump = lerpf(_slump, maxf(0.0, -heat), ease)
-	_body.basis = Basis(Vector3.BACK, -0.24 * _slump) * _body.basis
+	_body.basis = Basis(Vector3.BACK, -0.24 * _slump) * _body.basis * Basis.from_scale(Vector3.ONE * _size)
 	var away := look - global_position
 	_yaw = lerp_angle(_yaw, clampf(atan2(away.x, maxf(away.z, 0.1)), -0.95, 0.95), ease * 0.6)
 	var gape := 0.10 + 0.05 * sin(_clock * 2.3) + 0.55 * jaw
 	for piece: MeshInstance3D in _skull:
 		var part: Dictionary = _skull[piece]
-		var turn := Basis(Vector3.UP, _yaw + 0.10 * sin(_clock * 0.9)) * Basis(Vector3.RIGHT, 0.16 - 0.30 * jaw + 0.5 * _slump + 0.06 * sin(_clock * 1.4))
+		var turn := Basis(Vector3.UP, _yaw + 0.10 * sin(_clock * 0.9)) * Basis(Vector3.RIGHT, 0.10 - 0.62 * jaw + 0.5 * _slump + 0.06 * sin(_clock * 1.4))
 		if part.role == "jaw":
 			turn *= Basis(Vector3.RIGHT, gape)
 		elif part.role == "whisker":
 			turn *= Basis(Vector3.UP, part.side * 0.16 * sin(_clock * 2.1)) * Basis(Vector3.RIGHT, 0.14 * sin(_clock * 2.7 + part.side))
 		piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot))
 		if part.role == "head":
-			_mouth = _body.global_transform * (part.pivot + turn * Vector3(0, -0.35, 2.1))
+			_mouth = _body.global_transform * (part.pivot + turn * Vector3(0, -0.40, 2.35))
 	for piece: MeshInstance3D in _arms:
 		var part: Dictionary = _arms[piece]
 		Plating.bend(piece, part, 0.18 * sin(_clock * 1.9 + part.side) - 1.1 * jaw * 0.5)
@@ -201,7 +205,6 @@ func writhe(delta: float, t: float) -> void:
 	_blast.emitting = true
 	_blast.one_shot = false
 	_blast.explosiveness = 0.2
-	chain.advance(delta, place(), 1.0, 1.0)
 
 
 ## The second part: every stroke flies off.

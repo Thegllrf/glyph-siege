@@ -5,8 +5,8 @@ const HALF := 1.5
 const SPEED := 27.0
 const LONGEST := 30.0
 const RISE := 1.5
-## The head reaches this far before the middle of the front, the strike this far behind it.
-const AHEAD := 1.2
+## The strike reaches this far before the middle of the front and behind it.
+const AHEAD := 2.2
 const BEHIND := 0.8
 var from := Vector3.ZERO
 var way := Vector3.RIGHT
@@ -38,7 +38,7 @@ func begin(start: Vector3, end: Vector3, seconds: float) -> void:
 	passed = 0.0
 	_before = 0.0
 	global_transform = Transform3D(Basis(way, Vector3.UP, way.cross(Vector3.UP)), start)
-	_mark.set_shader_parameter("length", length)
+	_mark.set_shader_parameter("length", length + AHEAD - 1.1) # The arrow adds 1.1.
 	_start(seconds)
 
 

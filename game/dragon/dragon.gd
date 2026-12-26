@@ -23,7 +23,9 @@ const HEALTH := 280
 ## Half width of the body for a shot line.
 const GIRTH := 2.0
 const QUARRY_RADIUS := 1.7
-const BOUND := Vector2(11.8, 11.5)
+const BOUND := Vector2(12.4, 12.4)
+## How far above the pilot it stays, or its head leaves the picture in the high view.
+const ABOVE := 4.0
 ## Seconds: the flight in, the pause when it changes, and how long it lies stunned.
 const ENTRY := 1.7
 const SHIFT := 1.6
@@ -38,9 +40,9 @@ const SHARE := 0.03
 const POST := 4.7
 ## Per third of its health. `rest` lies between two attacks, the others are warnings.
 const STAGES := [
-	{"rest": 1.9, "dive": 1.25, "dives": 1, "plan": ["dive"]},
-	{"rest": 1.7, "dive": 1.15, "dives": 1, "plan": ["coil", "dive", "dive"]},
-	{"rest": 1.3, "dive": 1.0, "dives": 2, "breath": 1.4, "plan": ["breath", "dive", "coil", "breath", "dive"]},
+	{"rest": 1.4, "dive": 1.25, "dives": 2, "plan": ["dive"]},
+	{"rest": 1.2, "dive": 1.15, "dives": 2, "plan": ["coil", "dive", "dive"]},
+	{"rest": 0.9, "dive": 1.0, "dives": 3, "breath": 1.4, "plan": ["breath", "dive", "coil", "breath", "dive"]},
 ]
 
 enum Phase { IDLE, ENTER, REST, GLIDE, WARN, STRIKE, COIL, SHIFT, STUN, FALL, GONE }
@@ -66,7 +68,9 @@ var _next := "dive"
 var _step := 0
 var _dived := 0
 var _left := 0
-var _goal := Vector3.ZERO
+## The side and the depth from which it attacks.
+var _flank := 1.0
+var _slant := 0.0
 var _drift := Vector3.ZERO
 var _rise := 0.0
 var _curl := 0.0
@@ -110,7 +114,6 @@ func deploy(target: Node3D) -> void:
 	_clock = 0.0
 	_remain = ENTRY
 	_side = 1.0 if global_position.x < target.global_position.x else -1.0
-	add_to_group(&"mobs")
 	_settle(global_position)
 	_figure.position = _descent(0.0)
 	_figure.chain.lay(_figure.to_global(Vector3(0, 4, 0)), (_descent(0.0) - _descent(0.05)).normalized())
@@ -217,18 +220,22 @@ func _act(delta: float) -> void:
 		Phase.ENTER:
 			_figure.position = _descent(clampf(1.0 - _remain / ENTRY, 0.0, 1.0))
 			if _remain <= 0.0:
+				# A target from now on: weapons aim at the place where it lands.
+				add_to_group(&"mobs")
 				_figure.position = Vector3.ZERO
 				_thud("giant_strike")
 				_rest()
 		Phase.REST:
-			_brake(delta)
+			_linger(delta)
 			if _remain <= 0.0:
 				_choose()
 		Phase.GLIDE:
-			if _fly(_goal, delta) or _remain <= 0.0:
+			if _fly(_start(), delta) or _remain <= 0.0:
 				_attack()
 		Phase.WARN:
 			_brake(delta)
+			if _next == "dive":
+				_settle(global_position.lerp(_dive.from, 1.0 - exp(-5.0 * delta)))
 			if _remain <= 0.0:
 				_phase = Phase.STRIKE
 				cue.emit("giant_strike" if _next == "dive" else "mortar")
@@ -263,36 +270,35 @@ func _choose() -> void:
 	_step += 1
 	_hurt = false
 	_rang = false
-	var core := _flat(quarry.global_position)
-	var aim := _flat(_aim(core))
-	var side := 1.0 if global_position.x >= aim.x else -1.0
-	match _next:
-		"dive":
-			_left = STAGES[stage].dives - 1
-			# In turn at the pilot and through the core.
-			_dived += 1
-			_goal = _flank(_dive_at(), Vector3(REACH, 0, _dice.randf_range(-4.0, -1.0)), side)
-		"breath":
-			_goal = aim + Vector3(side * 3.5, 0, -7.0)
-			if _goal.z < -BOUND.y:
-				_goal = _flank(aim, Vector3(REACH, 0, -0.5), side)
-		"coil":
-			_goal = core + Vector3(side * POST, 0, 1.4)
-			_side = side
+	if _next == "dive":
+		_left = STAGES[stage].dives - 1
+		_dived += 1
+	var aim := _prey()
+	_flank = 1.0 if global_position.x >= aim.x else -1.0
+	if absf(aim.x + _flank * REACH) > BOUND.x:
+		_flank = -_flank
+	_slant = _dice.randf_range(-3.5, -1.0)
 	_phase = Phase.GLIDE
 	_remain = 2.4
 
 
-func _dive_at() -> Vector3:
+## The core for the coil and for every third dive, otherwise the pilot.
+func _prey() -> Vector3:
 	var core := _flat(quarry.global_position)
-	return core if _dived % 2 == 0 and _left == STAGES[stage].dives - 1 else _flat(_aim(core))
+	if _next == "coil" or _next == "dive" and _dived % 3 == 0 and _left == STAGES[stage].dives - 1:
+		return core
+	return _flat(_aim(core))
 
 
-## Beside a place, on the other side if the board ends before that.
-func _flank(at: Vector3, offset: Vector3, side: float) -> Vector3:
-	if absf(at.x + side * offset.x) > BOUND.x:
-		side = -side
-	return at + Vector3(side * offset.x, 0, offset.z)
+## Where the next attack begins. It keeps up with the pilot.
+func _start() -> Vector3:
+	var prey := _prey()
+	var offset := Vector3(_flank * REACH, 0, _slant)
+	if _next == "coil":
+		offset = Vector3(_flank * POST, 0, 1.4)
+	elif _next == "breath":
+		offset = Vector3(_flank * 5.0, 0, -ABOVE) if prey.z - ABOVE > -BOUND.y else Vector3(_flank * REACH, 0, -0.5)
+	return _on_board(prey + offset)
 
 
 func _attack() -> void:
@@ -308,24 +314,21 @@ func _attack() -> void:
 			_phase = Phase.COIL
 			_span = 1.0
 			_left = GRIPS
+			_side = _flank
 			_figure.chain.center = _flat(quarry.global_position)
 			var offset := _flat(global_position - quarry.global_position)
 			_first = atan2(offset.z, offset.x)
 	_remain = _span
 
 
-## From here through its aim and some way on, but not over the edge.
+## From here through its aim and some way on. Near the edge it follows the edge, so that no corner is safe.
 func _mark_dive(warning: float) -> void:
 	var here := _flat(global_position)
-	var way := _dive_at() - here
+	var way := _prey() - here
 	var far := way.length() + 6.0
 	way = way.normalized() if way.length() > 0.5 else Vector3(-signf(here.x + 0.01), 0, 0)
-	for axis in [0, 2]:
-		if absf(way[axis]) > 0.01:
-			var bound: float = BOUND.x if axis == 0 else BOUND.y
-			far = minf(far, (signf(way[axis]) * bound - here[axis]) / way[axis])
 	_span = warning
-	_dive.begin(here, here + way * maxf(1.0, far), warning)
+	_dive.begin(here, _on_board(here + way * far), warning)
 
 
 func _after_dive() -> void:
@@ -343,7 +346,7 @@ func _after_dive() -> void:
 
 ## It lies round the core and tightens, until its links are broken or it has had enough.
 func _squeeze(delta: float) -> void:
-	_fly(_goal, delta)
+	_fly(_start(), delta)
 	_hug = move_toward(_hug, 1.0, delta * 1.3)
 	if _hug < 1.0:
 		return
@@ -413,11 +416,13 @@ func _rage(next: int) -> void:
 		stage += 1
 		_figure.shed()
 	_step = 0
+	enraged.emit(stage)
+	if _phase == Phase.ENTER:
+		return
 	_phase = Phase.SHIFT
 	_span = SHIFT
 	_remain = SHIFT
 	_thud("core_low")
-	enraged.emit(stage)
 
 
 func _collapse() -> void:
@@ -433,6 +438,7 @@ func _collapse() -> void:
 func _topple(delta: float) -> void:
 	if _clock < Figure.WRITHE:
 		_figure.writhe(delta, _clock / Figure.WRITHE)
+		_trail(delta, 1.0)
 		return
 	if not _burst:
 		_burst = true
@@ -467,6 +473,19 @@ func _fly(to: Vector3, delta: float) -> bool:
 	_drift = _drift.lerp(way.limit_length(1.0) * minf(PACE, way.length() * 3.2), 1.0 - exp(-6.0 * delta))
 	_settle(global_position + _drift * delta)
 	return way.length() < 0.7
+
+
+## Between two attacks it only moves to stay in the picture.
+func _linger(delta: float) -> void:
+	var here := _flat(global_position)
+	var spot := here
+	if is_instance_valid(pilot):
+		spot.z = maxf(here.z, pilot.global_position.z - ABOVE)
+		spot.x = clampf(here.x, pilot.global_position.x - REACH, pilot.global_position.x + REACH)
+	if spot.distance_to(here) > 0.5:
+		_fly(spot, delta)
+	else:
+		_brake(delta)
 
 
 func _brake(delta: float) -> void:
@@ -512,19 +531,28 @@ func _pose(delta: float) -> void:
 			heat = -0.7 * (1.0 - smoothstep(0.75, 1.0, t))
 	if _next == "breath" and _phase in [Phase.WARN, Phase.STRIKE]:
 		look = _breath.aim()
+	_rise = lerpf(_rise, rise, 1.0 - exp(-7.0 * delta))
+	_figure.pose(delta, _drift, _rise, jaw, heat, look)
+	_trail(delta, curl)
+	_breath.mouth = _figure.mouth()
+
+
+## The body follows. It winds up away from where the front came from.
+func _trail(delta: float, curl: float) -> void:
 	if _phase != Phase.COIL:
 		_hug = move_toward(_hug, 0.0, delta * 2.5)
 	if _curl < 0.05 and _hug < 0.05 and absf(_drift.x) > 2.0:
 		_side = -signf(_drift.x)
 	_curl = move_toward(_curl, curl, delta * (3.5 if curl < _curl else 1.5))
-	_rise = lerpf(_rise, rise, 1.0 - exp(-7.0 * delta))
-	_figure.pose(delta, _drift, _rise, jaw, heat, look)
 	_figure.chain.advance(delta, _figure.place(), _side, smoothstep(0.0, 1.0, _curl), smoothstep(0.0, 1.0, _hug), _first)
-	_breath.mouth = _figure.mouth()
 
 
 func _settle(at: Vector3) -> void:
-	global_position = Vector3(clampf(at.x, -BOUND.x, BOUND.x), 0, clampf(at.z, -BOUND.y, BOUND.y))
+	global_position = _on_board(at)
+
+
+func _on_board(at: Vector3) -> Vector3:
+	return Vector3(clampf(at.x, -BOUND.x, BOUND.x), 0, clampf(at.z, -BOUND.y, BOUND.y))
 
 
 func _aim(otherwise: Vector3) -> Vector3:

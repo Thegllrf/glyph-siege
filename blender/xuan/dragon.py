@@ -64,31 +64,63 @@ def blade(m, points, wide, out=(0, 0, 1), light=None, paint=(EDGE, IRON), glow=0
                 m.face([tuple(c) for c in q[::k]], light, 0., 1.)
 
 
+def rib(m, e, y, k):
+    """From the spine round the side of the breastplate. Its claw holds the rim."""
+    q = [np.array(v, float) for v in ((e*.70, y + .34, -1.30), (e*1.90, y + .24, -1.16), (e*2.66, y + .08, -.56), (e*2.62, y - .02, .10), (e*2.04, y - .08, .30))]
+    tube(m, q, [.13*k]*5, LACQUER, 6, (0, 1, 0))
+    for a, b, w, t in ((q[1], q[2], .30, .22), (q[2], q[3], .36, .24), (q[3], q[4], .32, .17)):
+        m.limb(a*.94 + b*.06, a*.10 + b*.90, (w*.8*k, w*k, w*.62*k), (t*.8*k, t*k, t*.7*k), (IRON, LACQUER), (0, 1, 0))
+    for c, r in ((q[2], .20), (q[3], .22)):
+        tube(m, [c - (0, r*k, 0), c + (0, r*k, 0)], [r*.86*k]*2, (EDGE, IRON), 8)
+    lamp(m, q[3] + (e*.02, 0, .19*k), .05)
+    m.spike(q[4] + (e*.10, 0, -.02), q[4] + (-e*.20, -.02, -.10), .15*k, STEEL)
+
+
+def cradle(m):
+    """What makes the character part of the machine: a rim, ribs from the spine, and collar bones up to the neck."""
+    for e in (-1, 1):
+        # The rim of the breastplate in four pieces, with gaps for the ribs.
+        for line in ([(1.52, 5.05), (.70, 5.05)], [(2.10, 4.66), (1.60, 5.02)], [(2.20, 3.02), (2.11, 4.55)], [(2.10, 1.05), (2.20, 2.88)], [(1.42, .62), (2.06, .92)]):
+            line = mirror(line, e) if e > 0 else [(-x, y) for x, y in line][::-1]
+            m.bar(line, [.085]*2, -.10, .24, .035, IRON, (EDGE, IRON), LACQUER)
+        for y, k in ((3.92, 1.06), (2.98, 1.), (2.04, .92), (1.20, .80)):
+            rib(m, e, y, k)
+        # The collar bone: a joint on the corner, a strut with armour, and a ram below it.
+        root, top = np.array((e*2.02, 4.78, -.30)), np.array((e*.62, 5.62, -.62))
+        tube(m, [root - (0, 0, .34), root + (0, 0, .36)], [.36]*2, (EDGE, IRON), 10, (0, 1, 0))
+        tube(m, [root + (0, 0, .36), root + (0, 0, .40)], [.22]*2, m.light, 8, (0, 1, 0), metal=0., glow=.7)
+        m.limb(root, top, (.34, .46, .34), (.30, .40, .30), (IRON, LACQUER))
+        o = [(e*2.02, 5.12), (e*1.86, 4.98), (e*.86, 5.50), (e*.70, 5.86), (e*1.20, 5.80)]
+        m.plate(o if e < 0 else o[::-1], -.30, -.02, .06, IRON, (EDGE, IRON))
+        o = [(e*1.78, 5.12), (e*1.02, 5.50), (e*1.00, 5.66), (e*1.24, 5.62)]
+        m.plate(o if e < 0 else o[::-1], -.04, .03, .03, m.enamel[0], m.enamel[1:], m.enamel[2], .3)
+        slit(m, (e*1.62, 5.30, .0), (e*1.12, 5.56, .0), .05)
+        piston(m, root + (-e*.40, -.02, .10), np.array((e*.46, 5.34, -.20)), .085)
+        # Struts back to the first link.
+        m.limb((e*1.72, 4.70, -.70), (e*.44, 5.66, -1.24), (.20, .28, .20), (.18, .24, .18), (IRON, LACQUER))
+        # Hooks under the lower rim and the plates of a skirt.
+        m.limb((e*1.02, .16, -.46), (e*1.02, .40, .18), (.24, .28, .18), (.18, .22, .14), (IRON, LACQUER))
+        m.spike((e*1.02, .36, .18), (e*1.02, .80, .30), .13, STEEL)
+        o = [(e*.12, .56), (e*.80, .56), (e*.70, .22), (e*.34, .04)]
+        m.plate(o if e < 0 else o[::-1], -.22, .08, .05, IRON, (EDGE, IRON))
+        slit(m, (e*.36, .44, .08), (e*.66, .44, .08), .05)
+    tube(m, [(0, 5.44, -.70), (0, 5.62, -1.02), (0, 5.74, -1.42)], [.66, .74, .62], (EDGE, IRON), 10, (1, 0, 0))
+    m.plate([(0, .60), (.16, .44), (.10, -.02), (0, -.16), (-.10, -.02), (-.16, .44)][::-1], -.10, .16, .05, m.enamel[0], m.enamel[1:], m.enamel[2], .3)
+
+
 def front(m):
     k = .72
     at = lambda q: (q[0]*k + .03, (q[1] - 3.13)*k + 2.85)
     written(m, [([at(q) for q in line], np.array(wide)*k) for line, wide in GLYPH], LOOSE, 1.35, .12)
     m.part((0, 2.85, -.4), stage=0, role='trunk')
     m.plate([(-1.35, .57), (1.45, .57), (2.12, .95), (2.24, 2.85), (2.12, 4.65), (1.50, 5.07), (-1.50, 5.07), (-2.12, 4.65), (-2.24, 2.85), (-2.12, .95)], -.30, 0., .09)
+    cradle(m)
     m.frame = move(0, 2.85, 0)
     hump(m, 1.7, 1.7, 1.1)
     m.frame = np.eye(4)
-    for e in (-1, 1):
-        rivets(m, (e*2.08, 1.35, 0), (e*2.08, 4.35, 0), 7, .04)
-        for i, y in enumerate((3.75, 2.85, 1.95)):       # the breastplate is hung on iron lames
-            o = [(1.95, y - .40), (2.42, y - .30), (2.58, y + .04), (2.40, y + .34), (1.95, y + .36)]
-            m.plate(mirror(o, e), -.40, -.06 - .03*i, .05, IRON, (EDGE, IRON))
-            rivet(m, (e*2.36, y, -.06 - .03*i), .05)
-            slit(m, (e*2.28, y - .20, -.06 - .03*i), (e*2.40, y - .06, -.06 - .03*i), .035)
-        for y in (1.22, 4.48):
-            lamp(m, (e*2.02, y, .0), .04)
-        for x in (.55, .85, 1.15):      # vents in the rim
-            slit(m, (e*x, 4.90, .0), (e*(x + .16), 4.90, .0), .045)
-        piston(m, (e*.95, 4.75, -.55), (e*.55, 5.95, -.45), .10)
-        tube(m, [(e*.40, 4.8, -.95), (e*.62, 5.35, -1.15), (e*.42, 5.95, -.95)], [.07]*3, LACQUER, 6)
     for i in range(4):      # the neck: hoops around a bellows
-        y = 4.98 + .24*i
-        tube(m, [(0, y, -.55), (0, y + .13, -.53)], [.50 - .03*i]*2, (EDGE, IRON), 8, (0, 0, 1))
+        y = 5.02 + .24*i
+        tube(m, [(0, y, -.55), (0, y + .13, -.53)], [.54 - .03*i]*2, (EDGE, IRON), 8, (0, 0, 1))
         tube(m, [(0, y + .13, -.53), (0, y + .24, -.52)], [.38]*2, EMBER if i == 1 else LACQUER, 8, (0, 0, 1), caps=(False, False), metal=.4, glow=.6 if i == 1 else 0.)
 
 
@@ -99,6 +131,11 @@ def skull_plates(m):
     m.loft([ring(.36, .32, .06, -.62), ring(.56, .42, .14, -.30), ring(.58, .40, .16, .20), ring(.38, .26, .10, .56), ring(.34, .20, .06, 1.20),
             ring(.36, .22, .08, 1.56), ring(.28, .16, .06, 1.74)], (IRON, LACQUER))
     m.face([(-.26, -.17, .30), (-.22, -.15, 1.62), (.22, -.15, 1.62), (.26, -.17, .30)][::-1], EMBER, 0., .8)     # the palate
+    for i in range(5):      # with ribs, and the nozzle of the fire in the middle
+        z, w = .48 + .24*i, .27 - .012*i
+        m.limb((-w, -.17, z), (w, -.17, z), (.05, .05, .05), (.035, .035, .035), (EDGE, LACQUER), (0, -1, 0))
+    tube(m, [(0, -.16, .30), (0, -.17, 1.50)], [.05, .04], LACQUER, 6, (0, 1, 0))
+    tube(m, [(0, -.12, .16), (0, -.14, .44)], [.13, .10], (EDGE, IRON), 8, (0, 1, 0))
     kept = m.frame
     # The bridge of the nose in three plates, one over the other, and a crest like the fin of a helmet.
     for i, (z0, z1, w0, w1, y) in enumerate(((1.12, 1.80, .30, .22, .30), (.58, 1.20, .34, .32, .37), (.02, .68, .46, .36, .52))):
@@ -112,9 +149,9 @@ def skull_plates(m):
     lamp(m, (0, .92, .31), .05)
     for e in (-1, 1):
         # The V of the brow. The optic is a slit below it, deep in its socket.
-        blade(m, [(e*.10, .56, .96), (e*.50, .66, .52), (e*.92, .92, -.20), (e*1.16, 1.42, -1.05)], (.13, .17, .20, .01), (0, 1, -.3))
-        blade(m, [(e*.20, .70, .74), (e*.48, .80, .40), (e*.74, 1.04, -.10)], (.05, .07, .01), (0, 1, -.3), None, m.enamel[1::-1], .1)
-        m.frame = kept @ move(e*.60, .36, .46) @ turn('y', e*50) @ turn('z', e*14) @ turn('x', -6)
+        blade(m, [(e*.10, .56, .96), (e*.50, .66, .52), (e*.92, .92, -.20), (e*1.16, 1.32, -1.05)], (.13, .17, .20, .01), (0, 1, -.3), EMBER)
+        blade(m, [(e*.20, .74, .74), (e*.48, .84, .40), (e*.74, 1.08, -.10)], (.05, .07, .01), (0, 1, -.3), None, m.enamel[1::-1], .1)
+        m.frame = kept @ move(e*.60, .36, .46) @ turn('y', e*50) @ turn('z', e*14) @ turn('x', -6) @ scaled(1.32)
         o = [(-.30, -.10), (.24, -.13), (.32, .03), (.22, .11), (-.26, .07)]
         m.plate(mirror(o, e), -.12, .03, .03, LACQUER, (EDGE, LACQUER))
         o = [(-.24, -.045), (.18, -.065), (.24, .015), (.16, .055), (-.21, .035)]
@@ -130,7 +167,7 @@ def skull_plates(m):
         o = [(-.40, -.16), (.06, -.20), (.10, .10), (-.34, .10)]
         m.plate(mirror(o, -e), .05, .12, .03, LACQUER, (EDGE, LACQUER))
         for i in range(3):
-            slit(m, (-e*(.17 + .11*i), -.18, .07), (-e*(.20 + .11*i), .12, .07), .035)
+            slit(m, (-e*(.17 + .11*i), -.20, .07), (-e*(.20 + .11*i), .15, .07), .055)
         m.frame = kept
         piston(m, (e*.74, .16, -.42), (e*.50, -.30, .52), .062)
         # The side of the snout: a plate with three vents.
@@ -138,22 +175,25 @@ def skull_plates(m):
         o = [(-.60, -.16), (.42, -.14), (.50, .06), (-.50, .14)]
         m.plate(mirror(o, -e), -.05, .045, .03, IRON, (EDGE, IRON))
         for i in range(3):
-            slit(m, (e*(.02 - .15*i), -.09, .045), (e*(.06 - .15*i), .07, .045), .032)
+            slit(m, (e*(.02 - .15*i), -.02, .045), (e*(.05 - .15*i), .09, .045), .040)
         m.frame = kept
+        tube(m, [(e*.40, -.085, .50), (e*.40, -.085, 1.10), (e*.40, -.075, 1.60)], [.026]*3, HOT, 4, (0, 1, 0), metal=0., glow=1.)      # the fire on the lip
         m.spike((e*.22, .26, 1.62), (e*.40, .56, 1.38), .12, (EDGE, IRON))
         m.face([(e*.12, .18, 1.80), (e*.26, .16, 1.76), (e*.22, .06, 1.82)][::e], EMBER, 0., 1.)       # nostrils
         for i, z in enumerate((.62, .88, 1.14, 1.40, 1.64)):        # shears, not teeth
             m.spike((e*(.35 - .03*(i == 4)), -.10, z), (e*.37, -.42 - .22*(i == 4), z + .07), .085 + .025*(i == 4), STEEL)
-        # Antlers of steel, with a joint at every fork and a lamp at the root.
-        q = [(e*.34, .60, -.18), (e*.78, 1.08, -.56), (e*1.12, 1.62, -.70), (e*1.66, 2.02, -.54)]
+        # Antlers of steel like the crest of a helmet: wide and swept back, with a joint at every fork and a hot wire in front.
+        q = [np.array((e*x, y, z)) for x, y, z in ((.32, .60, -.10), (.86, .98, -.52), (1.42, 1.18, -.84), (2.10, 1.62, -1.00))]
+        w = (.22, .19, .15, .02)
         for i, (a, b) in enumerate(zip(q, q[1:])):
-            w = (.20, .17, .13, .01)
-            m.limb(a, b, (w[i], (w[i] + w[i + 1])*.56, w[i + 1]), (w[i]*.8, (w[i] + w[i + 1])*.45, w[i + 1]*.8), STEEL)
+            m.limb(a, b, (w[i], (w[i] + w[i + 1])*.60, w[i + 1]), (w[i]*.8, (w[i] + w[i + 1])*.45, w[i + 1]*.8), STEEL)
+            up = np.array((0, .02, 1.))
+            tube(m, [a*.88 + b*.12 + up*w[i]*.80, a*.5 + b*.5 + up*(w[i] + w[i + 1])*.47, a*.08 + b*.92 + up*w[i + 1]*.8], [.030, .034, .012], EMBER, 4, (0, 1, 0), metal=0., glow=1.)
             if i:
-                tube(m, [np.array(a) - (0, 0, w[i]*1.1), np.array(a) + (0, 0, w[i]*1.1)], [w[i]*1.15]*2, (EDGE, LACQUER), 8, (0, 1, 0))
-                lamp(m, np.array(a) + (0, 0, w[i]*1.12), w[i]*.42)
-        for a, b, w in (((.78, 1.08, -.56), (1.40, 1.12, -.34), .12), ((1.12, 1.62, -.70), (.86, 2.26, -.66), .11), ((1.40, 1.82, -.63), (1.98, 1.62, -.50), .08)):
-            m.spike((e*a[0], *a[1:]), (e*b[0], *b[1:]), w, STEEL)
+                tube(m, [a - (0, 0, w[i]*1.1), a + (0, 0, w[i]*1.1)], [w[i]*1.15]*2, (EDGE, LACQUER), 8, (0, 1, 0))
+                lamp(m, a + (0, 0, w[i]*1.12), w[i]*.5)
+        for a, b, t in (((.86, .98, -.52), (.98, 1.62, -.74), .13), ((1.42, 1.18, -.84), (2.02, 1.08, -.70), .12), ((1.76, 1.40, -.92), (1.72, 1.92, -1.06), .09)):
+            blade(m, [(e*a[0], *a[1:]), (e*(a[0] + b[0])/2, (a[1] + b[1])/2, (a[2] + b[2])/2), (e*b[0], *b[1:])], (t, t*.8, .01), (0, 0, 1), None, STEEL)
         for i, (a, far) in enumerate(((-40, .9), (-14, 1.15), (14, 1.25))):      # the mane: exhaust blades
             t = np.array((e*cos(a*pi/180), sin(a*pi/180), -.62))
             c = np.array((e*.50, .02 + .14*i, -.30))
@@ -171,12 +211,12 @@ def jaw_plates(m):
         m.plate(mirror(o, -e), -.05, .06, .035, IRON, (EDGE, IRON))
         for x in (-.60, -.10, .40):
             rivet(m, (-e*x, -.02, .06), .032)
-        slit(m, (e*.44, -.04, .06), (e*.20, -.05, .06), .035)
+        slit(m, (e*.62, -.05, .06), (-e*.44, -.10, .06), .055)
         m.frame = kept
         for i, z in enumerate((.70, .98, 1.26, 1.52)):
             m.spike((e*(.28 - .05*(i == 3)), -.24, z), (e*.30, .02 + .14*(i == 3), z + .04), .07, STEEL)
         blade(m, [(e*.44, -.36, .20), (e*.76, -.50, -.16), (e*1.0, -.44, -.62)], (.15, .13, .01), (0, 1, 0))
-    m.plate([(-.16, -.50), (.16, -.50), (.12, -.62), (0, -.70), (-.12, -.62)], .70, 1.30, .04, IRON, (EDGE, IRON))
+    m.plate([(-.16, -.42), (.16, -.42), (.12, -.52), (0, -.58), (-.12, -.52)], .70, 1.30, .04, IRON, (EDGE, IRON))
 
 
 def whisker(m, e):
@@ -211,18 +251,21 @@ def foreleg(m, e):
         m.spike(k, k + t*.35 + (0, -.44, .30), .105, STEEL)
 
 
+BIG = np.diag((1.52, 1.52, 1.36, 1.))      # the head beside the character
+
+
 def dragon():
     m = lord('dragon')
     front(m)
-    neck = np.array((.0, 6.0, -.20))
+    neck = np.array((.0, 6.08, -.20))
     for note, make in (('head', skull_plates), ('jaw', jaw_plates)):
         m.part(neck + (0, .1 if note == 'head' else -.36, .5), stage=0, role=note, pivot=[float(v) for v in neck])
-        m.frame = move(*neck) @ scaled(1.2)
+        m.frame = move(*neck) @ BIG
         make(m)
         m.frame = np.eye(4)
     for e in (-1, 1):
         m.part(neck + (e*1.0, .4, 1.0), stage=0, role='whisker', side=e, pivot=[float(v) for v in neck])
-        m.frame = move(*neck) @ scaled(1.2)
+        m.frame = move(*neck) @ BIG
         whisker(m, e)
         m.frame = np.eye(4)
         m.part((e*2.6, 1.1, .5), stage=0, role='arm', side=e, pivot=[e*1.90, 1.60, -.10])
