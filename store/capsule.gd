@@ -268,9 +268,9 @@ func _view_d1(kind: String, wide: float) -> void:
 		"small":
 			_look(Vector3(0, 2.0, 14.0), Vector3(0, 3.0, 0), 27.0)
 		"header", "library_header":
-			_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.75, 0), 47.0)
+			_look(Vector3(0, 1.6, 14.2), Vector3(0, 1.95, 0), 51.0)
 		"hero":
-			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 40.0)
+			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.75, 0), 43.0)
 		"background":
 			_look(Vector3(0, 1.6, 14.2), Vector3(0, 2.6, 0), 50.0)
 		"vertical":
