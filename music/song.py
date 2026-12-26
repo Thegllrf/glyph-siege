@@ -1,0 +1,95 @@
+"""The sheet: beats to seconds, drum patterns, human timing, stem levels, layers and export."""
+import json
+import pathlib
+import subprocess
+import numpy as np
+import kit
+from kit import SR, seconds
+
+FORCE = {"X": 1.0, "x": 0.72, "o": 0.42, "-": 0.22}
+
+
+class Song:
+    def __init__(self, name, bpm, bars, tail, rooms, seed):
+        kit.reseed(seed)
+        self.name, self.bpm, self.bars = name, bpm, bars
+        self.beat = 60 / bpm
+        self.desk = kit.Desk(bars * 4 * self.beat + tail, rooms)
+        self.marks = []
+
+    def at(self, bar, beat=0.0):
+        return (bar * 4 + beat) * self.beat
+
+    def mark(self, bar, name):
+        """Names a part, for the analysis and for cutting."""
+        self.marks.append((self.at(bar), name))
+
+    def human(self, spread=0.004):
+        return float(np.clip(kit.rng.normal(0, spread), -2.5 * spread, 2.5 * spread))
+
+    def hits(self, stem, maker, bar, pattern, db=0.0, pan=0.0, send=0.2, late=0.0, spread=0.004, grow=(1.0, 1.0), room=None, swing=0.0):
+        """One character is a sixteenth; spaces are for the eye. `grow`: force from the first to the last stroke."""
+        pattern = pattern.replace(" ", "").replace("|", "")
+        for i, sign in enumerate(pattern):
+            if sign == ".":
+                continue
+            force = FORCE[sign] * np.interp(i / max(1, len(pattern) - 1), (0, 1), grow)
+            force *= kit.rng.uniform(0.93, 1.04)
+            when = self.at(bar, i / 4) + late + self.human(spread) + (swing * self.beat / 4 if i % 2 else 0)
+            level = 20 * np.log10(force + 1e-6) * 0.5
+            self.desk.put(stem, maker(min(1.0, force)), when, db + level, pan, send, room)
+
+    def line(self, text, bar, octave=0, force=0.85, spread=0.006, legato=1.0):
+        """`d5:1.5 a5:.5 -:1` -> (second, length, note, force). A mark after the length: `^` accent, `~` slides up into it."""
+        notes, beat = [], 0.0
+        for word in text.replace("|", " ").split():
+            note, length = word.split(":")
+            accent, slide = "^" in length, "~" in length
+            length = float(length.strip("^~"))
+            if note != "-":
+                item = [self.at(bar, beat) + self.human(spread), length * self.beat * legato, kit.midi(note) + 12 * octave,
+                        min(1.0, force * (1.15 if accent else kit.rng.uniform(0.94, 1.03)))]
+                if slide:
+                    item.append(140)
+                notes.append(tuple(item))
+            beat += length
+        # A joined line has no gaps from the human timing.
+        for i in range(len(notes) - 1):
+            a, b = notes[i], notes[i + 1]
+            if legato == 1.0 and abs(b[0] - a[0] - a[1]) < 0.05:
+                notes[i] = (a[0], b[0] - a[0]) + a[2:]
+        return notes
+
+    def mix(self, levels, shape=None, after=None):
+        """`levels`: loudness in LUFS that each stem has where it plays. `shape`: stem -> function on the rendered stem.
+        `after`: function on the dictionary of stems, for side-chains."""
+        stems = {}
+        for name in self.desk.dry:
+            x = self.desk.render(name)
+            if shape and name in shape:
+                x = shape[name](x)
+            stems[name] = x * kit.gain(levels[name] - kit.lufs(x))
+        if after:
+            stems = after(stems)
+        self.stems = stems
+        self.sum = sum(stems.values())
+        return self.sum
+
+    def export(self, folder, target=-14.0, fade=1.5, stems=False, layers=None):
+        folder = pathlib.Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        out = kit.master(self.sum, target)
+        n = seconds(fade)
+        out[-n:] *= (np.linspace(1, 0, n) ** 1.5)[:, None]
+        out[:64] *= np.linspace(0, 1, 64)[:, None]
+        wav = folder / f"{self.name}.wav"
+        kit.save(wav, out)
+        subprocess.run(["lame", "--quiet", "-b", "256", "--tt", f"Glyph Siege demo {self.name}", str(wav), str(folder / f"{self.name}.mp3")], check=True)
+        info = {"bpm": self.bpm, "bars": self.bars, "bar_seconds": self.beat * 4, "marks": self.marks, "stems": list(self.stems),
+                "layers": layers or {}}
+        (folder / f"{self.name}.json").write_text(json.dumps(info, indent=1))
+        if stems:
+            level = kit.gain(target - kit.lufs(self.sum) - 3)
+            for name, x in self.stems.items():
+                kit.save(folder / f"{self.name}_{name}.wav", x * level)
+        return out
