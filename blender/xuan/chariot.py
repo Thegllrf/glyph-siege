@@ -1,10 +1,22 @@
-"""車, the duellist: the character is the pale front armour of a hovering swordsman."""
+"""車, the war chariot: the character is a shield that tilts on the axle, the hull below it stays level.
+
+    Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+        --python blender/xuan/chariot.py -- [look|bake|full] [output folder] [draft]
+
+Stroke 6 lies in the line of the axle, stroke 7 runs on into the shaft and the prow. Cart is everything
+that stays level when the view tilts the machine; its pivot is the axle. WheelL/R turn about the X axis
+of their own node. ArmL/R > ForeL/R > RailL/R are booms with a sword each, FinL/R the banners on the stern.
+"""
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
+
+AXLE = (0, -1.62, -.55)
+HUB, RADIUS = (2.98, -1.62, -.95), 1.86
+TOE, CAMBER = 27, 15            # the wheels show their spokes to the front and to the camera above
 
 DEEP = prof((-2.5, .30), (-1.66, .12), (-.83, .08), (.3, .24), (1.2, .22), (1.7, .14), (2.5, .0))
 
@@ -36,102 +48,114 @@ def character(m, o):
         m.put('Stroke_%d' % i, grip.bend(lambda p: drape(p + (x, y, -.04))), move(*np.array(push[i])*o))
 
 
-def torso(m, o):
-    m.put('Armor', hull(((0, .50, .0, -.95, .02), (.35, 1.28, .10, -1.10, .10), (.95, 1.36, .14, -1.08, .14), (1.75, .98, .08, -.92, .12), (2.45, .46, -.05, -.70, .05)), trim=None), move(0, 1.62, -.30))
-    m.both('Armor', hull(((0, .14, .20, -.55, .06), (.35, .30, .30, -.64, .10), (1.25, .25, .26, -.55, .08), (1.8, .06, .12, -.30, .02)), 'jade'), bone((1.44, 1.18, -.46), (1.04, -.74, -.42)))
-    m.both('Armor', hull(((0, .16, .14, -.30, .06), (.62, .25, .22, -.38, .08), (1.0, .05, .06, -.10, .0))), bone((.28, 1.66, -.36), (1.10, 2.10, -.64)))
-    m.both('Armor', ticks(4, .10), bone((1.17, .95, -.06), (1.20, .2, -.06)))
-    for y, w in ((-.88, .40), (-1.08, .36), (-1.28, .39)):
-        m.put('Armor', hull(((0, w, .18, -.36, .05), (.15, w, .18, -.36, .05)), 'frame', 'frame', trim='gold', bevel=.012), move(0, y + .09, -.50))
-    m.put('Armor', hull(((0, .50, .22, -.46, .08), (.35, .70, .28, -.52, .12), (.95, .18, .22, -.28, .08))), move(0, -1.36, -.52))
-    for e in (False, True):
-        piston(m, 'Armor', (.46, -.58, -.66), (.58, -1.50, -.62), .05, e)
-    # The reactor sits behind the crossing of the strokes and shows in the openings of 日.
+def shield(m, o):
+    """What carries the character: a slim cradle, so that the hull behind it stays visible."""
+    m.put('Armor', hull(((0, .70, .02, -.34, .0), (.5, 1.18, .06, -.46, .05), (2.6, 1.22, .06, -.50, .05), (3.5, .80, .02, -.36, .0)), 'frame', 'obsidian', trim='gold'), move(0, 1.78, -.22))
     m.put('Armor', ring(.64, .16, .14, 28), move(0, 0, .17))
     iris(m, 'Iris', (0, 0, .13), .56, 8, 1.1, o)
-    m.put('Armor', hull(((0, .50, .2, -.42, .0), (.5, .78, .2, -.62, .06), (1.35, .52, .2, -.50, .04), (1.7, .2, .1, -.2, 0))), move(0, 1.55, -1.32))
-    m.put('Armor', vents(5, .44, .13, light='ink'), move(0, 1.10, -2.00) @ spin(180, 'y'))
-    a, b = (.44, .50, -1.62), (.66, -.50, -2.20)
-    m.both('Armor', hull(((0, .17, .17, -.17, 0), (.45, .25, .25, -.25, 0), (.80, .29, .29, -.29, 0))), bone(a, b))
-    m.both('Armor', nozzle(.27, .26), bone(a, b) @ move(0, -.74, 0))
-    m.joint('JetR', (.72, -.42, -2.10)), m.joint('JetL', (-.72, -.42, -2.10))
-    m.both('Jet', jet(.19, .95), bone(a, b) @ move(0, -.86, 0))
+    m.put('Armor', stack([(.20, -2.25), (.20, 2.25)], 10, 'frame', bevel=0), move(0, 1.60, -.50) @ spin(90, 'y'))
+    for x in (-1.5, 1.5):
+        m.put('Armor', drum(.30, .50), move(x, 1.60, -.50))
+    m.put('Armor', drum(.34, 1.5), move(*AXLE))
 
 
-def head(m):
-    """A general's pointed helm with neck guards, high enough to stand above the tip of stroke 7."""
-    turn = move(0, 2.50, .02) @ spin(8, 'y') @ np.diag((1.30, 1.30, 1.30, 1))
-    m.put('Armor', hull(((-.14, .15, .12, -.18, .04), (.50, .20, .14, -.24, .04)), 'frame', 'frame', trim='gold'), turn)
-    m.put('Head', hull(((-.44, .12, .16, -.30, .05), (-.36, .24, .28, -.38, .08), (-.22, .30, .35, -.38, .10), (-.10, .25, .33, -.28, .11), (.07, .11, .27, -.10, .10)), trim='gold', bevel=.018), turn)
-    m.put('Head', stack([(.33, .0), (.36, .03), (.35, .09), (.24, .13)], 8, 'obsidian', edge='gold', stretch=(1, 1.1), bevel=.016), turn @ move(0, .27, -.03) @ spin(-90, 'x'))
-    m.put('Head', stack([(.20, .0), (.13, .16), (.045, .30), (.012, .62)], 8, 'obsidian', edge='gold', bevel=.010), turn @ move(0, .38, -.05) @ spin(-96, 'x'))
-    band = [[(x, y, .43 - abs(x)*.62) for y in (.13, .22)] + [(x, y, .30 - abs(x)*.55) for y in (.22, .13)] for x in (-.29, 0, .29)]
-    m.put('Head', loft(Soup(), band, 'ink', 0), turn)
-    for e in (False, True):
-        m.put('Head', hull(((0, .22, .05, -.04, .01), (.24, .27, .05, -.04, .02), (.44, .12, .03, -.03, 0)), 'jade', trim='gold', bevel=.016), turn @ move(.36, .22, -.14) @ spin(16) @ spin(62, 'y'), e)
-
-
-def blades(m, o):
-    """Six brush strokes behind the shoulders. Folded they trail, unfolded they stand open."""
-    plan = (((.42, 1.35, -1.50), 58, 24, -.80, 20, 3.3, .32), ((.62, 1.00, -1.56), 20, 34, -1.10, 18, 3.5, .34), ((.58, .45, -1.56), -42, -26, -1.10, 32, 3.2, .30))
-    for i, (root, angle, bend, back, more, length, w) in enumerate(plan):
+def wheel(m, e, o):
+    side = 'R' if e > 0 else 'L'
+    at = np.array(HUB)*(e, 1, 1)
+    m.joint('Wheel' + side, at, 'Cart')
+    g = move(*HUB) @ spin(-TOE, 'y') @ spin(CAMBER, 'z') @ spin(90, 'y')
+    put = lambda soup, k=None, **q: m.put('Wheel' + side, soup, g if k is None else g @ k, e < 0, **q)
+    r = RADIUS
+    # The tyre, a jade inner rim, and eight teeth that make the turning visible.
+    put(revolve((0, 0, 0), [(r - .30, -.26), (r - .30, .26), (r - .10, .30), (r, .16), (r, -.16), (r - .10, -.30)], ['frame', 'obsidian', 'obsidian', 'frame', 'obsidian', 'obsidian'], 32, edge=['edge', 'gold', 'edge', 'edge', 'edge', 'edge']))
+    put(ring(r - .40, .12, .20, 32, 'jade'), move(0, 0, .10))
+    for i in range(8):
+        k = spin(i*45)
+        put(hull(((0, .15, .13, -.13, .03), (.5, .11, .10, -.10, .03), (r - .74, .17, .14, -.14, .03)), 'obsidian'), k @ move(0, -.32, .02))
+        put(hull(((0, .20, .10, -.40, .02), (.17, .13, .06, -.36, .0)), 'gold', 'gold', trim=None), k @ spin(22.5) @ move(0, -r + .06, .18))
+    put(stack([(.50, -.30), (.50, .10), (.42, .30), (.24, .46), (.16, .70)], 12, 'obsidian', edge='gold'))
+    put(stack([(.30, .30), (.30, .315)], 12, 'ink', bevel=0), move(0, 0, .02))
+    # The scythes: three curved blades that run out along the axle.
+    for i in range(3):
         def path(t):
-            q = radians(angle - bend/2 + bend*t)
-            return np.array((cos(q), sin(q), back*.30))*length*t
-        n = np.array((-sin(radians(angle)), cos(radians(angle)), 0))
-        s = leaf(path, prof((0, .07), (.16, w), (.55, w*.82), (1, .006)), prof((0, .06), (.2, .09), (1, .008)), n, ('obsidian', 'obsidian', 'obsidian', 'obsidian'), stations=12, ridge=.25, bevel=.026)
-        m.both('Fin', s, move(*root) @ spin(more*o))
-        m.both('Fin', stack([(.13, -.12), (.18, -.08), (.18, .08), (.10, .12)], 10, 'frame', edge='gold'), move(*root))
+            return np.array((.22 + .62*t*t, 0, .40 + 1.45*t))
+        put(leaf(path, prof((0, .10), (.35, .22), (1, .01)), prof((0, .06), (1, .008)), (.35, 1, 0), ('obsidian', 'obsidian', 'frame', 'frame'), stations=9, ridge=.2), spin(i*120))
 
 
-def arm(m, e, shoulder, elbow, wrist, along, o):
+def cart(m, o):
+    m.joint('Cart', AXLE)
+    up = (0, 1, 0)
+    # A boat of a hull: a low prow, wide between the wheels, a stern that rises.
+    f = bone((0, -2.42, 3.35), (0, -2.42, -5.0), up)
+    m.put('Cart', hull(((0, .06, .05, -.10, .0), (1.0, .52, .22, -.42, .10), (2.3, 1.18, .34, -.72, .12), (3.6, 1.62, .42, -.80, .08), (6.2, 1.66, .50, -.80, .06), (7.8, 1.20, .62, -.56, .06), (8.35, .80, .50, -.30, .0))), f)
+    # The ram: stroke 7 goes on as the shaft of the chariot.
+    m.put('Cart', hull(((0, .24, .22, -.20, .06), (1.6, .20, .20, -.20, .06), (2.6, .03, .04, -.04, .0)), 'gold', 'obsidian'), bone((0, -2.10, 1.35), (0, -2.38, 4.1), up))
+    for e in (False, True):
+        m.put('Cart', leaf(lambda t: np.array((.30 + 1.25*t, -2.16 - .10*t, 3.05 - 2.3*max(t, 0)**1.25)), prof((0, .02), (.4, .26), (1, .12)), prof((0, .03), (1, .07)), (.6, .1, .8), ('jade', 'jade', 'frame', 'frame'), stations=8), None, e)
+        # Side walls of jade, higher towards the stern.
+        m.put('Cart', hull(((0, .30, .12, -.10, .03), (1.5, .46, .16, -.12, .04), (3.0, .62, .16, -.12, .04), (3.6, .34, .10, -.08, .0)), 'jade'), bone((1.52, -1.82, -.9), (1.30, -1.10, -4.5), (1, .25, 0)), e)
+        # Fenders over the wheels.
+        g = move(HUB[0] - .05, HUB[1], HUB[2]) @ spin(-TOE, 'y') @ spin(CAMBER, 'z') @ spin(90, 'y')
+        m.put('Cart', ring(RADIUS + .30, .62, .16, 14, 'obsidian', start=radians(62), arc=radians(100)) , g @ move(0, 0, -.10), e)
+        m.put('Cart', hull(((0, .20, .16, -.16, .0), (1.6, .13, .12, -.12, .0)), 'frame'), bone((1.5, -1.62, -.95), (2.9, -1.62, -.95), up), e)
+        # Two engines in the stern.
+        m.put('Cart', nozzle(.46, .55), bone((.72, -1.62, -4.55), (.74, -1.55, -6.0), up), e)
+        m.joint('Jet' + ('L' if e else 'R'), ((-.74 if e else .74), -1.6, -5.05), 'Cart')
+    m.both('Jet', jet(.26, 1.2), bone((.74, -1.6, -5.05), (.75, -1.55, -6.2), up))
+    # The box behind the shield. It starts where the shield ends when that leans back.
+    b = bone((0, .55, -3.95), (0, -1.9, -3.35), (0, .2, 1))
+    m.put('Cart', hull(((0, .62, .30, -.55, .05), (.45, 1.10, .62, -.80, .10), (1.6, 1.34, .78, -.95, .12), (2.5, 1.30, .70, -.90, .05))), b)
+    m.put('Cart', vents(5, .60, .17, light='ink'), b @ move(0, -.55, .80) @ spin(-10, 'x'))
+    m.put('Cart', drum(.46, 4.3), move(*AXLE))
+
+
+def banners(m, o):
+    """Two standards on the stern, the flags of a war chariot in armour plate."""
+    for e, side in ((False, 'R'), (True, 'L')):
+        m.joint('Fin' + side, ((-1.05 if e else 1.05), -.2, -4.1), 'Cart')
+        a, b = np.array((1.05, -.2, -4.1)), np.array((2.15, 4.15, -5.1))
+        m.put('Fin' + side, wire([a, b], .10, 'gold'), None, e)
+        f = bone(b, a, (0, .2, 1)) @ spin(9*o)
+        for i, (w, n) in enumerate(((.62, .98), (.56, .92), (.46, 1.05))):
+            y = -.10 - i*1.02
+            m.put('Fin' + side, hull(((0, w, .05, -.05, .03), (n*.80, w*.92, .05, -.05, .03), (n, w*(.5 if i == 2 else .80), .03, -.03, .0)), 'jade' if i != 1 else 'obsidian', trim='gold'), f @ move(w + .08, y, 0), e)
+        m.put('Fin' + side, stack([(.12, .0), (.15, .12), (.01, .55)], 6, 'gold', bevel=.01), f @ spin(-90, 'x'), e)
+
+
+def boom(m, e, o):
+    """A machine arm on the end of the upper stroke: turntable, two beams, a clamp for the sword."""
     side = 'R' if e > 0 else 'L'
-    m.joint('Arm' + side, shoulder), m.joint('Fore' + side, elbow, 'Arm' + side)
-    m.joint('Pad' + side, shoulder)         # follows the arm only a part of the way
-    sh = np.array(shoulder)
-    pauldron(m, 'Pad' + side, sh + (-.42*e, .14, 0), sh + (.98*e, .62, -.30), 1., o)
-    upper_arm(m, 'Arm' + side, shoulder, elbow)
-    forearm(m, 'Fore' + side, elbow, wrist, 1.08, o, front='obsidian')
-    grip = hand(m, 'Fore' + side, wrist, along, 1.28)
-    m.joint('Rail' + side, grip, 'Fore' + side)
-    return grip
-
-
-def leg(m, e, hip, knee, ankle, toe, o):
-    side = 'R' if e > 0 else 'L'
-    m.joint('Leg' + side, hip), m.joint('Shin' + side, knee, 'Leg' + side)
-    thigh(m, 'Leg' + side, hip, knee, 1.22)
-    shin(m, 'Shin' + side, knee, ankle, 1.10, o)
-    f, n = bone(knee, ankle), dist(knee, ankle)
-    for x in (.24, -.24):
-        m.put('Shin' + side, wire([(x*1.05, -.10, .30), (x*1.18, -n*.40, .43), (x*.75, -n + .02, .28)], .055, 'gold'), f @ move(np.sign(x)*.17*o, 0, .02*o))
-    foot(m, 'Shin' + side, ankle, toe, 1.42)
-    m.put('Shin' + side, stack([(.33, -.09), (.40, -.05), (.40, .05), (.33, .09)], 9, 'gold', edge='gold', stretch=(1, 1.05), bevel=.014), f @ move(0, -n + .10, -.02) @ spin(90, 'x'))
-    m.joint('JetShin' + side, (f @ (0, -.80, -.56, 1))[:3], 'Shin' + side)
-    m.put('JetShin' + side, jet(.13, .55), f @ move(0, -.80, -.56) @ spin(22, 'x'))
+    flip = e < 0
+    root, elbow, wrist = (2.42, 1.60, -.50), (3.02, 2.42, -1.05), (3.78, 1.62, -.25)
+    s = lambda p: np.array(p)*(e, 1, 1)
+    m.joint('Arm' + side, s(root)), m.joint('Fore' + side, s(elbow), 'Arm' + side), m.joint('Rail' + side, s(wrist), 'Fore' + side)
+    m.put('Arm' + side, drum(.42, .56), move(*root), flip)
+    m.put('Arm' + side, hull(((0, .24, .22, -.22, .03), (.5, .30, .26, -.26, .05), (dist(root, elbow), .22, .20, -.20, .03))), bone(root, elbow), flip)
+    m.put('Fore' + side, drum(.32, .60), move(*elbow), flip)
+    m.put('Fore' + side, hull(((0, .20, .20, -.20, .03), (.45, .30, .28, -.28, .06), (dist(elbow, wrist), .20, .18, -.18, .03)), 'jade'), bone(elbow, wrist), flip)
+    m.put('Rail' + side, drum(.26, .54, sides=10), move(*wrist), flip)
+    way = (.40, .88, -.18)
+    if e > 0:
+        sword(m, 'Rail' + side, wrist, way, (.91, -.41, 0), 3.7, .32, o=o)
+    else:
+        n = Machine()
+        sword(n, 'x', wrist, way, (.91, -.41, 0), 3.7, .32, o=o)
+        for p in n.nodes['x']:
+            m.put('Rail' + side, p.soup, None, True)
 
 
 def make(o):
     m = Machine()
-    m.joint('Iris', (0, 0, .13)), m.joint('Head', (0, 2.42, -.1))
-    m.joint('FinR', (.55, .95, -1.5)), m.joint('FinL', (-.55, .95, -1.5))
+    m.joint('Iris', (0, 0, .13))
     character(m, o)
-    torso(m, o)
-    head(m)
-    blades(m, o)
-    # The hip plates hang from the base stroke and move with it.
-    for e in (False, True):
-        for a, b, w, fin in (((.62, -1.62, -.16), (.80, -2.40, .04), .24, 'obsidian'), ((1.66, -1.56, -.44), (2.42, -2.50, -.74), .32, 'jade')):
-            n = dist(a, b)
-            m.put('Stroke_6', hull(((0, w*.9, .12, -.12, .03), (n*.45, w, .14, -.14, .04), (n, .04, .04, -.05, 0)), fin), move(0, -.24*o, .10*o) @ bone(a, b), e)
-    # On guard: one sword low in front, the other raised behind the shoulder. Both beside the character.
-    grip = arm(m, -1, (-2.02, 1.18, -.62), (-2.80, .24, -.46), (-3.12, -.74, .30), (-.08, -.32, .24), o)
-    sword(m, 'RailL', grip, (-.36, -.72, .59), (.89, -.45, 0), 3.7, .30, o=o)
-    grip = arm(m, 1, (2.02, 1.22, -.66), (3.02, .56, -.42), (3.52, 1.60, -.16), (.05, .36, .14), o)
-    sword(m, 'RailR', grip, (.36, .82, -.44), (.92, -.40, 0), 3.7, .30, o=o)
-    leg(m, -1, (-.74, -1.45, -.50), (-1.42, -2.86, .22), (-1.72, -4.36, -.30), (-1.98, -4.94, .62), o)
-    leg(m, 1, (.74, -1.45, -.60), (1.46, -2.90, -.40), (2.02, -4.24, -1.16), (2.36, -4.92, -.86), o)
+    shield(m, o)
+    cart(m, o)
+    banners(m, o)
+    for e in (-1, 1):
+        wheel(m, e, o)
+        boom(m, e, o)
     return m
 
 
-run('chariot', make, strokes=7)
+if __name__ == '__main__':
+    run('chariot', make, strokes=7, hover=0)
