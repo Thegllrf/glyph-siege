@@ -15,7 +15,7 @@ const CHESS := {
 	"車": preload("res://glyph/models/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
-	"象": preload("res://glyph/models/cannon.glb"), # Until its own model is there.
+	"象": preload("res://glyph/models/elephant.glb"),
 }
 const HEIGHT := {
 	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
@@ -48,7 +48,7 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.25}
+const WRITTEN := {"車": 4.77, "馬": 4.6, "炮": 4.25, "象": 4.85}
 const GAP := {"車": 0.3, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
@@ -273,12 +273,17 @@ class Rig extends Drive:
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
 	const THRUST := {"馬": 0.35, "炮": 0.75}
+	# The front legs of 象: upper arm, forearm and sole of the right one, lifted and on the ground.
+	const LIFTED: Array[Vector3] = [Vector3(0.96, -0.78, -0.46), Vector3(-0.04, -0.76, 1.80), Vector3(0.04, -0.52, 0.86)]
+	const PLANTED: Array[Vector3] = [Vector3(0.45, -1.60, 0.05), Vector3(0.15, -2.80, 0.50), Vector3.DOWN]
+	const STRETCH := 0.3 # The right leg is modelled lifted and is too short for the ground.
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
 	var jets: Array[MeshInstance3D] = []
 	var spikes: Array[Vector3] = [] ## The way of each flame.
 	var tips: Array # For each weapon: its tip, its tip when open, the direction of its width.
+	var raised: Array[float] = [0.0, 1.0] # The front feet of 象. At rest the right one is up.
 	var folding := false ## The swap moves the strokes.
 	var flow := Vector2.ZERO
 	var turning := 0.0
@@ -347,6 +352,8 @@ class Rig extends Drive:
 		kick = 1.0
 		if direction:
 			active = WEAPON.get(model, 1 - active)
+			if model == "象":
+				active = int(raised[1] >= raised[0])
 			beat = lerpf(beat, clampf(quiet, 0.05, 0.8 if model == "象" else 0.5), 0.6)
 			aims[active] = direction
 			quiet = 0.0
@@ -371,11 +378,16 @@ class Rig extends Drive:
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
 		if model == "象":
-			hull.position = rest + Vector3.UP * (0.22 * _lift() - 0.16 * force)
+			hull.position = rest + Vector3.DOWN * 0.16 * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
+		if model == "象":
+			hull.rotation += Vector3(0.10, 0.0, 0.10 * (1 - 2 * active)) * force
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		_walk(frame.get_euler().x, delta)
-		_fight(frame, open, force)
+		if model == "象":
+			_pound(delta, force)
+		else:
+			_fight(frame, open, force)
 		for plate in plates:
 			var amount := maxf(open, 0.75 * turning) if plate in fins else open
 			if _opened.get(plate, 0.0) != amount:
@@ -415,7 +427,7 @@ class Rig extends Drive:
 			var side := float(2 * i - 1)
 			var suffix := "R" if i else "L"
 			var sway := sin(age * 1.7 + i * 1.9)
-			if model == "炮":
+			if model in ["炮", "象"]:
 				var step := side * sin(stride) * speed
 				_turn("Leg" + suffix, Vector3(upright + 0.32 * step * flow.y, 0.0, -0.32 * step * flow.x))
 				_turn("Shin" + suffix, Vector3(0.30 * maxf(0.0, step), 0.0, 0.0))
@@ -423,10 +435,6 @@ class Rig extends Drive:
 				_turn("Leg" + suffix, Vector3(upright + 0.30 * flow.y + 0.10 * speed + 0.03 * sway, 0.0, -0.26 * flow.x))
 				_turn("Shin" + suffix, Vector3(0.28 * speed + 0.04 * sway, 0.0, -0.10 * flow.x))
 				fins[i].rotation.z = side * (0.02 * sway + 0.05 * turning) - 0.10 * flow.x
-			if model == "象" and i == 1 - active:
-				var lift := _lift()
-				_turn("Leg" + suffix, limbs["Leg" + suffix].rotation + Vector3(-0.75 * lift, 0.0, side * 0.12 * lift))
-				_turn("Shin" + suffix, limbs["Shin" + suffix].rotation + Vector3(0.70 * lift, 0.0, 0.0))
 			_turn("Arm" + suffix, Vector3(0.16 * flow.y + 0.03 * sway, 0.0, -0.14 * flow.x))
 			_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * side * sway))
 		if model == "馬" and not folding:
@@ -451,8 +459,6 @@ class Rig extends Drive:
 			rails[1].quaternion = Quaternion.IDENTITY.slerp(Quaternion(barrel, way.normalized()), hold)
 			rails[1].position = sockets[1] - rails[1].quaternion * barrel * THRUST[model] * force
 			return
-		if model == "象":
-			return
 		var twist := 0.0
 		for i in 2:
 			if WEAPON.get(model, i) != i:
@@ -465,9 +471,27 @@ class Rig extends Drive:
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
 		hull.rotation.y = twist
 
-	# How high the next foot of 象 is. It comes down in the frame of the shot.
-	func _lift() -> float:
-		return smoothstep(0.30, 0.85, quiet / beat) * (1.0 - smoothstep(1.3, 2.0, quiet / beat))
+	# 象 pounds with its front feet in turn: one comes down with the shot, the other is drawn up.
+	func _pound(delta: float, force: float) -> void:
+		var idle := quiet > 1.8 * beat
+		for i in 2:
+			var side := float(2 * i - 1)
+			var suffix := "R" if i else "L"
+			var goal := float(i) if idle else float(i != active and quiet > 0.2 * beat)
+			raised[i] = move_toward(raised[i], goal, delta * (18.0 if goal < raised[i] and not idle else 2.4 / beat))
+			var amount := smoothstep(0.0, 1.0, 1.0 - raised[i] if i else raised[i])
+			var arm: Node3D = limbs["Arm" + suffix]
+			var fore: Node3D = limbs["Fore" + suffix]
+			var from: Array[Vector3] = [fore.position, sockets[i], LIFTED[2] if i else Vector3.DOWN]
+			var turned := Quaternion.IDENTITY
+			var parts: Array[Node3D] = [arm, fore, rails[i]]
+			for k in 3:
+				var way := (PLANTED if i else LIFTED)[k] * Vector3(side, 1.0, 1.0)
+				var turn := Quaternion(from[k].normalized(), (turned.inverse() * way).normalized())
+				turned *= turn
+				parts[k].quaternion *= Quaternion.IDENTITY.slerp(turn, amount)
+			rails[i].position = sockets[i] + sockets[i].normalized() * STRETCH * amount * i
+			fins[i].rotation = Vector3(0.0, side * (0.05 * sin(age * 1.7 + i) + 0.35 * force + 0.25 * turning), 0.0)
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
 	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The arm
