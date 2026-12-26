@@ -347,7 +347,7 @@ class Rig extends Drive:
 		if direction:
 			active = WEAPON.get(model, 1 - active)
 			beat = lerpf(beat, clampf(quiet, 0.05, 0.5), 0.6)
-			aims[active] = direction if quiet > 1.0 or model == "車" else aims[active].slerp(direction, 0.8)
+			aims[active] = direction
 			quiet = 0.0
 			since[active] = 0.0
 		_process(0.0)
@@ -481,10 +481,8 @@ class Rig extends Drive:
 		var local := (frame * Basis(hull.quaternion)).inverse()
 		var aim := local * aims[i]
 		var inside := -aim.x * side
-		var limit := 0.0
 		if model == "車":
 			# A cut to the other side passes in front of the body, wherever the enemy stands.
-			limit = 0.6
 			aim.z = lerpf(aim.z, maxf(aim.z, 0.87), smoothstep(0.1, 0.45, inside))
 			aim.x = maxf(aim.x * side, -0.5) * side
 			aim = aim.normalized()
@@ -493,10 +491,11 @@ class Rig extends Drive:
 		var cut := (level * side * aim.cross(local.y) - (1.0 - 0.5 * level) * local.y).slide(aim).normalized()
 		var angle := stroke.y * (REACH + 0.32 * open)
 		var way := aim * cos(angle) + cut * sin(angle)
-		# A lance stays beside the body, or it would hide the character.
+		# A lance goes above the head to reach the other side, or it would hide the character.
+		var above := smoothstep(0.0, 0.3, inside) if model == "馬" else 0.0
 		inside = -way.x * side
-		if inside > limit:
-			way = Vector3(-limit * side, way.y, way.z + inside - limit)
+		if model == "車" and inside > 0.6:
+			way = Vector3(-0.6 * side, way.y, way.z + inside - 0.6)
 		way = way.normalized()
 		var axis: Vector3 = tips[i][0].normalized()
 		var flat: Vector3 = tips[i][2]
@@ -509,8 +508,11 @@ class Rig extends Drive:
 		var turned := Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed()
 		var blade := turned.get_rotation_quaternion()
 		blade = lower.slerp(blade, stroke.x)
-		lower = lower.slerp(Quaternion(rails[i].position.normalized(), (way + 0.3 * bend).normalized()), stroke.x)
-		upper = upper.slerp(Quaternion(fore.position.normalized(), (way + bend).normalized()), stroke.x)
+		var high := Vector3(side * 0.1, 1.0, -0.15).normalized()
+		var hand := (way + 0.3 * bend).normalized().slerp(high, above)
+		var elbow := (way + bend).normalized().slerp(high, above)
+		lower = lower.slerp(Quaternion(sockets[i].normalized(), hand), stroke.x)
+		upper = upper.slerp(Quaternion(fore.position.normalized(), elbow), stroke.x)
 		arm.quaternion = upper
 		fore.quaternion = upper.inverse() * lower
 		rails[i].quaternion = lower.inverse() * blade
