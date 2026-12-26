@@ -1,11 +1,12 @@
 extends SceneTree
 ## Pictures of a rare enemy in the running game, from both cameras and close up. Needs a window.
 ## godot --path game -s res://specials/preview.gd -- 奶奶 <folder> [times=0.3,1.2,2.0] [hits=2.5] [end=9] [film]
+## mech=象: the machine of the player, which is also shown close up, at the same distance, for comparison.
 ## hits: seconds at which it loses all it may lose. film: every third frame of the low view as well.
 const Rare := preload("res://specials/rare.gd")
 var app: Node
 var folder := ""
-var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": ""}
+var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": "", "mech": "馬"}
 
 func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true) # Keys typed elsewhere stay there.
@@ -14,6 +15,20 @@ func _initialize() -> void:
 func _shoot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(folder.path_join(label + ".png"))
+
+# Everything in `away` would stand in front of it.
+func _close(lens: Camera3D, at: Vector3, label: String, away: Array) -> void:
+	var usual := root.get_camera_3d()
+	lens.global_position = at + Vector3(0.9, 2.6, 8.0)
+	lens.look_at(at + Vector3.UP * 1.6)
+	lens.current = true
+	for other: Node in away:
+		other.hide()
+	await process_frame
+	await _shoot(label)
+	for other: Node in away:
+		other.show()
+	usual.current = true
 
 # The game pauses by itself when its window is not in front.
 func _resume() -> void:
@@ -30,7 +45,7 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	app.sfx.muted = true
-	app.selected = "馬"
+	app.selected = opt.mech
 	app.start(app.SIEGE)
 	app.pilot.global_position = Vector3(-6, 0, 8)
 	app.pilot.reach = func() -> float: return 0.0 # He holds his fire.
@@ -44,10 +59,10 @@ func _run() -> void:
 	var close := Camera3D.new()
 	close.fov = 32.0
 	root.add_child(close)
-	var usual := root.get_camera_3d()
 	var times: Array = Array(opt.times.split(",")).map(func(t: String) -> float: return float(t))
 	var hits: Array = Array(opt.hits.split(",", false)).map(func(t: String) -> float: return float(t))
 	var at := foe.global_position
+	await _close(close, app.pilot.global_position, opt.mech + "-close", [app.overlay, app.run, foe])
 	for frame in int(float(opt.end) * 60):
 		_resume()
 		app.run.hp = app.run.max_hp
@@ -71,16 +86,7 @@ func _run() -> void:
 				await process_frame
 				await _shoot(label + ("-high" if wide else "-low"))
 				if not wide:
-					close.global_position = at + Vector3(0.9, 2.5, 7.4)
-					close.look_at(at + Vector3.UP * 1.45)
-					close.current = true
-					for other: Node in [app.chassis, app.overlay, app.run]:
-						other.hide()
-					await process_frame
-					await _shoot(label + "-close")
-					usual.current = true
-					for other: Node in [app.chassis, app.overlay, app.run]:
-						other.show()
+					await _close(close, at, label + "-close", [app.chassis, app.overlay, app.run])
 			app.pilot.wide = false
 			app.pilot._blend = 0.0
 			paused = false
