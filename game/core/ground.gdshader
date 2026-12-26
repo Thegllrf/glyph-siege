@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #define RIM_SHARE .11
 #include "res://scene/stone_light.gdshaderinc"
+#include "res://scene/renderer.gdshaderinc"
 // Polished obsidian. Gold marks the edge, the river and the core; the lines between the slabs are old
 // bronze, so that nothing on the ground is as bright as a figure. The grooves carry the pulses.
 
@@ -22,13 +23,6 @@ const vec3 BRONZE = vec3(.060,.040,.021);
 const vec3 JADE = vec3(.047,.913,.686);
 // One key of the fret along the border, a row per number.
 const int FRET[7] = {127, 1, 125, 69, 93, 65, 127};
-
-// The compatibility renderer tone-maps every light on its own, which swallows dark colours.
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-const float LIFT = 3.8;
-#else
-const float LIFT = 1.;
-#endif
 
 void vertex() {
 	pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
@@ -55,10 +49,10 @@ vec3 mirror(vec3 at, vec3 bounce) {
 	float high = hit.y-.86;
 	vec3 seen = vec3(1.,.43,.12)*lamp*(exp(-side*side*9.-high*high*2.2)*.9+exp(-side*side*1.3-high*high*.5)*.10);
 	vec2 far = vec2(atan(bounce.x,-bounce.z),bounce.y);
-	vec3 orbs = sun_tint*exp(-length((far-sun.xy)*vec2(1.,.55))*9.)*step(-.02,sun.y)
-		+moon_tint*exp(-length((far-moon.xy)*vec2(1.,.55))*10.)*step(-.02,moon.y);
+	vec3 orbs = light_of(sun_tint)*exp(-length((far-sun.xy)*vec2(1.,.55))*9.)*step(-.02,sun.y)
+		+light_of(moon_tint)*exp(-length((far-moon.xy)*vec2(1.,.55))*10.)*step(-.02,moon.y);
 	float open = smoothstep(.45,.95,hit.y);
-	return seen+(orbs*.75+mist*.10)*open;
+	return seen+(orbs*.75+light_of(mist)*.10)*open;
 }
 
 void fragment() {
@@ -143,7 +137,7 @@ void fragment() {
 	float bevel = (1.-smoothstep(.075,.135,cut))*smoothstep(.040,.075,cut)*inside;
 	NORMAL = normalize(NORMAL-vec3(normalize(slope+vec2(.00001))*vec2(1.,-1.)*bevel*.42,0.)
 		+vec3(fine.g-.5,fine.r-.5,0.)*.035);
-	ALBEDO *= mix(LIFT,1.+.08*LIFT,brass);
+	ALBEDO *= mix(1.,1.08,brass);
 	METALLIC = brass*.52+lines*.35;
 	ROUGHNESS = mix(.27+.20*fine.g+.16*roll,.38+.25*tarnish,brass);
 	SPECULAR = .36;
@@ -166,5 +160,7 @@ void fragment() {
 	vec3 bounce = normalize(reflect(eye,normalize(vec3((fine.g-.5)*.05,1.,(fine.r-.5)*.07))));
 	float graze = pow(1.-max(0.,-eye.y),4.);
 	glow += mirror(at,bounce)*graze*(.55-.25*fine.g)*(1.-.6*brass)*(1.-.35*roll);
-	EMISSION = glow+GOLD*brass*.07*(.9+.1*LIFT)*(1.-.55*tarnish);
+	EMISSION = glow+GOLD*brass*.07*(1.-.55*tarnish);
+	ALBEDO = shown(ALBEDO);
+	EMISSION = shown(EMISSION);
 }

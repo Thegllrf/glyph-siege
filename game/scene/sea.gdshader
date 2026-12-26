@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_never;
 // The sea of clouds. The lower sheet is solid, the upper one lets towers and rocks sink into it.
 // Two layers of heaped clouds drift over each other. The sun or the moon lights them from low down.
+#include "res://scene/renderer.gdshaderinc"
 
 uniform sampler2D billow : filter_linear_mipmap, repeat_enable;
 uniform bool upper;
@@ -45,7 +46,7 @@ void fragment() {
 
 	float night = step(sun_tint.r,moon_tint.r);
 	vec2 lamp = mix(sun.xy,moon.xy,night);
-	vec3 tint = mix(sun_tint,moon_tint,night);
+	vec3 tint = mix(light_of(sun_tint),light_of(moon_tint),night);
 	vec3 normal = normalize(vec3(-slope.x,.42,-slope.y));
 	vec3 toward = normalize(vec3(sin(lamp.x)*1.2,.55,-cos(lamp.x)*1.2));
 	float lit = smoothstep(.10,.95,dot(normal,toward));
@@ -54,11 +55,12 @@ void fragment() {
 	// Deep valleys, a body in the colour of the air, heads that catch the light. Close to the board they
 	// stay dim, so that the eye stays on it.
 	float away = smoothstep(18.,75.,far);
-	vec3 col = mix(shade*.60,mist*mix(.40,.62,away),top);
-	col = mix(col,mist*mix(.66,1.05,away),lit*top*.75);
+	vec3 col = mix(light_of(shade)*.60,light_of(mist)*mix(.40,.62,away),top);
+	col = mix(col,light_of(mist)*mix(.66,1.05,away),lit*top*.75);
 	col += tint*pow(lit,2.5)*top*(.050+.16*exp(-abs(at-lamp.x)*2.2))*mix(.28,1.,away);
-	col = mix(col,mix(mist*.86,sky_low,.35)+tint*.10*exp(-abs(at-lamp.x)*3.),air*.72);
+	col = mix(col,mix(light_of(mist)*.86,light_of(sky_low),.35)+tint*.10*exp(-abs(at-lamp.x)*3.),air*.72);
 	col += vec3(1.,.55,.42)*exp(-pow((at-flash.x)*3.,2.))*flash.y*lit*top*.22*smoothstep(40.,100.,far);
 	ALBEDO = col;
 	ALPHA = upper ? smoothstep(.52,.74,h)*.92*smoothstep(150.,90.,far) : 1.;
+	ALBEDO = shown(ALBEDO);
 }
