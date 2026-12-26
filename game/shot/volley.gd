@@ -12,7 +12,7 @@ const WIDTH := Vector2(0.55, 1.1) # Half width of the wave: what the shot hits, 
 const SHOULDER := 0.95 # The blade is this far beside the middle of the mech.
 const DART_SPEED := 95.0 # Metres a second, as in flare.gdshader.
 const BEATS := [0.0, 0.04, 0.115, 0.155] # Two and two, like hooves.
-const FUSE := 0.095 # The shell of 炮 lands now. The weapon reports the explosion first.
+const FUSE := 0.12 # The shell of 炮 lands now, as in flare.gdshader. The weapon reports the explosion first.
 
 var _type: Type
 var _boost: bool
@@ -92,7 +92,7 @@ func fire(origin: Vector3, endpoint: Vector3, muzzle := Vector3.INF, side := 0) 
 		start = muzzle + axis * maxf(0.0, 0.7 - (muzzle - origin).dot(axis)) # Never through the mech itself.
 	match _type:
 		Type.LASER: _slash(stage, origin, endpoint, axis, muzzle, side)
-		Type.CANNON: _shell(stage, start, endpoint, axis)
+		Type.CANNON: _shell(stage, start, endpoint, axis, muzzle != Vector3.INF)
 		_: _gallop(stage, start, endpoint, axis)
 	for point in _splash:
 		var away := point - _center if _center != Vector3.INF else axis
@@ -165,11 +165,19 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 		stage.pulse(_hits[0], TINT[_type], 2.2, 3.0, 0.14)
 
 
-func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
-	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, axis)
-	stage.flare(Stage.SHELL, start, 1.05 if _boost else 0.85, FUSE + 0.01, end - start)
-	stage.streak(Stage.SMOKE, start, end, 0.50 if _boost else 0.40, 0.42)
-	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, axis * 1.6)
+## The gun is raised, most of all towards the camera (LIFT in factory.gd). The shell leaves along it and falls
+## on the target. Towards the camera it cannot be seen halfway, or it would cross the character.
+func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, raised: bool) -> void:
+	var facing := smoothstep(0.0, 0.8, axis.z) if raised else 0.0
+	var slope := lerpf(0.18, 1.03, facing) if raised else 0.0
+	var way := (end - start).dot(axis)
+	var bow := maxf(0.0, (way * slope + start.y - end.y) / 4.0) if raised else 0.0
+	var out := (axis + Vector3.UP * slope).normalized()
+	stage.flare(Stage.MUZZLE_SHELL, start, 1.65 if _boost else 1.3, 0.11, out)
+	stage.spray(Stage.EMBER, start, 7.0, 0.22, 6, out * 1.6)
+	if way > 0.5: # Otherwise the long barrel reaches beyond the target.
+		stage.flare(Stage.SHELL, start, 1.05 if _boost else 0.85, FUSE + 0.01, end - start, bow, 0.0, 1.0 + facing)
+		stage.streak(Stage.SMOKE, start, end, 0.50 if _boost else 0.40, 0.45, facing, 0.0, bow)
 	if _center == Vector3.INF: # Too close to explode, or no target.
 		for point in _hits:
 			stage.flare(Stage.BLOW, point, 1.0, 0.24, axis, 0.0, FUSE)

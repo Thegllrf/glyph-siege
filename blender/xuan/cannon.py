@@ -1,11 +1,12 @@
-"""玄光 炮, the siege gunner: 火 is a furnace, 包 a chest behind a shield, a long gun lies over the shoulder.
+"""玄光 炮, a siege gun on tracks: 火 is the furnace, 包 the wall beside it, the gun turns above both.
 
     Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
         --python blender/xuan/cannon.py -- [look|bake|full] [output folder] [draft]
 
-Asymmetric on purpose. The left side burns: turbine, shells, heat panels, a free fist. The right side aims.
-Open (o = 1): shoulder plates and shells rise, the heat panels spread, furnace doors swing out, limbs show
-their fire, the barrel runs out and two trail legs bite into the board. Every part only moves, see kit.py.
+Only the plate with the character (Armor) leans with the view of the game, about HINGE. Everything on Cart stays
+level: hull, tracks, turntable, trails. The gun (RailR) tilts on the turntable (Head) and turns all the way round.
+Open (o = 1): the barrel runs out, its jacket and the furnace doors part, the plates slide. Two nodes read o in
+their own way: TrackL/R moves its links by one, FinL/R drives its spade from the air into the board.
 """
 import sys
 from pathlib import Path
@@ -13,8 +14,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 
-FLOOR = -3.44
-THIGH, SHIN, FORE = 1.92, 1.0, 1.12
+FLOOR = -3.10
+HINGE = np.array((0, -2.35, .05))
+TURN = np.array((.10, 1.50, -3.85))      # the foot of the turntable
+GUN = TURN + (0, 1.62, 0)                # the trunnion
+AIM = unit((.76, .22, .61))              # where the gun rests
+UP = (0, 1, 0)
 
 
 # ------------------------------------------------------------ the character
@@ -79,35 +84,49 @@ def hub(radius, length, sides=12):
     return s.bend(lambda p: turn @ p)
 
 
-# ------------------------------------------------------------ body
+# ------------------------------------------------------------ armour
 
-def torso(m, o):
-    m.put('Armor', hull(((0, .50, .0, -.95, .02), (.45, 1.40, .0, -1.12, .04), (1.5, 1.55, .0, -1.10, .04), (2.5, 1.10, -.04, -.90, .03), (3.2, 1.0, -.08, -.80, .03)),
-                        'frame', 'obsidian', trim=None, bevel=.03), move(0, 1.70, -.50), texel=.7)
-    # The shield behind 包: five plates that part and show light.
+def slab(corners, thick, fin='obsidian', edge='gold', inset=.05, bevel=.025):
+    """A sloped plate on four corners. It grows away from the machine and gets smaller towards its face."""
+    p = np.array(corners, float)
+    n = unit(np.cross(p[1] - p[0], p[3] - p[0]))
+    mid = p.mean(0)
+    if n @ (mid - (0, -1.2, -3.0)) < 0:
+        n = -n
+    face = p + unit(mid - p)*inset + n*thick
+    return loft(Soup(), [p, face], fin, bevel, cap_fin=fin, edge=edge)
+
+
+def rear(x, y, z):
+    """A frame whose sections run to the rear, with the front of a hull looking up."""
+    return bone((x, y, z), (x, y, z - 1), UP)
+
+
+def shield(m, o):
+    """The plate that leans: the furnace on the left, a calm wall behind 包 on the right."""
+    for poly in ([(-.3, -2.25), (2.15, -2.25), (2.38, -1.75), (2.38, 1.45), (1.95, 1.98), (.30, 1.98), (-.3, 1.3)],
+                 [(-2.0, -2.2), (-.3, -2.25), (-.3, 1.3), (-1.9, 1.05), (-2.3, .5), (-2.3, -1.6)]):
+        m.put('Armor', plate(poly, -1.02, -.62, 'frame', edge='edge', bevel=.04), texel=.6)
+        m.put('Armor', plate(poly, -.60, -.50, 'obsidian', edge='gold', bevel=.035))
+    # Five plates behind 包. They part and show light.
     rows = ((1.92, 1.145, .60, 1.92, .18), (1.145, .43, .40, 1.92, .08), (.43, -.28, .40, 1.92, .0), (-.28, -1.075, .40, 1.92, -.09), (-1.075, -2.06, .30, 2.02, -.20))
     for top, low, x0, x1, slide in rows:
         a, b = front((x0+x1)/2, top, -.18), front((x0+x1)/2, low, -.18)
         w = (x1 - x0)/2 + .08
-        f = move(0, slide*o, 0) @ bone(a, b)
-        m.put('Armor', hull(((0, w, .02, -.30, .03), (.10, w + .02, .05, -.34, .04), (dist(a, b) - .10, w + .02, .05, -.34, .04), (dist(a, b), w, .02, -.30, .03)), bevel=.016), f)
-    # A dark tray behind the shield, so that nothing shows through the open gaps.
-    for x, z in ((.46, -.45), (1.80, -.17)):
-        m.put('Armor', plate([(x, -1.90), (1.94, -1.90), (1.94, 1.86), (x, 1.86)], -.51, z, 'frame', bevel=0))
+        m.put('Armor', hull(((0, w, .02, -.30, .03), (.10, w + .02, .05, -.34, .04), (dist(a, b) - .10, w + .02, .05, -.34, .04), (dist(a, b), w, .02, -.30, .03)), bevel=.016), move(0, slide*o, 0) @ bone(a, b))
     for y in (1.14, .43, -.28, -1.07):
         m.put('Armor', wire([front(x, y, -.30) for x in (.72, 1.1, 1.50)], .06, 'ink'))
-    # Louvres low on the shield, the counter of 包 stays dark and calm.
     m.put('Armor', vents(4, .46, .085), move(*front(1.44, -1.16, -.10)))
-    # Collar around the neck and a broad hip with three skirt plates.
-    for e in (-1, 1):
-        m.put('Armor', hull(((0, .16, .16, -.30, .05), (.35, .26, .22, -.40, .07), (.85, .10, .08, -.16, .0))), bone((e*.28 - .20, 1.60, -.40), (e*1.05 - .20, 1.88, -.72)))
-    m.put('Armor', hull(((0, .90, .06, -.62, .04), (.45, 1.18, .08, -.74, .06), (.90, .55, .0, -.50, .05)), trim=None, bevel=.03), move(.04, -1.36, -.62), texel=.8)
-    for x, fin, n in ((-.80, 'jade', 1.10), (.02, 'obsidian', .98), (.86, 'jade', 1.10)):
-        lean = .28*(x - .02)
-        a, b = np.array((x, -1.80, -.16)), np.array((x + lean, -1.80 - n, .04))
-        f = bone(a, b) @ spin(-16*o, 'x')
-        m.put('Armor', hull(((0, .30, .09, -.14, .04), (n*.45, .37, .13, -.17, .06), (n, .06, .05, -.05, .01)), fin, 'obsidian', bevel=.022), f)
-        m.put('Armor', ticks(2, .07, (.05, .010), 'ember'), f @ move(0, -.30, .19))
+    # The wall folds back at its edge, in two layers.
+    for z, x, fin, out in ((-.56, 2.28, 'jade', .0), (-.84, 2.34, 'obsidian', .10)):
+        for top, low in ((1.38, .56), (.48, -.36)):
+            s = move(out*o, 0, 0)
+            m.put('Armor', slab([(x, top, z), (x, low, z), (x + .50, low + .14, z - .55), (x + .50, top - .14, z - .55)], .12, fin), s)
+    m.put('Armor', ticks(5, .13, (.05, .014), 'ember'), move(2.60, 1.16, -.62) @ spin(48, 'y'))
+    # A crown on the upper edge, with the heat of the furnace behind it.
+    for x0, x1 in ((.42, 1.14), (1.22, 1.94)):
+        m.put('Armor', slab([(x0, 1.96, -.52), (x1, 1.96, -.52), (x1 - .06, 2.34, -1.0), (x0 + .06, 2.34, -1.0)], .10, 'obsidian'), move(0, .10*o, 0))
+    m.put('Armor', wire([(.48, 2.0, -.62), (1.90, 2.0, -.62)], .07, 'ember'))
 
 
 def furnace(m, o):
@@ -135,257 +154,258 @@ def furnace(m, o):
         for k in range(4):
             y = top - .16 - .20*k
             m.put('Armor', wire([(-2.30, y, -.34), (-2.33, y, -.75), (-2.10, y, -1.0)], .10, 'ember'))
-    # Exhausts behind the neck.
-    for x, z in ((-.60, -1.28), (-1.00, -1.40)):
-        f = bone((x, 2.22 + .34*o, z - .16), (x*.95, .8, z + .1))
-        m.put('Armor', revolve((0, 0, 0), [(.11, .02), (.15, .0), (.19, .10), (.19, .24), (.15, .32), (.15, 1.3), (.11, 1.3)], ['frame', 'gold', 'obsidian', 'obsidian', 'obsidian', 'frame', 'frame'], 10,
-                               edge=['frame', 'gold', 'gold', 'edge', 'edge', 'frame', 'frame'], bevel=.008), f @ spin(90, 'x'), texel=.7)
-        m.put('Armor', stack([(.125, .10), (.125, .12)], 10, 'ember', bevel=0), f @ spin(90, 'x'))
 
 
-def back(m, o):
-    m.put('Armor', hull(((0, .55, .2, -.46, .0), (.45, .92, .2, -.62, .05), (1.70, .84, .2, -.62, .05), (2.25, .50, .2, -.36, .0)), 'frame', 'obsidian', trim=None, bevel=.03), move(.12, 1.40, -1.20), texel=.7)
-    f = move(.12, 0, -1.86) @ spin(180, 'y')
-    m.put('Armor', hull(((0, .14, .06, -.06, .04), (.6, .22, .12, -.06, .06), (1.7, .07, .05, -.06, .02)), 'jade', 'obsidian'), f @ move(0, 1.05, 0))
+# ------------------------------------------------------------ hull
+
+def cart(m, o):
+    m.joint('Cart', HINGE)
+    # A wedge below the leaning plate, then up behind it to the deck.
+    form = ((.70, 1.95, -.44, -.95, .0), (1.05, 2.14, -.42, -1.0, .02), (2.75, 2.24, 1.92, -1.0, .05), (5.30, 2.10, 1.92, -.95, .05), (6.05, 1.55, 1.10, -.55, .03))
+    plated(m, 'Cart', form, rear(0, -1.92, 0), (2.70, 4.10, 5.25), gap=.07)
+    m.put('Cart', plate([(-.24, -2.62), (-.30, -2.94), (1.6, -2.94), (1.6, -2.34), (.30, -2.34)], -2.40, 2.40, 'obsidian', bevel=.02), spin(90, 'y'), texel=.6)
+    # Small steps instead of one bright surface below the character.
+    for i in range(5):
+        x = -1.84 + .92*i
+        m.put('Cart', facing([(x - .43, -2.30, -.22), (x + .43, -2.30, -.22), (x + .43, -2.47, .60 - .21*abs(x)), (x - .43, -2.47, .60 - .21*abs(x))], .05, (x, 9, 4), 'obsidian', edge='edge'))
+    # The bow between the tracks: a plough of four plates around a sharp middle, fire above them.
+    m.put('Cart', wire([(-2.30, -2.36, .16), (0, -2.36, .62), (2.30, -2.36, .16)], .07, 'ember'))
+    ahead = lambda x: .66 - .21*abs(x)
     for e in (-1, 1):
-        m.put('Armor', vents(8, .40, .15, light='ember'), f @ move(e*.46, .74, -.02), texel=.7)
-        m.put('Armor', nozzle(.24, .42), bone((.12 + e*.50, -.78, -1.52), (.12 + e*.62, -1.6, -1.95)))
-        m.put('Armor', stack([(.17, .10), (.17, .13)], 12, 'ember', bevel=0), bone((.12 + e*.50, -.78, -1.52), (.12 + e*.62, -1.6, -1.95)) @ spin(90, 'x'))
+        for x0, x1, fin, low in ((.05, 1.10, 'jade', -2.86), (1.17, 2.38, 'obsidian', -2.74)):
+            s = move(e*.03*o, -.02*o, .10*o)
+            q = [(e*x0, -2.43, ahead(x0)), (e*x1, -2.43, ahead(x1)), (e*x1, low + .10*(x0 < 1), ahead(x1) + .18), (e*x0, low, ahead(x0) + .24)]
+            m.put('Cart', facing(q, .12, (0, 0, 9), fin), s)
+            q = [(e*x0, low - .03, ahead(x0) + .22), (e*x1, low - .03 + .10*(x0 < 1), ahead(x1) + .16), (e*(x1 - .04), -3.03, ahead(x1) - .10), (e*x0, -3.03, ahead(x0) - .06)]
+            m.put('Cart', facing(q, .08, (0, -2, 9), 'frame', edge='edge'), s)
+        # Three slits on each side.
+        for i in range(3):
+            x = 1.42 + .28*i
+            m.put('Cart', wire([(e*x, -2.52, ahead(x) + .205), (e*(x + .13), -2.66, ahead(x + .13) + .285)], .055, 'ember'), move(e*.03*o, -.02*o, .10*o))
+    for e in (-1, 1):
+        # Shoulders of the deck: two layers of sloped plates on each side.
+        for z0, z1, fin in ((-2.75, -3.95, 'jade'), (-4.05, -5.25, 'obsidian')):
+            m.put('Cart', slab([(e*1.28, .06, z0), (e*1.28, .06, z1), (e*2.34, -1.10, z1), (e*2.34, -1.10, z0)], .16, fin))
+        m.put('Cart', slab([(e*1.45, .02, -3.0), (e*1.45, .02, -3.7), (e*2.0, -.60, -3.7), (e*2.0, -.60, -3.0)], .28, 'obsidian', inset=.08))
+        m.put('Cart', vents(5, .8, .22, light='ember'), move(e*1.35, .04, -4.70) @ spin(-90, 'x'))
+        # Exhausts at the rear corners.
+        f = bone((e*1.72, 1.02 + .16*o, -5.70), (e*1.60, -.6, -5.3))
+        m.put('Cart', revolve((0, 0, 0), [(.15, .02), (.21, .0), (.27, .12), (.27, .32), (.21, .42), (.21, 1.7), (.15, 1.7)], ['frame', 'gold', 'obsidian', 'obsidian', 'obsidian', 'frame', 'frame'], 10,
+                               edge=['frame', 'gold', 'gold', 'edge', 'edge', 'frame', 'frame'], bevel=.01), f @ spin(90, 'x'), texel=.7)
+        m.put('Cart', stack([(.17, .10), (.17, .12)], 10, 'ember', bevel=0), f @ spin(90, 'x'))
+    # The socket of the turntable.
+    m.put('Cart', stack([(2.02, 0), (1.90, .55), (1.74, 1.10), (1.74, 1.40)], 8, 'obsidian', edge='edge', turn=pi/8, bevel=.04), move(TURN[0], .06, TURN[2]) @ spin(-90, 'x'))
+    for i in range(8):
+        a = i*tau/8
+        m.put('Cart', stack([(.13, 0), (.13, .10), (.08, .14)], 6, 'frame', edge='gold', bevel=.012), move(TURN[0] + 1.62*sin(a), .92, TURN[2] + 1.62*cos(a)) @ spin(i*45, 'y'), texel=.5)
 
 
-def head(m, o):
-    at = np.array((-.24, 1.96, -.32))
-    m.joint('Head', at)
-    m.put('Armor', stack([(.20, -.34), (.20, .02), (.17, .06)], 10, 'frame', edge='gold'), move(*at) @ spin(-90, 'x') @ move(0, 0, .06), texel=.6)
-    f = move(*at) @ spin(8, 'y')
-    # Low and broad like the turret of a gun, one slit to see through.
-    m.put('Head', hull(((-.44, .13, .10, -.32, .02), (-.35, .29, .27, -.44, .05), (-.10, .36, .35, -.42, .07), (.11, .27, .33, -.30, .07), (.22, .14, .25, -.20, .04)), trim=None, bevel=.014), f)
-    m.put('Head', loft(Soup(), [[(x, y, .46 - abs(x)*.42) for y in (.125, .180)] + [(x, y, .30 - abs(x)*.42) for y in (.180, .125)] for x in (-.25, 0, .25)], 'ember', 0), f)
-    m.put('Head', hull(((-.32, .22, .10, -.30, .03), (-.12, .34, .17, -.36, .05), (.03, .30, .11, -.20, .02)), 'jade', 'obsidian', bevel=.012), f @ move(0, .19, .31))
-    m.put('Head', hull(((0, .16, .06, -.10, .03), (.12, .20, .09, -.10, .04), (.24, .07, .05, -.08, .01)), bevel=.010), f @ move(0, .06, .33))
-    m.put('Head', stack([(.030, 0), (.030, .30), (.014, .42)], 6, 'gold', bevel=.004), f @ move(.33, .18, -.12) @ spin(-78, 'x'))
-    m.put('Head', stack([(.085, -.05), (.085, .05), (.060, .07)], 8, 'frame', edge='gold', bevel=.008), f @ move(.33, .16, -.10) @ spin(90, 'y'))
+# ------------------------------------------------------------ tracks
+
+WHEELS = ((.16, -2.06, .50), (-.62, FLOOR + .64, .52), (-1.70, FLOOR + .64, .52), (-2.78, FLOOR + .64, .52), (-3.86, FLOOR + .64, .52), (-4.94, FLOOR + .64, .52), (-5.72, -2.06, .50))
+MID, WIDE = 3.06, .44                    # the middle and half the width of a track
+LINKS = 36
 
 
-# ------------------------------------------------------------ weapons
+def belt():
+    """Points and directions along the outline of the wheels, one per link and one more."""
+    ends = [WHEELS[i] for i in (0, 1, -2, -1)]
+    cloud = np.array([(z + (r + .06)*cos(a), y + (r + .06)*sin(a)) for z, y, r in ends for a in np.linspace(0, tau, 90, endpoint=False)])
+    # The convex outline, counter-clockwise in (forward, up).
+    p = cloud[np.lexsort((cloud[:, 1], cloud[:, 0]))]
+    def half(points):
+        out = []
+        for q in points:
+            while len(out) > 1 and np.cross(out[-1] - out[-2], q - out[-2]) <= 0:
+                out.pop()
+            out.append(q)
+        return out[:-1]
+    line = np.array(half(p) + half(p[::-1]))
+    line = np.vstack([line, line[:1]])
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    def at(s):
+        s = s % way[-1]
+        return np.array([np.interp(s, way, line[:, i]) for i in (0, 1)])
+    return at, way[-1]/LINKS
 
-def magazine(m, o):
-    """Shells as tall as a house stand behind the furnace shoulder."""
-    m.joint('RailL', (-1.80, 1.20, -1.36))
-    m.put('RailL', hull(((0, .66, .20, -.26, .03), (.35, .80, .28, -.34, .05), (1.25, .62, .22, -.30, .03)), 'jade', 'obsidian', bevel=.03), bone((-1.96, 1.66, -1.36), (-1.78, .2, -1.30)))
-    for i in range(4):
-        x, rise = -1.40 - .345*i, (.16 + .26*(i % 2))*o
-        f = bone((x - .07*i, 2.50 - .15*i + rise, -1.42), (x*.97, 1.2 - .15*i + rise, -1.34)) @ spin(90, 'x')
-        m.put('RailL', stack([(.018, -.22), (.085, -.04), (.130, .20)], 10, 'ember', bevel=0), f)
-        m.put('RailL', stack([(.150, .19), (.158, .22), (.158, .30), (.150, .33)], 10, 'gold', bevel=.006), f, texel=.7)
-        m.put('RailL', stack([(.146, .33), (.150, .80), (.150, 1.30)], 10, 'obsidian', bevel=.006), f, texel=.7)
-        m.put('RailL', stack([(.154, .52), (.160, .54), (.160, .58), (.154, .60)], 10, 'gold', bevel=0), f, texel=.7)
+
+def tracks(m, o):
+    at, step = belt()
+    link = plate([(-WIDE, -step*.44), (WIDE, -step*.44), (WIDE, step*.44), (-WIDE, step*.44)], 0, .10, 'frame', edge='edge', bevel=.018)
+    link.join(*[plate([(x - .15, -step*.30), (x + .15, -step*.30), (x + .10, step*.30), (x - .10, step*.30)], .09, .17, 'obsidian', edge='edge', bevel=0) for x in (-.25, .25)])
+    for e, side in ((-1, 'L'), (1, 'R')):
+        node = 'Track' + side
+        m.joint(node, (e*MID, -2.2, -2.8), 'Cart')
+        for i in range(LINKS):           # Driving ahead the links run forward above and back below.
+            s = (i - o)*step
+            here, ahead = at(s), at(s + .02) - at(s - .02)
+            way = unit((0, ahead[1], ahead[0]))
+            f = np.eye(4)
+            f[:3, 0], f[:3, 1], f[:3, 2] = (1, 0, 0), way, np.cross((1, 0, 0), way)
+            f[:3, 3] = (e*MID, here[1], here[0])
+            m.put(node, link, f)
+        # What stands still: the frame inside, the wheels.
+        side_view = [(-z, y) for z, y in ((.20, -1.72), (.45, -2.1), (-.50, FLOOR + .22), (-5.05, FLOOR + .22), (-6.0, -2.1), (-5.75, -1.72))]
+        m.put('Cart', plate(side_view, e*MID - .34, e*MID + .34, 'frame', bevel=0), spin(90, 'y'), texel=.5)
+        for z, y, r in WHEELS:
+            m.put('Cart', stack([(r*.98, .32), (r, .36), (r, .44), (r*.80, .47), (r*.36, .47), (r*.30, .56)], 12, 'obsidian', edge='gold', bevel=0), move(e*MID, y, z) @ spin(e*90, 'y'), texel=.6)
+        guards(m, e, o)
+
+
+def guards(m, e, o):
+    """Sloped armour over the track. Between the plates the links stay in sight."""
+    x0, x1 = MID - WIDE - .06, MID + WIDE + .06
+    y0, y1, x2 = -1.24, -2.26, x1 + .52          # the skirt slopes outwards, so that its hubs show from above
+    lift = move(e*.06*o, .05*o, 0)
+    pts = lambda *q: [(e*x, y, z) for x, y, z in q]
+    # The bow: a jade plate over track and skirt, a dark one below it, light in the gap.
+    m.put('Cart', slab(pts((x0, -1.20, .04), (x1, -1.20, .04), (x1 + .28, -1.74, .66), (x0 - .02, -1.74, .70)), .16, 'jade'), lift)
+    m.put('Cart', slab(pts((x0 + .02, -1.79, .68), (x1 + .28, -1.79, .64), (x2, -2.30, .50), (x0 + .08, -2.30, .84)), .12, 'obsidian'), lift)
+    m.put('Cart', wire(pts((x0 + .05, -1.765, .74), (x1 + .22, -1.765, .70)), .06, 'ember'), lift)
+    m.put('Cart', ticks(4, .11, (.05, .012), 'ember'), lift @ move(e*(MID + .30), -1.36, .46) @ spin(-39, 'x') @ move(0, 0, .02))
+    core = [[(e*x, y, z) for x, y in ((x1 - .12, y0 - .04), (x1, y0 - .04), (x2 - .05, y1), (x1 - .12, y1))] for z in (.30, -5.85)]
+    m.put('Cart', loft(Soup(), core, 'frame', 0), texel=.5)
+    # Three bridges over the upper run.
+    for z0, z1, fin in ((.02, -.92, 'obsidian'), (-2.25, -3.25, 'obsidian'), (-4.60, -5.85, 'jade')):
+        m.put('Cart', slab(pts((x0, -1.16, z0), (x0, -1.16, z1), (x1, -1.24, z1), (x1, -1.24, z0)), .15, fin), lift)
+    m.put('Cart', vents(4, .50, .20, light='ember'), lift @ move(e*(MID + .02), -1.0, -4.85) @ spin(-90, 'x'))
+    way = unit((e*(y0 - y1), x2 - x1, 0))
+    turn = np.eye(4)
+    turn[:3, 0], turn[:3, 1], turn[:3, 2] = np.cross((0, 0, 1), way), (0, 0, 1), way
+    for i, (z0, z1) in enumerate(((.0, -1.36), (-1.44, -2.82), (-2.90, -4.28), (-4.36, -5.85))):
+        shift = move(e*.10*o, .02*o, 0)
+        m.put('Cart', slab(pts((x1, y0, z0), (x1, y0, z1), (x2, y1, z1), (x2, y1, z0 + (.40 if i == 0 else 0))), .10, 'jade' if i == 1 else 'obsidian'), shift)
+        f = shift @ move(e*(x1 + x2)/2, (y0 + y1)/2, (z0 + z1)/2) @ turn
+        m.put('Cart', stack([(.36, .06), (.36, .20), (.27, .25), (.16, .25), (.13, .32)], 12, 'frame', edge='gold', bevel=.012), f, texel=.7)
+        m.put('Cart', stack([(.21, .25), (.21, .262)], 12, 'ember', bevel=0), f)
+
+
+# ------------------------------------------------------------ the gun
+
+def turret(m, o):
+    m.joint('Head', TURN, 'Cart')
+    ring_ = move(*TURN) @ spin(-90, 'x')
+    m.put('Head', stack([(1.72, -.02), (1.84, .06), (1.84, .22), (1.62, .34)], 24, 'obsidian', edge='gold', bevel=.03), ring_)
+    m.put('Head', stack([(1.66, -.10), (1.66, -.02)], 24, 'ember', bevel=0), ring_)
+    flat_ = unit((AIM[0], 0, AIM[2]))
+    f = move(*TURN) @ spin(np.degrees(np.arctan2(flat_[0], flat_[2])), 'y')      # +Z along the gun, X across it
+    m.put('Head', hull(((-1.62, .60, .22, -.05, .02), (-1.05, 1.15, .40, -.05, .03), (.95, 1.25, .46, -.05, .03), (1.75, .85, .36, -.05, .02)), bevel=.03), f @ rear(0, .30, 0))
+    for e in (-1, 1):
+        # The cheek that carries the trunnion: a dark wall, two jade plates on it.
+        wall = lambda poly, x0, x1, fin, edge, bevel: (plate([(-z, y) for z, y in poly], min(e*x0, e*x1), max(e*x0, e*x1), fin, edge=edge, bevel=bevel), f @ spin(90, 'y'))
+        m.put('Head', *wall([(1.20, .30), (1.32, .75), (.62, 2.08), (-.48, 2.08), (-1.35, 1.05), (-1.35, .30)], .84, 1.10, 'obsidian', 'gold', .04))
+        s = move(*(e*.14*o*(f[:3, 0])))
+        for poly, fin in (([(1.12, .50), (1.18, .78), (.72, 1.62), (.46, 1.30), (.46, .50)], 'jade'), ([(-.46, .50), (-.46, 1.30), (-.66, 1.66), (-1.20, 1.0), (-1.20, .50)], 'jade')):
+            q, at = wall(poly, 1.10, 1.24, fin, 'gold', .03)
+            m.put('Head', q, s @ at)
+        m.put('Head', hub(.50, .62), f @ move(e*1.12, 1.62, 0))
+        m.put('Head', stack([(.20, .32), (.16, .36)], 8, 'ember', bevel=0), f @ move(e*1.12, 1.62, 0) @ spin(e*90, 'y'))
+        # Sloped flanks down to the ring.
+        p = lambda *q: [(f @ (e*x, y, z, 1))[:3] for x, y, z in q]
+        far = p((4., 3., 0))[0]
+        m.put('Head', facing(p((1.12, .74, .95), (1.12, .74, -1.10), (1.74, .22, -1.30), (1.74, .22, .95)), .12, far, 'obsidian'), s)
+        m.put('Head', facing(p((1.10, .74, 1.0), (1.72, .22, 1.0), (1.05, .22, 1.70), (.86, .60, 1.42)), .12, p((2., 2., 6.))[0], 'jade'), s)
+        m.put('Head', ticks(5, .16, (.012, .05), 'ember'), s @ f @ move(e*1.55, .50, -.35) @ spin(e*50, 'z') @ spin(-90, 'x'))
+    # A counterweight behind the breech.
+    m.put('Head', hull(((0, .55, .30, -.30, .02), (.35, .80, .40, -.36, .04), (.80, .50, .24, -.30, .02)), 'jade', 'obsidian', bevel=.03), f @ rear(0, .72, -1.30))
+
+
+def facing(corners, thick, to, fin='obsidian', edge='gold', inset=.05):
+    """A slab that looks to a point."""
+    p = np.array(corners, float)
+    n = unit(np.cross(p[1] - p[0], p[3] - p[0]))
+    n = n if n @ (np.asarray(to) - p.mean(0)) > 0 else -n
+    return loft(Soup(), [p, p + unit(p.mean(0) - p)*inset + n*thick], fin, .025, cap_fin=fin, edge=edge)
 
 
 def gun(m, o):
-    """From the back over the shield shoulder, forward and up. Returns the place of the hand on the barrel."""
-    root, aim_at = np.array((.98, 1.60, -1.62)), unit((.66, .34, .67))
-    m.joint('RailR', (1.05, 1.50, -1.30))
-    f = bone(root, root + aim_at, (-.3, .9, .3))
-    at = lambda d, x=0., z=0.: f @ move(x, -d, z)
-    z_way = lambda d: at(d) @ spin(90, 'x')           # local +Z runs to the muzzle
-    # Breech, its cover and the cradle.
-    plated(m, 'RailR', ((-1.05, .27, .25, -.27, .02), (-.85, .44, .42, -.44, .05), (.25, .50, .48, -.46, .07), (.95, .37, .37, -.37, .04)), f, (-.42, .32), front='obsidian')
-    m.put('RailR', hull(((-.62, .16, .09, -.04, .03), (.02, .24, .15, -.04, .05), (.72, .07, .06, -.04, .01)), 'jade', 'obsidian'), at(-.10*o, 0, .47 + .10*o))
-    m.put('RailR', vents(5, .26, .10, light='ember'), at(-.80, .47, .02) @ spin(90, 'y'))
-    m.put('RailR', stack([(.30, 0), (.30, .06), (.20, .10)], 12, 'frame', edge='gold'), at(-1.02) @ spin(-90, 'x'))
-    for x in (-.47, .47):
-        piston(m, 'RailR', at(-.35, x, -.24)[:3, 3], at(1.55, x*.80, -.20)[:3, 3], .055)
-    # Jacket: two shells over glowing coils.
-    coat = ((.86, .32, .31, -.31, .03), (1.12, .40, .38, -.38, .05), (2.06, .345, .33, -.33, .04), (2.28, .26, .25, -.25, .02))
-    for s, e in zip(shells(coat, .030), (1, -1)):
-        m.put('RailR', s, f @ move(e*.17*o, 0, 0))
-    for i in range(7):
-        m.put('RailR', stack([(.215, 0), (.245, .02), (.245, .08), (.215, .10)], 12, 'ember', bevel=0), z_way(.98 + .18*i))
-    # The barrel runs out by a third of its length.
-    run_out = 1.05*o
-    m.put('RailR', stack([(.200, .20), (.200, 2.45), (.186, 3.72)], 8, 'obsidian', bevel=.022, edge='edge', turn=pi/8), z_way(run_out))
-    for d in (2.44, 2.56, 2.68):
-        m.put('RailR', stack([(.20, 0), (.238, .02), (.238, .06), (.20, .08)], 8, 'gold', bevel=0, turn=pi/8), z_way(d + run_out*.35), texel=.6)
-    m.put('RailR', wire([(0, -2.86, .192), (0, -3.25, .188), (0, -3.60, .184)], .034, 'ink'), at(run_out))
-    for i in range(3):
-        m.put('RailR', stack([(.19, 0), (.216, .02), (.216, .07), (.19, .09)], 8, 'ember', bevel=0, turn=pi/8), z_way(1.70 + .28*i + run_out))
-    # Muzzle brake with side slots.
-    end = 3.58 + run_out
-    brake = ((0, .21, .20, -.20, .02), (.12, .33, .31, -.31, .04), (.42, .33, .31, -.31, .04), (.48, .22, .21, -.21, .02), (.56, .22, .21, -.21, .02), (.62, .34, .32, -.32, .04), (1.0, .30, .28, -.28, .03))
-    m.put('RailR', hull(brake, bevel=.018), at(end))
-    m.put('RailR', stack([(.235, .47), (.235, .57)], 8, 'ember', bevel=0), z_way(end))
-    m.put('RailR', revolve((0, 0, 0), [(.15, .92), (.15, 1.025), (.215, 1.025), (.215, .92)], 'gold', 14, bevel=.006, edge='gold'), z_way(end))
-    m.put('RailR', stack([(.16, 1.005), (.10, 1.015)], 14, 'ember', bevel=0), z_way(end))
-    # Trunnion on the shoulder.
-    m.put('RailR', hub(.36, .82), at(.12, 0, -.42))
-    m.put('Armor', hull(((0, .30, .26, -.30, .03), (.8, .42, .34, -.40, .05)), trim=None), bone((1.05, 1.42, -1.26), (.75, .5, -1.0)), texel=.7)
-    return at(3.02)[:3, 3]
-
-
-def panels(m, o):
-    """Heat panels: stowed on the back, open like a hand of cards over the furnace shoulder."""
-    m.joint('FinL', (-1.0, .60, -1.80))
-    for i, wide in enumerate((84, 104, 125, 147)):
-        shut = 92 + 2*i
-        a = radians(shut + (wide - shut)*o)
-        root = np.array((-.72 - .16*i, -1.30 + (2.45 - .12*i)*o, -1.92 - .07*i))
-        n = 2.75
-        f = bone(root, root + n*unit((cos(a), sin(a), -.06)))
-        m.put('FinL', hull(((0, .10, .05, -.06, .01), (.30, .19, .07, -.07, .02), (n*.74, .28, .06, -.06, .02), (n, .08, .03, -.03, .0)), 'jade' if i % 2 else 'obsidian', bevel=.014), f)
-        m.put('FinL', wire([(0, -.95, .098), (0, -n*.60, .094), (0, -n*.84, .076)], .040, 'ember'), f)
-        m.put('FinL', vents(5, .22, .10), f @ move(0, -.42, .07), texel=.6)
-
-
-def trails(m, o):
-    """The two trail legs of a field gun: folded on the back, driven into the board when open."""
-    m.joint('FinR', (.12, -.40, -1.60))
+    m.joint('RailR', GUN, 'Head')
+    f = bone(GUN, GUN + AIM, UP)
+    along = lambda d, x=0., z=0.: f @ move(x, -d, z)
+    out = lambda d: along(d) @ spin(90, 'x')          # +Z runs to the muzzle
+    put = lambda *a, **k: m.put('RailR', *a, **k)
+    # Breech: a heavy block with side doors, its ring glows.
+    plated(m, 'RailR', ((-1.80, .46, .44, -.46, .02), (-1.55, .72, .66, -.66, .05), (-.60, .78, .72, -.70, .06), (.70, .70, .66, -.64, .05), (1.10, .56, .56, -.54, .02)), f, (-.95, .10), gap=.06)
+    put(hull(((-.75, .22, .12, -.05, .03), (.0, .32, .20, -.05, .05), (.95, .10, .08, -.05, .01)), 'jade', 'obsidian'), along(-.10, 0, .74 + .10*o))
+    put(stack([(.52, 0), (.52, .10), (.34, .18)], 12, 'frame', edge='gold', bevel=.02), out(-1.78) @ spin(180, 'x'))
+    put(stack([(.30, .18), (.26, .21)], 12, 'ember', bevel=0), out(-1.78) @ spin(180, 'x'))
     for e in (-1, 1):
-        a = np.array((.12 + e*.98, -.35, -1.42))
-        first = unit(np.array((e*.02, -1, -.06))*(1 - o) + np.array((e*.42, -.42, -.80))*o)
-        knee = a + 1.25*first
-        second = unit(np.array((0, 1, -.16))*(1 - o) + np.array((e*.20, -1., -.32))*o)
-        m.put('FinR', hub(.20, .46), move(*a), texel=.7)
-        m.put('FinR', hull(((0, .17, .15, -.15, .02), (.6, .21, .17, -.17, .03), (1.25, .15, .14, -.14, .02)), bevel=.016), bone(a, knee, (0, .4, -1)))
-        m.put('FinR', hub(.16, .40), move(*knee), texel=.7)
-        n = 2.85
-        m.put('FinR', hull(((0, .14, .13, -.13, .02), (n*.45, .16, .13, -.13, .03), (n*.62, .30, .09, -.09, .03), (n, .04, .03, -.03, 0)), 'jade', 'obsidian', bevel=.014), bone(knee, knee + n*second, (0, .4, -1)))
+        put(vents(5, .34, .15, light='ember'), along(-1.45, e*.74, .06) @ spin(e*90, 'y'), texel=.7)
+        # Recoil cylinders above and below.
+        for x, z in ((.40, .74), (.50, -.62)):
+            put(stack([(.17, -.35), (.17, 1.95), (.12, 2.02)], 10, 'obsidian', edge='gold', bevel=.012), along(0, e*x, z) @ spin(90, 'x'))
+            put(stack([(.085, 1.9), (.085, 2.75)], 8, 'frame', bevel=0), along(0, e*x, z*.94) @ spin(90, 'x'), texel=.5)
+        # The shield of a field gun, folded back.
+        w = lambda x, d, z: (f @ (e*x, -d, z, 1))[:3]
+        far = w(2., 9., 1.)
+        s = move(*(f[:3, 0]*e*.16*o))
+        put(facing([w(.66, 1.62, .86), w(.66, 1.62, .06), w(1.62, 1.22, .06), w(1.50, 1.22, .74)], .13, far, 'obsidian'), s)
+        put(facing([w(.66, 1.62, -.02), w(.66, 1.62, -.70), w(1.34, 1.22, -.62), w(1.62, 1.22, -.02)], .13, far, 'jade'), s)
+        put(wire([w(.72, 1.66, .02), w(1.56, 1.30, .02)], .07, 'ember'), s)
+    # Collar behind the shield, where the cylinders end.
+    put(stack([(.74, 1.45), (.82, 1.55), (.82, 1.75), (.70, 1.88)], 10, 'obsidian', edge='gold', bevel=.03, turn=pi/10), out(0))
+    # Jacket: two shells over glowing coils.
+    coat = ((1.92, .54, .52, -.52, .03), (2.20, .64, .60, -.60, .05), (3.30, .56, .53, -.53, .04), (3.62, .44, .42, -.42, .02))
+    for q, e in zip(shells(coat, .045), (1, -1)):
+        put(q, f @ move(e*.20*o, 0, 0))
+    for i in range(8):
+        put(stack([(.40, 0), (.46, .03), (.46, .11), (.40, .14)], 12, 'ember', bevel=0), out(1.98 + .21*i))
+    # The barrel runs out by a fifth of its length.
+    go = 1.05*o
+    put(stack([(.40, .4), (.40, 4.2), (.36, 6.25)], 10, 'obsidian', edge='edge', bevel=.03, turn=pi/10), out(go))
+    for d in (3.72, 3.92, 4.12):
+        put(stack([(.41, 0), (.475, .03), (.475, .11), (.41, .14)], 10, 'gold', bevel=0, turn=pi/10), out(d + go*.5), texel=.6)
+    for d in (4.70, 4.95):
+        put(stack([(.40, 0), (.435, .02), (.435, .09), (.40, .11)], 10, 'ember', bevel=0, turn=pi/10), out(d + go))
+    put(wire([(0, -5.20, .378), (0, -5.95, .365)], .05, 'ink'), along(go))
+    # Muzzle brake: two broad baffles, fire in the slot between them.
+    end = 6.0 + go
+    put(hull(((0, .40, .40, -.40, .02), (.14, .78, .56, -.56, .05), (.44, .80, .58, -.58, .05), (.54, .42, .42, -.42, .02), (.66, .42, .42, -.42, .02), (.76, .76, .56, -.56, .05), (1.08, .68, .52, -.52, .04)), bevel=.025), along(end))
+    put(stack([(.45, .545), (.45, .655)], 10, 'ember', bevel=0), out(end))
+    put(revolve((0, 0, 0), [(.27, .98), (.27, 1.13), (.42, 1.13), (.42, .98)], 'gold', 14, bevel=.012, edge='gold'), out(end))
+    put(stack([(.28, 1.085), (.17, 1.10)], 14, 'ember', bevel=0), out(end))
+    # A sight on the left of the breech.
+    put(hull(((-.55, .10, .10, -.10, .01), (-.40, .15, .14, -.14, .02), (.30, .13, .12, -.12, .02), (.40, .09, .08, -.08, .01)), bevel=.012), along(.10, -.62, .94))
+    put(stack([(.075, 0), (.05, .02)], 8, 'ink', bevel=0), along(.505, -.62, .94) @ spin(90, 'x'))
 
 
-# ------------------------------------------------------------ limbs
-
-def shoulder(m, e, o):
-    """Three plates that slide out of one another. The furnace side is the bigger one."""
-    node, k = ('ArmR', .84) if e > 0 else ('ArmL', 1.10)
-    root = np.array((e*2.02, .98 if e > 0 else 1.06, -.70))
-    tips = ((1.05, .66), (1.24, .24), (1.06, -.18)) if e > 0 else ((1.05, .98), (1.26, .48), (1.08, -.06))
-    form = lambda w: ((0, w*.62, .36, -.42, .05), (.60, w, .52, -.60, .09), (1.06, w*.86, .45, -.52, .08), (1.46, w*.10, .13, -.18, .01))
-    for i, (w, (reach, up)) in enumerate(zip((.58, .52, .42), tips)):
-        a = root + np.array((-.40*e, .16 - .26*i, -.06*i))*k + np.array((.14*e*i, .36*(1 - .7*i), .05*i))*o
-        way = np.array((reach*e, up, .04 - .05*i))
-        f = bone(a, a + unit(way + np.array((0, (.35 - .25*i)*o, 0))), (0, .45, 1)) @ np.diag((k, k, k, 1))
-        m.put(node, hull(form(w), 'jade' if i == 1 else 'obsidian', 'obsidian', bevel=.028), f)
-        if i < 2:
-            m.put(node, hull(cut(form(w), .30, .86, .035), 'obsidian', 'obsidian', bevel=.016), f)
-        if i < 2:
-            m.put(node, wire([(0, -.30, .22), (0, -.75, .30), (0, -1.10, .20)], .10, 'ember'), f @ move(0, 0, -.12))
-        else:
-            m.put(node, ticks(4, .09, (.05, .011), 'ember'), f @ move(0, -.55, .60))
+def magazine(m, o):
+    """Glowing shells wait on the deck, on the side of the furnace."""
+    m.joint('RailL', (-2.05, .10, -4.2), 'Cart')
+    m.put('RailL', hull(((0, .30, .30, -.30, .02), (.20, .38, .40, -.34, .03), (2.0, .38, .40, -.34, .03), (2.2, .28, .28, -.28, .02)), 'jade', 'obsidian', bevel=.03), rear(-2.06, .06, -3.22))
+    for i in range(3):
+        f = move(-2.10 - .10*i, .24 + (.16 + .10*i)*o, -3.55 - .74*i) @ spin(6, 'z') @ spin(-90, 'x')
+        m.put('RailL', stack([(.21, .0), (.24, .06), (.24, .74), (.21, .80)], 10, 'obsidian', edge='gold', bevel=.014), f, texel=.7)
+        m.put('RailL', stack([(.25, .30), (.25, .42)], 10, 'gold', bevel=0), f, texel=.6)
+        m.put('RailL', stack([(.20, .78), (.155, 1.02), (.04, 1.24)], 10, 'ember', bevel=0), f)
 
 
-def arm(m, e, at, elbow, wrist, facing, o, k):
-    side = 'R' if e > 0 else 'L'
-    node, low = 'Arm' + side, 'Fore' + side
-    s, l, w = (np.array(p, float) for p in (at, elbow, wrist))
-    m.joint(node, s)
-    m.joint(low, l, node)
-    m.put(node, hub(.33, .78), move(*s))
-    f = bone(s, l, facing)
-    n = dist(s, l)
-    plated(m, node, ((.05, .25, .24, -.25, .03), (n*.5, .30, .28, -.30, .05), (n - .08, .22, .21, -.22, .02)), f, (n*.45,))
-    piston(m, node, (f @ (0, -.10, .34, 1))[:3], (f @ (0, -n + .02, .32, 1))[:3], .055)
-    # Forearm: two shells over a ladder of fire. One size for both arms, scaled.
-    f = bone(l, w, facing) @ np.diag((k, k, k, 1))
-    n = FORE
-    m.put(low, hub(.29, .74), f)
-    m.put(low, hull(((0, .22, .21, -.21, 0), (n, .20, .19, -.19, 0)), 'frame', 'frame', trim=None, bevel=0), f, texel=.6)
-    for i in range(5):
-        m.put(low, plate([(-.15, -.020), (.15, -.020), (.15, .020), (-.15, .020)], .20, .25, 'ember', bevel=0), f @ move(0, -.20 - .15*i, 0))
-    form = ((-.24, .20, .26, -.34, .03), (.12, .45, .43, -.50, .08), (n*.62, .53, .47, -.50, .10), (n - .04, .40, .36, -.37, .06), (n + .08, .30, .26, -.26, .03))
-    for half, q in zip(shells(form, .045, bevel=.028), (1, -1)):
-        m.put(low, half, f @ move(q*.20*o, 0, .03*o) @ spin(q*7*o, 'y'))
-    for half, q in zip(shells(cut(form, .62, n - .06, .035), .045, bevel=.016), (1, -1)):
-        m.put(low, half, f @ move(q*.20*o, 0, .03*o) @ spin(q*7*o, 'y'))
-    m.put(low, hull(((0, .18, .10, -.05, .03), (.32, .25, .15, -.05, .05), (.88, .05, .06, -.05, .01)), 'jade', 'obsidian'), f @ move(e*(.29 + .22*o), -.08, .41))
-    m.put(low, vents(4, .22, .10), f @ move(e*.50, -.42, -.05) @ spin(e*90, 'y'), texel=.6)
-    m.put(low, ticks(5, .075, (.045, .010), 'ember'), f @ move(-e*.30, -.34, .47))
-    for q in (-1, 1):
-        piston(m, low, (f @ (q*.17, .02, -.44, 1))[:3], (f @ (q*.15, -n + .04, -.34, 1))[:3], .045*k)
-    # Fist.
-    g = f @ move(0, -n - .05, 0)
-    m.put(low, stack([(.24, 0), (.27, .04), (.27, .12), (.22, .16)], 12, 'obsidian', edge='gold'), g @ spin(90, 'x'), texel=.7)
-    m.put(low, hull(((.12, .24, .20, -.20, .02), (.28, .30, .24, -.24, .03), (.50, .25, .20, -.20, .02)), trim=None), g)
-    for i in range(4):
-        m.put(low, hull(((.15, .056, .05, -.06, .012), (.30, .066, .09, -.06, .014), (.42, .060, .05, -.06, .012), (.56, .050, -.02, -.10, .0)), 'frame', 'frame', trim=None, bevel=.009), g @ move(-.21 + .14*i, 0, .26), texel=.5)
-    m.put(low, hull(((0, .075, .07, -.07, .01), (.26, .060, .07, -.06, .01)), 'frame', 'frame', trim=None, bevel=.01), g @ move(-e*.31, -.16, .10) @ spin(-e*24), texel=.5)
-
-
-def leg(m, e, hip, knee_way, ankle_way, yaw, o):
-    """Splayed like a gun carriage: thigh out, a huge shin down, claws into the board."""
-    side = 'R' if e > 0 else 'L'
-    node, low = 'Leg' + side, 'Shin' + side
-    h = np.array(hip, float)
-    k = h + THIGH*unit(knee_way)
-    a = k + SHIN*unit(ankle_way)
-    ahead = np.array((np.sin(radians(yaw)), 0, np.cos(radians(yaw))))
-    m.joint(node, h)
-    m.joint(low, k, node)
-    m.put(node, hub(.36, .62), move(*h))
-    f, n = bone(h, k, ahead), THIGH
-    plated(m, node, ((.04, .36, .20, -.44, .03), (n*.45, .50, .24, -.56, .05), (n*.93, .36, .22, -.42, .03)), f, (n*.36, n*.66))
-    for z in (-.10, -.36):
-        piston(m, node, (f @ (-e*.44, -.12, z, 1))[:3], (f @ (-e*.34, -n + .06, z, 1))[:3], .065)
-    f, n = bone(k, a, ahead), SHIN
-    m.put(low, hub(.34, .96), f)
-    m.put(low, hull(((0, .26, .25, -.30, .02), (n + .08, .24, .23, -.28, .02)), 'frame', 'frame', trim=None, bevel=0), f, texel=.6)
-    for i in range(4):
-        m.put(low, plate([(-.16, -.021), (.16, -.021), (.16, .021), (-.16, .021)], .22, .29, 'ember', bevel=0), f @ move(0, -.40 - .15*i, 0))
-    form = ((.04, .28, .30, -.42, .04), (.30, .46, .42, -.62, .10), (n*.86, .68, .54, -.78, .12), (n + .05, .66, .52, -.72, .08), (n + .14, .46, .36, -.46, .03))
-    for half, q in zip(shells(form, .045, bevel=.032), (1, -1)):
-        m.put(low, half, f @ move(q*.18*o, 0, .03*o) @ spin(q*6*o, 'y'))
-    for half, q in zip(shells(cut(form, .66, n + .02, .045), .045, bevel=.018), (1, -1)):
-        m.put(low, half, f @ move(q*.18*o, 0, .03*o) @ spin(q*6*o, 'y'))
-    m.put(low, hull(((-.46, .06, .16, -.02, .03), (-.12, .33, .38, -.06, .12), (.20, .29, .46, .0, .12), (.62, .05, .43, .1, .02)), 'jade', 'obsidian', bevel=.024), f @ move(0, .05*o, .15 + .12*o))
-    for q in (-1, 1):
-        piston(m, low, (f @ (q*.20, -.06, -.60, 1))[:3], (f @ (q*.20, -n, -.70, 1))[:3], .070)
-        m.put(low, plate([(-.10, -.26), (.10, -.30), (.12, .20), (-.06, .26)], 0, .05, 'jade' if q == e else 'obsidian', edge='gold', bevel=.010), f @ move(q*(.565 + .18*o), -.66, -.12) @ spin(q*82, 'y'))
-    m.put(low, ticks(5, .075, (.045, .011), 'ember'), f @ move(e*.36, -.46, .455))
-    # Foot: a stepped block, three toes and a heel, each with a golden claw. The size of a truck.
-    across, up = np.cross((0, 1, 0), ahead), np.array((0, 1., 0))
-    base = np.array((a[0], FLOOR, a[2]))
-    f = bone(base + up*.50, base, ahead)
-    m.put(low, hub(.27, .84), move(*(base + up*.52)) @ _turn(yaw))
-    m.put(low, hull(((.02, .30, .32, -.36, .02), (.20, .46, .48, -.52, .03), (.40, .56, .58, -.62, .03), (.48, .56, .58, -.62, .0)), trim=None, bevel=.026), f)
-    m.put(low, ticks(3, .07, (.05, .010), 'ember'), f @ move(e*.30, -.23, .47))
-    for q, long in ((-1, 1.0), (0, 1.0), (1, 1.0), (0, -1.0)):
-        way = unit(ahead*long + across*q*.46)
-        near = base + way*.30 + up*.02
-        toe = bone(near + up*.32, near + way*.92 + up*.08, up)
-        m.put(low, hull(((0, .21, .13, -.28, .04), (.42, .20, .14, -.18, .05), (.95, .09, .05, -.09, .01)), 'jade' if q == 0 and long > 0 else 'obsidian', bevel=.020), toe)
-        m.put(low, leaf(lambda t: (0, -.50 - .58*t, .13 + .07*t - .30*t*t), prof((0, .06), (.35, .085), (1, .012)), flat(.055), (1, 0, 0), ('gold', 'gold', 'frame', 'frame'),
-                        stations=6, bevel=.006, seam=0), toe, texel=.6)
-
-
-def _turn(yaw):
-    return spin(yaw, 'y')
+def spades(m, o):
+    """Two trails behind and out to the side. Each ends in a blade that bites into the board."""
+    for e, side in ((-1, 'L'), (1, 'R')):
+        node = 'Fin' + side
+        root, tip = np.array((e*1.95, -1.45, -5.45)), np.array((e*4.35, FLOOR + 1.02 - .72*o, -6.75 - .10*(1 - o)))
+        m.joint(node, root, 'Cart')
+        m.put(node, hub(.40, .70), move(*root), texel=.7)
+        f, n = bone(root, tip, UP), dist(root, tip)
+        plated(m, node, ((.05, .26, .26, -.26, .03), (n*.45, .34, .34, -.30, .05), (n*.92, .24, .22, -.22, .03)), f, (n*.52,), gap=.05)
+        piston(m, node, (f @ (0, -.10, .46, 1))[:3], (f @ (0, -n*.94, .28, 1))[:3], .09)
+        turn = move(*tip) @ spin(e*32, 'y') @ spin(-14 + 10*o, 'x')
+        m.put(node, hub(.24, .60), turn @ move(0, .26, -.05), texel=.7)
+        # The blade: a dark plate, a jade one on it, three teeth.
+        m.put(node, plate([(-.80, -.36), (.80, -.36), (.62, .58), (-.62, .58)], -.12, .02, 'obsidian', edge='gold', bevel=.03), turn)
+        m.put(node, plate([(-.52, -.18), (.52, -.18), (.42, .42), (-.42, .42)], .02, .10, 'jade', edge='gold', bevel=.025), turn)
+        for x in (-.54, 0, .54):
+            m.put(node, hull(((0, .19, .08, -.12, .02), (.20, .16, .07, -.10, .02), (.52, .03, .02, -.03, .0)), 'gold', 'obsidian', trim=None, bevel=.014), turn @ move(x, -.30, -.03), texel=.7)
 
 
 # ------------------------------------------------------------ the machine
 
-def gunner(o):
+def machine(o):
     m = Machine()
-    character(m, o)
-    torso(m, o)
-    furnace(m, o)
-    back(m, o)
-    head(m, o)
-    magazine(m, o)
-    grip = gun(m, o)
-    panels(m, o)
-    trails(m, o)
-    # The left fist hangs ready, the right hand carries the barrel.
-    k = 1.08
-    start, elbow = np.array((-2.42, .94, -.72)), np.array((-3.02, -.04, -.80))
-    arm(m, -1, start, elbow, elbow + k*FORE*unit((-.02, -.80, .62)), (-.35, .3, 1), o, k)
-    k = .92
-    start, hand_at = np.array((2.30, .88, -.72)), grip + (.12, -.62, .06)
-    elbow = hand_at - k*FORE*unit((-.02, .88, .40))
-    arm(m, 1, start, elbow, hand_at, (.25, -.1, 1), o, k)
-    for e in (-1, 1):
-        shoulder(m, e, o)
-    leg(m, 1, (.84, -1.60, -.90), (1.78, -.44, .62), (.16, -.96, .24), 18, o)
-    leg(m, -1, (-.80, -1.60, -.92), (-1.76, -.46, .30), (-.24, -.94, -.16), -32, o)
+    for part in (character, shield, furnace, cart, tracks, turret, gun, magazine, spades):
+        part(m, o)
     return m
 
 
-run('cannon', gunner, strokes=9, hover=False)
+run('cannon', machine, strokes=9, hover=0)
