@@ -69,7 +69,7 @@ void vertex() {
 	vec3 board = origin - vec3(0., ground * size, 0.);
 	if (root == 1) {
 		// The strokes fly off when it breaks, see fx/shatter.gd.
-		p = mix(p, vec3(0., 0., -.2), smoothstep(0., .12, act.w));
+		if (at == 2) p = mix(p, joint[2].xyz, smoothstep(0., .12, act.w));
 		float glance = .30 * sin(gait.y);
 		p = (MODEL_MATRIX * vec4(yawed(p, glance), 1.)).xyz;
 		n = mat3(MODEL_MATRIX) * yawed(n, glance);
@@ -80,8 +80,8 @@ void vertex() {
 		p = mix(p, planted, foot * (1. - act.w));
 		p = board + yawed(p + vec3(0., ground, 0.), gait.y) * size;
 		n = yawed(n, gait.y);
-		p.y = max(p.y, board.y + .03) - smoothstep(.55, 1., act.w) * 1.3 * size;
 	}
+	p.y = max(p.y, board.y + .03 * size) - smoothstep(.55, 1., act.w) * 1.4 * size;
 	float loose = max(0., -UV2.y);
 	if (loose > 0.) p += drift(p, TIME + gait.z, loose, pace, gait.y) * flutter * size;
 	dim = 1. - front * (1. - smoothstep(9.6, 12.6, -(VIEW_MATRIX * vec4(board, 1.)).z));
