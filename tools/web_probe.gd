@@ -186,6 +186,10 @@ func _tour() -> void:
 			_reach(number)
 		if opt.tour == "2" and number not in [1, 5, 10]:
 			continue
+		# Another inner resolution can mean other shaders.
+		var relief: GDScript = load("res://core/drive/relief.gd")
+		relief.step = number % 4
+		relief.apply(root)
 		await _drive(3.0)
 		_everyone()
 		match number:
