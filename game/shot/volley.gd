@@ -169,7 +169,7 @@ func _gallop(stage: Stage, start: Vector3, end: Vector3, axis: Vector3) -> void:
 ## on the target. Towards the camera it cannot be seen halfway, or it would cross the character.
 func _shell(stage: Stage, start: Vector3, end: Vector3, axis: Vector3, raised: bool) -> void:
 	var facing := smoothstep(0.0, 0.8, axis.z) if raised else 0.0
-	var slope := lerpf(0.18, 1.03, facing) if raised else 0.0
+	var slope := lerpf(0.10, 1.03, facing) if raised else 0.0
 	var way := (end - start).dot(axis)
 	var bow := maxf(0.0, (way * slope + start.y - end.y) / 4.0) if raised else 0.0
 	var out := (axis + Vector3.UP * slope).normalized()

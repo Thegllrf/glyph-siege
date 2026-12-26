@@ -18,7 +18,7 @@ FLOOR = -3.10
 HINGE = np.array((0, -2.35, .05))
 TURN = np.array((.10, 1.50, -3.85))      # the foot of the turntable
 GUN = TURN + (0, 1.62, 0)                # the trunnion
-AIM = unit((.76, .22, .61))              # where the gun rests
+AIM = unit((.64, 0, .75))                # where the gun rests
 UP = (0, 1, 0)
 
 
@@ -174,8 +174,12 @@ def cart(m, o):
     for e in (-1, 1):
         for x0, x1, fin, low in ((.05, 1.10, 'jade', -2.86), (1.17, 2.38, 'obsidian', -2.74)):
             s = move(e*.03*o, -.02*o, .10*o)
-            q = [(e*x0, -2.43, ahead(x0)), (e*x1, -2.43, ahead(x1)), (e*x1, low + .10*(x0 < 1), ahead(x1) + .18), (e*x0, low, ahead(x0) + .24)]
-            m.put('Cart', facing(q, .12, (0, 0, 9), fin), s)
+            rows = [(-2.43, 0, 0), (low + .10*(x0 < 1), .24, .18)]
+            if x0 < 1: # Creased, a flat plate shines white as a whole.
+                rows = [(-2.43, 0, 0), (-2.61, .20, .16), (-2.64, .20, .16), rows[1]]
+            for (y0, a0, b0), (y1, a1, b1) in zip(rows[::2], rows[1::2]):
+                drop = low - y1 if y1 > low and y1 < -2.7 else 0
+                m.put('Cart', facing([(e*x0, y0, ahead(x0) + a0), (e*x1, y0, ahead(x1) + b0), (e*x1, y1, ahead(x1) + b1), (e*x0, y1 + drop, ahead(x0) + a1)], .12, (0, 0, 9), fin), s)
             q = [(e*x0, low - .03, ahead(x0) + .22), (e*x1, low - .03 + .10*(x0 < 1), ahead(x1) + .16), (e*(x1 - .04), -3.03, ahead(x1) - .10), (e*x0, -3.03, ahead(x0) - .06)]
             m.put('Cart', facing(q, .08, (0, -2, 9), 'frame', edge='edge'), s)
         # Three slits on each side.
@@ -265,6 +269,8 @@ def guards(m, e, o):
     m.put('Cart', ticks(4, .11, (.05, .012), 'ember'), lift @ move(e*(MID + .30), -1.36, .46) @ spin(-39, 'x') @ move(0, 0, .02))
     core = [[(e*x, y, z) for x, y in ((x1 - .12, y0 - .04), (x1, y0 - .04), (x2 - .05, y1), (x1 - .12, y1))] for z in (.30, -5.85)]
     m.put('Cart', loft(Soup(), core, 'frame', 0), texel=.5)
+    # A wall on the inner side, so that no link shines beside the character.
+    m.put('Cart', plate([(-z, y) for z, y in ((.34, -1.24), (.62, -1.76), (.60, -2.34), (.02, -2.86), (-5.6, -2.86), (-6.0, -2.2), (-5.7, -1.24))], min(e*(x0 - .08), e*x0), max(e*(x0 - .08), e*x0), 'obsidian', bevel=.02), spin(90, 'y'), texel=.5)
     # Three bridges over the upper run.
     for z0, z1, fin in ((.02, -.92, 'obsidian'), (-2.25, -3.25, 'obsidian'), (-4.60, -5.85, 'jade')):
         m.put('Cart', slab(pts((x0, -1.16, z0), (x0, -1.16, z1), (x1, -1.24, z1), (x1, -1.24, z0)), .15, fin), lift)
@@ -306,6 +312,8 @@ def turret(m, o):
         m.put('Head', facing(p((1.12, .74, .95), (1.12, .74, -1.10), (1.74, .22, -1.30), (1.74, .22, .95)), .12, far, 'obsidian'), s)
         m.put('Head', facing(p((1.10, .74, 1.0), (1.72, .22, 1.0), (1.05, .22, 1.70), (.86, .60, 1.42)), .12, p((2., 2., 6.))[0], 'jade'), s)
         m.put('Head', ticks(5, .16, (.012, .05), 'ember'), s @ f @ move(e*1.55, .50, -.35) @ spin(e*50, 'z') @ spin(-90, 'x'))
+    # Heat between the cheeks, it shows when the gun looks to the camera.
+    m.put('Head', vents(4, 1.0, .15, light='ember'), f @ move(0, .77, 1.02) @ spin(-68, 'x'))
     # A counterweight behind the breech.
     m.put('Head', hull(((0, .55, .30, -.30, .02), (.35, .80, .40, -.36, .04), (.80, .50, .24, -.30, .02)), 'jade', 'obsidian', bevel=.03), f @ rear(0, .72, -1.30))
 
@@ -353,6 +361,8 @@ def gun(m, o):
     # The barrel runs out by a fifth of its length.
     go = 1.05*o
     put(stack([(.40, .4), (.40, 4.2), (.36, 6.25)], 10, 'obsidian', edge='edge', bevel=.03, turn=pi/10), out(go))
+    # A fixed sleeve covers what comes out of the coils, their light is baked on it.
+    put(stack([(.425, 3.40), (.425, 4.64), (.40, 4.68)], 10, 'obsidian', edge='edge', bevel=.02, turn=pi/10), out(0))
     for d in (3.72, 3.92, 4.12):
         put(stack([(.41, 0), (.475, .03), (.475, .11), (.41, .14)], 10, 'gold', bevel=0, turn=pi/10), out(d + go*.5), texel=.6)
     for d in (4.70, 4.95):
