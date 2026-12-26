@@ -365,12 +365,14 @@ def tongue(m, root, height, wide, lean=(0, 0), sides=5, tint=('F0A040', 'D85E18'
     m.reach = None
 
 
-def flaming(m, p, h, breaks, base):
-    """A stroke of fire: white hot in the middle, on a wide black bed so that it stays readable."""
-    m.bar(p, h + .055, base - .04, base + .05, .02, LACQUER, (IRON, LACQUER), LACQUER, .7)
-    m.bar(p, h, base + .03, base + .13, .045, 'FFB43C', ('FF7A16', 'FF5A0C'), 'B02A04', FLAME, 1.)
-    q, w = piece(p, h, .04, .96)
-    m.bar(q, w*.42, base + .10, base + .150, .02, 'FFF0B8', 'FFD468', 'FFB43C', FLAME, 1.)
+def shining(body, rim, side, core, core_rim, core_side, material, glow):
+    """A stroke of light: white in the middle, on a wide black bed so that it stays readable."""
+    def draw(m, p, h, breaks, base):
+        m.bar(p, h + .055, base - .04, base + .05, .02, LACQUER, (IRON, LACQUER), LACQUER, .7)
+        m.bar(p, h, base + .03, base + .13, .045, body, rim, side, material, glow)
+        q, w = piece(p, h, .04, .96)
+        m.bar(q, w*.42, base + .10, base + .150, .02, core, core_rim, core_side, material, glow)
+    return draw
 
 
 def steeled(m, p, h, breaks, base):
@@ -500,7 +502,7 @@ def fire():
         m.limb((0, -.10, -.14), (0, -.14, -.62), (.16, .14, .16), (.16, .14, .16), (IRON, LACQUER), (0, 1, 0))
         for x, y, h, w, lean in ((-.66, -.16, .56, .11, -.22), (.66, -.16, .52, .11, .24)):
             tongue(m, (x, y, -.10), h, w, (lean, -.06), 4)
-        m.style = flaming
+        m.style = shining('FFB43C', ('FF7A16', 'FF5A0C'), 'B02A04', 'FFF0B8', 'FFD468', 'FFB43C', FLAME, 1.)
         m.carry(flame(breaks=False), 1.50)
     return m
 
@@ -687,7 +689,7 @@ GILT, GILT_DARK = ('F2C453', 'A56F1C'), ('8A5A16', '4A2E0A')
 GREEN = '5CE27A'
 BLAZE = 'EE8A28', 'C2480F', '64060A'
 TIMBER, LEAF = ('80552F', '4A2E18'), ('4F8F28', '234F14')
-DEEP_SEA, GLASS, FOAM = ('3C5E8C', '1D2F4C'), '1F6FE0', '9FD6FF'
+DEEP_SEA, GLASS, FOAM = ('3C5E8C', '1D2F4C'), '103C7C', '5AA6E8'
 CLAY, SLATE = ('8A6238', '553A20'), ('5A4A3C', '342A22')
 
 
@@ -791,8 +793,8 @@ def wood():
         m.joint('crown', (0, .4, -.30), 'face', sin=((0, 0, -4), (0, 0, 0)), idle=((0, 0, 4), (0, 0, 0)), warn=((-12, 0, 0), (0, 0, 0)), strike=((24, 0, 0), (0, 0, 0)))
         with m.on('crown', frame=m.chest @ move(0, 0, -.26)):
             for e in (-1, 1):
-                branch(m, [(e*.16, .46, 0), (e*.46, .76, -.06), (e*.62, 1.06, -.02), (e*.92, 1.20, -.08)], [.12, .095, .065, .018], [(q, a if e > 0 else 180 - a, k) for q, a, k in ((.62, 112, 1.), (.84, -18, .9), (1., 40, 1.2))], size=.36)
-                branch(m, [(e*.42, .72, -.06), (e*.80, .64, -.02), (e*1.06, .74, -.10)], [.075, .055, .014], [(q, a if e > 0 else 180 - a, k) for q, a, k in ((.7, -60, .9), (1., 14, 1.1))], size=.36)
+                branch(m, [(e*.16, .46, 0), (e*.44, .68, -.06), (e*.60, .86, -.02), (e*.82, .92, -.08)], [.10, .075, .050, .014], [(q, a if e > 0 else 180 - a, k) for q, a, k in ((.66, 100, .8), (1., 30, 1.))], size=.30)
+                branch(m, [(e*.42, .62, -.06), (e*.74, .52, -.02), (e*.94, .56, -.10)], [.060, .042, .012], [(1., 4 if e > 0 else 176, 1.)], size=.30)
         casing(m, [(-.26, -.70), (.26, -.70), (.48, -.34), (.42, .0), (.64, .12), (.64, .40), (.24, .66), (-.24, .66), (-.64, .40), (-.64, .12), (-.42, .0), (-.48, -.34)], .40, .60, ARMOUR)
         m.style = inlaid('9A6232', 'C68E54', '5E3A1B', '2C190C', GREEN, BARK, (ARMOUR[0], LACQUER), .16, .015)
         m.carry(tree(), 1.50)
@@ -800,17 +802,14 @@ def wood():
 
 
 def wave(m, points, wide, thick):
-    """A crest of water held by a steel rib: glass with a thin pale lip, in the plane of the face."""
+    """A crest of dark water in the plane of the face, with light only on its outer edge."""
     p, h = np.array(points, float), np.array(wide, float)
     low, high = p[0, 2] - thick, p[0, 2] + thick
-    m.bar(p[:, :2], h, low, high, .05, GLASS, ('3F97F2', '1450B4'), '0D2F72', WATER, .22)
-    def along(a, b, at, w, back, front, *paint):        # A strip that follows the crest, `at` of its half width inwards.
-        q, k = piece(p[:, :2], h, a, b)
-        t = np.gradient(q, axis=0)
-        n = np.stack([-t[:, 1], t[:, 0]], 1)/np.linalg.norm(t, axis=1)[:, None]
-        m.bar(q + n*k[:, None]*at, k*w + .008, back, front, .012, *paint)
-    along(.0, .80, .78, .14, low - .02, high + .03, ARMOUR[0], (STEEL, ARMOUR[1]), LACQUER, .6)
-    along(.10, 1., -.86, .10, low + .02, high + .01, FOAM, FOAM, '4A9DEE', WATER, .6)
+    m.bar(p[:, :2], h, low, high, .05, GLASS, ('164A8E', '0A2450'), '081C3E', WATER, .10)
+    q, k = piece(p[:, :2], h, .10, 1.)
+    t = np.gradient(q, axis=0)
+    n = np.stack([-t[:, 1], t[:, 0]], 1)/np.linalg.norm(t, axis=1)[:, None]
+    m.bar(q - n*k[:, None]*.90, k*.07 + .006, low + .02, high + .01, .008, FOAM, FOAM, '2C6AB0', WATER, .5)
 
 
 def water():
@@ -836,12 +835,11 @@ def water():
             m.reach = lambda q: -max(0., min(1., (.36 - m.ground - q[1])/.36))
             tube(m, [(e*(x + .03), .36, z), (e*(x + .05), .20, z), (e*(x + .07), .01, z)], [.085, .055, .012], '4FA8FF', 6, (0, 0, 1), caps=(False, False), metal=WATER, glow=.6)
             m.reach = None
-    # The rings it leaves on the board.
+    # The ring it leaves on the board.
     with m.on('body', lambda q: 1.):
-        for r, w in ((.46, .05), (.80, .035)):
-            for i in range(12):
-                a, b = 2*pi*i/12, 2*pi*(i + 1)/12
-                m.face([(cos(t)*k, .035, -sin(t)*k) for t, k in ((a, r), (a, r + w), (b, r + w), (b, r))], '3E96F0', WATER, .6)
+        for i in range(12):
+            a, b = 2*pi*i/12, 2*pi*(i + 1)/12
+            m.face([(cos(t)*r, .035, -sin(t)*r) for t, r in ((a, .56), (a, .60), (b, .60), (b, .56))], '2A6CB8', WATER, .5)
     with m.on('face', frame=m.chest):
         # The wave: it rises behind the character and curls over to both sides.
         m.joint('surf', (0, -.3, -.34), 'face', sin=((0, 0, 9), (0, 0, 0)), idle=((0, 0, 5), (0, .03, 0)), warn=((-16, 0, 0), (0, .12, 0)), strike=((30, 0, 0), (0, 0, .10)))
@@ -849,9 +847,9 @@ def water():
             for pts, wide, z, t in (([(-.60, -.50), (-.98, .06), (-.92, .70), (-.44, 1.16), (.12, 1.30), (.46, 1.10), (.44, .86)], [.10, .20, .23, .22, .17, .10, .02], -.40, .06),
                                     ([(.56, -.50), (.92, -.10), (1.04, .40), (.90, .82), (.62, .92), (.52, .74)], [.10, .19, .20, .15, .09, .02], -.30, .055),
                                     ([(-.70, -.62), (-1.14, -.36), (-1.34, .06), (-1.22, .38), (-1.02, .36)], [.08, .15, .13, .08, .02], -.24, .05)):
-                wave(m, [(x*.88, y*.86, z) for x, y in pts], [w*.9 for w in wide], t)
+                wave(m, [(x*.86, y*.84, z) for x, y in pts], [w*.66 for w in wide], t)
         casing(m, [(-.26, -.68), (.22, -.68), (.48, -.36), (.50, .10), (.62, .42), (.30, .68), (-.30, .68), (-.64, .42), (-.56, .10), (-.46, -.36)], .44, .56, DEEP_SEA)
-        m.style = inlaid('2F86F0', '74BCFF', '1550BE', '0B2A66', 'BFE6FF', WATER, (DEEP_SEA[0], LACQUER), .45, .016)
+        m.style = shining('58B4FF', ('2E8CFF', '1C6CF0'), '0E3E9C', 'F0FAFF', 'BCE4FF', '7CC6FF', WATER, .62)
         m.carry([([(0, 1.42), (0, -1.36), (-.52, -1.02)], [.42, .46, .06], [.60]),
                  ([(-1.22, .56), (-.44, .56), (-.70, -.14), (-1.34, -.90)], [.32, .38, .38, .08], [.40]),
                  ([(1.12, 1.02), (.24, .34)], [.38, .24], []),
@@ -953,7 +951,7 @@ def blaze():
                     x, z = cos(a*2.09)*.30, -sin(a*2.09)*.30
                     m.spike((x, .06, z), (x*1.3, .36, z*1.3), .055, (BRIGHT, STEEL))
                 tongue(m, (0, .04, 0), .60, .19, (e*.10, -.10), 5, BLAZE)
-        m.style = flaming
+        m.style = shining('FFB43C', ('FF7A16', 'FF5A0C'), 'B02A04', 'FFF0B8', 'FFD468', 'FFB43C', FLAME, 1.)
         m.carry(flame(0, .86, .86, .60, .32, False) + flame(0, -.86, 1.10, .62, .34, False), 2.05)
     return m
 
@@ -985,9 +983,9 @@ def grove():
                 tube(m, [(0, -.40, 0), (0, .30*h, 0), (.02, .92*h, -.04)], [.22*h, .19*h, .11*h], TIMBER, 6, (0, 0, 1), metal=BARK)
                 tube(m, [(0, .50*h, 0), (0, .60*h, 0)], [.23*h]*2, ARMOUR, 6, (0, 0, 1))
                 for e in (-1, 1):
-                    branch(m, [(0, .44*h, 0), (e*.40*h, .78*h, -.04), (e*.62*h, 1.10*h, .0), (e*.96*h, 1.30*h, -.06)], [.10*h, .075*h, .05*h, .014],
-                           [(q, a if e > 0 else 180 - a, k*h) for q, a, k in ((.45, 112, 1.), (.70, -16, 1.), (.80, 100, 1.1), (1., 30, 1.3))], size=.36)
-                branch(m, [(.02, .88*h, -.04), (.0, 1.20*h, -.06), (-.03, 1.50*h, -.08)], [.10*h, .06*h, .014], [(.5, 150, h), (.55, 26, h), (1., 92, 1.3*h)], size=.36)
+                    branch(m, [(0, .44*h, 0), (e*.36*h, .70*h, -.04), (e*.56*h, .92*h, .0), (e*.82*h, 1.02*h, -.06)], [.09*h, .065*h, .04*h, .012],
+                           [(q, a if e > 0 else 180 - a, k*h) for q, a, k in ((.60, 105, .9), (.78, -16, .8), (1., 30, 1.))], size=.32)
+                branch(m, [(.02, .84*h, -.04), (.0, 1.02*h, -.06), (-.03, 1.18*h, -.08)], [.08*h, .05*h, .012], [(.5, 150, .8*h), (1., 60, h)], size=.32)
         m.style = inlaid('9A6232', 'C68E54', '5E3A1B', '2C190C', GREEN, BARK, (ARMOUR[0], LACQUER), .16, .015)
         m.carry(tree(0, .86, 1.18, .56, .31, False) + tree(-.84, -.86, .62, .62, .30, False) + tree(.84, -.86, .62, .62, .30, False), 2.05)
     return m
