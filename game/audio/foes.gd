@@ -7,15 +7,15 @@ const Kit := preload("res://audio/kit.gd")
 
 static func cues() -> Dictionary:
 	return {
-		"bow_draw": [_bow_draw, -21.0],
-		"bow_shot": [_bow_shot, -16.0],
-		"gun_shot": [_gun_shot, -14.0],
-		"gun_whistle": [_gun_whistle, -23.0],
-		"gun_impact": [_gun_impact, -13.0],
-		"ram_charge": [_ram_charge, -14.0],
-		"ram_clang": [_ram_clang, -17.0],
+		"bow_draw": [_bow_draw, -20.0],
+		"bow_shot": [_bow_shot, -14.0],
+		"gun_shot": [_gun_shot, -13.0],
+		"gun_whistle": [_gun_whistle, -25.0],
+		"gun_impact": [_gun_impact, -12.0],
+		"ram_charge": [_ram_charge, -10.0],
+		"ram_clang": [_ram_clang, -18.0],
 		"shatter": [_shatter, -19.0],
-		"thrust": [_thrust, -18.0],
+		"thrust": [_thrust, -20.0],
 	}
 
 
