@@ -3,6 +3,7 @@ extends SceneTree
 const Factory := preload("res://glyph/factory.gd")
 const Rack := preload("res://swap/rack.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Pilot := preload("res://pilot/pilot.gd")
 var failures := 0
 var element_lamps := {}
 
@@ -158,22 +159,92 @@ func _check_lance(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
-## The front feet of 象 come down in turn, and the other one is up before the next stamp.
+## The corners of parts as a camera of the game sees them: across, up, away from the camera.
+func _seen(parts: Array, camera: Transform3D) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for part: MeshInstance3D in parts:
+		var to_view := camera.affine_inverse() * part.global_transform
+		var corners := {}
+		for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			corners[point] = true
+		for point: Vector3 in corners:
+			var at := to_view * point
+			found.append(Vector3(at.x / -at.z, at.y / -at.z, -at.z))
+	return found
+
+
+## The gun of 炮 looks to every side and never stands before its character, in both cameras.
+func _check_clear(unit: Node3D, drive: Factory.Rig) -> void:
+	const CELL := 0.01
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: Array in [[-9.0, -11.0, Pilot.NEAR], [-32.0, -44.0, Pilot.OVERHEAD]]:
+		mount.rotation.x = deg_to_rad(view[0])
+		var camera := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(view[1])), view[2])
+		drive._process(3.0)
+		var tops := {} # Of the strokes in every column of the picture.
+		for point in _seen(unit.find_children("Stroke_*", "MeshInstance3D", true, false), camera):
+			var column := floori(point.x / CELL)
+			if not tops.has(column) or point.y > tops[column].y:
+				tops[column] = point
+		for turn in 8:
+			var aim := Vector3.BACK.rotated(Vector3.UP, turn * TAU / 8.0)
+			unit.recoil(aim)
+			for pause: float in [0.0, 0.3]: # Pushed back by the shot, and at rest again.
+				drive._process(pause)
+				var crossed := 0
+				for point in _seen([drive.rails[1]], camera):
+					var top: Vector3 = tops.get(floori(point.x / CELL), Vector3(0, -INF, 0))
+					crossed += int(point.y < top.y and point.z < top.z)
+				_check(crossed == 0, "The gun crosses the character with %d corners, side %d, camera %d" % [crossed, turn, view[1]])
+	mount.rotation.x = tilt
+	drive._process(3.0)
+	drive._process(3.0)
+
+
+## 象 stands on four feet. With an enemy in reach it draws up a forefoot and the trunk, the feet
+## come down in turn, and the other one is up before the next stamp. The feet that stand stay in place.
 func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
-	var up := drive.rails[1].global_position.y
-	for beat in 6:
-		var foot := 1 - beat % 2
-		unit.recoil(Vector3.RIGHT)
-		_check(drive.active == foot, "The feet do not take turns")
-		for i in 5:
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: float in [-9.0, -32.0]:
+		mount.rotation.x = deg_to_rad(view)
+		drive._process(3.0)
+		var feet: Array = drive.bones.map(func(bone: Array) -> Node3D: return bone[0][2])
+		var stand: Array = feet.map(func(foot: Node3D) -> Vector3: return foot.global_position)
+		var tip := drive.limbs["Trunk_3"] as Node3D
+		var hangs := tip.global_position.y
+		_check(absf(_lowest(unit)) < 0.03, "象 stands at %.3f" % _lowest(unit))
+		unit.track(Vector3.RIGHT * 9.0)
+		for i in 60:
 			drive._process(1.0 / 60.0)
-		_check(drive.rails[foot].global_position.y < up - 0.4, "Foot %d does not come down" % foot)
-		for i in 22:
+		_check(drive.raised == [0.0, 0.0], "象 is ready for an enemy far away")
+		unit.track(Vector3.RIGHT * 2.0)
+		for i in 60:
 			drive._process(1.0 / 60.0)
-		_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+		var next := 1 - drive.active
+		_check(drive.rails[next].global_position.y > stand[1 + 2 * next].y + 0.4, "No foot is ready for the enemy")
+		_check(tip.global_position.y > hangs + 0.15, "The trunk does not rise")
+		for beat in 6:
+			var foot := 1 - drive.active
+			unit.recoil(Vector3.RIGHT)
+			_check(drive.active == foot, "The feet do not take turns")
+			for i in 23:
+				drive._process(1.0 / 60.0)
+				if i > 4:
+					_check(drive.rails[foot].global_position.distance_to(stand[1 + 2 * foot]) < 0.02, "Foot %d does not stay down" % foot)
+				for k in [0, 2]:
+					_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Hind foot %d slides by %.3f" % [k, feet[k].global_position.distance_to(stand[k])])
+				for k in 4:
+					_check(feet[k].global_basis.y.normalized().dot(Vector3.UP) > 0.999, "Foot %d is not level" % k)
+			_check(drive.raised[1 - foot] > 0.9 and drive.raised[foot] == 0.0, "Foot %d is not ready" % (1 - foot))
+		unit.track(Vector3.ZERO)
+		drive._process(3.0)
+		drive._process(3.0)
+		for k in 4:
+			_check(feet[k].global_position.distance_to(stand[k]) < 0.02, "Foot %d does not go back" % k)
+	mount.rotation.x = tilt
 	drive._process(3.0)
-	drive._process(3.0)
-	_check(absf(drive.rails[1].global_position.y - up) < 0.1, "The right foot is not up at rest") # It sways a little.
 
 
 ## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
@@ -212,6 +283,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_lance(unit, drive)
 	if text == "象":
 		_check_feet(unit, drive)
+	elif text == "炮":
+		_check_clear(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
@@ -287,7 +360,7 @@ func _part(host: Node3D, part_name: String, at: Vector3, size := Vector3(0.2, 0.
 func _lowest(unit: Node3D) -> float:
 	var low := INF
 	for part: MeshInstance3D in unit.find_children("*", "MeshInstance3D", true, false):
-		if ["Shin", "Whee", "Trac"].has(String(part.name).left(4)):
+		if ["Shin", "Foot", "Whee", "Trac"].has(String(part.name).left(4)):
 			for point: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				low = minf(low, (part.global_transform * point).y)
 	return low

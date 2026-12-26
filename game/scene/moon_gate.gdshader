@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled;
 // A disc of pale jade behind the mech on the title, lit like a moon, so that a dark body stands out.
+#include "res://scene/renderer.gdshaderinc"
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 
@@ -22,4 +23,5 @@ void fragment() {
 	lines += (1.-smoothstep(.010,.014,abs(r-.80)))*step(.80,abs(sin(atan(p.y,p.x)*36.)));
 	jade += vec3(.55,.36,.12)*lines*.35;
 	ALBEDO = jade*(1.-.75*smoothstep(.72,1.,r));
+	ALBEDO = shown(ALBEDO);
 }

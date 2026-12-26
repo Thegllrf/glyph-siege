@@ -34,10 +34,6 @@ func _ready() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		# Lights add up after the tone mapping there and burn out sooner.
-		environment.glow_intensity = .5
-		evening.strength = .8
 	environment.glow_bloom = .025
 	environment.fog_enabled = true
 	environment.fog_density = .0046

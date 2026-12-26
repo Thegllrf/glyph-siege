@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 // Embers in the air and paper lanterns far away. All the motion is made here.
 // UV: corner. UV2.x: seed. COLOR.a: 0 ember, 1 lantern.
+#include "res://scene/renderer.gdshaderinc"
 
 uniform float embers;
 uniform float lanterns;
@@ -26,4 +27,5 @@ void fragment() {
 	vec2 q = (UV-.5)*2.;
 	float body = 1.-smoothstep(.25,1.,length(q));
 	ALBEDO = mix(vec3(2.2,.62,.16),mix(vec3(1.4,.50,.13),vec3(1.7,1.,.45),step(q.y,.2)),COLOR.a)*body*glow;
+	ALBEDO = shown(ALBEDO);
 }
