@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
 
-kit.HEX.update(steel='F0E8D0', ice='6FB6DC', leaf='1C8A4C', stone='423A33', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='D2480C', plume='12A894')
+kit.HEX.update(steel='F0E8D0', ice='6FB6DC', leaf='1C8A4C', stone='423A33', frost='38B4FF', sprout='4CFF86', clay='F08A30', blaze='E8820A', plume='12A894')
 kit.SURFACE.update(steel=(.35, .28), ice=(.2, .12), leaf=(.15, .34), stone=(.0, .80))
 kit.SOLID = tuple(kit.SURFACE)
 kit.LIGHTS = kit.LIGHTS + ('frost', 'sprout', 'clay', 'blaze', 'plume')
@@ -256,7 +256,7 @@ def tongue(m, n, path, width, z=0., scale=1.):
     k = move(0, 0, z) @ np.diag((scale, scale, 1., 1.))
     m.put(n, leaf(path, width, prof((0, .05), (.3, .06), (1, .01)), (1, 0, 0), ('obsidian',)*4, edge='ember', seam=0, ridge=0., bevel=.035, stations=8), k)
     m.put(n, leaf(lambda t: path(t*.84 + .02), lambda t: width(t*.84)*.62, prof((0, .15), (.3, .15), (1, .03)), (1, 0, 0), ('blaze',)*4, edge='blaze', seam=0, ridge=0., bevel=.02, stations=7), k)
-    m.put(n, leaf(lambda t: path(t*.52 + .03), lambda t: width(t*.52)*.30, prof((0, .18), (.3, .19), (1, .10)), (1, 0, 0), ('ember',)*4, edge='sun', seam=0, ridge=0., bevel=.02, stations=6), k)
+    m.put(n, leaf(lambda t: path(t*.52 + .03), lambda t: width(t*.52)*.30, prof((0, .18), (.3, .19), (1, .10)), (1, 0, 0), ('sun',)*4, edge='sun', seam=0, ridge=0., bevel=.02, stations=6), k)
 
 
 def fire_1(m, n):
