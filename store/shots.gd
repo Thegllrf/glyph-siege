@@ -3,7 +3,7 @@ extends "res://checks/play_round.gd"
 ## keys as a player: no added health, no skipped rounds, nothing placed by hand. Its walking is the only thing that is not
 ## a person. Needs a window. From the root of the repository:
 ##   $GODOT --path game --resolution 1920x1080 --fixed-fps 60 --disable-vsync -s "$PWD/store/shots.gd" -- --out=<folder> --run=clouds
-## --run=clouds|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
+## --run=clouds|late|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
 ## from (0.6 s apart), --seed=N and --chassis=馬 play another game.
 ## If the mech falls before the last scene, the script says so and ends with an error: take another seed. With --headless
 ## in front of -s nothing is drawn or saved, which finds a good seed in a minute or two.
@@ -11,12 +11,14 @@ extends "res://checks/play_round.gd"
 ## name: [round, seconds into it, view, enemies]. From that second on the picture waits until so many enemies are close and
 ## inside the frame. "guest" waits for 死 or 將. Round 0 is the title, "shop" the break after that round.
 const RUNS := {
-	"clouds": {"tier": 0, "chassis": "車", "seed": 3, "scenes": {
+	"clouds": {"tier": 0, "chassis": "車", "seed": 4, "scenes": {
 		"title": [0, 0, "", 0],
 		"early": [1, 8, "high", 6],
-		"crowd": [8, 12, "low", 16],
 		"giant": [5, 14, "low", "guest"],
 		"shop": [6, 0, "shop", 0],
+	}},
+	"late": {"tier": 0, "chassis": "馬", "seed": 1, "scenes": { # The bot gets this far with 馬.
+		"crowd": [8, 12, "low", 16],
 		"grown": [9, 15, "low", 6],
 		"general": [10, 12, "low", "guest"],
 	}},
