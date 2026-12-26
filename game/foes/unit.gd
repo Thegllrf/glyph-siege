@@ -5,6 +5,7 @@ extends Node3D
 signal destroyed
 signal contact
 signal strike(amount: int)  # Lands on the core. contact is the player.
+signal cue(id: String)  # A sound of audio/foes.gd.
 
 const Factory := preload("res://glyph/factory.gd")
 const Hull := preload("res://foes/hull.gd")

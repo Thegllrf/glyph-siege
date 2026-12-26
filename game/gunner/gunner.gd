@@ -6,6 +6,7 @@ extends Node3D
 signal destroyed
 signal contact  # A shell lands on the player.
 signal strike(amount: int)  # A shell lands on the core.
+signal cue(id: String)  # A sound of audio/foes.gd.
 
 const Mold := preload("res://gunner/mold.gd")
 const Factory := preload("res://glyph/factory.gd")
@@ -275,11 +276,14 @@ func _launch(at: Vector3) -> void:
 	_shell.show()
 	_place_shell(0.0)
 	_skin.set_shader_parameter(&"progress", 0.0)
+	cue.emit("gun_shot")
 
 
 func _fly(delta: float, player: Vector3) -> void:
 	var before := _flight
 	_flight += delta
+	if before < FLIGHT * 0.5 and _flight >= FLIGHT * 0.5:
+		cue.emit("gun_whistle")
 	if _flight < FLIGHT:
 		_place_shell(_flight / FLIGHT)
 		_skin.set_shader_parameter(&"progress", _flight / FLIGHT)
@@ -294,6 +298,7 @@ func _fly(delta: float, player: Vector3) -> void:
 	var wide := 0.5 + 0.9 * sqrt(fade)
 	_shell.global_transform = Transform3D(Basis.from_scale(Vector3(wide, 1.5 * sin(PI * (0.25 + 0.75 * fade)) + 0.01, wide)), _mark_at)
 	if before < FLIGHT:
+		cue.emit("gun_impact")
 		var hits := _flat(player - _mark_at).length() <= RADIUS
 		if _ring > 0.0 and is_instance_valid(quarry) and _flat(quarry.global_position - _mark_at).length() <= RADIUS + _ring:
 			strike.emit(CORE_DAMAGE)
