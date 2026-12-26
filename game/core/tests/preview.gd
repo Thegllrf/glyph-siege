@@ -1,0 +1,69 @@
+extends SceneTree
+# Visual smoke run with real menu clicks, the HUD, a paused choice and both forms.
+# Supply an empty directory after --. Never overwrite an existing capture.
+var folder: String
+
+func _initialize() -> void:
+	folder = OS.get_cmdline_user_args()[0]
+	_review.call_deferred()
+
+func _shot(label: String) -> void:
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	var path := folder.path_join(label+".png")
+	if not FileAccess.file_exists(path):
+		print(label, " capture ",root.get_texture().get_image().save_png(path))
+
+func _click(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	root.push_input(motion,true)
+	for state in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = state
+		root.push_input(event,true)
+
+func _review() -> void:
+	seed(411)
+	var app = preload("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	print("Loaded title")
+	app.sfx.muted = true
+	await _shot("01-title")
+	for i in [1,2,0]:
+		_click(Vector2(194+194*i,321))
+		var glyph: String = ["弓","光","火"][i]
+		if app.selected!=glyph:
+			push_error("Cannot select "+glyph)
+			quit(1)
+			return
+		await _shot("01-"+glyph)
+	_click(Vector2(328,601))
+	if app.duration!=180:
+		push_error("Cannot activate long mode")
+		quit(1)
+		return
+	for i in 19:
+		await physics_frame
+	await _shot("02-battle")
+	app._action("pause")
+	await _shot("03-paused")
+	app._action("resume")
+	app.run._physics_process(45)
+	for i in 22:
+		await physics_frame
+	await _shot("04-evolved")
+	app.run._physics_process(45)
+	await _shot("05-choice")
+	_click(Vector2(799,455))
+	if app.run.chosen!="power" or paused:
+		push_error("Card click failed")
+		quit(1)
+		return
+	app.run._physics_process(91)
+	await process_frame
+	await _shot("06-won")
+	quit()
