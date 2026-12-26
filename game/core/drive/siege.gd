@@ -23,6 +23,7 @@ const BOSS_HEALTH := 260
 const GIANT_STRIKE := 6
 const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
+const RAGE := ["", "將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]
 const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
 var step := Step.FIGHT
@@ -150,6 +151,9 @@ func _send_giant() -> void:
 	if final:
 		giant.pilot = _pilot
 		giant.summon.connect(escort.summon)
+		giant.swept.connect(func() -> void: _waves.player_hit.emit(1)) # Only the mech was in its way.
+		giant.cue.connect(cue.emit)
+		giant.enraged.connect(func(stage: int) -> void: _run.announce(RAGE[mini(stage, 2)]))
 	# From the side away from the player, not from behind the low camera and not under the panels.
 	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -1.0)
 	_pilot.register_foe(giant)
