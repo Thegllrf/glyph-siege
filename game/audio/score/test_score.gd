@@ -47,6 +47,14 @@ func _until(done: Callable, seconds := 4.0) -> bool:
 	return true
 
 
+## Waits until the mixer has moved on so many times, seen by a deck that plays. The silent driver mixes only every 0.1 s,
+## and what is muted still moves in the first of these passes: no fixed time is safe.
+func _passes(clock: Deck, count: int) -> void:
+	for i in count:
+		var at := clock.now()
+		_check(await _until(func() -> bool: return clock.now() != at), "the mixer runs")
+
+
 func _files() -> void:
 	for piece: Dictionary in Pieces.LIST:
 		if piece.id == "":
@@ -211,11 +219,13 @@ func _quiet() -> void:
 	_check(await _until(func() -> bool: return deck.now() > at + 0.2), "also in a paused tree")
 	paused = false
 	deck.held = 0.0
+	var clock := _deck("calm")
 	deck.muted = true
-	await _until(func() -> bool: return false, 0.1)
+	await _passes(clock, 3)
 	at = deck.now()
-	await _until(func() -> bool: return false, 0.1)
+	await _passes(clock, 3)
 	_check(deck.now() == at, "mute stops the clock")
+	clock.free()
 	deck.go("calm")
 	deck.muted = false
 	_check(await _until(func() -> bool: return _alone(deck, "calm")) and _in_step(deck), "and all go on together, in the state of now")
