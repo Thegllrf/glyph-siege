@@ -1,10 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// A mark of the dragon once more, over the crowd that hides the board. The stone, the core and the machine of
-// the player write a stencil and stay as they are, see pilot/through.gdshader.
+render_mode unshaded, cull_disabled, depth_test_inverted, depth_draw_never, shadows_disabled, fog_disabled;
+// A mark of the dragon once more, only where something stands in front of it: over the crowd that hides the board.
+// The core and the machine of the player write a stencil and stay as they are, see pilot/through.gdshader.
 stencil_mode read, compare_equal, 0;
 #include "res://scene/renderer.gdshaderinc"
-uniform int shape = 0; // 0: a strip along X, size = (length, half its width), but not over the dragon at its start. 1: a fan around X, from radius size.x to size.y. 2: a disc.
+uniform int shape = 0; // 0: a strip along X, size = (length, half its width), but not over the dragon at its start. 1: a fan around X, from radius size.x to size.y. 2: the rim of a disc, so that the links to break stay clear.
 uniform vec2 size;
 uniform float angle = 0.0; // Half of the fan.
 uniform float progress = 0.0; // As in the mark.
@@ -30,6 +30,6 @@ void fragment() {
 	float rim = 1. - smoothstep(.10, .16, edge);
 	float shine = min(progress, 1.) * clamp(2. - progress, 0., 1.);
 	ALBEDO = vec3(1.4, .10, .03) + vec3(.5, .30, .08) * rim;
-	ALPHA = cover(ALBEDO, (.16 + .16 * shine + .55 * rim) * clamp(2. - progress, 0., 1.));
+	ALPHA = cover(ALBEDO, ((shape == 2 ? 0. : .16 + .16 * shine) + .55 * rim) * clamp(2. - progress, 0., 1.));
 	ALBEDO = shown(ALBEDO);
 }
