@@ -1,6 +1,6 @@
 extends SceneTree
-# Frames of cuts in the real game. --script strip.gd -- <folder> <車|馬|炮> [interval]
-# Left cut and right cut, low and high camera, one row each, cropped around the machine.
+# Frames of a left and a right shot in the real game, one row each, from both cameras.
+# godot --path game --resolution 1600x900 --fixed-fps 60 -s ../blender/xuan/strip.gd -- <folder> [車|馬|炮] [interval]
 const SIZE := Vector2i(400, 420)
 var folder: String
 var glyph := "車"
