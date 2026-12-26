@@ -154,7 +154,7 @@ func _watch() -> void:
 			wanted = true
 			if pilot.wide:
 				pilot.switch_view()
-			seen = seen + 1 if _framed(unit, 8.0) else 0
+			seen = seen + 1 if _framed(unit, 8.0) and unit.global_position.distance_to(pilot.global_position) > 3.5 else 0
 			if seen > 45:
 				seen = 0
 				_shoot(key, 1)
