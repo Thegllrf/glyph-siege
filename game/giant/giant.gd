@@ -264,8 +264,15 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 	piece.top_level = true
 	var half := piece.get_aabb().size * 0.5
 	var spread := Vector3(half.x, 0, half.z).length()
+	# A long or thick part lies flat: no rubble stands higher than the small enemies.
+	var tilt := clampf((RUBBLE - half.y * 2.0) / (half.z * 2.0), 0.0, 0.2)
+	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-tilt, tilt))
+	if _dice.randf() < 0.35:
+		settled *= Basis(Vector3.RIGHT, PI)
+	# Places are those of its middle, which is not its origin for a limb.
+	var middle := _flat(settled * piece.get_aabb().get_center())
 	var from := piece.global_position
-	var spot := global_position + _flat(from - global_position) * 1.1
+	var spot := global_position + _flat(from - global_position) * 1.1 + middle
 	spot += Vector3(_dice.randf_range(-0.3, 0.3), 0, _dice.randf_range(-0.5, 0.5) * (1.0 + from.y * 0.5))
 	if piece.get_meta(&"role") == "trunk":
 		spot.z -= 1.7  # The body falls backwards, it would hide the broken character.
@@ -275,12 +282,7 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 		if apart.length() < clear:
 			spot = _flat(quarry.global_position) + (apart.normalized() if apart else -_heading) * clear
 	var bound := EDGE - spread
-	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound))
-	# A long or thick part lies flat: no rubble stands higher than the small enemies.
-	var tilt := clampf((RUBBLE - half.y * 2.0) / (half.z * 2.0), 0.0, 0.2)
-	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-tilt, tilt))
-	if _dice.randf() < 0.35:
-		settled *= Basis(Vector3.RIGHT, PI)
+	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound)) - middle
 	var tumble := Vector3(_dice.randf_range(-0.4, 0.4), 0, signf(_dice.randf() - 0.5) * _dice.randf_range(0.4, 0.9))
 	_rubble.append(Debris.new(piece, after, sink, spot, settled, tumble))
 
