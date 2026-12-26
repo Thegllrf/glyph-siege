@@ -16,26 +16,31 @@
 
 - 守核模式 10 个回合，回合之间选升级、逛道具商店（48 件道具），第 5 回合巨型「死」，第 10 回合敌将「將」。规则见 [大纲](OUTLINE.md)。
 - 新敌人「弩」「砲」「冲」。
-- 双剑「車」（草稿贴图）、剑气、敌人碎成笔画、镜头震动（#40）。
+- 三台「玄光」机甲：双剑「車」（发剑气）、长枪「馬」、扛炮「炮」。新棋台和远景，天色随回合从黄昏变到红月（#47）。
+- 敌人碎成笔画、镜头震动、统一的特效池、画面上方的敌将血条。
 - 难度用自动对局调过。每组 8 到 12 局的通关数：站着不动 0；只守在核心旁约四分之一；会走位约六成。没有真人数据。
+- 0.6.0 试玩包已打好，对应 586ed5a，**不含**新的馬、炮和新场景。
 
 ## 进行中
 
-| PR 或分支 | 内容 | 状态 |
+每个 PR 的正文都写了做到哪、下一步、构建命令和没检查的部分，以 PR 正文为准。
+
+| PR 或分支 | 认领 | 内容 |
 |---|---|---|
-| [#39](https://github.com/Thegllrf/glyph-siege/pull/39) `feat/xuan-mech` | 「車」继续精修，共用零件库 `blender/xuan/kit.py` | 初版已随 #40 进主线，腿、笔画表面、标题页姿势还要改 |
-| [#37](https://github.com/Thegllrf/glyph-siege/pull/37) `feat/xuan-scene` | 新棋台、远景、随回合变化的天色 | 草稿 |
-| `feat/xuan-fx` | 攻击特效 | 大部分已随 #40 进主线，还在收尾 |
-| `feat/xuan-horse` | 「馬」的新模型 | 粗模完成，在做表面 |
-| `feat/xuan-cannon` | 「炮」的新模型 | 粗模完成，在做表面 |
+| [#46](https://github.com/Thegllrf/glyph-siege/pull/46) `feat/xuan-mech` | S8-MECH | 三台机甲精修，零件库 `blender/xuan/kit.py`，风格说明 `blender/xuan/STYLE.md` |
+| [#44](https://github.com/Thegllrf/glyph-siege/pull/44) `feat/xuan-horse`、[#45](https://github.com/Thegllrf/glyph-siege/pull/45) `feat/xuan-cannon` | S8-HORSE、S8-CANNON | 馬、炮的 Blender 脚本，用新零件库重做笔画，去掉金箍 |
+| [#43](https://github.com/Thegllrf/glyph-siege/pull/43) `feat/xuan-fx` | S8-FX | 攻击特效收尾 |
+| [#37](https://github.com/Thegllrf/glyph-siege/pull/37) `feat/xuan-scene` | S8-SCENE | 场景收尾 |
+| `feat/xuan-ranks` | S9-RANKS | 尸、刀、死、五行、炎、森换成新风格，还是旧的荧光管模型 |
+| `feat/xuan-lords` | S9-LORDS、S9-GIANT | 巨型「死」、「將」、弩、冲、砲换成新风格 |
 
 ## 接下来，按顺序
 
-1. 打 0.6.0 试玩包（Windows 和 macOS）。步骤见文末。
-2. 合并 #37，然后在 `game/core/main.gd` 每回合开始时调用场景的 `mood(回合, 秒数)`。
-3. 「馬」「炮」的 GLB 换进 `game/glyph/models/`。节点名和尺寸要求写在 `blender/xuan/kit.py` 开头。
-4. 敌人换成同一套风格的红色版：尸、刀、死、五行、弩、冲、砲、巨型「死」、「將」。还没有人开始。
-5. 弱显卡上测第 8 到 10 回合的帧数，同场最多约 90 台敌人。
+1. 把上表里已经写明「可以合并」的 PR 合进主线。合并前跑完整的 `tools/check.sh`，合并后再跑一次。
+2. 敌人新模型进游戏。硬限制：小兵每台约 1,500 个三角形以内、一个材质、一次绘制；字在俯视 40 像素时仍能一眼认出；五行保持原来的颜色。
+3. 弱显卡上测第 8 到 10 回合的帧数，同场最多约 90 台敌人。新机甲每台约 5.5 万个三角形，旧的约 2 万。
+4. 打 0.7.0 试玩包，版本号先改。步骤见文末。
+5. 给「砲」「冲」配自己的声音（`game/audio/synth.gd`）；`docs/ART.md` 和 `docs/CONTRACT.md` 还写着旧版本的状态，需要更新。
 
 ## 用户定下的要求
 

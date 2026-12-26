@@ -50,6 +50,7 @@ var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
 var _guest: Node3D
+var boss_bar := preload("res://core/drive/boss_bar.gd").new()
 var _recoil := false
 var _pilot: Node3D
 var _run: CanvasLayer
@@ -119,6 +120,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	meter.watch(track)
 	overlay.add_child(tile)
 	tile.show_charges(edict.charges)
+	overlay.add_child(boss_bar)
 	overlay.add_child(prep)
 	prep.chosen.connect(_learn)
 	prep.skipped.connect(_learn.bind(0))
@@ -175,6 +177,7 @@ func _send_giant() -> void:
 	giant.destroyed.connect(_giant_down.bind(final))
 	giant.toppled.connect(func(at: Vector3) -> void: felled.emit(at, "將" if final else "死", 3.0))
 	giant.deploy(keep)
+	boss_bar.follow(giant, "將" if final else "死")
 	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
 	cue.emit("core_low")
 
@@ -218,6 +221,7 @@ func _core_struck(_amount: int, left: int) -> void:
 	_alarmed = low
 
 func show_hud(enabled: bool) -> void:
+	boss_bar.visible = enabled and is_instance_valid(giant) and giant.hp > 0
 	bar.visible = enabled
 	tile.visible = enabled
 	meter.visible = enabled
