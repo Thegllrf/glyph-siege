@@ -4,9 +4,11 @@ extends SceneTree
 # godot --path game --fixed-fps 60 -s res://core/tests/pace.gd -- round=10 view=high scale=1.6 off=glow,msaa
 # scale 1.6 has the pixels of 2560x1440. shot=<folder> saves a picture of every line. "again" switches
 # nothing off: what it saves is the error of the measurement. Without off= all parts are measured.
+# field=1 or 2 puts the same crowd on another battlefield (scene/fields.gd).
 # A picture that is shown instead waits for the screen, on macOS at least 8.3 ms.
+const Horizon := preload("res://core/drive/horizon.gd")
 var app: Node
-var opt := {"round": "8", "view": "low", "scale": "1", "mech": "馬", "off": "", "shot": "", "repeat": "12", "seed": "411"}
+var opt := {"round": "8", "view": "low", "scale": "1", "mech": "馬", "off": "", "shot": "", "repeat": "12", "seed": "411", "field": "0"}
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -39,7 +41,7 @@ func _parts() -> Dictionary:
 	var world: Environment = arena.environment
 	var hidden := func(nodes: Array) -> Array:
 		return nodes.filter(func(node: Node) -> bool: return node.visible).map(func(node: Node) -> Array: return [node, "visible", false])
-	var horizon: Array = arena.get_children().filter(func(node: Node) -> bool: return node.get_script() == preload("res://core/drive/horizon.gd"))
+	var horizon: Array = arena.get_children().filter(func(node: Node) -> bool: return node.get_script() == Horizon)
 	return {
 		"again": [],
 		"msaa": [[root, "msaa_3d", Viewport.MSAA_DISABLED]],
@@ -68,6 +70,13 @@ func _measure() -> void:
 	app.sfx.muted = true
 	app.selected = opt.mech
 	app.start(app.SIEGE)
+	if opt.field != "0":
+		app.arena.lay(int(opt.field))
+		for old in app.arena.get_children().filter(func(node: Node) -> bool: return node.get_script() == Horizon):
+			old.free()
+		var horizon := Horizon.new()
+		app.arena.add_child(horizon)
+		horizon.open(app.arena.environment)
 	await _play(30)
 	_reach(int(opt.round))
 	if app.pilot.wide != (opt.view == "high"):
@@ -99,7 +108,7 @@ func _measure() -> void:
 				root.get_texture().get_image().save_png(opt.shot.path_join(name + ".png"))
 			for i in before.size():
 				parts[name][i][0].set(parts[name][i][1], before[i])
-	print("PACE round %s, %s view, 3D picture at %s, %s, %d enemies" % [opt.round, opt.view, opt.scale,
+	print("PACE field %s, round %s, %s view, 3D picture at %s, %s, %d enemies" % [opt.field, opt.round, opt.view, opt.scale,
 		RenderingServer.get_current_rendering_method(), get_nodes_in_group("mobs").size()])
 	var whole := _middle(spent.all)
 	for name: String in ["all"] + parts.keys():

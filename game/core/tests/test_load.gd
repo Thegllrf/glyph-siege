@@ -1,6 +1,6 @@
 extends SceneTree
 # What a full round asks of the graphics card: the meshes and triangles in the scene of round 10 with its
-# whole crowd. Counted without drawing, so it is the same on every machine. The limits leave
+# whole crowd, on each battlefield. Counted without drawing, so it is the same on every machine. The limits leave
 # about 30 % above version 0.8.2; whoever needs more should first measure with pace.gd.
 # godot --headless --fixed-fps 60 --path game -s res://core/tests/test_load.gd
 const LIMITS := {"pieces": 340, "triangles": 450000, "pieces with a shadow": 120, "triangles with a shadow": 90000}
@@ -47,9 +47,6 @@ func _test() -> void:
 	app.sfx.muted = true
 	app.selected = "馬"
 	app.start(app.SIEGE)
-	var horizon: Node3D = load("res://core/drive/horizon.gd").new() # Left out without a window.
-	app.arena.add_child(horizon)
-	horizon.open(app.arena.environment)
 	await _play(app, 30)
 	while app.run.held < 9:
 		app.run._physics_process(99)
@@ -58,16 +55,23 @@ func _test() -> void:
 		app.siege.leave()
 	await _play(app, 900)
 	var crowd := get_nodes_in_group("mobs")
-	var found := _count(root)
-	print("%d enemies; %s" % [crowd.size(), found])
 	if crowd.size() < 40:
 		failures += 1
 		push_error("no crowd to count")
-	for i in found.size():
-		var name: String = LIMITS.keys()[i]
-		if found[i] > LIMITS[name]:
-			failures += 1
-			push_error("%d %s, more than %d" % [found[i], name, LIMITS[name]])
+	for field in 3:
+		app.arena.lay(field)
+		var horizon: Node3D = load("res://core/drive/horizon.gd").new() # Left out without a window.
+		app.arena.add_child(horizon)
+		horizon.open(app.arena.environment)
+		await process_frame
+		var found := _count(root)
+		print("field %d, %d enemies; %s" % [field, crowd.size(), found])
+		for i in found.size():
+			var name: String = LIMITS.keys()[i]
+			if found[i] > LIMITS[name]:
+				failures += 1
+				push_error("field %d: %d %s, more than %d" % [field, found[i], name, LIMITS[name]])
+		horizon.free()
 	app.queue_free()
 	await process_frame
 	print("Load checks complete. Failures: ", failures)

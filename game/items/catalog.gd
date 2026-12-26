@@ -33,6 +33,7 @@ const KEYS := {
 	"edict_round": ["每回合天令", ""],
 	"wing": ["僚机「卒」", ""],
 	"wing_damage": ["僚机伤害", ""],
+	"mechs": ["可换机甲", " 台"],
 }
 
 ## `price` is the price in round 1. Items without `max` keep the shop filled in long runs.
@@ -91,6 +92,7 @@ const ITEMS := {
 	"taiji": {"glyph": "极", "title": "太极图", "tier": 3, "price": 175, "stats": {"fate": 0.6, "token": 0.3, "max_hp": -1}, "max": 1, "flavor": "生生不息"},
 	"decree": {"glyph": "敕", "title": "敕令", "tier": 3, "price": 165, "stats": {"edict_round": 1, "edict": 1}, "max": 1},
 	"double": {"glyph": "替", "title": "替身", "tier": 3, "price": 165, "stats": {"life": 1, "dodge": 0.08}, "max": 1},
+	"type": {"glyph": "活", "title": "活字印", "tier": 3, "price": 190, "stats": {"mechs": 3}, "max": 1, "flavor": "拆开重排，又是一个字"},
 }
 
 
