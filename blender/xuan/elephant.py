@@ -102,23 +102,26 @@ def torso(m, o):
 
 
 def tower(m, o):
-    """A low fighting tower with battlements on the back."""
-    base = HEART + 1.75*BACK + (0, 1.80, 0)
+    """A low fighting tower with battlements on the back, a lamp on its deck."""
+    base = HEART + 1.75*BACK + (0, 1.76, 0)
     f = move(*base) @ spin(-46, 'y') @ spin(-90, 'x')
-    m.put('Cart', stack([(1.02, -.10), (1.10, .0), (1.10, .16), (.96, .24)], 4, 'obsidian', turn=pi/4, edge='gold', bevel=.03), f)
-    m.put('Cart', stack([(.80, .20), (.90, .78)], 4, 'obsidian', turn=pi/4, bevel=.03), f)
-    m.put('Cart', stack([(1.02, .74), (1.08, .80), (1.08, .92), (.98, .98)], 4, 'jade', turn=pi/4, edge='gold', bevel=.02), f)
+    m.put('Cart', stack([(1.10, -.12), (1.20, .0), (1.20, .12), (1.04, .20)], 4, 'obsidian', turn=pi/4, edge='gold', bevel=.03), f)
+    m.put('Cart', stack([(.86, .16), (.96, .54)], 4, 'obsidian', turn=pi/4, bevel=.03), f)
+    m.put('Cart', stack([(1.08, .50), (1.16, .56), (1.16, .68), (1.04, .74)], 4, 'jade', turn=pi/4, edge='gold', bevel=.02), f)
+    m.put('Cart', stack([(.82, .72), (.78, .76)], 4, 'frame', turn=pi/4, bevel=.02), f)
+    m.put('Cart', stack([(.34, .74), (.34, .82), (.26, .86)], 8, 'obsidian', edge='gold', bevel=.015), f)
+    m.put('Cart', stack([(.22, .84), (.16, .90 + .16*o)], 8, 'sun', bevel=0), f)
     for i in range(4):
         g = f @ spin(90*i)
-        for x in (-.52, .52):
-            m.put('Cart', plate([(x - .16, .96), (x + .16, .96), (x + .13, 1.22 + .10*o), (x - .13, 1.22 + .10*o)], .60, .72, 'obsidian', bevel=.02), g @ spin(90, 'x') @ np.diag((1., 1., 1., 1.)))
-        m.put('Cart', wire([(-.40, -.70, .36), (.40, -.70, .36)], .07, 'sun'), g)
+        for x in (-.60, 0, .60):
+            m.put('Cart', plate([(x - .15, .70), (x + .15, .70), (x + .12, .94 + .08*o), (x - .12, .94 + .08*o)], .64, .77, 'obsidian', bevel=.02), g @ spin(90, 'x'))
+        m.put('Cart', wire([(-.44, -.72, .35), (.44, -.72, .35)], .08, 'sun'), g)
 
 
 def head(m, o):
     """A high broad skull on a thick neck, brow plates, eyes, tusks, a trunk and two ears."""
-    crown, chin, look = np.array((-1.72, 3.40, -.40)), np.array((-2.34, 1.72, .26)), (-.62, -.10, .78)
-    pivot = np.array((-1.45, 2.35, -.75))
+    crown, chin, look = np.array((-1.76, 3.22, -.40)), np.array((-2.38, 1.62, .28)), (-.62, -.10, .78)
+    pivot = np.array((-1.45, 2.25, -.75))
     m.joint('Head', pivot)
     neck = bone((-.45, .75, -1.35), (-1.75, 2.80, -.55), (-.5, .3, .8))
     m.put('Armor', hull(((0, 1.05, .75, -.75, .08), (1.0, 1.02, .78, -.80, .10), (1.9, .80, .62, -.70, .08))), neck)
@@ -127,22 +130,27 @@ def head(m, o):
     plated(m, 'Head', skull, f, (1.02,), core=.92)
     for e in (1, -1):       # the two domes of the skull
         m.put('Head', hull(((-.12, .14, .16, -.40, .03), (.14, .34, .44, -.52, .08), (.62, .32, .52, -.30, .08), (.96, .12, .44, -.10, .03))), f @ move(e*.34, .06, .26))
-        m.put('Head', wire([(e*.84, -.98, .46), (e*.70, -1.08, .70), (e*.50, -1.12, .84)], .10, 'sun'), f)
-    m.put('Head', hull(((.10, .10, .62, .30, .04), (.60, .24, .92, .30, .08), (1.20, .20, .96, .30, .06), (1.62, .08, .78, .30, .02)), 'jade'), f @ move(0, 0, .02 + .06*o))
+        m.put('Head', wire([(e*.34, .10, .16), (e*.35, -.16, .72), (e*.34, -.60, .80)], .05, 'ink'), f)
+        # The brow, a line of jade light over the eye, the eye.
+        m.put('Head', hull(((0, .05, .10, -.10, .02), (.30, .12, .16, -.12, .05), (.74, .04, .06, -.06, .01)), 'obsidian', bevel=.014), f @ bone((e*.42, -.84, .84), (e*1.00, -.92, .22), (e*.6, .5, 1)))
+        m.put('Head', wire([(e*.34, -.78, .99), (e*.66, -.72, .86), (e*.96, -.80, .42)], .060, 'ink'), f)
+        m.put('Head', stack([(.135, -.04), (.135, .03), (.08, .07)], 8, 'sun', bevel=0), f @ bone((e*.74, -1.10, .62), (e*.74, -2.10, .52), (e*.75, .05, .8)))
+    m.put('Head', hull(((.06, .10, .62, .30, .04), (.60, .26, .92, .30, .08), (1.20, .22, .96, .30, .06), (1.62, .08, .78, .30, .02)), 'jade'), f @ move(0, 0, .02 + .06*o))
+    m.put('Head', wire([(0, -.30, .84), (0, -.62, 1.03), (0, -1.18, 1.05), (0, -1.50, .90)], .055, 'ink'), f @ move(0, 0, .02 + .06*o))
     tusks(m, o)
     trunk(m, o)
     ears(m, o)
 
 
 def tusks(m, o):
-    for root, bend, tip in (((-2.02, 1.86, .62), (-2.55, .70, 2.05), (-4.05, 1.18, 2.75 + .2*o)), ((-2.86, 2.00, .10), (-3.55, .90, 1.15), (-4.95, 1.62, 1.55 + .2*o))):
+    for root, bend, tip in (((-2.20, 1.84, .70), (-2.92, .62, 2.05), (-4.20, 1.16, 2.70 + .2*o)), ((-2.92, 1.94, .12), (-3.60, .80, 1.15), (-4.98, 1.54, 1.55 + .2*o))):
         a, b, c = map(np.array, (root, bend, tip))
         path = lambda t: (1 - t)**2*a + 2*t*(1 - t)*b + t*t*c
         m.put('Head', leaf(path, prof((0, .22), (.5, .19), (1, .01)), prof((0, .22), (.5, .18), (1, .01)), (.3, 1, .2), ('gold',)*4, stations=10, ridge=0, seam=0, bevel=.03))
         m.put('Head', stack([(.25, 0), (.32, .06), (.32, .20), (.25, .26)], 10, 'obsidian', edge='gold'), bone(a, b) @ spin(90, 'x'))
 
 
-WAY = [np.array(p, float) for p in ((-2.42, 2.20, .62), (-2.88, 1.52, 1.18), (-3.18, .70, 1.46), (-3.30, -.20, 1.54), (-3.38, -1.08, 1.58), (-3.62, -1.82, 1.66), (-4.14, -2.20, 1.76), (-4.66, -1.98, 1.84), (-4.84, -1.50, 1.88))]
+WAY = [np.array(p, float) for p in ((-2.46, 2.10, .64), (-2.90, 1.46, 1.18), (-3.18, .70, 1.46), (-3.30, -.20, 1.54), (-3.38, -1.08, 1.58), (-3.62, -1.82, 1.66), (-4.14, -2.20, 1.76), (-4.66, -1.98, 1.84), (-4.84, -1.50, 1.88))]
 
 
 def trunk(m, o):
@@ -158,35 +166,33 @@ def trunk(m, o):
         g = bone(a, b) @ spin(90, 'x')
         m.put(node, stack([(r*.86, -.02), (r, .05), (r*.97, n*.70), (r*.84, n*.84)], 10, 'jade' if i % 4 == 1 else 'obsidian', edge='gold' if i % 2 else 'edge', bevel=0), g, texel=.7)
         m.put(node, stack([(r*.78, n*.7), (r*.76, n*1.12)], 10, 'frame', bevel=0), g, texel=.5)
+        m.put(node, wire([(0, -.08*n, r + .004), (0, -.70*n, r*.98 + .004)], .055 - .0015*i, 'sun'), bone(a, b, (.1, .3, 1)))
     g = bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
     m.put('Trunk_3', stack([(.18, 0), (.25, .05), (.25, .13), (.19, .17)], 10, 'obsidian', edge='gold', bevel=.012), g)
 
 
 def ears(m, o):
-    """An ear is a sail of three plates round one hinge, with a rib of light in each."""
-    rim = ((56, .80), (32, 1.36), (6, 1.84), (-24, 1.92), (-52, 1.70), (-80, 1.30))      # degree and reach along the edge
-    for name, root, out, k in (('FinR', (-1.22, 2.80, -.62), (.90, 0, -.44), 1.), ('FinL', (-2.60, 2.80, -.66), (-.90, 0, -.44), 1.)):
+    """An ear is a sail of three plates round one hinge, with a rib of light in each and a lit rim."""
+    rim = ((52, .92), (28, 1.52), (2, 2.02), (-26, 2.08), (-52, 1.84), (-78, 1.36))      # degree and reach along the edge
+    for name, root, out, k in (('FinR', (-1.16, 2.62, -.60), (.90, 0, -.40), 1.08), ('FinL', (-2.62, 2.66, -.66), (-.90, 0, -.40), .94)):
         root, out = np.array(root), unit(out)
         m.joint(name, root)
         e = 1 if out[0] > 0 else -1
-        g = np.eye(4); g[:3, 0], g[:3, 1], g[:3, 2], g[:3, 3] = out, (0, 1, 0), np.cross(out, (0, 1, 0)), root
-        if g[2, 2] < 0:
-            g[:3, 2] *= -1
-        g = g @ spin(e*0, 'y')
+        g = np.eye(4)
+        g[:3, 0], g[:3, 1], g[:3, 2], g[:3, 3] = out, (0, 1, 0), np.cross(out, (0, 1, 0))*e, root
+        at_ = lambda q, t: (q*k*cos(radians(t)), q*k*sin(radians(t)))
         m.put(name, stack([(.30, -.24), (.40, -.18), (.40, -.09), (.26, .04), (.16, .10)], 10, 'obsidian', edge='gold', bevel=.012), g)
         for i in range(3):
-            (a, r), (c, s) = rim[2*i], rim[2*i + 1]
-            pts = [(.28, a - 1.5), (r, a - 1.5), (s, c)]
-            if i < 2:
-                pts += [(rim[2*i + 2][1] - .03, rim[2*i + 2][0] + 1.5), (.28, rim[2*i + 2][0] + 1.5)]
-            else:
-                pts += [(.28, c)]
-            pts = [(q*k*cos(radians(t)), q*k*sin(radians(t))) for q, t in pts][::-1]
-            h = g @ spin((8 - 8*i)*o) @ move(0, 0, -.05*i)
-            m.put(name, plate(pts, -.05, .05, 'jade' if i != 1 else 'obsidian', edge='gold', bevel=.02), h)
-            t = radians(sum(rim[2*i + j][0] for j in (0, 1))/2 - (6 if i < 2 else 0))
-            q = min(rim[2*i][1], rim[2*i + 1][1])*k - .10
-            m.put(name, wire([(d*cos(t), d*sin(t), .062) for d in (.42, q)], .060, 'sun'), h)
+            last = i == 2
+            a, c = rim[2*i], rim[2*i + 1]
+            d = c if last else rim[2*i + 2]
+            pts = [at_(.28, a[0] - .8), at_(a[1], a[0] - .8), at_(c[1], c[0])] + ([] if last else [at_(d[1], d[0] + .8)]) + [at_(.28, d[0] + .8)]
+            h = g @ spin((9 - 9*i)*o) @ move(0, 0, -.05*i)
+            m.put(name, plate(pts[::-1], -.05, .05, 'jade' if i != 1 else 'obsidian', edge='gold', bevel=.02), h)
+            edge = [at_(p[1] - .10, t) for p, t in ((a, a[0] - 4), (c, c[0] + (3 if last else 0)))] + ([] if last else [at_(d[1] - .10, d[0] + 4)])
+            m.put(name, wire([(x, y, .058) for x, y in edge], .045, 'ink'), h)
+            t = (a[0] + d[0])/2
+            m.put(name, wire([(*at_(q, t), .062) for q in (.46, min(a[1], c[1], d[1]) - .28)], .055, 'sun'), h)
 
 
 # ------------------------------------------------------------ the four pillars
