@@ -129,7 +129,7 @@ def cannon(m, node, knee, ankle, k, o, face):
     m.put(node, hinge(.10*k), f @ move(.31*k, 0, 0) @ spin(90, 'y'), texel=.6)
     m.put(node, hinge(.10*k), f @ move(-.31*k, 0, 0) @ spin(90, 'y'), texel=.6)
     m.put(node, hull(((0, .15*k, .15*k, -.17*k, 0), (n, .12*k, .12*k, -.13*k, 0)), 'frame', 'frame', trim=None), f, texel=.6)
-    m.put(node, wire([(0, -.16, .27*k), (0, -.5*n, .25*k), (0, -n + .05, .20*k)], .040, 'sun'), f)
+    m.put(node, wire([(0, -.16, .29*k), (0, -.5*n, .27*k), (0, -n + .05, .22*k)], .062, 'sun'), f)
     form = ((-.10, .16*k, .19*k, -.24*k, .03), (.22*n, .28*k, .26*k, -.34*k, .06), (.62*n, .20*k, .20*k, -.26*k, .04), (n - .02, .20*k, .19*k, -.22*k, .03))
     for s, side in zip(shells(form, .013, bevel=.02), (1, -1)):
         m.put(node, s, f @ move(side*.09*o, 0, .02*o))
@@ -170,11 +170,11 @@ def hindlegs(m, o):
         plated(m, top, haunch, f, (.42*n,))
         m.put(top, hull(((-.42, .20, .32, .10, .04), (.02, .46, .43, .10, .07), (.34*n, .44, .43, .10, .06), (.39*n, .40, .40, .10, .05)), 'jade', bevel=.022), f @ move(0, 0, .02 + .08*o))
         m.put(top, hull(((.46*n, .40, .40, .10, .05), (.70*n, .33, .40, .10, .06), (n - .04, .06, .28, .06, .02)), 'obsidian', bevel=.022), f @ move(0, 0, .02 + .05*o))
-        m.put(top, wire([(-.40, -.43*n, .37), (0, -.43*n, .47), (.40, -.43*n, .37)], .05, 'sun'), f)
+        m.put(top, wire([(-.40, -.43*n, .37), (0, -.43*n, .47), (.40, -.43*n, .37)], .065, 'sun'), f)
         m.put(top, axle(.28, .62), move(*stifle) @ bone((0, 0, 0), (0, -1, 0), BACK))
         g, k = bone(stifle, hock, SIDE), dist(stifle, hock)
         plated(m, top, ((-.05, .38, .22, -.28, .04), (.35*k, .36, .24, -.28, .06), (k, .19, .17, -.18, .03)), g, (.5*k,))
-        m.put(top, wire([(0, -.20, .30), (0, -.8*k, .24)], .04, 'sun'), g)
+        m.put(top, wire([(0, -.20, .31), (0, -.8*k, .25)], .062, 'sun'), g)
         strut(m, top, at(g, -.26, .1, -.20), at(g, -.10, -k, -.20), .05)
         cannon(m, low, hock, ankle, 1.05, o, -BACK)
         hoof(m, low, ankle, toe, o)
@@ -212,6 +212,8 @@ def torso(m, o):
     for i, d in enumerate((.95, 1.50, 2.05, 2.60, 3.15, 3.65)):
         h = np.interp(d, [q[0] for q in barrel], [q[2] for q in barrel]) + .08
         m.put('Cart', hull(((-.10, .06, .08, -.10, .02), (.14, .20, .19, -.10, .06), (.52, .05, .24 + .10*o, -.04, .02)), 'jade' if i % 2 else 'obsidian', bevel=.016), b @ move(0, -d, h))
+    for e in (1, -1):
+        m.put('Cart', wire([(e*.44, -d, np.interp(d, [q[0] for q in barrel], [q[2] for q in barrel]) + .035) for d in (.60, 1.40, 2.20, 3.00, 3.70)], .050, 'sun'), b)
     # Two engines on the rump, they blow with the speed.
     for i, e in enumerate((1, -1)):
         root = HEART + 3.95*BACK + e*SIDE*.52 + (0, .50, 0)
@@ -253,18 +255,20 @@ def head(m, o):
     m.put('Head', hull(((-.18, .18, .16, -.30, .04), (.10, .35, .25, -.62, .06), (.46, .38, .26, -.76, .06), (.80, .32, .22, -.62, .05), (.97, .27, .20, -.48, .05))), h)          # skull and jaw
     m.put('Head', hull(((.93, .24, .18, -.41, .04), (1.36, .195, .14, -.31, .03), (1.72, .23, .16, -.34, .04), (1.98, .21, .11, -.29, .03), (2.10, .13, .04, -.19, .01))), h)   # muzzle
     m.put('Head', hull(((1.42, .16, -.30, -.42, 0), (1.86, .17, -.28, -.40, 0), (1.96, .08, -.24, -.32, 0)), 'frame', 'frame', bevel=.012), h @ move(0, 0, -.03*o), texel=.7)      # lower lip
-    m.put('Head', hull(((-.06, .05, .30, .18, .02), (.34, .17, .37, .16, .05), (1.10, .11, .28, .12, .04), (1.80, .03, .21, .10, .01)), 'jade', bevel=.014), h @ move(0, 0, .02 + .05*o))
+    m.put('Head', hull(((-.10, .07, .30, .18, .02), (.30, .25, .37, .16, .05), (1.10, .16, .28, .12, .04), (1.86, .06, .21, .10, .01)), 'jade', bevel=.014), h @ move(0, 0, .02 + .05*o))
     for e in (1, -1):
         # Cheek plate, brow over the eye, the eye, a nostril, a line of light along the jaw.
         cheek = h @ move(e*.37, -.52, -.34) @ spin(90*e, 'y')
         m.put('Head', stack([(.27, -.06), (.27, .02), (.20, .07)], 8, 'jade' if e < 0 else 'obsidian', turn=pi/8, edge='gold', bevel=.016), cheek @ move(0, 0, .04*o))
         m.put('Head', stack([(.075, .06), (.05, .10)], 8, 'sun', bevel=0), cheek @ move(0, 0, .04*o))
-        m.put('Head', wire([(e*.36, -.30, .16), (e*.40, -.52, .06), (e*.34, -.82, .06)], .075, 'sun'), h)
+        m.put('Head', wire([(e*.36, -.28, .17), (e*.40, -.50, .06), (e*.33, -.86, .07)], .10, 'sun'), h)
+        m.put('Head', wire([(e*.25, -.12, .33), (e*.275, -.36, .33), (e*.19, -1.10, .235), (e*.12, -1.80, .185)], .050, 'sun'), h)
+        m.put('Head', wire([(e*.19, -.74, -.62), (e*.155, -1.02, -.45), (e*.13, -1.36, -.325)], .055, 'sun'), h)
         m.put('Head', hull(((.18, .05, .10, -.08, .01), (.42, .10, .12, -.08, .02), (.92, .03, .05, -.05, .01)), 'obsidian', bevel=.012), h @ move(e*.33, 0, .22))
-        m.put('Head', stack([(.055, 0), (.036, .03)], 6, 'sun', bevel=0), h @ move(e*.215, -1.84, -.02) @ spin(90*e, 'y'))
-        m.put('Head', wire([(e*.24, -1.08, -.10), (e*.215, -1.58, -.13)], .028, 'sun'), h)
+        m.put('Head', stack([(.070, 0), (.046, .03)], 6, 'sun', bevel=0), h @ move(e*.215, -1.84, -.02) @ spin(90*e, 'y'))
+        m.put('Head', wire([(e*.25, -1.08, -.10), (e*.22, -1.58, -.13)], .045, 'sun'), h)
         ear = at(h, e*.20, -.02, .20)
-        m.put('Head', leaf(lambda t: ear + (.14*e*t + .12*t, .50*t, .08*t*e - .06*t), prof((0, .10), (.35, .15), (1, .01)), prof((0, .09), (1, .01)), (1, 0, .3), ('obsidian', 'jade', 'frame', 'frame'), stations=6, seam=0), texel=.7)
+        m.put('Head', leaf(lambda t: ear + (.14*e*t + .12*t, .50*t, .08*t*e - .06*t), prof((0, .10), (.35, .15), (1, .01)), prof((0, .09), (1, .01)), (1, 0, .3), ('obsidian', 'jade', 'frame', 'frame'), stations=6, seam=.045, light='sun', fuller=(.15, .85)), texel=.7)
 
 
 def mane(m, o):
@@ -274,9 +278,9 @@ def mane(m, o):
         m.joint(name, crest[part[1]])
         for i in part:
             d = unit(np.array((.84, .20 - .06*i + (.42 - .08*i)*o, -.46)))
-            n = 1.85 - .13*i + .25*o
+            n = (1.80, 1.72, 1.60, 1.36, 1.12, .92, .74)[i] + .25*o
             path = lambda t: crest[i] + d*n*t + np.array((0, .34, 0))*n*(t - t*t)*(1 - .5*o)
-            m.put(name, leaf(path, prof((0, .10), (.2, .24), (.6, .18), (1, .008)), prof((0, .07), (.2, .08), (1, .01)), (-.35, 1., .1), DARK, stations=8, ridge=.2, light='ink' if i % 2 else 'sun'))
+            m.put(name, leaf(path, prof((0, .10), (.2, .24), (.6, .18), (1, .008)), prof((0, .07), (.2, .08), (1, .01)), (-.35, 1., .1), DARK, stations=8, ridge=.2, light='ink' if i % 2 else 'sun', seam=.046))
 
 
 def tail(m, o):
@@ -294,7 +298,7 @@ def tail(m, o):
     for i, (rise, drop, long, wide) in enumerate(((.55, .25, 2.3, .20), (.42, .50, 2.8, .26), (.24, .70, 2.9, .27), (.02, .75, 2.5, .24), (-.20, .70, 1.9, .18))):
         d = unit(BACK*.62 + SIDE*(.46 + .09*i) + (0, rise + (.25 - .13*i)*o, 0))
         blade = lambda t: end + d*long*t - np.array((0, drop, 0))*long*t*t*.55
-        m.put('Cart', leaf(blade, prof((0, .08), (.3, wide), (.65, wide*.8), (1, .008)), prof((0, .07), (1, .01)), (-.2, 1, .2), DARK, stations=9, ridge=.2, light='ink' if i % 2 else 'sun', seam=.030))
+        m.put('Cart', leaf(blade, prof((0, .08), (.3, wide), (.65, wide*.8), (1, .008)), prof((0, .07), (1, .01)), (-.2, 1, .2), DARK, stations=9, ridge=.2, light='ink' if i % 2 else 'sun', seam=.050))
 
 
 # ------------------------------------------------------------ weapons
