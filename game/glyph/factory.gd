@@ -103,7 +103,7 @@ static func make(text: String) -> Node3D:
 	else:
 		body = MeshInstance3D.new()
 		body.name = "Armor"
-		body.mesh = Ranks.mesh(text, HEIGHT[text]) if ranked else _meshes[text]
+		body.mesh = Ranks.mesh(text) if ranked else _meshes[text]
 	if body.has_node("Stroke_1"):
 		# HEIGHT is the height of the character. Head, legs and weapons reach beyond it.
 		var factor: float = HEIGHT[text] / WRITTEN[text]
