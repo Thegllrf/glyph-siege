@@ -1,5 +1,6 @@
 extends Control
-## A tile for each mech: the active one is lit, the others fill up during the cooldown.
+## A tile for each mech: the active one is lit, the others fill up during the cooldown. Before the
+## others are unlocked it shows the own mech alone.
 
 const Rack := preload("res://swap/rack.gd")
 const FRAME := Vector2(1600, 900)
@@ -11,6 +12,7 @@ const MUTED := Color("c3c8b9")
 const EDGE := Color("86724e")
 const INK := Color("091312e5")
 
+var open := false # The other mechs are unlocked.
 var _song := preload("res://phases/elements.gd").song()
 var _active := 0
 var _filled := 1.0
@@ -22,13 +24,14 @@ func _ready() -> void:
 
 
 ## The cooldown is the time left in seconds.
-func show_state(glyph: String, cooldown: float) -> void:
+func show_state(glyph: String, cooldown: float, unlocked := true) -> void:
 	var active := Rack.GLYPHS.find(glyph)
 	var filled := 1.0 - clampf(cooldown / Rack.COOLDOWN, 0.0, 1.0)
-	if active == _active and filled == _filled:
+	if active == _active and filled == _filled and open == unlocked:
 		return
 	_active = active
 	_filled = filled
+	open = unlocked
 	queue_redraw()
 
 
@@ -39,8 +42,8 @@ func _text(message: String, x: float, y: float, px: int, color: Color, font: Fon
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
-	for i in Rack.GLYPHS.size():
-		var a := BOX.position + Vector2(i * (BOX.size.x - TILE.x) / (Rack.GLYPHS.size() - 1), 0)
+	for i: int in Rack.GLYPHS.size() if open else [_active]:
+		var a := BOX.position + Vector2(i * (BOX.size.x - TILE.x) / (Rack.GLYPHS.size() - 1) if open else 0.0, 0)
 		var b := a + TILE
 		var path := PackedVector2Array([a + Vector2(9, 0), Vector2(b.x, a.y),
 			b - Vector2(0, 9), b - Vector2(9, 0), Vector2(a.x, b.y), a + Vector2(0, 9)])
@@ -55,5 +58,6 @@ func _draw() -> void:
 		draw_polyline(path, tint if lit else EDGE, 1.5, true)
 		if lit:
 			draw_line(a + Vector2(9, 1), Vector2(b.x, a.y + 1), tint, 3.0)
-		_text(Rack.GLYPHS[i], a.x + 38, a.y + 38, 33, tint if ready else Color(tint, 0.45), _song)
-		_text(str(i + 1), a.x + 13, a.y + 38, 17, WHITE if ready else Color(MUTED, 0.5), get_theme_default_font())
+		_text(Rack.GLYPHS[i], a.x + (38 if open else 31), a.y + 38, 33, tint if ready else Color(tint, 0.45), _song)
+		if open:
+			_text(str(i + 1), a.x + 13, a.y + 38, 17, WHITE if ready else Color(MUTED, 0.5), get_theme_default_font())
