@@ -205,7 +205,7 @@ func _rounds() -> void:
 		_check(crowd >= CROWDS[number - 1][0] and crowd <= CROWDS[number - 1][1], "Round %d: %d alive" % [number, crowd])
 		_check(plan.core > 0 and plan.core < total * 0.45, "Round %d: %d of %d to the core" % [number, plan.core, total])
 		_check(plan.has("口") and plan.has("刀") == (number > 1), "刀 from round 2")
-		_check(host.Wuxing.ELEMENTS.any(func(kind): return plan.has(kind)) == (number > 2), "五行 from round 3")
+		_check(host.Wuxing.ELEMENTS.any(func(kind): return plan.has(kind)), "五行 in every round, for their tokens")
 		_check((plan.has("炎") or plan.has("森")) if number > 3 else not (plan.has("炎") or plan.has("森")), "Elites from round 4")
 		host.halt()
 		_check(_mobs().is_empty(), "Round %d leaves nobody" % number)

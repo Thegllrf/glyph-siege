@@ -35,7 +35,7 @@ func _initialize() -> void:
 	var plans := Director.ROUNDS
 	if plans.size() >= 10:
 		_check(plans[0].knives == 0 and plans[1].knives > 0 and Intel.page(2).glyph == "刀", "刀 in round 2")
-		_check(plans[1].kin == 0 and plans[2].kin > 0 and Intel.page(3).glyph in Wuxing.ELEMENTS, "Elements in round 3")
+		_check(plans[2].kin > plans[1].kin and Intel.page(3).glyph in Wuxing.ELEMENTS, "Elements in round 3")
 		_check(plans[3].elites > 0 and "pincer" in plans[3].forms, "Elites and flanking in round 4")
 		_check(plans[4].crests.any(func(group: Dictionary) -> bool: return group.has("ring")), "Ring in round 5")
 		_check(plans[5].lanes == 2, "Two fronts in round 6")
