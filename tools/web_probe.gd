@@ -1,0 +1,171 @@
+extends SceneTree
+## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
+## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
+const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2"}
+var app: Node
+var last := 0
+var spent := PackedFloat32Array()
+var watch := false
+
+
+func _initialize() -> void:
+	for word in OS.get_cmdline_user_args():
+		opt[word.get_slice("=", 0)] = word.get_slice("=", 1)
+	print("probe %s, %s, screen %s" % [opt, RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size()])
+	_play.call_deferred()
+
+
+func _process(_delta: float) -> bool:
+	var now := Time.get_ticks_usec()
+	var ms := (now - last) / 1000.0
+	last = now
+	if watch:
+		spent.append(ms)
+		if ms > 80.0:
+			print("STALL %.0f ms at %.1f s, mobs %d, script %.0f physics %.0f" % [ms, Time.get_ticks_msec() / 1000.0, get_nodes_in_group("mobs").size(),
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+	return false
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds, true, false, true).timeout
+
+
+func _keep_alive() -> void:
+	if app and app.run and app.mode != app.Mode.TITLE:
+		if app.mode == app.Mode.PAUSED:
+			app._action("resume")
+		app.run.hp = app.run.max_hp
+		if app.siege:
+			app.siege.keep.repair(99)
+
+
+## The mech walks in a circle, so that the camera and the crowd move.
+func _drive(seconds: float) -> void:
+	var until := Time.get_ticks_msec() + seconds * 1000.0
+	while Time.get_ticks_msec() < until:
+		_keep_alive()
+		var turn := Time.get_ticks_msec() / 1500.0
+		for move: Array in [["move_left", -cos(turn)], ["move_right", cos(turn)], ["move_up", -sin(turn)], ["move_down", sin(turn)]]:
+			if move[1] > 0.35:
+				Input.action_press(move[0])
+			else:
+				Input.action_release(move[0])
+		await physics_frame
+
+
+func _reach(number: int) -> void:
+	while app.run.held < number - 1:
+		app.run._physics_process(99)
+		while app.siege.step == app.siege.Step.LEVEL:
+			app.siege._learn(0)
+		app.siege.leave()
+
+
+func _report(what: String) -> void:
+	var sorted := spent.duplicate()
+	sorted.sort()
+	var n := sorted.size()
+	if n == 0:
+		return
+	var sum := 0.0
+	for ms in sorted:
+		sum += ms
+	print("TIME %-12s median %.1f  mean %.1f  p90 %.1f  p99 %.1f  worst %.0f ms, over 100 ms: %d, frames %d" % [what, sorted[n / 2], sum / n, sorted[int(n * .9)], sorted[int(n * .99)], sorted[-1],
+		Array(sorted).filter(func(ms: float) -> bool: return ms > 100.0).size(), n])
+	print("     script %.1f ms, physics %.1f ms, draw calls %d, triangles %dk, objects %d, nodes %d, mobs %d" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), get_nodes_in_group("mobs").size()])
+
+
+func _measure(what: String, seconds: float) -> void:
+	spent.clear()
+	watch = true
+	await _drive(seconds)
+	watch = false
+	_report(what)
+
+
+func _play() -> void:
+	seed(int(opt.seed))
+	print("at %.1f s: engine ready" % (Time.get_ticks_msec() / 1000.0))
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	await process_frame
+	await process_frame
+	print("at %.1f s: title" % (Time.get_ticks_msec() / 1000.0))
+	await _wait(float(opt.warm))
+	app.selected = opt.mech
+	watch = true
+	spent.clear()
+	app.start(app.SIEGE)
+	print("at %.1f s: start" % (Time.get_ticks_msec() / 1000.0))
+	await _wait(0.5)
+	if opt.view == "low" and app.pilot.wide:
+		app.pilot.switch_view()
+	if opt.scale != "1":
+		root.scaling_3d_scale = float(opt.scale)
+	if opt.msaa != "":
+		root.msaa_3d = int(opt.msaa) as Viewport.MSAA
+	if int(opt.round) > 1:
+		watch = false
+		_reach(int(opt.round))
+		await _drive(12.0)
+	await _measure("round %s" % opt.round, float(opt.play))
+	for part: String in opt.off.split(",", false):
+		var hidden := _switch(part)
+		await _drive(1.0)
+		await _measure("no " + part, 5.0)
+		for undo: Callable in hidden:
+			undo.call()
+		await _drive(0.5)
+	print("DONE")
+
+
+func _switch(part: String) -> Array[Callable]:
+	var undo: Array[Callable] = []
+	var hide := func(node: Node) -> void:
+		if node.visible:
+			node.visible = false
+			undo.append(func() -> void: if is_instance_valid(node): node.visible = true)
+	match part:
+		"foes":
+			for mob in get_nodes_in_group("mobs"):
+				hide.call(mob)
+		"hud":
+			for layer in app.find_children("*", "CanvasLayer", true, false):
+				hide.call(layer)
+		"scene":
+			for child in app.arena.get_children():
+				if child is VisualInstance3D or (child is Node3D and child not in [app.pilot, app.waves, app.weapon, app.siege]):
+					hide.call(child)
+		"shadows":
+			for light: Light3D in app.find_children("*", "Light3D", true, false):
+				if light.shadow_enabled:
+					light.shadow_enabled = false
+					undo.append(func() -> void: light.shadow_enabled = true)
+		"physics":
+			app.process_mode = Node.PROCESS_MODE_DISABLED
+			undo.append(func() -> void: app.process_mode = Node.PROCESS_MODE_ALWAYS)
+		"world":
+			root.disable_3d = true
+			undo.append(func() -> void: root.disable_3d = false)
+		"msaa":
+			var was := root.msaa_3d
+			root.msaa_3d = Viewport.MSAA_DISABLED
+			undo.append(func() -> void: root.msaa_3d = was)
+		"half":
+			var was := root.scaling_3d_scale
+			root.scaling_3d_scale = was * 0.5
+			undo.append(func() -> void: root.scaling_3d_scale = was)
+		"glow":
+			var air: Environment = root.world_3d.environment if root.world_3d.environment else root.world_3d.fallback_environment
+			for node: WorldEnvironment in app.find_children("*", "WorldEnvironment", true, false):
+				air = node.environment
+			if air and air.glow_enabled:
+				air.glow_enabled = false
+				undo.append(func() -> void: air.glow_enabled = true)
+	return undo
