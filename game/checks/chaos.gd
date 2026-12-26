@@ -229,11 +229,9 @@ func _check(mode: String) -> void:
 	# An early victory leaves out the rest of its round, which only the run counts.
 	if absf(app.waves._elapsed + app.run.skipped - app.run.elapsed) > 0.2:
 		_problem("the clocks of the waves and of the run differ")
-	var shown := 0
-	for mech: RefCounted in app.rack._mechs.values():
-		shown += int(mech.unit.visible)
-	if shown != 1:
-		_problem("%d mechs visible" % shown)
+	for mech: RefCounted in app.rack._mechs.values(): # Two are visible only during a change.
+		if mech.unit.visible != (mech.unit == app.rack.chassis or mech.moving):
+			_problem("%s is visible or missing" % mech.unit.name)
 	# The forge looks for skills that have ended only ten times a second.
 	for i in 5:
 		if app.forge._until[i] > 0.0 and not app.forge._live(i):
