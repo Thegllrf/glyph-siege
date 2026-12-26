@@ -6,7 +6,7 @@ const Catalog := preload("res://items/catalog.gd")
 const Bag := preload("res://items/bag.gd")
 const SLOTS := 4
 ## Prices grow by this share of the round 1 price with every round.
-const PRICE_RISE := 0.07
+const PRICE_RISE := 0.11
 ## Chance of tier 1, 2 and 3 for one slot: in round 1, more with every round, at most. Luck
 ## multiplies it. The highest tier is tried first.
 const ODDS := [[0.15, 0.06, 0.45], [0.0, 0.05, 0.3], [-0.06, 0.02, 0.1]]
