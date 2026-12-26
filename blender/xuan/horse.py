@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 
 KEEL = -.09                     # x of the middle vertical, the prow of the chest
-FLOOR = -3.15
+FLOOR = -3.05
 BACK = np.array((sin(radians(40)), 0, -cos(radians(40))))        # from the chest to the rump
 SIDE = np.array((cos(radians(40)), 0, sin(radians(40))))         # to the flank that the player sees
 HEART = np.array((-.02, .22, -.95))
@@ -117,6 +117,7 @@ def hoof(m, node, ankle, toe, o, k=1.):
     for s, e in zip(shells(form, .022, bevel=.02), (1, -1)):
         m.put(node, s, h @ move(e*.05*o, 0, 0))
     m.put(node, hull(((.93*n, .385*k, .355*k, -.32*k, .06), (n, .37*k, .34*k, -.31*k, .06)), 'gold', 'gold', 'gold', bevel=.012), h, texel=.6)
+    m.put(node, hull(((n - .05, .31*k, .29*k, -.26*k, .05), (n + .014, .30*k, .28*k, -.25*k, .05)), 'frame', 'frame', trim=None, bevel=0), h, texel=.6)      # the sole stays dark
     m.put(node, hull(((.06*n, .10*k, .26*k, .10*k, .03), (.36*n, .20*k, .34*k, .12*k, .06), (.58*n, .05*k, .33*k, .15*k, .02)), 'jade', bevel=.014), h @ move(0, 0, .03*o))
     m.put(node, leaf(lambda t: (0, .02 - .10*t, -.16*k - .42*k*t), prof((0, .09*k), (1, .008)), prof((0, .07*k), (1, .008)), (1, 0, 0), DARK, stations=4, seam=0), h, texel=.6)
 
@@ -263,7 +264,7 @@ def head(m, o):
         m.put('Head', stack([(.055, 0), (.036, .03)], 6, 'sun', bevel=0), h @ move(e*.215, -1.84, -.02) @ spin(90*e, 'y'))
         m.put('Head', wire([(e*.24, -1.08, -.10), (e*.215, -1.58, -.13)], .028, 'sun'), h)
         ear = at(h, e*.20, -.02, .20)
-        m.put('Head', leaf(lambda t: ear + (.14*e*t + .12*t, .60*t, .08*t*e - .06*t), prof((0, .10), (.35, .15), (1, .01)), prof((0, .09), (1, .01)), (1, 0, .3), ('obsidian', 'jade', 'frame', 'frame'), stations=6, seam=0), texel=.7)
+        m.put('Head', leaf(lambda t: ear + (.14*e*t + .12*t, .50*t, .08*t*e - .06*t), prof((0, .10), (.35, .15), (1, .01)), prof((0, .09), (1, .01)), (1, 0, .3), ('obsidian', 'jade', 'frame', 'frame'), stations=6, seam=0), texel=.7)
 
 
 def mane(m, o):
@@ -272,7 +273,7 @@ def mane(m, o):
     for name, part in (('FinL', (0, 1, 2)), ('FinR', (3, 4, 5, 6))):
         m.joint(name, crest[part[1]])
         for i in part:
-            d = unit(np.array((.84, .30 - .07*i + (.42 - .08*i)*o, -.46)))
+            d = unit(np.array((.84, .20 - .06*i + (.42 - .08*i)*o, -.46)))
             n = 1.85 - .13*i + .25*o
             path = lambda t: crest[i] + d*n*t + np.array((0, .34, 0))*n*(t - t*t)*(1 - .5*o)
             m.put(name, leaf(path, prof((0, .10), (.2, .24), (.6, .18), (1, .008)), prof((0, .07), (.2, .08), (1, .01)), (-.35, 1., .1), DARK, stations=8, ridge=.2, light='ink' if i % 2 else 'sun'))
