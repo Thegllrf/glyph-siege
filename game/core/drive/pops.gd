@@ -5,7 +5,10 @@ const Elements := preload("res://phases/elements.gd")
 const COUNT := 10
 const TIME := 0.55
 const RISE := 0.9
+const ROOM := Vector2(2.1, 2.3) # Metres from the middle of the mech, on the screen, that stay free.
+const MIDDLE := 1.7 # Height of that middle.
 
+var hero: Node3D # The player's mech. Its character stays readable, whatever is hit around it.
 var _marks: Array[Label3D] = []
 var _ages: Array[float] = []
 var _next := 0
@@ -32,10 +35,28 @@ func _ready() -> void:
 
 func show_at(point: Vector3) -> void:
 	var mark := _marks[_next]
-	mark.global_position = point + Vector3.UP * 1.3
+	mark.global_position = _aside(point + Vector3.UP * 1.3)
 	mark.show()
 	_ages[_next] = 0.0
 	_next = (_next + 1) % COUNT
+
+
+## Beside the mech when it would lie over the character. The cameras never turn sideways.
+func _aside(at: Vector3) -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	if not is_instance_valid(hero) or not camera or camera.is_position_behind(at):
+		return at
+	var middle := hero.global_position + Vector3.UP * MIDDLE
+	var centre := camera.unproject_position(middle)
+	var metre := camera.unproject_position(middle + Vector3.RIGHT).x - centre.x
+	var here := camera.unproject_position(at)
+	var off := (here - centre) / metre
+	# It rises about a metre while it is seen.
+	if absf(off.x) >= ROOM.x or off.y < -ROOM.y or off.y > ROOM.y + RISE * TIME:
+		return at
+	var side := ROOM.x if off.x >= 0.0 else -ROOM.x
+	var step := camera.unproject_position(at + Vector3.RIGHT).x - here.x
+	return at + Vector3.RIGHT * (side - off.x) * metre / step
 
 
 func _process(delta: float) -> void:

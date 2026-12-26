@@ -242,6 +242,7 @@ func _fire(origin: Vector3, direction: Vector3) -> void:
 		Stage.of(arena).gunner = chassis
 		var side := (1 if chassis.swinging == 1 else -1) if run.chassis == "車" else 0
 		weapon.shoot(origin,direction,chassis.muzzle(chassis.swinging),side)
+		chassis.brace(weapon.braces())
 
 func _spawn(body: Node3D, glyph: String) -> void:
 	# Wave IDs remain compatible with debug tools using the original roster.
@@ -271,6 +272,7 @@ func _evolve() -> void:
 		chassis.empower()
 	pilot.set_evolved()
 	weapon.upgrade()
+	chassis.brace(weapon.braces())
 	sfx.cue("evolve")
 
 func _interval(glyph: String) -> float:
@@ -295,6 +297,7 @@ func _swapped(glyph: String) -> void:
 	if evolved:
 		weapon.upgrade()
 		pilot.set_evolved()
+	chassis.brace(weapon.braces())
 	sfx.cue("swap")
 
 func _process(_delta: float) -> void:
