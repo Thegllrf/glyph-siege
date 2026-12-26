@@ -7,9 +7,17 @@ const PAPER := Color("f0e5ca")
 const HOT := Color("ff664a")
 const HALO := Color("81e6de")
 const SIEGE := Color("ff9ad5") # Heads for the core.
+const INK := Color("0c1718")
+## Enemies that show their character, the rest are dots. Another one only needs a constant SIGN.
+const SIGNS := {
+	preload("res://foes/crossbow.gd"): "弩", preload("res://foes/ram.gd"): "冲", preload("res://gunner/gunner.gd"): "砲",
+	preload("res://giant/giant.gd"): "死", preload("res://boss/general.gd"): "將",
+}
+const ELITES := {"火": "炎", "木": "森"}
 var pilot: Node3D
 var keep: Node3D
 var _cooldown := 0.0
+var _song := preload("res://phases/elements.gd").song()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -34,6 +42,7 @@ func _draw() -> void:
 	if is_instance_valid(keep):
 		var home := Vector2(keep.global_position.x-pos.x,keep.global_position.z-pos.z)
 		draw_circle(CENTER+(home*6.0).limit_length(80.),9.,HALO,false,2.4,true)
+	var signs := []
 	var danger := INF
 	var warn := Vector2.ZERO
 	for foe:Node3D in get_tree().get_nodes_in_group("mobs"):
@@ -44,12 +53,21 @@ func _draw() -> void:
 		var raider: bool = is_instance_valid(keep) and foe.get("quarry") == keep
 		var c := Color("ffcc45") if rare else (SIEGE if raider else HOT)
 		var at := CENTER+(ray*6.0).limit_length(85.)
-		draw_circle(at,8. if "GIRTH" in foe else (6. if rare else 3.7),c,true,-1,true)
-		if rare:
-			draw_circle(at,10.,c,false,1.3,true)
+		var glyph := sign_of(foe)
+		if glyph:
+			signs.append([at,glyph,c,15. if "GIRTH" in foe else 10.5])
+		else:
+			draw_circle(at,3.7,c,true,-1,true)
 		if d<danger and ray.y>0. and not pilot.wide:
 			danger=d
 			warn=ray.normalized()
+	for mark:Array in signs: # Above the crowd.
+		var r:float = mark[3]
+		var px := roundi(r*1.5)
+		draw_circle(mark[0],r,INK,true,-1,true)
+		draw_circle(mark[0],r,mark[2],false,1.6 if r<12. else 2.4,true)
+		var wide := _song.get_string_size(mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		draw_string(_song,mark[0]+Vector2(-wide*.5,px*.36),mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px,mark[2])
 	draw_circle(CENTER,5.,HALO,true,-1,true)
 	draw_polyline(PackedVector2Array([CENTER+Vector2(-6,-8),CENTER+Vector2(0,-14),CENTER+Vector2(6,-8)]),HALO,2.,true)
 	if danger<5.:
@@ -57,3 +75,11 @@ func _draw() -> void:
 		draw_arc(CENTER,100,a-.36,a+.36,18,HOT,4.,true)
 	draw_rect(Rect2(1384,846,162,36),Color("0c1718dc"))
 	draw_string(get_theme_default_font(),Vector2(1345,871),"F    切换视角",HORIZONTAL_ALIGNMENT_CENTER,240,20,PAPER)
+
+## One character, or "" for the crowd.
+static func sign_of(foe:Node3D) -> String:
+	if "SIGN" in foe:
+		return foe.SIGN
+	if foe.has_signal("changed"): # The rare ones change their shape.
+		return foe.glyph.left(1)
+	return ELITES.get(foe.element,"") if foe.get("_elite") else SIGNS.get(foe.get_script(),"")

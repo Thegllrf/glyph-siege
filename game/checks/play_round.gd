@@ -6,7 +6,8 @@ extends SceneTree
 ## and steers roughly), idle (stands still), guard (like human, but goes for the enemies that
 ## head for the core). With 象 human and guard stay about 2 m from the nearest enemy.
 ## --pick=1|2|3 chooses the level cards of the 480 s siege. --tier=1|2 plays it harder, and
-## --endless goes on after the victory until the mech or the core falls.
+## --endless goes on after the victory until the mech or the core falls. --call calls the next
+## formation with Enter whenever the board is empty.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
@@ -57,6 +58,9 @@ var retried := false
 var guest: Node
 var tier := 0
 var endless := false
+var early := false
+var calls := 0
+var next: Node
 var onward := false # Past the victory.
 
 func _initialize() -> void:
@@ -78,6 +82,8 @@ func _initialize() -> void:
 			tier = int(arg.get_slice("=", 1))
 		elif arg == "--endless":
 			endless = true
+		elif arg == "--call":
+			early = true
 		elif arg.begins_with("--pick="):
 			pick = int(arg.get_slice("=", 1))
 	var err := change_scene_to_file(MAIN)
@@ -120,10 +126,11 @@ func hook() -> bool:
 		kills_at_evolve = kills)
 	run.connect("ended", func(won: bool) -> void:
 		results.append(won)
-		end_at = clock / 60.0
+		end_at = clock / 60.0 + (run.skipped if early else 0.0)
 		end_frame = frames)
 	siege = current_scene.get("siege")
 	if siege:
+		next = find_with(func(n: Node) -> bool: return n.has_method("call_next"))
 		run.connect("round_over", func(_n: int) -> void: breaks += 1)
 	return true
 
@@ -284,6 +291,9 @@ func _process(_delta: float) -> bool:
 		steer()
 		if siege:
 			seed_guest()
+		if early and siege and next.ready_to_call():
+			calls += 1
+			press(KEY_ENTER)
 		if siege and siege.step:
 			shop()
 		else:
@@ -331,6 +341,8 @@ func judge() -> void:
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
 		line += " items=%d damage=%.2f interval=%.3f" % [siege.bag.owned().size(), weapon.damage, pilot.fire_interval]
+		if early:
+			line += " calls=%d saved=%.1fs" % [calls, run.skipped]
 		if breaks > 1 and siege.bag.owned().is_empty():
 			problems.append("nothing was bought")
 	print(line)
