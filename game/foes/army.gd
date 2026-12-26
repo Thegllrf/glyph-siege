@@ -4,7 +4,7 @@ extends RefCounted
 
 const FORGED := preload("res://foes/army.glb")
 const Trooper := preload("res://foes/trooper.gd")
-const CHANNELS := ["sin", "cos", "bob", "idle", "warn", "strike", "hit", "fall"]
+const CHANNELS := ["sin", "cos", "bob", "idle", "warn", "strike", "hit", "fall", "roll"]
 const JOINTS := 20  # As in the shader.
 const ROOM := 1.2  # How far a pose reaches beyond the mesh at rest.
 
