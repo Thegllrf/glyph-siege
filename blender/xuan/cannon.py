@@ -91,6 +91,9 @@ def torso(m, o):
         w = (x1 - x0)/2 + .08
         f = move(0, slide*o, 0) @ bone(a, b)
         m.put('Armor', hull(((0, w, .02, -.30, .03), (.10, w + .02, .05, -.34, .04), (dist(a, b) - .10, w + .02, .05, -.34, .04), (dist(a, b), w, .02, -.30, .03)), bevel=.016), f)
+    # A dark tray behind the shield, so that nothing shows through the open gaps.
+    for x, z in ((.46, -.45), (1.80, -.17)):
+        m.put('Armor', plate([(x, -1.90), (1.94, -1.90), (1.94, 1.86), (x, 1.86)], -.51, z, 'frame', bevel=0))
     for y in (1.14, .43, -.28, -1.07):
         m.put('Armor', wire([front(x, y, -.30) for x in (.72, 1.1, 1.50)], .06, 'ink'))
     # Louvres low on the shield, the counter of 包 stays dark and calm.
