@@ -81,7 +81,10 @@ func _check_rest(glyph: String, what: String) -> void:
 			check(limb.name.begins_with("Jet") or limb.scale.is_equal_approx(Vector3.ONE), what + ": limbs have their size")
 		if not mech.loose:
 			for i in mech.strokes.size():
-				check(mech.strokes[i].transform.is_equal_approx(mech._level(mech.strokes[i], 1.0) * Transform3D(Basis.IDENTITY, mech.places[i])), what + ": strokes are in place")
+				var rest: Transform3D = mech._level(mech.strokes[i], 1.0) * Transform3D(Basis.IDENTITY, mech.places[i])
+				var off := (rest.affine_inverse() * mech.strokes[i].transform).basis
+				# The gallop of 馬 fades out for a moment longer.
+				check(mech.strokes[i].position.is_equal_approx(rest.origin) and off.x.x > 0.9998 and off.y.y > 0.9998 and off.z.z > 0.9998, what + ": strokes are in place")
 			for i in mech.limbs.size():
 				check(mech.limbs[i].position.is_equal_approx(mech.hinges[i]), what + ": limbs are in place")
 	var drive: Factory.Drive = rack.chassis.drive
