@@ -13,6 +13,7 @@ can turn away from the camera, in degrees: faces that no camera can see then are
 Vertex data, read by game/specials/rare.gdshader: colour = paint with its shadow, UV = (metallic, glow),
 UV2 = (number of the lamp from 1, 0 for what always shines, 11 and more for a crack that shines when
 lamp n - 10 is out; roughness).
+The alpha of the colour is 1 on metal; on cloth and wool it is less, down to .2 at the loose end of a strand.
 """
 import sys
 from math import cos, pi, sin, tau
@@ -83,6 +84,7 @@ class Form(Machine):
         super().__init__()
         self.glyph, self.name, self.pivot, self.scale, self.finish = glyph, name, pivot, scale, finish
         self.notes = {}
+        self.cloth = False      # What is not metal is cloth, and gets COLOR.a = .99.
 
     def node(self, name, at, lean=False, on=None, **notes):
         self.joint(name, at)
@@ -175,7 +177,7 @@ class Form(Machine):
                             low, high = (np.array(srgb(self.finish[x][0])) for x in ('root', 'tip'))
                             colour = low + (tint - low)*min(1., end/.48) if end < .5 else tint + (high - tint)*(end - .5)/.5
                             light = (.42 + .58*light)*(.70 + .30*min(1., max(0., p[1] - .4)/1.9))    # deeper towards the ground
-                        paint.append((*(colour*light), 1. - .8*loose if not soft else min(.99, 1. - .8*loose)))
+                        paint.append((*(colour*light), 1. - .8*loose if not (soft or self.cloth and metal == 0 and glow <= .5) else min(.99, 1. - .8*loose)))
                         uv.append((metal, 1. - glow))       # glTF turns V over
                         uv2.append((float(lamp), 1. - rough))
             print('  %-8s %6d' % (name, total - before))
@@ -1033,7 +1035,7 @@ CLUCK = [([(1218, -109), (1308, -109), (1291, -200), (1262, -270), (1218, -340)]
 LEMON = dict(
     fur=('F28C02', 0., 1., .17), root=('BE6002', 0., 1.), tip=('FFB31A', 0., 1.), under=('E08604', 0., 1., .12),
     felt=('3A1C0C', 0., .95), thread=('F6DFA8', 0., .9, .16), cream=('FFF3D0', 0., .95, .24), eye=('080605', 0., .92), dot=('FFFFFF', 0., .4, 1.),
-    beak=('FF7A12', 0., .55, .16), strap=('EED45A', 0., .80, .14), brass=('FFC24A', .75, .28, .22),
+    beak=('FF7A12', 0., .55, .16), foot=('FF8416', 0., .60, .48), strap=('EED45A', 0., .80, .14), brass=('FFC24A', .75, .28, .22),
     pale=('3A1C0C', 0., .95), shade=('2A1208', 0., .95), gold=('54290F', 0., .9), ink=('F6DFA8', 0., .9, .16), jade=('3A1C0C', 0., .95),
     obsidian=('2A1208', 0., .95), edge=('54290F', 0., .9), frame=('2A1208', 0., .95), steel=('BAB8A8', 1., .20))
 
@@ -1079,6 +1081,7 @@ def yarn(strands, closed=False):
 def chick():
     """鸡: what the terrible lady was hiding: a round ball of wool that looks cross, with the strap of a bag."""
     m = Form('鸡', 'Chick', 3.10, .335, LEMON)
+    m.cloth = True
     c = m.node('Body', (0, 3.10, 0), True, turn=360)
     ys = np.linspace(.42, 5.82, 15)
     around = np.linspace(0, tau, 21)[:-1]
@@ -1184,10 +1187,10 @@ def chick():
         m.put(b, wire([(e*3.54, 3.36, .48), (e*2.90, 3.36, .76)], .08, 'brass'))
     for side, e in (('L', -1), ('R', 1)):
         g = m.node('Foot' + side, (e*.80, 1.0, .20), True, turn=100)
-        rod(m, g, [(e*.80, 1.5, .2), (e*.80, .52, .25)], .14, 'beak', 'beak', 8)
+        rod(m, g, [(e*.80, 1.5, .2), (e*.80, .52, .25)], .14, 'foot', 'foot', 8)
         for a in (-34, 0, 34):
             way = spin(a, 'y')[:3, :3] @ (0, 0, 1.)
-            m.put(g, leaf(lambda t, way=way, e=e: np.array((e*.80, .50, .22)) + way*.80*t + np.array((0, -.06*t, 0)), prof((0, .14), (.6, .17), (1, .07)), flat(.11), spin(a, 'y')[:3, :3] @ (1., 0, 0), ('beak',)*4, edge='beak', stations=5, ridge=0, seam=0, bevel=.02))
+            m.put(g, leaf(lambda t, way=way, e=e: np.array((e*.80, .50, .22)) + way*.80*t + np.array((0, -.06*t, 0)), prof((0, .14), (.6, .17), (1, .07)), flat(.11), spin(a, 'y')[:3, :3] @ (1., 0, 0), ('foot',)*4, edge='foot', stations=5, ridge=0, seam=0, bevel=.02))
     return m
 
 
