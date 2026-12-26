@@ -853,7 +853,7 @@ def cloud():
     put = lambda node, soup, at=np.eye(4): m.put(node, soup, big @ at)
     put(h, stack([(.22, -.2), (.17, .15), (.24, .32)], 10, 'frame', edge='gold'), move(0, 6.95, -.35) @ spin(-90, 'x'))
     f = move(0, 8.62, -.22) @ spin(-4, 'x')
-    rows = [(1.46, .10, .30), (1.36, .22, .40), (1.18, .37, .48), (.94, .50, .53), (.68, .57, .55), (.40, .59, .54), (.10, .56, .50), (-.06, .52, .46)]
+    rows = [(1.43, .13, .30), (1.37, .27, .39), (1.24, .41, .46), (1.04, .53, .52), (.80, .60, .55), (.56, .62, .555), (.30, .60, .54), (.06, .56, .50), (-.06, .52, .46)]
     face = lambda x, y, up=0.: (x, -y, np.interp(y, [q[0] for q in rows[::-1]], [q[2] for q in rows[::-1]])*np.sqrt(max(0., 1 - (x/(1.02*np.interp(y, [q[0] for q in rows[::-1]], [q[1] for q in rows[::-1]])))**2)**.8) + up)
     turn = np.linspace(-pi*.5, pi*.5, 11)
     put(h, FINE(Soup(), [[(w*sin(a), -y, z*cos(a)**.8 if abs(a) < 1.57 else 0.) for a in turn] + [(w*.9, -y, -.30), (-w*.9, -y, -.30)] for y, w, z in rows], ['pearl']*10 + ['obsidian']*3, 0, cap_fin='pearl', crease=60), f)
@@ -862,13 +862,16 @@ def cloud():
     patch = lambda pts, finish, up: put(h, ribbon(pts, face, finish, up), f)
     for e in (-1, 1):
         # Paint of the opera: a veil of plum around the eye, up to the temple, then the eye and a willow brow.
-        patch([(e*.10, .74, .66), (e*.20, .84, .52), (e*.32, .88, .44), (e*.44, .84, .36), (e*.54, .72, .32)], 'veil', .006)
-        patch([(e*.12, .73, .70), (e*.19, .765, .625), (e*.28, .765, .580), (e*.38, .715, .560), (e*.49, .60, .540)], 'obsidian', .014)
-        patch([(e*.15, .715, .695), (e*.20, .740, .640), (e*.28, .740, .600), (e*.36, .700, .578), (e*.45, .61, .560)], 'sun', .024)
-        for r_, tint, up in ((.078, 'shade', .032), (.040, 'ink', .040)):    # the lens
-            c = e*.285
-            patch([(c + e*r_*x, .672 + r_*.95*h, .672 - r_*.95*h) for x, h in ((-1, .02), (-.7, .71), (0, 1), (.7, .71), (1, .02))], tint, up)
-        line([(e*.11, .715), (e*.19, .620), (e*.28, .572), (e*.38, .550), (e*.55, .46)], .040, 'obsidian', .030)
+        patch([(e*.10, .76, .66), (e*.20, .87, .52), (e*.32, .90, .45), (e*.44, .85, .37), (e*.55, .71, .33)], 'veil', .006)
+        patch([(e*.12, .74, .70), (e*.19, .785, .645), (e*.28, .785, .610), (e*.38, .735, .585), (e*.50, .61, .555)], 'obsidian', .014)
+        lid = lambda x: np.interp(abs(x), (.15, .20, .28, .36, .46), (.705, .668, .645, .628, .590))   # half lowered
+        patch([(e*x, y, lid(x)) for x, y in ((.15, .725), (.20, .762), (.28, .764), (.36, .722), (.46, .625))], 'sun', .024)
+        for r_, tint, up in ((.082, 'shade', .032), (.042, 'ink', .040)):    # the lens
+            c = .285
+            patch([(e*(c + r_*x), .690 + r_*.9*h, max(lid(c + r_*x), .690 - r_*.9*h)) for x, h in ((-1, .02), (-.7, .71), (0, 1), (.7, .71), (1, .02))], tint, up)
+        line([(e*.11, .735), (e*.20, .655), (e*.28, .632), (e*.38, .610), (e*.56, .50)], .046, 'obsidian', .030)
+        line([(e*.17, .610), (e*.29, .565), (e*.42, .535)], .014, 'plum', .012)
+        line([(e*.13, .455), (e*.24, .375), (e*.36, .355), (e*.51, .425)], .024, 'obsidian', .014)
         line([(e*.50, .66), (e*.44, .95), (e*.27, 1.20), (e*.13, 1.28)], .014, 'obsidian', .004)      # seams of the mask
         put(h, bolt(.05, 'gold'), f @ move(e*.50, -.98, .20) @ spin(e*62, 'y'))
         line([(e*.13, .44), (e*.24, .345), (e*.37, .325), (e*.52, .40)], .026, 'obsidian', .014)
@@ -882,13 +885,13 @@ def cloud():
         pendant(m, t, o(.98, 8.52, -.04), 1.15, 1.1, 'blush')
     put(h, hull(((.44, .030, .02, -.06, .01), (.84, .060, .09, -.06, .03), (.93, .045, .02, -.06, .01)), 'pearl', 'pearl', trim=None, bevel=.01), f @ move(0, 0, .53))
     line([(0, 1.17), (0, 1.40)], .014, 'obsidian', .004)
-    for low, high in ((1.085, 1.045), (1.145, 1.092)):          # two small plates as a mouth
-        patch([(-.13, 1.075, 1.068), (-.05, low, high - .012), (0, low, high), (.05, low, high - .012), (.13, 1.075, 1.068)], 'blush' if low > 1.1 else 'plum', .022)
+    for tint, low, high in (('plum', 1.105, 1.060), ('blush', 1.165, 1.112)):   # two small plates as a mouth, its corners up
+        patch([(-.155, 1.052, 1.040), (-.06, low - .012, high - .010), (0, low, high), (.06, low - .012, high - .010), (.155, 1.052, 1.040)], tint, .022)
     put(h, stack([(.055, 0), (.03, .05)], 8, 'blush', bevel=0), f @ move(0, -.26, .52))
     l = m.node('Lids', tuple((big @ np.array((0, 8.02, .20, 1.)))[:3]), True, on='Head', turn=80)
     for e in (-1, 1):                       # lashes, three at the outer end of each eye
         for i in range(3):
-            root = (f @ np.array((*face(e*(.40 + .065*i), .545 - .035*i, .03), 1.)))[:3]
+            root = (f @ np.array((*face(e*(.41 + .065*i), .592 - .040*i, .03), 1.)))[:3]
             path = lambda t, root=root, e=e, i=i: root + np.array((e*(.20 + .05*i)*t, (.02 + .06*i)*t + .10*t*t, .16*t*(1 - .5*t)))
             put(l, leaf(path, prof((0, .032), (1, .005)), flat(.020), (0, 1, .2), ('obsidian', 'plum', 'obsidian', 'obsidian'), stations=4, ridge=0, seam=0, bevel=0))
     put(h, stack([(.78, -.10), (.84, .02), (.76, .14)], 20, 'jade', edge='pearl', stretch=(1, .92), bevel=.03), f @ move(0, -.04, -.10) @ spin(-90, 'x'))

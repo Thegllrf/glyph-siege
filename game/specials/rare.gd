@@ -19,6 +19,7 @@ const HOP_RADIUS := 1.15
 const DROP_TIME := 0.26 # A drop is seen for so long before it hits the ground.
 
 static var _haze: StandardMaterial3D
+static var _clear: ShaderMaterial # Of the falling drops.
 static var _cone_mesh: ArrayMesh
 static var _disc_mesh: ArrayMesh
 
@@ -33,6 +34,7 @@ var guarded: bool:
 var _target: Node3D
 var _model: Node3D
 var _hp := 0
+var pecking := false ## While 鸡 lands on the player and hits.
 var _age := 0.0
 var _clock := 0.0
 var _protection := 0.0
@@ -62,7 +64,7 @@ static func _prepare() -> void:
 	tree.root.get_camera_3d().add_child(stand)
 	stand.position.z = -6.0
 	var pieces := [Rig.new("鸡")]
-	for paint: StandardMaterial3D in [_flat(GOLD), _faded(_flat(GOLD)), null]:
+	for paint: Material in [_flat(GOLD), _faded(_flat(GOLD)), _water(), null]:
 		var fx := MeshInstance3D.new()
 		fx.mesh = SphereMesh.new() if paint else _cone()
 		fx.material_override = paint
@@ -364,7 +366,7 @@ func _fall_drop(point: Vector3, share: float) -> void:
 	if not _drop:
 		_drop = _effect(Rig.mesh_of("雨", "Drop"), WATER)
 		_drop.scale = Vector3(1.7, 2.3, 1.7)
-		_faded(_drop.material_override)
+		_drop.material_override = _water()
 	_drop.global_position = Vector3(point.x, 0.4 + 6.0 * share, point.z)
 
 
@@ -434,7 +436,9 @@ func _hops(player: Vector3) -> void:
 		_step += 1
 		_rings.pop_back().queue_free()
 		if player.distance_to(_destination) <= HOP_RADIUS:
+			pecking = true
 			contact.emit()
+			pecking = false
 
 
 static func _flat(color: Color) -> StandardMaterial3D:
@@ -445,6 +449,13 @@ static func _flat(color: Color) -> StandardMaterial3D:
 	mat.emission = color
 	mat.emission_energy_multiplier = 1.6
 	return mat
+
+
+static func _water() -> ShaderMaterial:
+	if not _clear:
+		_clear = ShaderMaterial.new()
+		_clear.shader = preload("res://specials/water.gdshader")
+	return _clear
 
 
 # Whatever comes close to the camera dissolves instead of covering the picture.
