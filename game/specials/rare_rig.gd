@@ -480,7 +480,7 @@ func _chick(delta: float) -> void:
 	_part("Strap").rotation = Vector3(0.42 * fly - 0.16 * maxf(0.0, land) + 0.1 * back, 0.0, 0.05 * sin(_beat * 0.7) + 0.12 * sin(_age * 30.0) * shake)
 	for side: String in ["L", "R"]:
 		var e := -1.0 if side == "L" else 1.0
-		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.36 * fly - 0.10 * fall, 0.10 * fly)
+		_part("Foot" + side).position = _homes["Foot" + side] + Vector3(0.0, -0.30 * fly - 0.10 * fall, 0.30 * fly)
 		_part("Foot" + side).rotation.x = 0.7 * sin(_age * 26.0 + e * 1.5) * maxf(fly, fall)
 
 
