@@ -34,6 +34,7 @@ var _rim := ShaderMaterial.new()
 var _pace := 1.0
 var _rings: Array[Node3D] = [] # The lights around the pilot. They make room for the hatch.
 var _open := 0.0
+var _lift := 0.0
 var _shock := 1.0
 var _warm := WARM
 var _unseen: Array[Body] = [] # These have never been drawn. The first one is, below the ground.
@@ -118,6 +119,25 @@ func swap(next: String) -> bool:
 	return true
 
 
+## True while a machine folds or has never been drawn. Then its parts must keep their places.
+func busy() -> bool:
+	return not _moving.is_empty() or not _unseen.is_empty()
+
+
+## Opens the hatch under the machine that stands on it, for new parts.
+func lift(seconds: float) -> void:
+	_lift = seconds
+	_find_rings()
+
+
+## A new part has locked. The last one shakes the machine.
+func lock(at: Vector3, out: Vector3, last: bool) -> void:
+	_flight.spray(Stage.GOLD, at, 3.2, 0.26, 5, out)
+	if last:
+		_shock = 0.0
+		chassis.drive.kick = maxf(chassis.drive.kick, 0.8)
+
+
 func cycle(step: int) -> bool:
 	return swap(GLYPHS[posmod(GLYPHS.find(glyph) + step, GLYPHS.size())])
 
@@ -181,15 +201,24 @@ func _process(delta: float) -> void:
 		_show_first()
 	var time := delta * _pace
 	_shock = minf(1.0, _shock + time / SHOCK)
+	_lift -= delta
 	if _moving:
 		_change(delta, time)
-	_gate.visible = not _moving.is_empty() or _shock < 1.0 or _warm > 0.0
+	elif _lift > 0.0 or _open > 0.0:
+		_slide(_lift > 0.0, delta)
+	_gate.visible = not _moving.is_empty() or _open > 0.0 or _shock < 1.0 or _warm > 0.0
 	_flight.visible = _gate.visible
 	if not _gate.visible:
 		return
 	_hatch.set_shader_parameter(&"open", _open)
 	_rim.set_shader_parameter(&"open", _open)
 	_rim.set_shader_parameter(&"shock", _shock)
+
+
+func _slide(out: bool, time: float) -> void:
+	_open = move_toward(_open, float(out), time / 0.07)
+	for ring in _rings:
+		ring.scale = Vector3.ONE * maxf(0.001, 1.0 - _open)
 
 
 func _change(delta: float, time: float) -> void:
@@ -212,9 +241,7 @@ func _change(delta: float, time: float) -> void:
 		mech.drive.packed = mech.amount < 0.8
 		mech.step(delta)
 		out = out or mech.amount < 0.3
-	_open = move_toward(_open, float(out), time / 0.07)
-	for ring in _rings:
-		ring.scale = Vector3.ONE * maxf(0.001, 1.0 - _open)
+	_slide(out, time)
 	var flying := _flight.step(time)
 	for mech: Body in _moving.duplicate():
 		if mech != now and mech.amount == 0.0 and not _flight.uses(mech):

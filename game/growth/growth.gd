@@ -9,6 +9,13 @@ const Wheel := preload("res://five/wheel.gd")
 const GEAR := preload("res://growth/gear.glb")
 const SPROUTS := ["metal", "wood", "water", "fire", "earth"]
 const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
+const FLIGHT := 0.26 # Seconds of a part from the hatch to its place.
+const SPREAD := 0.42 # Between the first and the last one.
+const JOLT := 0.1
+const CLIMB := 9.0 # Metres a second at which the new material rises.
+const PAUSE := 5.0 # In a fight the look follows the tokens at most this often.
+
+signal growing()
 
 var steps := Looks.steps([])
 var fate := NONE
@@ -16,6 +23,25 @@ var fate := NONE
 var _shapes := {} # Meshes by name.
 var _steel: StandardMaterial3D # Of all parts.
 var _mechs := {}
+var _rack: Node
+var _bag: RefCounted
+var _due := false
+var _rest := 0.0
+var _loose: Array[Loose] = [] # Parts on their way.
+var _clock := 0.0
+var _front := 9.0
+var _samples: Array[Node3D] = []
+var _warm := 0.25 # Seconds in which they are drawn.
+var _bare: Array[Mech] = [] # Hidden ones that do not wear the last changes yet. One a frame.
+
+
+## A part that comes out of the hatch.
+class Loose:
+	var part: MeshInstance3D
+	var home: Transform3D
+	var start: Vector3
+	var leave := 0.0
+	var landed := false
 
 
 class Mech:
@@ -26,10 +52,15 @@ class Mech:
 	var worn := {} # The parts by their place in the lists.
 	var plain := {} # The materials of the body without an element.
 	var skins: Array[ShaderMaterial] = []
-	var tips: Array
+
+
+func _init() -> void:
+	process_priority = 2 # After the rack and the machines.
 
 
 func setup(rack: Node, bag: RefCounted) -> void:
+	_rack = rack
+	_bag = bag
 	var gear := GEAR.instantiate()
 	for part: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
 		_shapes[String(part.name)] = part.mesh
@@ -41,15 +72,27 @@ func setup(rack: Node, bag: RefCounted) -> void:
 	_steel.stencil_reference = 2
 	for glyph: String in rack.units():
 		_mechs[glyph] = _survey(glyph, rack.units()[glyph])
-	if bag:
-		bag.changed.connect(func() -> void: wear(Looks.steps(bag.owned()), bag.wheel.fate() if bag.wheel else NONE))
+	bag.changed.connect(func() -> void: _due = true)
+	rack.changed.connect(func(_glyph: String) -> void: _settle())
+	_rehearse()
+
+
+# Everything is drawn once below the ground, so that the first change does not wait for the graphics card.
+func _rehearse() -> void:
+	var mech: Mech = _mechs[_rack.glyph]
+	for skin: Material in [_steel, mech.skins[0], mech.skins[1]]:
+		var sample := MeshInstance3D.new()
+		sample.mesh = _shapes.plate
+		sample.material_override = skin
+		sample.position.y = -2.0
+		mech.unit.add_child(sample)
+		_samples.append(sample)
 
 
 func _survey(glyph: String, unit: Node3D) -> Mech:
 	var mech := Mech.new()
 	mech.glyph = glyph
 	mech.unit = unit
-	mech.tips = unit.drive.tips
 	var armor := unit.get_node("Chassis/Armor")
 	mech.nodes["Armor"] = armor
 	for part: Node3D in armor.find_children("*", "Node3D", true, false):
@@ -60,7 +103,11 @@ func _survey(glyph: String, unit: Node3D) -> Mech:
 		mech.feet[String(part.name)] = part.position + (mech.feet.get(String(above.name), Vector3.ZERO) if above else Vector3.ZERO)
 	model.free()
 	unit.drive.emitters.append(_steel)
+	_prepare(mech)
 	return mech
+
+
+## Shows it at once.
 
 
 func wear(items: Dictionary, element: Dictionary) -> void:
@@ -68,10 +115,10 @@ func wear(items: Dictionary, element: Dictionary) -> void:
 	fate = element
 	for mech: Mech in _mechs.values():
 		_dress(mech)
-		_paint(mech)
 
 
 func _dress(mech: Mech) -> void:
+	_paint(mech)
 	var wanted := {}
 	for group: String in steps:
 		for step in int(steps[group]):
@@ -151,8 +198,6 @@ func _paint(mech: Mech) -> void:
 		for part: MeshInstance3D in mech.plain:
 			part.set_surface_override_material(0, mech.plain[part])
 		return
-	if not mech.skins:
-		_prepare(mech)
 	for part: MeshInstance3D in mech.plain:
 		part.set_surface_override_material(0, mech.skins[int(part.name.begins_with("Stroke"))])
 	var from: int = fate.lead
@@ -187,10 +232,98 @@ func _prepare(mech: Mech) -> void:
 		skin.set_shader_parameter(&"lamps", old.emission_texture)
 
 
-func _process(_delta: float) -> void:
-	if fate.kind == Wheel.NONE:
+func _process(delta: float) -> void:
+	_rest -= delta
+	if _due and _rest <= 0.0 and not _rack.busy():
+		_due = false
+		_grow(Looks.steps(_bag.owned()), _bag.wheel.fate() if _bag.wheel else NONE)
+	if _loose:
+		_fly(delta)
+	elif _bare:
+		_dress(_bare.pop_back())
+	_warm -= delta
+	if _samples and _warm < 0.0:
+		for sample in _samples:
+			sample.queue_free()
+		_samples.clear()
+	if fate.kind != Wheel.NONE:
+		_front = minf(9.0, _front + CLIMB * delta)
+		var mech: Mech = _mechs[_rack.glyph]
+		for skin in mech.skins:
+			skin.set_shader_parameter(&"power", _steel.emission_energy_multiplier)
+			skin.set_shader_parameter(&"front", _front)
+
+
+# The same with the machine in use as a show: the new parts come out of the ground and lock one by one.
+func _grow(items: Dictionary, element: Dictionary) -> void:
+	if items == steps and element == fate:
 		return
+	_settle()
+	_rest = PAUSE
+	var mech: Mech = _mechs[_rack.glyph]
+	var before := mech.worn.values()
+	if element != fate:
+		_front = -0.6
+	steps = items
+	fate = element
+	_dress(mech)
+	_bare.assign(_mechs.values().filter(func(other: Mech) -> bool: return other != mech))
+	var unit := mech.unit.global_position
+	for part: MeshInstance3D in mech.worn.values():
+		if not part in before:
+			var loose := Loose.new()
+			loose.part = part
+			loose.home = part.transform
+			_loose.append(loose)
+	# From below to the top.
+	_loose.sort_custom(func(a: Loose, b: Loose) -> bool: return a.part.global_position.y < b.part.global_position.y)
+	for i in _loose.size():
+		var out := (_loose[i].part.global_position - unit).slide(Vector3.UP).normalized()
+		_loose[i].start = unit + out * 1.2 + Vector3.DOWN * 0.8
+		_loose[i].leave = 0.08 + SPREAD * i / maxf(6.0, _loose.size())
+	_clock = 0.0
+	if _loose:
+		_rack.lift(_loose[-1].leave + 0.1)
+		_fly(0.0)
+	growing.emit()
+
+
+func _fly(delta: float) -> void:
+	_clock += delta
+	var unit := (_mechs[_rack.glyph] as Mech).unit.global_position
+	for loose: Loose in _loose.duplicate():
+		var t := (_clock - loose.leave) / FLIGHT
+		var above := loose.part.get_parent_node_3d().global_transform
+		var goal := above * loose.home
+		loose.part.visible = t > 0.0
+		if t < 1.0:
+			var way := clampf(t, 0.0, 1.0)
+			way *= way * (2.2 - 1.2 * way)
+			var out := (goal.origin - unit).slide(Vector3.UP).normalized()
+			var bend := (loose.start + goal.origin) * 0.5 + out * 1.6
+			var at := loose.start.lerp(bend, way).lerp(bend.lerp(goal.origin, way), way)
+			var turn := Basis(Vector3.UP.cross(out).normalized() if out else Vector3.RIGHT, 2.6 * (1.0 - way))
+			loose.part.global_transform = Transform3D(turn * goal.basis.scaled_local(Vector3.ONE * lerpf(0.45, 1.0, way)), at)
+			continue
+		if not loose.landed:
+			loose.landed = true
+			_rack.lock(goal.origin, (goal.origin - unit).normalized(), _loose.size() == 1)
+		var jolt := maxf(0.0, 1.0 - (t - 1.0) * FLIGHT / JOLT)
+		loose.part.transform = loose.home.scaled_local(Vector3.ONE * (1.0 + 0.3 * jolt * jolt))
+		if jolt == 0.0:
+			_loose.erase(loose)
+
+
+# Everything into its place, for example when the player changes the machine.
+func _settle() -> void:
+	for loose in _loose:
+		loose.part.transform = loose.home
+		loose.part.show()
+	_loose.clear()
+	for mech in _bare:
+		_dress(mech)
+	_bare.clear()
+	_front = 9.0
 	for mech: Mech in _mechs.values():
-		if mech.unit.visible:
-			for skin in mech.skins:
-				skin.set_shader_parameter(&"power", _steel.emission_energy_multiplier)
+		for skin in mech.skins:
+			skin.set_shader_parameter(&"front", _front)
