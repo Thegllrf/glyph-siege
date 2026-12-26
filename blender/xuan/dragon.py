@@ -28,7 +28,7 @@ LOOSE = [(4, 0, .08, .44, 1), (13, 0, .10, .40, 1), (10, 0, .40, .92, 1), (6, 1,
          (1, 0, .52, .92, 2), (13, 1, .22, .80, 2), (5, 0, .10, .74, 2), (9, 0, .10, .56, 2)]
 
 
-def blade(m, points, wide, out=(0, 0, 1), light=None):
+def blade(m, points, wide, out=(0, 0, 1), light=None, paint=(EDGE, IRON), glow=0.):
     """A flat horn that ends in a point, with a hot edge if it has a light."""
     p = np.array(points, float)
     for i, (a, b) in enumerate(zip(p, p[1:])):
@@ -37,7 +37,7 @@ def blade(m, points, wide, out=(0, 0, 1), light=None):
         n = np.cross(s, t)
         ring = lambda c, w: [tuple(c + s*x*w + n*y*w) for x, y in ((1, 0), (0, .24), (-1, 0), (0, -.24))]
         w0, w1 = wide[i], wide[i + 1]
-        m.loft([ring(a, w0)[::-1], ring(b, w1)[::-1]], (EDGE, IRON), (i == 0, i == len(p) - 2))
+        m.loft([ring(a, w0)[::-1], ring(b, w1)[::-1]], paint, (i == 0, i == len(p) - 2), .15 if glow else .7, glow)
         if light:
             for k in (1, -1):
                 q = [a + s*w0*1.02, b + s*w1*1.02, b + s*w1*.70 + n*k*w1*.09, a + s*w0*.70 + n*k*w0*.09]
@@ -45,53 +45,55 @@ def blade(m, points, wide, out=(0, 0, 1), light=None):
 
 
 def front(m):
-    written(m, GLYPH, LOOSE, 1.6, .16)
-    m.part((0, 3.1, -.5), stage=0, role='trunk')
-    m.plate([(-1.30, .16), (1.90, .16), (2.86, .62), (2.92, 3.10), (2.74, 5.30), (2.10, 5.86), (-1.86, 5.86), (-2.86, 5.10), (-3.0, 3.70), (-2.62, 2.90), (-2.62, .62)], -.34, 0., .10)
-    m.frame = move(0, 3.2, 0)
-    hump(m, 2.35, 2.2, 1.5)
+    k = .72
+    at = lambda q: (q[0]*k + .03, (q[1] - 3.13)*k + 2.85)
+    written(m, [([at(q) for q in line], np.array(wide)*k) for line, wide in GLYPH], LOOSE, 1.35, .12)
+    m.part((0, 2.85, -.4), stage=0, role='trunk')
+    m.plate([(-1.35, .57), (1.45, .57), (2.12, .95), (2.24, 2.85), (2.12, 4.65), (1.50, 5.07), (-1.50, 5.07), (-2.12, 4.65), (-2.24, 2.85), (-2.12, .95)], -.30, 0., .09)
+    m.frame = move(0, 2.85, 0)
+    hump(m, 1.7, 1.7, 1.1)
     m.frame = np.eye(4)
-    rivets(m, (2.78, 1.0, 0), (2.80, 5.0, 0), 8)
-    rivets(m, (-2.50, .9, 0), (-2.50, 2.7, 0), 5)
-    rivets(m, (-1.5, 5.72, 0), (-.2, 5.72, 0), 4)
-    for e in (-1, 1):       # the mane: overlapping lames, and blades that spread like a sunburst
-        m.part((e*3.2, 3.6, -.3), stage=0, role='guard', side=e)
-        for i, (y, x, up) in enumerate(((5.35, 2.52, 1.30), (4.45, 2.78, .90), (3.50, 2.80, .42), (2.55, 2.70, -.06))):
-            o = [(x - .42, y - .62), (x + .10, y - .58), (x + .46, y - .10), (x + .40, y + .34), (x - .42, y + .42)]
-            m.plate(mirror(o, e), -.52 - .05*i, -.10 - .05*i, .05, IRON, (EDGE, IRON))
-            for a, b in ((x - .22, y - .42), (x + .22, y - .06)):
-                rivet(m, (e*a, b, -.10 - .05*i), .05)
-            far = 1.55 - .16*i
-            q = [(e*(x + .22), y, -.34), (e*(x + .22 + far*.55), y + up*.45, -.46), (e*(x + .22 + far), y + up, -.74)]
-            blade(m, q if e > 0 else q, (.26, .22, .01), (0, 0, 1), EMBER if i % 2 == 0 else None)
+    for e in (-1, 1):
+        rivets(m, (e*2.08, 1.35, 0), (e*2.08, 4.35, 0), 7, .04)
+        for i, y in enumerate((3.75, 2.85, 1.95)):       # the breastplate is hung on iron lames
+            o = [(1.95, y - .40), (2.42, y - .30), (2.58, y + .04), (2.40, y + .34), (1.95, y + .36)]
+            m.plate(mirror(o, e), -.40, -.06 - .03*i, .05, IRON, (EDGE, IRON))
+            rivet(m, (e*2.36, y, -.06 - .03*i), .05)
 
 
 def skull_plates(m):
-    """Snout along +Z, 2.7 long, the neck joint in the origin."""
+    """Snout along +Z, 2.7 long, the neck joint in the origin. Red lacquer over iron."""
     ring = lambda w, h, y, z, top=.62: [(x*w, y + v*h, z) for x, v in ((-.72, -1), (.72, -1), (1, -.25), (top, 1), (-top, 1), (-1, -.25))]
     m.loft([ring(.40, .36, .06, -.62), ring(.66, .52, .16, -.30), ring(.70, .50, .20, .16), ring(.46, .34, .12, .52), ring(.40, .25, .08, 1.18),
             ring(.46, .30, .12, 1.52), ring(.34, .20, .08, 1.80)], (EDGE, LACQUER))
     m.face([(-.30, -.20, .30), (-.24, -.18, 1.62), (.24, -.18, 1.62), (.30, -.20, .30)][::-1], EMBER, 0., .8)     # the palate
+    m.frame = m.frame @ FLAT
+    m.bar([(0, .46), (0, 1.16), (0, 1.62)], [.17, .13, .20], .28, .47, .05, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .22)     # the bridge
+    m.bar([(0, -.50), (0, .34)], [.20, .24], .60, .80, .06, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .22)
+    m.frame = m.frame @ FLAT
     for e in (-1, 1):
         # A brow like a blade over the eye, that runs back into a crest.
-        blade(m, [(e*.10, .50, .98), (e*.52, .58, .40), (e*.86, .74, -.30), (e*1.02, 1.02, -1.10)], (.10, .20, .20, .01), (0, 1, -.2))
-        q = [(e*.565, .30, .50), (e*.665, .30, .20), (e*.705, .47, .22), (e*.60, .47, .50)]
-        m.face(q if e < 0 else q[::-1], HOT, 0., 1.)
-        m.spike((e*.24, .30, 1.60), (e*.40, .58, 1.44), .12)
-        m.face([(e*.13, .22, 1.755), (e*.27, .20, 1.72), (e*.24, .10, 1.80)][::e], EMBER, 0., 1.)       # nostrils
+        blade(m, [(e*.12, .52, 1.0), (e*.54, .60, .42), (e*.88, .76, -.30), (e*1.08, 1.10, -1.15)], (.12, .22, .22, .01), (0, 1, -.2), None, m.enamel[1::-1], .2)
+        kept = m.frame
+        m.frame = kept @ move(e*.66, .36, .44) @ turn('y', e*52) @ turn('x', -8)
+        eye(m, (0, 0, 0), .16)
+        m.frame = kept
+        m.spike((e*.24, .30, 1.60), (e*.42, .62, 1.42), .13, m.enamel[1::-1], .15, .2)
+        m.face([(e*.13, .22, 1.765), (e*.28, .20, 1.73), (e*.24, .08, 1.81)][::e], EMBER, 0., 1.)       # nostrils
+        # The cheek: a red plate with a hot rim.
+        blade(m, [(e*.56, -.06, .46), (e*.88, -.10, -.06), (e*1.20, .04, -.74)], (.15, .22, .01), (0, 0, 1), EMBER, m.enamel[1::-1], .2)
         for i, z in enumerate((.62, .88, 1.14, 1.40, 1.64)):
-            m.spike((e*(.36 - .03*(i == 4)), -.12, z), (e*.37, -.44 - .16*(i == 4), z + .05), .075 + .02*(i == 4), BONE)
+            m.spike((e*(.36 - .03*(i == 4)), -.10, z), (e*.38, -.46 - .20*(i == 4), z + .05), .085 + .025*(i == 4), BONE)
         # Antlers.
-        horn(m, [(e*.34, .56, -.18), (e*.70, 1.10, -.62), (e*.98, 1.72, -.80), (e*1.52, 2.26, -.66)], [.17, .15, .11, .01], (0, 0, 1))
-        for a, b, w in (((.62, .98, -.50), (1.26, 1.24, -.36), .11), ((.92, 1.58, -.76), (.74, 2.24, -.70), .10), ((1.16, 1.90, -.74), (1.74, 1.88, -.60), .08)):
+        horn(m, [(e*.34, .56, -.18), (e*.76, 1.06, -.56), (e*1.10, 1.64, -.70), (e*1.62, 2.06, -.54)], [.20, .17, .13, .01], (0, 0, 1))
+        for a, b, w in (((.66, .94, -.46), (1.36, 1.10, -.30), .13), ((1.0, 1.46, -.66), (.82, 2.16, -.62), .12), ((1.28, 1.80, -.64), (1.90, 1.66, -.50), .09)):
             m.spike((e*a[0], *a[1:]), (e*b[0], *b[1:]), w, BONE)
-        # The collar: iron and fire by turns.
-        for i, (a, up) in enumerate(((-34, .1), (-2, .5), (30, .9))):
-            t = np.array((e*cos(a*pi/180), sin(a*pi/180), -.72))
-            c = np.array((e*.52, .10 + .16*i, -.26))
-            blade(m, [c, c + t*.62, c + t*1.15], (.22, .19, .01), (0, 0, 1), EMBER)
+        for i, (a, far) in enumerate(((-40, .9), (-14, 1.15), (14, 1.25))):      # the mane
+            t = np.array((e*cos(a*pi/180), sin(a*pi/180), -.62))
+            c = np.array((e*.50, .02 + .14*i, -.30))
+            blade(m, [c, c + t*.55*far, c + t*far], (.20, .17, .01), (0, 0, 1), EMBER)
     for i, (z, h) in enumerate(((.44, .34), (.04, .52), (-.36, .60))):
-        m.spike((0, .52 + .10*(i > 0), z), (0, .62 + h, z - .42), .12, m.enamel[:2][::-1], .15, .2)
+        m.spike((0, .58 + .10*(i > 0), z), (0, .70 + h, z - .42), .13, m.enamel[1::-1], .15, .25)
 
 
 def jaw_plates(m):
@@ -102,8 +104,8 @@ def jaw_plates(m):
         for i, z in enumerate((.70, .98, 1.26, 1.52)):
             m.spike((e*(.29 - .05*(i == 3)), -.24, z), (e*.31, .02 + .12*(i == 3), z + .03), .065, BONE)
         blade(m, [(e*.40, -.34, .20), (e*.74, -.46, -.16), (e*.98, -.40, -.62)], (.17, .15, .01), (0, 1, 0), EMBER)
-    for x, z, far in ((-.16, 1.0, .50), (.16, 1.0, .50), (0, 1.36, .72)):     # the beard
-        m.spike((x, -.46, z), (x*1.4, -.50 - far, z - .10), .09, EMBER, 0., .8)
+    for x, z, far in ((-.18, .62, .30), (.18, .62, .30), (0, .90, .34)):     # the beard, short: the character begins below it
+        m.spike((x, -.46, z), (x*1.6, -.50 - far*.5, z - far*1.6), .09, EMBER, 0., .8)
 
 
 def whisker(m, e):
@@ -113,7 +115,7 @@ def whisker(m, e):
 
 def foreleg(m, e):
     """Reaches out beside the character, five claws spread."""
-    shoulder, elbow, wrist = (np.array(v, float)*(e, 1, 1) for v in ((2.70, 2.10, -.40), (3.62, 1.52, -.42), (3.62, .92, .50)))
+    shoulder, elbow, wrist = (np.array(v, float)*(e, 1, 1) for v in ((1.90, 1.60, -.10), (2.86, 1.16, .05), (2.92, .72, .85)))
     m.limb(shoulder, elbow, (.26, .34, .26), (.26, .32, .24), (IRON, LACQUER))
     piston(m, shoulder + (e*.1, -.30, .20), elbow + (-e*.1, -.24, .24), .07)
     tube(m, [elbow - (0, 0, .28), elbow + (0, 0, .28)], [.30]*2, (EDGE, IRON), 8, (0, 1, 0))
@@ -136,18 +138,18 @@ def foreleg(m, e):
 def dragon():
     m = lord('dragon')
     front(m)
-    neck = np.array((.0, 6.05, -.15))
+    neck = np.array((.0, 6.0, -.20))
     for note, make in (('head', skull_plates), ('jaw', jaw_plates)):
         m.part(neck + (0, .1 if note == 'head' else -.36, .5), stage=0, role=note, pivot=[float(v) for v in neck])
-        m.frame = move(*neck) @ scaled(1.12)
+        m.frame = move(*neck) @ scaled(1.2)
         make(m)
         m.frame = np.eye(4)
     for e in (-1, 1):
         m.part(neck + (e*1.0, .4, 1.0), stage=0, role='whisker', side=e, pivot=[float(v) for v in neck])
-        m.frame = move(*neck) @ scaled(1.12)
+        m.frame = move(*neck) @ scaled(1.2)
         whisker(m, e)
         m.frame = np.eye(4)
-        m.part((e*3.4, 1.4, 0), stage=0, role='arm', side=e, pivot=[e*2.70, 2.10, -.40])
+        m.part((e*2.6, 1.1, .5), stage=0, role='arm', side=e, pivot=[e*1.90, 1.60, -.10])
         foreleg(m, e)
     return m
 
@@ -171,9 +173,9 @@ def link():
         m.loft([section(.66, z - .07), section(.72, z - .03), section(.72, z + .05), section(.66, z + .09)], (EDGE, IRON), (False, False))
     m.frame = FLAT.copy()
     m.frame[1, 3] = .58
-    fire(m, [(0, -.70), (0, .60)], np.array([.125, .125]), .0, .07)
+    fire(m, [(0, -.70), (0, .60)], np.array([.15, .15]), .0, .09)
     for e in (-1, 1):
-        m.bar([(e*.20, -.70), (e*.20, .60)], [.065]*2, -.06, .17, .03, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
+        m.bar([(e*.23, -.70), (e*.23, .60)], [.07]*2, -.06, .17, .03, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .12)
     for e in (-1, 1):
         m.frame = move(e*.60, -.02, -.06) @ turn('y', e*90)
         grille(m, 0, 0, .15, .17, 2, .0)
@@ -191,12 +193,12 @@ def scale():
     for z, w, y in ((-.34, .52, .70), (.22, .58, .76)):
         for e in (-1, 1):
             m.frame = move(0, y, z) @ turn('z', -e*24) @ turn('x', 9) @ FLAT
-            o = [(.05, -.40), (w*.62, -.30), (w, .06), (w*.86, .32), (.05, .36)]
-            m.plate(mirror(o, e), -.03, .06, .035, IRON, (EDGE, IRON))
+            o = [(.13, -.40), (w*.62, -.30), (w, .06), (w*.86, .32), (.13, .36)]
+            m.plate(mirror(o, e), -.03, .06, .035, m.enamel[0], m.enamel[1:], m.enamel[2], .15, .10)
             for x, v in ((w*.55, -.16), (w*.78, .16)):
                 rivet(m, (e*x, v, .06), .04)
     m.frame = np.eye(4)
-    m.spike((0, .74, .10), (0, 1.36, -.52), .15, (EDGE, IRON))
+    m.spike((0, .74, .10), (0, 1.44, -.52), .15, m.enamel[1::-1], .15, .2)
     return m
 
 

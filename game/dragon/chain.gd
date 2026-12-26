@@ -1,12 +1,16 @@
 extends Node3D
-## The body of the dragon. Its links follow each other like a rope, so it flies where the front has flown.
-## At rest it winds behind the front; `hug` lays it round the core.
+## The body of the dragon. In flight its links follow each other like a rope, so it goes where the front has gone.
+## At rest it winds round the character like the dragon on a medallion, and `hug` lays it round the core.
 
 const Plating := preload("res://giant/plating.gd")
 const Shard := preload("res://boss/shard.gd")
 const COUNT := 14
 const PITCH := 1.24
+const NECK := Vector3(0, 5.75, -1.1)
 const HOVER := 3.2
+## Its wreath, in the plane of the front.
+const WREATH := Vector2(3.1, 2.6)
+const MIDDLE := Vector3(0, 2.95, -0.85)
 ## The ring round the core.
 const RADIUS := 3.4
 const LOW := 0.85
@@ -27,6 +31,7 @@ var _scales: MultiMesh
 var _haunch := MeshInstance3D.new()
 var _tail := MeshInstance3D.new()
 var _clock := 0.0
+var _facing := Vector3.BACK
 var _scale_at: Vector3
 var _bare := {} # Links that have lost their armour.
 
@@ -74,7 +79,7 @@ func dress(paint: ShaderMaterial) -> void:
 
 
 static func bulk(i: int) -> float:
-	return 1.10 - 0.56 * pow(maxf(0.0, (i - 3.0) / (COUNT - 3.0)), 1.3) - 0.20 * maxf(0.0, (3.0 - i) / 3.0)
+	return 1.24 - 0.72 * pow(maxf(0.0, (i - 3.0) / (COUNT - 3.0)), 1.15) - 0.26 * maxf(0.0, (3.0 - i) / 3.0)
 
 
 func lay(neck: Vector3, way: Vector3) -> void:
@@ -83,46 +88,52 @@ func lay(neck: Vector3, way: Vector3) -> void:
 		spots[i + 1] = spots[i] + way * PITCH * bulk(i)
 
 
-## calm: how fast it winds back into its pose, per second. hug: 1 when it lies round the core, from the angle `first`.
-func advance(delta: float, neck: Vector3, calm: float, side: float, hug := 0.0, first := 0.0) -> void:
+## `front` is the place of the breastplate. wound: 1 when it lies round the character, 0 when it flies.
+## hug: 1 when it lies round the core, from the angle `first`. side: 1 clockwise, -1 the other way.
+func advance(delta: float, front: Transform3D, side: float, wound: float, hug := 0.0, first := 0.0) -> void:
 	_clock += delta
-	spots[0] = neck
-	var keep := exp(-calm * delta)
+	spots[0] = front * NECK
+	_facing = front.basis.z.normalized()
+	var turn := -0.18
 	var around := first
 	for i in COUNT:
-		var way := (spots[i + 1] - spots[i]).normalized()
-		var yaw := side * (0.55 + 1.05 * sin(i * 0.55 - _clock * 0.9))
-		var pitch := 0.50 * cos(i * 0.75 - _clock * 1.3) + clampf((HOVER - spots[i].y) * 0.5, -0.6, 0.6)
-		var rest := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-		if way.dot(rest) > -0.98:
-			way = rest.slerp(way, keep)
 		var size := bulk(i)
-		var there := spots[i] + way * PITCH * size
+		var far := PITCH * size
+		var way := (spots[i + 1] - spots[i]).normalized()
+		way.y += (clampf((HOVER - spots[i].y) * 0.4, -0.5, 0.5) + 0.25 * cos(i * 0.8 - _clock * 3.0)) * delta * 2.0
+		var there := spots[i] + way.normalized() * far
+		if wound > 0.0:
+			var wide := 1.0 + 0.030 * sin(i * 0.9 - _clock * 2.2) + 0.45 * pow(maxf(0.0, i - 9.5) / 4.0, 2.0)
+			turn += far / (WREATH.x * 0.94)
+			var bed := MIDDLE + Vector3(side * sin(turn) * WREATH.x * wide, cos(turn) * WREATH.y * wide, 0.16 * sin(i * 0.7 - _clock * 1.7))
+			there = there.lerp(front * bed, wound)
 		if hug > 0.0:
-			around += side * PITCH * size / RADIUS
+			around += side * far / RADIUS
 			var bed := center + Vector3(cos(around) * RADIUS, LOW + 0.12 * sin(i * 1.1 - _clock * 2.0), sin(around) * RADIUS)
 			there = there.lerp(bed, hug)
-		there.y = maxf(there.y, 0.72 * size)
+		there.y = maxf(there.y, 0.55 * size)
 		spots[i + 1] = there
-	_draw()
+	_draw(wound)
 
 
 func at(i: int) -> Vector3:
 	return (spots[i] + spots[i + 1]) * 0.5
 
 
-func pose_of(i: int) -> Transform3D:
+## Its back with the fire looks up, and to the camera when it is wound.
+func pose_of(i: int, wound := 0.0) -> Transform3D:
 	var forward := (spots[i] - spots[i + 1]).normalized()
-	var up := _ups[i].lerp(Vector3.UP, 0.15)
+	var outward := (at(i) - spots[0] + Vector3.UP * 2.7).normalized()
+	var up := _ups[i].lerp((Vector3.UP + _facing * 0.5).lerp(_facing + outward * 0.45, wound), 0.2)
 	up = (up - forward * up.dot(forward)).normalized()
 	_ups[i] = up
 	return Transform3D(Basis(up.cross(forward), up, forward).scaled(Vector3.ONE * bulk(i)), at(i))
 
 
-func _draw() -> void:
+func _draw(wound: float) -> void:
 	skin.set_shader_parameter("clock", _clock)
 	for i in COUNT:
-		var pose := pose_of(i)
+		var pose := pose_of(i, wound)
 		var own := Color(heat[i], flash[i], i * 0.8, marked[i])
 		_links.set_instance_transform(i, pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO))
 		_links.set_instance_custom_data(i, own)
@@ -130,5 +141,5 @@ func _draw() -> void:
 		_scales.set_instance_custom_data(i, own)
 		if i == HIPS:
 			_haunch.global_transform = pose * Transform3D(Basis(Vector3.RIGHT, 0.22 * sin(_clock * 2.4)) * Plating.UPRIGHT, Vector3.ZERO)
-	var end := pose_of(COUNT - 1)
+	var end := pose_of(COUNT - 1, wound)
 	_tail.global_transform = end * Transform3D(Basis(Vector3.UP, 0.35 * sin(_clock * 2.0)) * Plating.UPRIGHT, Vector3(0, 0, -PITCH * 0.75))

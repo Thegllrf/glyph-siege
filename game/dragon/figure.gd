@@ -5,9 +5,7 @@ extends Node3D
 const Plating := preload("res://giant/plating.gd")
 const Shard := preload("res://boss/shard.gd")
 const Chain := preload("res://dragon/chain.gd")
-const NECK := Vector3(0, 4.3, -1.5)
-const MOUTH := Vector3(0, 0.1, 2.0)
-const FLOAT := 0.35
+const FLOAT := 0.2
 
 var stage := 0
 var chain := Chain.new()
@@ -54,8 +52,8 @@ func _init() -> void:
 	add_child(chain)
 
 
-func neck() -> Vector3:
-	return _body.to_global(NECK)
+func place() -> Transform3D:
+	return _body.global_transform
 
 
 ## drift: its speed over the board. rise: metres above its usual height. look: where its prey is.
