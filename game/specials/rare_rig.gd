@@ -51,8 +51,10 @@ static func _pieces(text: String) -> Dictionary:
 			var form: Node3D = crate.find_child(NODES[kind], true, false)
 			var list := []
 			for part: MeshInstance3D in form.find_children("*", "MeshInstance3D", true, false):
-				part.mesh.surface_set_material(0, _skin)
-				list.append([part.name.trim_prefix(NODES[kind] + "_"), part.mesh, part.position, part.get_meta("extras", {})])
+				var mesh := part.mesh
+				part.mesh = null # Or all pieces of all five take a place among the instance variables, and a browser has 64.
+				mesh.surface_set_material(0, _skin)
+				list.append([part.name.trim_prefix(NODES[kind] + "_"), mesh, part.position, part.get_meta("extras", {})])
 			_kinds[kind] = {"pivot": float(form.get_meta("extras").pivot), "pieces": list}
 		crate.free()
 	return _kinds[text]

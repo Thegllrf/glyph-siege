@@ -17,9 +17,15 @@ uniform float step_height = .12;
 uniform float flutter = .1;
 // How far it is winding up, striking, hurt and broken, 0 to 1 each. Broken counts up from -1 while the
 // machine is put together.
-instance uniform vec4 act = vec4(0.);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// Browsers have room for 64 such instances. There foes/army.gd keeps them in a texture, one row for each machine.
+uniform sampler2D crowd : filter_nearest;
+uniform int slot = 0;
+#else
+instance uniform vec4 own_act = vec4(0.);
 // How much it walks, where it heads, and a number of its own so that no two walk in step.
-instance uniform vec3 gait = vec3(1., 0., 0.);
+instance uniform vec3 own_gait = vec3(1., 0., 0.);
+#endif
 // Machines nearer to the lens than the mech glow less, or the front row hides the fight behind it.
 // The mech stands 13 m away in the low camera. In the high one nothing comes this close.
 uniform float front = .72;
@@ -28,6 +34,7 @@ varying vec2 margin;	// Distance to the edge of the plate, and that of its middl
 varying flat float dim;
 varying flat float lit;
 varying flat float ash;	// Grey and cold.
+varying flat float hurt;
 
 #include "res://foes/iron.gdshaderinc"
 #include "res://foes/plate.gdshaderinc"
@@ -46,6 +53,14 @@ vec3 yawed(vec3 p, float a) {
 }
 
 void vertex() {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 act = texelFetch(crowd, ivec2(0, slot), 0);
+	vec3 gait = texelFetch(crowd, ivec2(1, slot), 0).xyz;
+#else
+	vec4 act = own_act;
+	vec3 gait = own_gait;
+#endif
+	hurt = act.z;
 	spot = VERTEX;
 	margin = CUSTOM0.xy;
 	int at = int(UV2.x + .5);
@@ -120,7 +135,7 @@ void fragment() {
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	SPECULAR = .5 * dim;
-	EMISSION = m.light * dim * lit + act.z * (vec3(1., .45, .22) * .07 + m.albedo * .6);
+	EMISSION = m.light * dim * lit + hurt * (vec3(1., .45, .22) * .07 + m.albedo * .6);
 	ALBEDO = shown(ALBEDO);
 	EMISSION = shown(EMISSION);
 }
