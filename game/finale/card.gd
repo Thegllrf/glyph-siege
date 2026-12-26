@@ -16,6 +16,7 @@ const PAPER := Color("fff4da")
 const LOOKS := {
 	"死": {"title": "巨型「死」", "line": "正走向太极核心", "seal": Color("1a0f10"), "glyph": Color("ff6a4a"), "light": Color("ff4a30")},
 	"將": {"title": "敌将「將」", "line": "亲自出战", "seal": Color("7c1d12"), "glyph": Color("ffdf9c"), "light": Color("ffc65c")},
+	"龍": {"title": "铁甲「龍」", "line": "破云而下", "seal": Color("360c08"), "glyph": Color("ff8a48"), "light": Color("ff6a2c")},
 }
 
 var _glyph := ""

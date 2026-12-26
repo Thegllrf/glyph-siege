@@ -13,9 +13,11 @@ const BOLT_SPEED := 8.0
 const BOLT_REACH := 0.62
 const REACH := 0.87
 const CORE_RADIUS := 1.7
-const REST := Vector3(0, 0.56, 0.30)
-const DRAW := 0.34
-const HEIGHT := 1.44
+const REST := Transform3D(Basis(Vector3.RIGHT, 0.157), Vector3(0, 2.76, 0.12))  # Of the bolt, on the rail above the machine.
+const DRAWN := Vector3(0, -0.02, -0.56)  # Where the string takes it from there.
+const START := 0.30  # The bolt sets out this far in front.
+const LOW := 0.56  # The bolt comes down to this height on its way.
+const DIVE := 5.0
 const LINE_FROM := 1.0
 
 enum Phase { MOVE, AIM, RECOIL }
@@ -27,21 +29,18 @@ var _phase := Phase.MOVE
 var _aim := Vector3.BACK
 var _side := 1.0
 var _kick := 0.0
-var _stride := 1.0  # 0 while it stands to aim.
 var _flying := false
 var _bolt: MeshInstance3D
 var _line: MeshInstance3D
 
 
 func _init() -> void:
-	var mount := Factory.Hover.new()
-	mount.altitude = HEIGHT
-	mount.phase = randf_range(0.0, TAU)
-	_build(mount, HEIGHT, &"crossbow_glyph", &"crossbow", 1.35)
+	_build("弩", 1.7)
+	_mount.phase = randf_range(0.0, TAU)
 	_side = 1.0 if randf() < 0.5 else -1.0
 	_remain = randf_range(0.5, 1.5)
 	_bolt = Hull.piece(&"bolt", &"hull", _rig)
-	_bolt.position = REST
+	_bolt.transform = REST
 	_line = Hull.piece(&"line", &"line", self)
 	_line.top_level = true
 	_line.hide()
@@ -141,11 +140,12 @@ func _shoot() -> void:
 	_line.hide()
 	_flying = true
 	_bolt.top_level = true
-	_bolt.global_transform = Transform3D(Basis(Vector3.UP, atan2(_aim.x, _aim.z)), global_position + _aim * REST.z + Vector3.UP * REST.y)
+	_bolt.global_transform = Transform3D(Basis(Vector3.UP, atan2(_aim.x, _aim.z)), global_position + _aim * START + Vector3.UP * REST.origin.y)
 
 
 func _fly(delta: float, player: Vector3) -> void:
 	var at := _bolt.global_position + _bolt.global_basis.z * BOLT_SPEED * delta
+	at.y = move_toward(at.y, LOW, DIVE * delta)
 	_bolt.global_position = at
 	if _flat(player - at).length_squared() < BOLT_REACH * BOLT_REACH:
 		_land()
@@ -161,21 +161,21 @@ func _land() -> void:
 	_flying = false
 	_bolt.hide()
 	_bolt.top_level = false
-	_bolt.transform = Transform3D(Basis.IDENTITY, REST)
+	_bolt.transform = REST
 
 
 func _pose(delta: float) -> void:
 	_kick = move_toward(_kick, 0.0, delta * 4.0)
 	if _phase != Phase.RECOIL:
 		_rig.rotation.y = lerp_angle(_rig.rotation.y, atan2(_aim.x, _aim.z), minf(1.0, delta * 14.0))
-	_rig.position = _rig.basis.z * -0.28 * _kick * _kick
-	_stride = move_toward(_stride, float(_phase != Phase.AIM), delta * 6.0)
-	_parts[1].set_instance_shader_parameter(&"pace", _stride)
+	heading = _rig.rotation.y
+	figure.x = smoothstep(0.0, 0.7, 1.0 - _remain / AIM_TIME) if _phase == Phase.AIM else 0.0
+	figure.y = _kick * _kick
 	if _flying:
 		return
 	if not _bolt.visible and _remain < 0.7:
 		_bolt.show()
-	_bolt.position.z = REST.z - (DRAW * smoothstep(0.0, 0.7, 1.0 - _remain / AIM_TIME) if _phase == Phase.AIM else 0.0)
+	_bolt.position = REST.origin + DRAWN * figure.x
 
 
 ## Puts the line on the ground, from the crossbow to the place where the bolt will end.
