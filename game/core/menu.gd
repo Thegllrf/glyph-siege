@@ -19,7 +19,7 @@ var setup := preload("res://setup/panel.gd").new()
 var tiers := preload("res://setup/tiers.gd").new()
 const GLYPHS := ["車","馬","炮","象"]
 const SPECS := ["双剑剑气","四发连射","远程聚能","踏地震波"]
-const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。","走进敌群踏地，震波击中身边所有敌机。"]
+const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四台。","擅长打巨敌：射速最快，单个目标受伤最多。","擅长清敌群：远处一炮引爆一片，被围住时炸不开。","擅长贴身战：多 4 点耐久，震开身边所有敌人，走得慢。"]
 ## Two rows of two cards.
 const CARD := Vector2(284,54)
 const DRILL := 11
@@ -130,8 +130,8 @@ func _draw() -> void:
 		draw_rect(Rect2(621,130,39,91), Color("ffdfae"),  false, 1.5)
 		for i in 2:
 			draw_string(song, Vector2(625,168+41*i),["出","阵"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,31,Color("fff4d2"))
-		label("选择机甲",113,295,22,GOLD,true)
-		draw_line(Vector2(230,287),Vector2(520,287),Color("796a4a"),1)
+		label("选择机甲，一局用到底",113,295,22,GOLD,true)
+		draw_line(Vector2(362,287),Vector2(530,287),Color("796a4a"),1)
 		label("Q  /  E    切换",555,295,20,DIM)
 		for i in GLYPHS.size():
 			var tint := panel(i+7,selected==i)
@@ -155,7 +155,7 @@ func _draw() -> void:
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
-		label("WASD  移动      F  切换视角      Tab  工坊或道具     1 2 3 4  换字",113,807,21,DIM)
+		label("WASD  移动      F  切换视角      Tab  工坊或道具",113,807,21,DIM)
 		label("空格  大招      ESC  暂停      60 秒模式另有  Z X C V B  切换五行",113,852,21,DIM)
 		label("v"+str(ProjectSettings.get_setting("application/config/version")),1485,859,18,GOLD)
 	if not pausing:

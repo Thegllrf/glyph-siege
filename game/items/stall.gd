@@ -10,6 +10,11 @@ const PRICE_RISE := 0.11
 ## Chance of tier 1, 2 and 3 for one slot: in round 1, more with every round, at most. Luck
 ## multiplies it. The highest tier is tried first.
 const ODDS := [[0.15, 0.06, 0.45], [0.0, 0.05, 0.3], [-0.06, 0.02, 0.1]]
+## This item unlocks the other mechs. From the first round with tier 3 on, every break has this
+## extra chance to bring it. Without it one game in seven would see it.
+const FIND := "type"
+const FIND_ROUND := 5
+const FIND_CHANCE := 0.06
 
 var offers: Array[Dictionary] = []
 var _bag: Bag
@@ -28,6 +33,9 @@ func open(round_number: int) -> void:
 	_round = maxi(1, round_number)
 	_rerolls = 0
 	_fill()
+	var slot := _chance.randi_range(0, SLOTS - 1)
+	if _round >= FIND_ROUND and _chance.randf() < FIND_CHANCE and not offers[slot].locked and _new(FIND):
+		offers[slot] = _offer(FIND)
 
 
 ## Returns the price paid, or -1 if nothing was bought.
@@ -73,17 +81,23 @@ func _fill() -> void:
 			offers[i] = _draw()
 
 
+## There is room for it, and it is not on offer already.
+func _new(id: String) -> bool:
+	return not _bag.full(id) and offers.all(func(offer: Dictionary) -> bool: return offer.get("id") != id)
+
+
 func _draw() -> Dictionary:
-	var pool: Array = Catalog.ITEMS.keys().filter(func(id: String) -> bool:
-		return not _bag.full(id) and offers.all(func(offer: Dictionary) -> bool: return offer.get("id") != id)
-	)
+	var pool: Array = Catalog.ITEMS.keys().filter(_new)
 	var tier := _roll()
 	var choice := []
 	# The catalogue has enough items without a maximum, so the pool is never empty.
 	while choice.is_empty():
 		choice = pool.filter(func(id: String) -> bool: return Catalog.ITEMS[id].tier == tier)
 		tier = posmod(tier - 1, 4)
-	var id: String = choice[_chance.randi_range(0, choice.size() - 1)]
+	return _offer(choice[_chance.randi_range(0, choice.size() - 1)])
+
+
+func _offer(id: String) -> Dictionary:
 	var item: Dictionary = Catalog.ITEMS[id]
 	return {"id": id, "glyph": item.glyph, "title": item.title, "tier": item.tier, "lines": Catalog.lines(id),
 		"price": roundi(item.price * (1.0 + PRICE_RISE * (_round - 1))), "locked": false, "sold": false,
