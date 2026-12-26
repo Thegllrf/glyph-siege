@@ -3,17 +3,19 @@ extends Node3D
 
 signal impact(point: Vector3, piercing: bool)
 signal discharged(piercing: bool)
+signal exploded(radius: float)
 signal countered(point: Vector3)
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
-const WIDE_BEAM := 0.6
+const WIDE_BEAM := 1.1 # As wide as the sword wave looks.
 const BURST_RADIUS := 2.0
 ## Closer hits do not explode, so the cannon cannot clear a ring of enemies
 ## around a player who stands still.
 const MIN_BLAST := 2.75
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Elements := preload("res://phases/elements.gd")
 const MUZZLE := Vector3.UP * 1.25
 const HIT_HEIGHT := Vector3.UP * 0.8
 
@@ -21,6 +23,7 @@ const HIT_HEIGHT := Vector3.UP * 0.8
 @export var damage := 1.0
 var crit := 0.0 # Chance of double damage.
 var pierce := 0 # More targets for each shot.
+var crowd := false # The ten rounds: every volley of 馬 goes through one more enemy.
 var blast := 0.0 # Added share of the explosion's radius.
 var counter := 0.0 # Added share of damage with the countering element.
 var element := "" # The tuned one of the 五行.
@@ -45,7 +48,8 @@ func upgrade() -> void:
 	_shots = 0
 
 
-func shoot(origin: Vector3, direction: Vector3) -> void:
+## muzzle: the tip of the blade or barrel, only for the picture. blade: the one that swings, -1 left, 1 right.
+func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 0) -> void:
 	var aim := Vector3(direction.x, 0.0, direction.z).normalized()
 	if aim == Vector3.ZERO:
 		return
@@ -60,6 +64,8 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 	add_child(volley)
 	discharged.emit(piercing)
 	var hits_left := 3 if piercing else 1
+	if crowd and not cannon:
+		hits_left += 1
 	var half_width := HALF_WIDTH
 	if laser:
 		hits_left = 4 if powered else 2
@@ -89,7 +95,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		var point := target.global_position
 		point.y = 0.0
 		var direct_id := target.get_instance_id()
-		_strike(target)
+		_strike(target, volley)
 		volley.hit(point + HIT_HEIGHT)
 		impact.emit(point + HIT_HEIGHT, piercing)
 		if cannon and point.distance_to(origin) >= MIN_BLAST:
@@ -98,7 +104,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		if hits_left == 0:
 			end = origin + aim * (point - origin).dot(aim) if laser else point
 			break
-	volley.fire(origin + MUZZLE, end + HIT_HEIGHT)
+	volley.fire(origin + MUZZLE, end + HIT_HEIGHT, muzzle, blade)
 
 
 func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> void:
@@ -117,24 +123,27 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 		if not is_instance_valid(victim) or victim.is_queued_for_deletion() or not victim.is_in_group(&"mobs"):
 			continue
 		var point := victim.global_position + HIT_HEIGHT
-		_strike(victim)
+		_strike(victim, volley)
 		impact.emit(point, false)
 		volley.hit(point, true)
 		remaining -= 1
 		if remaining == 0:
 			break
 	volley.detonate(center, radius)
+	exploded.emit(radius)
 
 
-func _strike(target: Node3D) -> void:
+func _strike(target: Node3D, volley: Volley) -> void:
 	var kind: Variant = target.get(&"element")
 	var amount := _whole(damage)
 	if crit > 0.0 and randf() < crit:
 		amount *= 2
+		volley.critical(target.global_position + HIT_HEIGHT)
 	var dealt := Wuxing.hit(amount, element, kind) if kind else amount
 	if dealt > amount:
 		dealt = _whole(dealt * (1.0 + counter))
 		countered.emit(target.global_position + HIT_HEIGHT)
+		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
 	target.call(&"take_hit", dealt)
 
 
@@ -143,14 +152,14 @@ func _whole(amount: float) -> int:
 	return least + int(amount - least > 0.001 and randf() < amount - least)
 
 
-## A destroyed enemy that explodes.
-func burst(center: Vector3) -> void:
+## An explosion that costs no shot: a destroyed enemy, or the mech that strikes back when it is hit.
+func burst(center: Vector3, radius := BURST_RADIUS, amount := 1) -> void:
 	var volley := Volley.new("炮", false, false)
 	add_child(volley)
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
-		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= BURST_RADIUS * BURST_RADIUS:
-			mob.call(&"take_hit", 1)
-	volley.detonate(center, BURST_RADIUS)
+		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= radius * radius:
+			mob.call(&"take_hit", amount)
+	volley.detonate(center, radius)
 
 
 ## Half width of a body that is too large to be hit only at its centre.

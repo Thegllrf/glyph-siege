@@ -123,7 +123,10 @@ func _bag() -> void:
 	_check(bag.full("nothing") and _changes == 0 and bag.owned().is_empty(), "An unknown item does nothing")
 	for id: String in ["drum", "hammer", "drum"]:
 		bag.add(id)
-	_check(is_equal_approx(bag.stat("rate"), 0.19) and is_equal_approx(bag.stat("damage"), 0.14) and is_equal_approx(bag.stat("speed"), -0.08), "Sums")
+	var drum: Dictionary = Catalog.ITEMS.drum.stats
+	var hammer: Dictionary = Catalog.ITEMS.hammer.stats
+	_check(is_equal_approx(bag.stat("rate"), 2 * drum.rate + hammer.rate) and is_equal_approx(bag.stat("damage"), hammer.damage), "Sums")
+	_check(is_equal_approx(bag.stat("speed"), 2 * drum.speed) and bag.stat("speed") < 0, "Sum of costs")
 	_check(_changes == 3 and bag.count("drum") == 2, "Counts")
 	_check(bag.owned() == [{"id": "drum", "glyph": "鼓", "title": "战鼓", "tier": 0, "count": 2},
 		{"id": "hammer", "glyph": "锤", "title": "铁锤", "tier": 0, "count": 1}], "In order of purchase")
@@ -221,15 +224,17 @@ func _locks() -> void:
 	var price := stall.reroll_price()
 	_check(stall.reroll(9999) == -1 and stall.reroll_price() == price, "Nothing to reroll, nothing to pay")
 	# The bag can fill up while something is locked.
-	var id: String = stall.offers[0].id
-	for i in 99:
+	for number in 20:
+		bag = Bag.new()
+		stall = _stall_for(bag, number)
+		var id: String = stall.offers[0].id
+		stall.toggle_lock(0)
+		for i in Catalog.ITEMS[id].get("max", 0):
+			bag.add(id)
 		if bag.full(id):
-			break
-		bag.add(id)
-	if bag.full(id):
-		_check(stall.buy(0, 9999) == -1, "A full item is not sold")
-		stall.open(8)
-		_check(stall.offers[0].id != id, "A full item leaves its lock")
+			_check(stall.buy(0, 9999) == -1, "A full item is not sold")
+			stall.open(2)
+			_check(stall.offers[0].id != id and not stall.offers[0].locked, "A full item leaves its lock")
 
 
 func _poor() -> void:

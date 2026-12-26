@@ -15,7 +15,7 @@ var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
 const GLYPHS := ["車","馬","炮"]
-const SPECS := ["多束激光","四发连射","远程聚能"]
+const SPECS := ["双剑剑气","四发连射","远程聚能"]
 const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。"]
 
 func _ready() -> void:
