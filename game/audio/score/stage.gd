@@ -111,8 +111,8 @@ func _exit_tree() -> void:
 		_shelve(id, true)
 
 
-## The music gives way while the sounds are loud (not the old one, which stays as it was), and the sum stays below full scale:
-## without the limiter the sounds alone reached +0.9 dB in round 8.
+## The music gives way while the sounds are loud (not the old one, which stays as it was), and a limiter
+## is there in case the sum ever gets too high. It had nothing to do so far: the highest peak was -2.8 dB, in round 10.
 func _tune() -> void:
 	var bus := AudioServer.get_bus_index("Music")
 	if bus < 0 or AudioServer.get_bus_index("Sound") < 0:
