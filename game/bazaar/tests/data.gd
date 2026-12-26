@@ -49,7 +49,7 @@ static func sheet(values: Array) -> Array:
 
 static func early() -> Dictionary:
 	return {"round": 1, "rounds": 10, "wallet": 46, "stock": [2, 0, 1, 3, 0], "prices": [18, 16, 20, 14, 22],
-		"offers": offers(), "reroll_price": 8, "owned": owned(2), "message": "", "shopping": true,
+		"turn_price": 10, "call_price": 36, "called": -1, "offers": offers(), "reroll_price": 8, "owned": owned(2), "message": "", "shopping": true,
 		"sheet": sheet(["+0%", "+0%", "+0%", "+0", "+0%", "+0%", "+10%", "+0%", "−1", "+0", "+0", "+0 米", "+0%", "+0%"])}
 
 
