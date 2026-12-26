@@ -128,12 +128,22 @@ func _show_first() -> void:
 		_unseen[0].start()
 		_unseen[0].step(0.0)
 		_unseen[0].show(true)
+		_shine(0.0)
 
 
 func _hide_first() -> void:
+	_shine(null)
 	_unseen[0].finish()
 	_unseen[0].show(false)
 	_unseen.remove_at(0)
+
+
+# Its strokes shine through everything, the ground too, see pilot/through.gdshader. Null: as usual.
+func _shine(strength: Variant) -> void:
+	for stroke in _unseen[0].strokes:
+		var through := stroke.material_overlay as ShaderMaterial
+		if through:
+			through.set_shader_parameter(&"strength", strength)
 
 
 func _find_rings() -> void:
