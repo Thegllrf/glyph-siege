@@ -2,8 +2,8 @@ extends Control
 ## Track the current rare even when the player moves to the opposite edge.
 const COLORS := {"奶奶":"FFD36A","熙":"FFAB74","区":"B4ED85","雨":"65D8FF","鸡":"FFDD80"}
 const LABELS := {"奶奶":"金币怪","熙":"精英外甲","区":"逃逸机体","雨":"精英外甲","鸡":"跳跃机体"}
-const INK := Color("061421f2")
-const TEXT := Color("f1f8ff")
+const INK := Color("0e1a1bf2")
+const TEXT := Color("f6ecd5")
 
 var unit: Node3D
 var number := 0
@@ -41,17 +41,17 @@ func _draw() -> void:
 	var glyph: String = unit.glyph
 	var accent := Color.from_string(COLORS[glyph],TEXT)
 	var font := get_theme_default_font()
-	var box := PackedVector2Array([Vector2(1183,790), Vector2(1562,790),
-		Vector2(1562,855), Vector2(1548,869), Vector2(1183,869)])
+	var box := PackedVector2Array([Vector2(1183,540), Vector2(1562,540),
+		Vector2(1562,605), Vector2(1548,619), Vector2(1183,619)])
 	draw_colored_polygon(box,INK)
-	draw_rect(Rect2(1193,809,4,41),accent)
-	draw_string(font,Vector2(1210,837),glyph,HORIZONTAL_ALIGNMENT_CENTER,72,30,accent)
+	draw_rect(Rect2(1193,559,4,41),accent)
+	draw_string(font,Vector2(1210,587),glyph,HORIZONTAL_ALIGNMENT_CENTER,72,30,accent)
 	var status: String = "短暂保护" if unit.guarded else LABELS[glyph]
-	draw_string(font,Vector2(1297,825),status,HORIZONTAL_ALIGNMENT_LEFT,-1,22,TEXT)
-	draw_string(font,Vector2(1434,825),"%02d / 03" % number,HORIZONTAL_ALIGNMENT_RIGHT,100,18,accent)
+	draw_string(font,Vector2(1297,575),status,HORIZONTAL_ALIGNMENT_LEFT,-1,22,TEXT)
+	draw_string(font,Vector2(1434,575),"%02d / 03" % number,HORIZONTAL_ALIGNMENT_RIGHT,100,18,accent)
 	var width: float = 238.0 / unit.max_hp
 	for i in unit.max_hp:
-		draw_rect(Rect2(1298+i*width,840,width-4,9),accent if i<unit.current_hp else Color("315368"))
+		draw_rect(Rect2(1298+i*width,590,width-4,9),accent if i<unit.current_hp else Color("315368"))
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return

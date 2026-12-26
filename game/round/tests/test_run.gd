@@ -77,7 +77,7 @@ func _test() -> void:
 	run._physics_process(15.0)
 	await process_frame
 	check(events == ["evolve", "won"] and run.won, "short run won")
-	check(run.current_glyph == "引" and run.chassis == "弓", "only bow changes glyph")
+	check(run.current_glyph == "車" and run.chassis == "車", "retain chariot on upgrade")
 	run.get_node("HUD/返回主菜单").pressed.emit()
 	check(events.back() == "menu", "menu request")
 	reset()
@@ -132,7 +132,17 @@ func _test() -> void:
 		run.hurt(5)
 		run.request_exit(true)
 		check(events == ["lost", "retry"], "restart guard cleared")
-	for chassis in ["光", "火"]:
+	reset(180)
+	run.shield = true
+	run._physics_process(90)
+	run.choose("shield")
+	check(run.shield and run.reserve_shield, "keep prior earth shield")
+	run.hurt(1)
+	check(run.shield and not run.reserve_shield and run.hp == 5, "consume first layer only")
+	run._physics_process(.6)
+	run.hurt(1)
+	check(not run.shield and run.hp == 5, "consume second layer")
+	for chassis in ["馬", "炮"]:
 		run.chassis = chassis
 		reset()
 		check(run.current_glyph == chassis and not run.upgraded, "initial " + chassis)

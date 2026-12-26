@@ -1,25 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="ink" x2=".2" y2="1">
-      <stop stop-color="#103851"/>
-      <stop offset="1" stop-color="#041421"/>
+      <stop stop-color="#25413f"/>
+      <stop offset="1" stop-color="#071516"/>
     </linearGradient>
     <linearGradient id="steel" x2="0" y2="1">
-      <stop stop-color="#ecfffb"/>
-      <stop offset="1" stop-color="#4ce3eb"/>
+      <stop stop-color="#fff3ce"/>
+      <stop offset=".7" stop-color="#e3ba75"/>
+      <stop offset="1" stop-color="#ab7d42"/>
     </linearGradient>
   </defs>
-  <rect x="13" y="13" width="486" height="486" rx="105" fill="url(#ink)" stroke="#196781" stroke-width="6"/>
-  <path d="M68 149V99L98 69H155M443 363V413L413 443H357" stroke="#35e8da" stroke-width="9" fill="none"/>
-  <path d="M111 115H290V197H135L116 280H290L267 397H201" stroke="#007c9b" stroke-width="49" fill="none" transform="translate(0 12)"/>
-  <path d="M111 115H290V197H135L116 280H290L267 397H201" stroke="url(#steel)" stroke-linejoin="bevel" stroke-width="46" fill="none"/>
-  <path d="M383 91V423" stroke="#ffad40" stroke-width="46"/>
-  <path d="M383 103V410" stroke="#ffecbe" stroke-width="13"/>
-  <g stroke="#0b364b" fill="#dafff9" stroke-width="12">
-    <circle cx="290" cy="115" r="19"/>
-    <circle cx="135" cy="197" r="19"/>
-    <circle cx="290" cy="280" r="19"/>
-    <circle cx="267" cy="397" r="19"/>
+  <rect x="13" y="13" width="486" height="486" rx="105" fill="url(#ink)" stroke="#96733f" stroke-width="6"/>
+  <g fill="none" stroke="url(#steel)">
+    <circle cx="256" cy="256" r="214" stroke-width="7"/>
+    <circle cx="256" cy="256" r="202" stroke-width="2"/>
+    <path d="M145 131H367M121 380H391M256 84V424M144 191H368V318H144ZM144 254H368" stroke-width="29" stroke-linejoin="bevel"/>
   </g>
-  <path d="M204 275H245M355 256H411" stroke="#092d40" stroke-width="19"/>
+  <circle cx="256" cy="254" r="36" fill="#a03621" stroke="#101e1f" stroke-width="8"/>
+  <path d="M256 233L277 254L256 275L235 254Z" fill="#ffe5b0"/>
 </svg>
