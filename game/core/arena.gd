@@ -121,6 +121,8 @@ func _reveal(part: MeshInstance3D) -> void:
 		through.set_shader_parameter(&"paint",skin.albedo_texture)
 		through.set_shader_parameter(&"light",skin.emission_texture)
 		part.material_overlay = through
+		# Off before the mech is freed, or the headless renderer looks for materials that are gone.
+		part.tree_exiting.connect(part.set_material_overlay.bind(null),CONNECT_ONE_SHOT)
 
 
 ## A ring of light that runs outwards from the core through the grooves of the board.
