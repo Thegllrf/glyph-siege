@@ -73,6 +73,8 @@ func begin(seconds: int) -> void:
 	shields = 0
 	finished = false
 	settled = false
+	endless = false
+	skipped = 0.0
 	won = false
 	invulnerable = 0.0
 	feedback_time = 0.0
@@ -87,6 +89,8 @@ func begin(seconds: int) -> void:
 
 ## The general is down: the victory only waits for his fall, nothing may undo it.
 var settled := false
+var endless := false # Goes on after the victory, until the mech or the core falls.
+var skipped := 0.0 # Seconds that the early victory left out of the last round.
 
 
 func _is_playing() -> bool:
@@ -108,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	elapsed = minf(limit, elapsed + delta)
 	if previous != int(elapsed) or animating:
 		$HUD.queue_redraw()
-	if elapsed + EPSILON >= duration:
+	if elapsed + EPSILON >= duration and not endless:
 		# Other physics callbacks can still deal lethal damage on this tick.
 		elapsed = float(duration)
 		_timeout_pending = true
@@ -132,6 +136,20 @@ func win_siege() -> void:
 	if duration == SIEGE and not finished and hp > 0:
 		held = Schedule.count()
 		_finish(true)
+
+
+## The report of the victory offers it. The break before the next round comes first, as always.
+func go_on() -> void:
+	if not (finished and won and duration == SIEGE) or _exit_requested:
+		return
+	endless = true
+	finished = false
+	settled = false
+	skipped = Schedule.ends(held) - elapsed
+	elapsed = Schedule.ends(held)
+	get_tree().call_group("report", "queue_free")
+	$HUD.refresh_buttons()
+	round_over.emit(held)
 
 
 func finish_drill(cleared: bool) -> void:
@@ -229,3 +247,6 @@ func _input(event: InputEvent) -> void:
 	if finished and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
 		request_exit(true)
+	elif finished and won and duration == SIEGE and event.keycode == KEY_E:
+		get_viewport().set_input_as_handled()
+		go_on()

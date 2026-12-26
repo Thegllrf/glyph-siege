@@ -32,18 +32,29 @@ const WEAPONS := {
 		"detail": ["距 2.75 米起，额外命中至多 4 台", "距 2.75 米起，额外命中至多 7 台"],
 		"notice": "爆炸扩大，最多波及另 7 台",
 	},
+	"象": {
+		"color": CYAN, "boost": GOLD,
+		"title": ["踏地震波", "裂地震波"],
+		"detail": ["震开 3.2 米，圈内敌机全部受击", "震开 4.2 米，每 3 次震退敌机"],
+		"notice": "震波扩大，每 3 次震退敌机",
+	},
 }
-const RETRY_BOX := Rect2(500, 545, 310, 68)
-const MENU_BOX := Rect2(830, 545, 270, 68)
+const Tiers := preload("res://round/tiers.gd")
+const Options := preload("res://setup/options.gd")
+## 再次出击 and 返回主菜单, and with 继续无尽 in front of them after a victory over the ten rounds.
+const BOXES := [Rect2(500, 545, 310, 68), Rect2(830, 545, 270, 68)]
+const WON_BOXES := [Rect2(712, 545, 230, 68), Rect2(956, 545, 184, 68), Rect2(460, 545, 238, 68)]
 
 @onready var run = get_parent()
 var _replay: Button
 var _menu: Button
+var _endless: Button
 
 
 func _ready() -> void:
 	_replay = _button("再次出击", run.request_exit.bind(true))
 	_menu = _button("返回主菜单", run.request_exit.bind(false))
+	_endless = _button("继续无尽", run.go_on)
 	resized.connect(_layout)
 	_layout()
 	refresh_buttons()
@@ -69,9 +80,14 @@ func _place(button: Button, area: Rect2) -> void:
 
 
 func _layout() -> void:
-	_place(_replay, RETRY_BOX)
-	_place(_menu, MENU_BOX)
+	var boxes := WON_BOXES if _can_go_on() else BOXES
+	for i in boxes.size():
+		_place([_replay, _menu, _endless][i], boxes[i])
 	queue_redraw()
+
+
+func _can_go_on() -> bool:
+	return run.finished and run.won and run.duration == run.SIEGE
 
 
 func refresh_buttons() -> void:
@@ -79,6 +95,8 @@ func refresh_buttons() -> void:
 		return
 	_replay.visible = run.finished
 	_menu.visible = run.finished
+	_endless.visible = _can_go_on()
+	_layout()
 	mouse_filter = MOUSE_FILTER_STOP if run.finished else MOUSE_FILTER_IGNORE
 	queue_redraw()
 
@@ -120,7 +138,7 @@ func _playing() -> void:
 	var hp_color := RED if run.hp <= 2 else CYAN
 	var siege: bool = run.duration == run.SIEGE
 	var rounds: int = run.Schedule.count()
-	var span := float(run.Schedule.SECONDS[mini(run.held, rounds - 1)] if siege else run.duration)
+	var span := float(run.Schedule.seconds(run.held + 1) if siege else run.duration)
 	var remaining := ceili((run.Schedule.ends(run.held + 1) if siege else run.duration) - run.elapsed)
 	if run.feedback_time > 0.0:
 		var flash := CYAN if run.blocked_hit else RED
@@ -139,9 +157,13 @@ func _playing() -> void:
 		_text("护盾" if run.shields == 1 else "护盾×%d" % run.shields,178,58,19,CYAN)
 	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
 	var stage := "第 %d / %d 回合" % [mini(run.held + 1, rounds), rounds]
-	if not siege:
+	if run.endless:
+		stage = "无尽  第 %d 回合" % (run.held + 1)
+	elif siege and Options.tier:
+		stage = "%s  %d / %d" % [Tiers.LEVELS[Options.tier].name, mini(run.held + 1, rounds), rounds]
+	elif not siege:
 		stage = "彩蛋演练" if run.duration == 30 else "快速出击"
-	_text(stage,732,65,19 if siege else 21,GOLD,true)
+	_text(stage,732,65,(17 if run.endless else 19) if siege else 21,GOLD,true)
 	_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
 	draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
 	_panel(Rect2(1360,28,205,67),INK,EDGE)
@@ -187,7 +209,9 @@ func _results() -> void:
 	_text("战   斗   报   告", 800, 278, 22, MUTED, true)
 	var siege: bool = run.duration == run.SIEGE
 	var result := "生存成功" if run.won else "机体损毁"
-	if siege and run.won:
+	if run.endless:
+		result = "无尽第 %d 回合" % (run.held + 1)
+	elif siege and run.won:
 		result = "核心守住了"
 	elif run.core_lost:
 		result = "太极核心失守"
@@ -195,12 +219,18 @@ func _results() -> void:
 		result = "演练完成" if run.won else "演练未完成"
 	_text(result, 800, 361, 60, tint, true)
 	draw_line(Vector2(504, 397), Vector2(1096, 397), EDGE, 1.0)
-	var stats := [_clock(floori(run.elapsed)), str(run.kills), "%d / %d" % [run.held, run.Schedule.count()] if siege else run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
+	var stats := [_clock(floori(run.elapsed - run.skipped)), str(run.kills), str(run.held) if run.endless else "%d / %d" % [run.held, run.Schedule.count()] if siege else run.current_glyph, str(run.coins if run.duration == 30 else run.balance)]
 	for i in 4:
 		var x := 560 + i * 160
 		_text(["演练用时" if run.duration==30 else "生存时间", "击破数", "守住回合" if siege else "最终机体", "本局金币" if run.duration == 30 else "余款（文）"][i], x, 439, 21, MUTED, true)
 		_text(stats[i], x, 491, 37, GOLD if i == 3 else WHITE, true)
-	_panel(RETRY_BOX, Color("a3fff7") if _replay.is_hovered() else CYAN, CYAN)
-	_panel(MENU_BOX, ACTIVE if _menu.is_hovered() else CARD, CYAN if _menu.is_hovered() else EDGE)
-	_text("再次出击   ENTER", 655, 589, 26, INK, true)
-	_text("返回主菜单", 965, 589, 26, WHITE, true)
+	var boxes := WON_BOXES if _can_go_on() else BOXES
+	var again: Rect2 = boxes[0]
+	var menu: Rect2 = boxes[1]
+	_panel(again, Color("a3fff7") if _replay.is_hovered() else CYAN, CYAN)
+	_panel(menu, ACTIVE if _menu.is_hovered() else CARD, CYAN if _menu.is_hovered() else EDGE)
+	_text("再次出击   ENTER", again.get_center().x, 589, 26 if boxes.size() == 2 else 23, INK, true)
+	_text("返回主菜单", menu.get_center().x, 589, 26 if boxes.size() == 2 else 23, WHITE, true)
+	if boxes.size() > 2:
+		_panel(boxes[2], Color("ffdfa1") if _endless.is_hovered() else GOLD, GOLD)
+		_text("继续无尽   E", boxes[2].get_center().x, 589, 25, INK, true)

@@ -30,7 +30,7 @@ func _render() -> void:
 	var arena := Arena.new()
 	root.add_child(arena)
 	arena.showroom()
-	for glyph in ["車","馬","炮"]:
+	for glyph in ["車","馬","炮","象"]:
 		arena.preview(glyph,Factory)
 		await _capture(glyph)
 	arena.deploy()

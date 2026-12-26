@@ -77,6 +77,7 @@ const CUE_IDS: PackedStringArray = [
 	"ram_clang",
 	"shatter",
 	"thrust",
+	"stamp",
 ]
 
 
@@ -110,6 +111,7 @@ static func build_bank() -> Dictionary:
 	bank["slash"] = [_synth_slash(0.2), -17.0]
 	bank["gallop"] = [_synth_gallop(0.24), -14.0]
 	bank["mortar"] = [_synth_mortar(0.48), -10.0]
+	bank["stamp"] = [_synth_stamp(0.30), -13.0]
 	bank["element"] = [_synth_element(0.38), -14.0]
 	bank["award"] = [_synth_award(0.42), -13.0]
 	bank.merge(Siege.build())
@@ -401,6 +403,27 @@ static func _synth_mortar(seconds: float) -> AudioStreamWAV:
 		var crack := (white - low) * 0.22 * exp(-55.0 * t)
 		var env := minf(t * 480.0, 1.0) * (1.0 - f * f)
 		_encode_sample(bytes, i, (thump + punch + rumble + crack) * env)
+	wave.data = bytes
+	return wave
+
+
+static func _synth_stamp(seconds: float) -> AudioStreamWAV:
+	# The foot of 象: a short thud and stone that settles. It comes twice a second, so no long tail.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 812
+	var wave := _new_wave(seconds)
+	var bytes := wave.data
+	var count := bytes.size() / 2
+	var low := 0.0
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / float(MIX_RATE)
+		var f := float(i) / float(count)
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.12)
+		phase += TAU * lerpf(118.0, 44.0, pow(f, 0.35)) / float(MIX_RATE)
+		var thud := 0.85 * sin(phase) * exp(-11.0 * t)
+		var stone := low * 1.1 * exp(-16.0 * t) * (0.6 + 0.4 * sin(t * 190.0))
+		_encode_sample(bytes, i, (thud + stone) * minf(t * 600.0, 1.0) * (1.0 - f * f))
 	wave.data = bytes
 	return wave
 

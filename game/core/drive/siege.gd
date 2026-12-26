@@ -10,6 +10,8 @@ const Elements := preload("res://phases/elements.gd")
 const Wing := preload("res://ally/wing.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Sheet := preload("res://core/drive/sheet.gd")
+const Tiers := preload("res://round/tiers.gd")
+const Options := preload("res://setup/options.gd")
 const MAX_WINGS := 4
 ## These stats are given out once, when they are bought.
 const ONCE: Array[String] = ["heal", "max_hp", "life", "core_max", "core_heal", "edict"]
@@ -18,7 +20,7 @@ const BURSTS := 2
 const Giant := preload("res://giant/giant.gd")
 const Boss := preload("res://boss/general.gd")
 const GIANT_ROUND := 5
-const BOSS_ROUND := 10
+const BOSS_ROUND := 10 # The victory. After it every fifth round has one of the two.
 const GUEST_DELAY := 6.0
 const GIANT_HEALTH := 90
 const BOSS_HEALTH := 260
@@ -31,6 +33,7 @@ const SIEGE_GROWTH := 0.25 # Added share of the damage to the core for every rou
 const REPAIR := 3 # Health that the mech gets back in every break.
 const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
+var tier := 0
 var step := Step.FIGHT
 var keep := preload("res://keep/core.gd").new()
 var bar := preload("res://keep/bar.gd").new()
@@ -73,6 +76,8 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	_run = run
 	_forge = forge
 	_waves = waves
+	tier = Options.tier
+	waves.tier = tier
 	Giant.Plating.parts() # Builds the shared meshes now and not in the middle of a round.
 	add_child(pops)
 	add_child(barrage)
@@ -92,7 +97,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	forge.bag = bag
 	forge.discount = 0.25
 	forge.least = 8
-	forge.drop_every = 12
+	forge.drop_every = Tiers.LEVELS[tier].drop
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
 	bag.changed.connect(_equip)
@@ -160,7 +165,7 @@ func _shelled(hit: bool) -> void:
 		_waves.player_hit.emit(1)
 
 func _send_giant() -> void:
-	var final: bool = _run.held + 1 == BOSS_ROUND
+	var final: bool = (_run.held + 1) % BOSS_ROUND == 0
 	if not is_instance_valid(_guest):
 		_raise_guest()
 	giant = _guest
@@ -184,9 +189,9 @@ func _send_giant() -> void:
 
 ## Built during the break before its round, because that takes a tenth of a second.
 func _raise_guest() -> void:
-	var final: bool = _run.held + 1 == BOSS_ROUND
+	var final: bool = (_run.held + 1) % BOSS_ROUND == 0
 	_guest = (Boss if final else Giant).new()
-	_guest.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
+	_guest.max_hp = roundi((BOSS_HEALTH if final else GIANT_HEALTH) * Tiers.giant(_run.held + 1, tier))
 	add_child(_guest)
 
 ## A blow that reached the mech but not the core.
@@ -205,7 +210,7 @@ func _giant_down(final: bool) -> void:
 	_run.announce("敌将已倒下！" if final else "巨型「死」已倒下！")
 	track.gain(GIANT_WORTH)
 	_waves.enemy_down.emit()
-	if final:
+	if _run.held + 1 == BOSS_ROUND:
 		_run.settled = true
 		_waves.halt()
 		escort.stop()
@@ -239,24 +244,26 @@ func release() -> bool:
 ## Everything that a round brings: enemies, repairs and the units with a craft of their own.
 func begin() -> void:
 	var number: int = _run.held + 1
-	var seconds: float = _run.Schedule.SECONDS[number - 1]
+	var seconds: float = _run.Schedule.seconds(number)
 	_waves.begin_round(number, seconds)
-	escort.begin(number, seconds)
+	escort.begin(Tiers.craft(number, tier), seconds)
+	escort._round = number + Tiers.LEVELS[tier].early # Their health grows with it.
 	edict.damage = edict.DAMAGE + number / 2
 	_run.hp = mini(_run.max_hp, _run.hp + (REPAIR if number > 1 else 0) + int(bag.stat("mend")))
 	_run.shields = maxi(_run.shields, int(bag.stat("shield")))
 	keep.repair(int(bag.stat("core_mend")))
 	_arm(int(bag.stat("edict_round")))
-	_guest_at = _run.elapsed + GUEST_DELAY if number in [GIANT_ROUND, BOSS_ROUND] else INF
+	_guest_at = _run.elapsed + GUEST_DELAY if number % GIANT_ROUND == 0 else INF
 
 func intermission() -> void:
 	escort.stop()
 	barrage.reset()
+	barrage.set_physics_process(true) # The victory stopped it.
 	edict.recall()
 	if is_instance_valid(giant):
 		giant.retire()
 	giant = null
-	if _run.held + 1 in [GIANT_ROUND, BOSS_ROUND]:
+	if (_run.held + 1) % GIANT_ROUND == 0:
 		_raise_guest()
 	_forge.restock(_run.held)
 	_forge.credit(int(bag.stat("income")))

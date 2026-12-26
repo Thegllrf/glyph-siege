@@ -60,6 +60,7 @@ func start_with(text: String) -> void:
 func again() -> void:
 	Options.values = {}
 	Options.best = {}
+	Options.higher = {}
 	Options._loaded = false
 	Options.load_once()
 
@@ -80,10 +81,10 @@ func _test() -> void:
 
 
 func _files() -> void:
-	const NONE := {"車": [0, 0], "馬": [0, 0], "炮": [0, 0]}
-	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"shake\": null, \"車 round\": 99}"]:
+	const NONE := {"車": [0, 0], "馬": [0, 0], "炮": [0, 0], "象": [0, 0]}
+	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"shake\": null, \"車 round\": 9999, \"tier\": 2}"]:
 		start_with(text)
-		check(Options.values == Options.DEFAULTS and Options.best == NONE, "a broken file gives the defaults: " + text)
+		check(Options.values == Options.DEFAULTS and Options.best == NONE and Options.tier == 0, "a broken file gives the defaults: " + text)
 	DirAccess.remove_absolute(FILE)
 	again()
 	check(Options.values == Options.DEFAULTS, "no file")
@@ -110,9 +111,23 @@ func _records() -> void:
 	check(Options.finish(false) == "「車」到达第 1 回合，最远第 3 回合", "a worse game")
 	for number in range(1, 11):
 		Options.begin_round("炮", number)
-	check(Options.finish(true) == "「炮」第 1 次通关", "a win")
+	check(Options.finish(true) == "「炮」第 1 次通关，「困难」已开放", "a win")
 	again()
-	check(Options.best == {"車": [3, 0], "馬": [0, 0], "炮": [10, 1]} and Options.record("炮") == "通关 1 次", "every mech has its own record")
+	check(Options.best == {"車": [3, 0], "馬": [0, 0], "炮": [10, 1], "象": [0, 0]} and Options.record("炮") == "通关 1 次", "every mech has its own record")
+	check(Options.is_open(1) and not Options.is_open(2) and not Options.choose(2) and Options.tier == 0, "one win opens the second difficulty")
+	check(Options.choose(1) and Options.record("炮") == "尚无纪录", "which has records of its own")
+	again()
+	check(Options.tier == 1, "the choice is saved")
+	for number in range(1, 11):
+		Options.begin_round("車", number)
+	check(Options.finish(true) == "「車」困难第 1 次通关，「炼狱」已开放" and Options.finish(true) == "「車」困难第 2 次通关", "wins on the second")
+	Options.begin_round("車", 11)
+	Options.begin_round("車", 12)
+	check(Options.finish(false) == "「車」困难新纪录：到达第 12 回合" and Options.record("車") == "无尽 12 回合", "endless")
+	check(Options.choose(2) and Options.choose(1), "open now")
+	again()
+	check(Options.higher["車 困难"] == [12, 2] and Options.best["車"] == [3, 0], "and saved apart from the first")
+	check(Options.choose(0) and Options.record("車") == "最远 3 回合", "back on the first")
 
 
 func _effects() -> void:
