@@ -1,11 +1,15 @@
 extends Node3D
 
+const GlyphFactory := preload("res://glyph/factory.gd")
+
 const CYAN := Color(0.03, 0.75, 1.0)
 const GOLD := Color(1.0, 0.48, 0.06)
+const FIRE_ORANGE := Color(1.0, 0.36, 0.08)
 const RED := Color(1.0, 0.043, 0.07)
 
 const ARENA_LIMIT := 14.0
 const FIRE_INTERVAL := 0.36
+const CHASSIS_FIRE_INTERVAL := {"弓": 0.36, "引": 0.36, "光": 0.39, "火": 0.56}
 const SHOT_RANGE := 16.0
 const SHOT_HALF_WIDTH := 0.55
 const TARGET_FPS_60 := 55.0
@@ -13,21 +17,42 @@ const TARGET_FPS_60 := 55.0
 const MODE_STATIC := "static_showcase"
 const MODE_COMBAT := "live_combat"
 
+const MESH_RAW := "raw"
+const MESH_MERGED := "merged"
+const MESH_FACTORY := "factory"
+
+const DEFAULT_CHASSIS := "引"
+const VALID_CHASSIS: Array[String] = ["弓", "引", "光", "火"]
+const CHASSIS_ALIASES := {
+	"bow": "弓",
+	"draw": "引",
+	"light": "光",
+	"fire": "火",
+}
+const FACTORY_ENEMY_GLYPHS: Array[String] = ["口", "刀", "甲"]
+const ALL_FACTORY_GLYPHS: Array[String] = ["弓", "引", "光", "火", "口", "刀", "甲"]
+
 class ScenarioConfig:
 	var mode: String = MODE_COMBAT
 	var enemies: int = 60
-	var merged: bool = false
+	var mesh_mode: String = MESH_RAW # "raw", "merged", "factory"
+	var chassis: String = DEFAULT_CHASSIS
 	var duration_sec: float = 30.0
 	var warmup_sec: float = 2.0
 	var seed_val: int = 3414
 
 	func label() -> String:
-		return "%s | %d enemies | %s" % [mode, enemies, "merged" if merged else "raw"]
+		if mesh_mode == MESH_FACTORY:
+			return "%s | %d enemies | factory (%s vs 口/刀/甲)" % [mode, enemies, chassis]
+		return "%s | %d enemies | %s" % [mode, enemies, mesh_mode]
 
 class EnemyUnit:
 	var root: Node3D
 	var visual: Node3D
+	var glyph: String = "口"
+	var is_factory: bool = false
 	var hp: int = 2
+	var max_hp: int = 2
 	var speed: float = 3.6
 	var orbit_bias: float = 0.0
 	var flash_timer: float = 0.0
@@ -68,10 +93,22 @@ var _player_halo: MeshInstance3D
 var _raw_player_template: Node3D
 var _raw_enemy_template: Node3D
 var _merged_enemy_template: Node3D
+var _raw_player_surfaces := 0
 var _raw_enemy_mesh_nodes := 0
 var _raw_enemy_surfaces := 0
 var _merged_enemy_mesh_nodes := 0
 var _merged_enemy_surfaces := 0
+var _factory_glyph_stats: Dictionary = {}
+
+var _active_player_glyph := "draw.glb"
+var _active_player_surfaces := 0
+var _active_enemy_mix: Dictionary = {}
+var _active_enemy_mix_label := "maw.glb"
+var _active_enemy_mesh_nodes_avg := 0.0
+var _active_enemy_armor_surfaces_avg := 0.0
+var _active_enemy_total_surfaces_avg := 0.0
+var _active_enemy_total_surfaces_sum := 0
+var _active_fire_interval := FIRE_INTERVAL
 
 var _tracer_mat: StandardMaterial3D
 var _impact_mat: StandardMaterial3D
@@ -149,7 +186,8 @@ func _parse_args() -> void:
 	var duration_arg := -1.0
 	var warmup_arg := -1.0
 	var seed_arg := 3414
-	var merged_arg := false
+	var mesh_arg := MESH_RAW
+	var chassis_arg := DEFAULT_CHASSIS
 	var suite_arg := ""
 	var write_report_flag := false
 	var explicit_report_none := false
@@ -167,7 +205,7 @@ func _parse_args() -> void:
 			has_val = true
 		elif idx + 1 < user_args.size() and not user_args[idx + 1].begins_with("--"):
 			# Allow --key value syntax for value-taking options.
-			if key in ["--mode", "--enemies", "--duration", "--warmup", "--seed", "--suite", "--report", "--json", "--viewport", "--vsync", "--capture-frame"]:
+			if key in ["--mode", "--enemies", "--mesh", "--chassis", "--duration", "--warmup", "--seed", "--suite", "--report", "--json", "--viewport", "--vsync", "--capture-frame"]:
 				idx += 1
 				val = user_args[idx]
 				has_val = true
@@ -184,6 +222,12 @@ func _parse_args() -> void:
 			"--enemies":
 				enemies_arg = maxi(1, int(val))
 				_auto_mode = true
+			"--mesh":
+				mesh_arg = _normalize_mesh_mode(val)
+				_auto_mode = true
+			"--chassis":
+				chassis_arg = _normalize_chassis(val)
+				_auto_mode = true
 			"--duration":
 				duration_arg = maxf(0.2, float(val))
 				_auto_mode = true
@@ -192,7 +236,12 @@ func _parse_args() -> void:
 			"--seed":
 				seed_arg = int(val)
 			"--merged":
-				merged_arg = true if not has_val else (val.to_lower() in ["1", "true", "yes", "on"])
+				var use_merged := true if not has_val else (val.to_lower() in ["1", "true", "yes", "on"])
+				mesh_arg = MESH_MERGED if use_merged else MESH_RAW
+				_auto_mode = true
+			"--factory":
+				var use_factory := true if not has_val else (val.to_lower() in ["1", "true", "yes", "on"])
+				mesh_arg = MESH_FACTORY if use_factory else MESH_RAW
 				_auto_mode = true
 			"--suite":
 				suite_arg = "core" if not has_val else val.to_lower()
@@ -227,19 +276,30 @@ func _parse_args() -> void:
 
 	if suite_arg != "":
 		var suite_defs: Array[Array] = [
-			[MODE_STATIC, 40, false],
-			[MODE_STATIC, 60, false],
-			[MODE_COMBAT, 40, false],
-			[MODE_COMBAT, 60, false],
-			[MODE_COMBAT, 60, true],
+			[MODE_STATIC, 40, MESH_RAW],
+			[MODE_STATIC, 60, MESH_RAW],
+			[MODE_COMBAT, 40, MESH_RAW],
+			[MODE_COMBAT, 60, MESH_RAW],
+			[MODE_COMBAT, 60, MESH_MERGED],
+			[MODE_COMBAT, 60, MESH_FACTORY],
 		]
 		if suite_arg in ["all", "full"]:
-			suite_defs.insert(4, [MODE_COMBAT, 40, true])
+			suite_defs = [
+				[MODE_STATIC, 40, MESH_RAW],
+				[MODE_STATIC, 60, MESH_RAW],
+				[MODE_COMBAT, 40, MESH_RAW],
+				[MODE_COMBAT, 60, MESH_RAW],
+				[MODE_COMBAT, 40, MESH_MERGED],
+				[MODE_COMBAT, 60, MESH_MERGED],
+				[MODE_COMBAT, 40, MESH_FACTORY],
+				[MODE_COMBAT, 60, MESH_FACTORY],
+			]
 		for item in suite_defs:
 			var cfg := ScenarioConfig.new()
 			cfg.mode = item[0]
 			cfg.enemies = item[1]
-			cfg.merged = item[2]
+			cfg.mesh_mode = item[2]
+			cfg.chassis = chassis_arg
 			cfg.duration_sec = eff_duration
 			cfg.warmup_sec = eff_warmup
 			cfg.seed_val = seed_arg
@@ -250,7 +310,8 @@ func _parse_args() -> void:
 		var cfg := ScenarioConfig.new()
 		cfg.mode = mode_arg if mode_arg != "" else MODE_COMBAT
 		cfg.enemies = enemies_arg if enemies_arg > 0 else 60
-		cfg.merged = merged_arg
+		cfg.mesh_mode = mesh_arg
+		cfg.chassis = chassis_arg
 		cfg.duration_sec = eff_duration
 		cfg.warmup_sec = eff_warmup
 		cfg.seed_val = seed_arg
@@ -263,6 +324,24 @@ func _normalize_mode(raw: String) -> String:
 	if lower in ["static", "static_showcase", "showcase"]:
 		return MODE_STATIC
 	return MODE_COMBAT
+
+func _normalize_mesh_mode(raw: String) -> String:
+	var lower := raw.to_lower()
+	if lower in ["factory", "0.2.0", "batched", "live"]:
+		return MESH_FACTORY
+	if lower in ["merged", "merge"]:
+		return MESH_MERGED
+	return MESH_RAW
+
+func _normalize_chassis(raw: String) -> String:
+	var trimmed := raw.strip_edges()
+	if trimmed in VALID_CHASSIS:
+		return trimmed
+	var lower := trimmed.to_lower()
+	if CHASSIS_ALIASES.has(lower):
+		return str(CHASSIS_ALIASES[lower])
+	push_warning("Unrecognized --chassis '%s', falling back to %s" % [raw, DEFAULT_CHASSIS])
+	return DEFAULT_CHASSIS
 
 func _parse_resolution(raw: String) -> Vector2i:
 	var parts := raw.to_lower().split("x")
@@ -279,20 +358,23 @@ Usage:
   Godot --path game [--resolution 1920x1080] res://bench/bench.tscn -- [options]
 
 Options:
-  --mode=static|combat       Run static_showcase or live_combat (default: combat)
-  --enemies=40|60            Active enemy count (default: 60)
-  --merged[=true|false]      Merge enemy maw.glb strokes by material at runtime
-  --suite[=core|all]         Run benchmark matrix (static 40/60 + combat 40/60 + merged)
-  --duration=<sec>           Sample duration per scenario (default: 30)
-  --warmup=<sec>             Warmup duration before sampling (default: 2.0, headless: 0.5)
-  --seed=<int>               Deterministic RNG seed (default: 3414)
-  --viewport=WxH | --1080p   Override viewport render resolution (e.g. 1920x1080)
-  --vsync=off|on             Control VSync during windowed runs (default: off in CLI)
-  --report=<path|none>       Write Markdown report (default in --suite: res://bench/REPORT.md)
-  --write-report             Write res://bench/REPORT.md for single-scenario runs
-  --json=<path>              Write structured JSON report
-  --capture-frame=<path>     Save a PNG screenshot mid-run (windowed/GPU mode only)
-  --auto                     Exit automatically after completing scenario(s)
+  --mode=static|combat        Run static_showcase or live_combat (default: combat)
+  --enemies=40|60             Active enemy count (default: 60)
+  --mesh=raw|merged|factory   Mesh pipeline: raw maw.glb (53 surf), merged (7 surf), or 0.2.0 factory.gd (default: raw)
+  --merged[=true|false]       Shorthand for --mesh=merged (runtime merged maw.glb)
+  --factory[=true|false]      Shorthand for --mesh=factory (0.2.0 factory.gd units: player + 口/刀/甲 mix)
+  --chassis=引|光|火|弓       Player chassis in --mesh=factory mode (also: draw|light|fire|bow; default: 引)
+  --suite[=core|all]          Run benchmark matrix (core: static 40/60 + combat 40/60 raw + 60 merged/factory; all: adds 40 merged/factory)
+  --duration=<sec>            Sample duration per scenario (default: 30)
+  --warmup=<sec>              Warmup duration before sampling (default: 2.0, headless: 0.5)
+  --seed=<int>                Deterministic RNG seed (default: 3414)
+  --viewport=WxH | --1080p    Override viewport render resolution (e.g. 1920x1080)
+  --vsync=off|on              Control VSync during windowed runs (default: off in CLI)
+  --report=<path|none>        Write Markdown report (default in --suite: res://bench/REPORT.md)
+  --write-report              Write res://bench/REPORT.md for single-scenario runs
+  --json=<path>               Write structured JSON report
+  --capture-frame=<path>      Save a PNG screenshot mid-run (windowed/GPU mode only)
+  --auto                      Exit automatically after completing scenario(s)
 """)
 
 func _configure_display() -> void:
@@ -440,6 +522,8 @@ func _prepare_templates() -> void:
 	_raw_player_template = _load_glyph_template("res://glyph/models/draw.glb", 1.01, -0.30)
 	_raw_enemy_template = _load_glyph_template("res://glyph/models/maw.glb", 0.92, 0.0)
 
+	_raw_player_surfaces = _count_mesh_surfaces(_raw_player_template).y
+
 	var raw_stats := _count_mesh_surfaces(_raw_enemy_template)
 	_raw_enemy_mesh_nodes = raw_stats.x
 	_raw_enemy_surfaces = raw_stats.y
@@ -448,6 +532,22 @@ func _prepare_templates() -> void:
 	var merged_stats := _count_mesh_surfaces(_merged_enemy_template)
 	_merged_enemy_mesh_nodes = merged_stats.x
 	_merged_enemy_surfaces = merged_stats.y
+
+	# Warm up and inspect 0.2.0 GlyphFactory batched meshes (all 7 glyphs).
+	_factory_glyph_stats.clear()
+	for glyph in ALL_FACTORY_GLYPHS:
+		var probe := GlyphFactory.make(glyph)
+		var total_stats := _count_mesh_surfaces(probe)
+		var armor := probe.get_node_or_null("Chassis/Armor") as MeshInstance3D
+		var armor_surfaces := armor.mesh.get_surface_count() if (armor != null and armor.mesh != null) else total_stats.y
+		var has_skirt := probe.has_node("Skirt")
+		_factory_glyph_stats[glyph] = {
+			"mesh_nodes": total_stats.x,
+			"armor_surfaces": armor_surfaces,
+			"total_surfaces": total_stats.y,
+			"has_skirt": has_skirt,
+		}
+		probe.free()
 
 func _load_glyph_template(path: String, scale_factor: float, x_offset: float) -> Node3D:
 	var wrapper := Node3D.new()
@@ -609,12 +709,15 @@ func _start_scenario(index: int) -> void:
 
 	_spawn_player()
 	if _active_cfg.mode == MODE_STATIC:
-		_spawn_static_crowd(_active_cfg.enemies, _active_cfg.merged)
+		_spawn_static_crowd(_active_cfg.enemies, _active_cfg.mesh_mode)
 		_spawn_static_tracers()
 		_aim_camera(Vector3.ZERO)
 	else:
-		_spawn_combat_crowd(_active_cfg.enemies, _active_cfg.merged)
+		_spawn_combat_crowd(_active_cfg.enemies, _active_cfg.mesh_mode)
 		_aim_camera(_player_root.position)
+
+	_update_active_mesh_stats()
+	_active_fire_interval = float(CHASSIS_FIRE_INTERVAL.get(_active_cfg.chassis, FIRE_INTERVAL)) if _active_cfg.mesh_mode == MESH_FACTORY else FIRE_INTERVAL
 
 	_phase = "warmup"
 	_warmup_elapsed = 0.0
@@ -650,15 +753,24 @@ func _spawn_player() -> void:
 	_player_root.name = "PlayerAnchor"
 	_dynamic_root.add_child(_player_root)
 
-	_player_visual = _raw_player_template.duplicate() as Node3D
-	_player_visual.scale = Vector3.ONE * 0.68
-	_player_visual.position = Vector3(0.0, 1.3, 0.0)
-	_player_visual.rotation = Vector3(-0.48, -0.06, 0.0)
-	_player_root.add_child(_player_visual)
+	var light_col := GOLD
+	if _active_cfg.mesh_mode == MESH_FACTORY:
+		_player_visual = GlyphFactory.make(_active_cfg.chassis)
+		_player_root.add_child(_player_visual)
+		if _active_cfg.chassis == "光":
+			light_col = CYAN
+		elif _active_cfg.chassis == "火":
+			light_col = FIRE_ORANGE
+	else:
+		_player_visual = _raw_player_template.duplicate() as Node3D
+		_player_visual.scale = Vector3.ONE * 0.68
+		_player_visual.position = Vector3(0.0, 1.3, 0.0)
+		_player_visual.rotation = Vector3(-0.48, -0.06, 0.0)
+		_player_root.add_child(_player_visual)
 
 	_player_light = OmniLight3D.new()
 	_player_light.position = Vector3(0.0, 0.73, 0.1)
-	_player_light.light_color = GOLD
+	_player_light.light_color = light_col
 	_player_light.light_energy = 2.1
 	_player_light.omni_range = 3.7
 	_player_root.add_child(_player_light)
@@ -668,7 +780,7 @@ func _spawn_player() -> void:
 	halo_mesh.outer_radius = 1.75 + 0.022
 	halo_mesh.rings = 96
 	halo_mesh.ring_segments = 6
-	var halo_mat := _make_mat("483713", 0.3, 0.65, GOLD, 2.6)
+	var halo_mat := _make_mat("483713", 0.3, 0.65, light_col, 2.6)
 	_player_halo = _put_mesh(_player_root, halo_mesh, Vector3(0.0, -0.07, 0.0), halo_mat)
 
 func _spawn_static_tracers() -> void:
@@ -680,11 +792,62 @@ func _spawn_static_tracers() -> void:
 		var trail := _put_mesh(_dynamic_root, bar_mesh, dot, halo)
 		trail.rotation.y = 0.64
 
-func _create_enemy_visual(merged: bool) -> Node3D:
-	var src := _merged_enemy_template if merged else _raw_enemy_template
+func _pick_factory_enemy_glyph(idx: int) -> String:
+	# Realistic 0.2.0 Wave 2/3 battlefield composition: 70% 口 (maw), 20% 刀 (blade), 10% 甲 (elite).
+	var slot := idx % 10
+	if slot == 9:
+		return "甲"
+	if slot == 4 or slot == 8:
+		return "刀"
+	return "口"
+
+func _create_enemy_visual(mesh_mode: String, glyph: String = "口") -> Node3D:
+	if mesh_mode == MESH_FACTORY:
+		return GlyphFactory.make(glyph)
+	var src := _merged_enemy_template if mesh_mode == MESH_MERGED else _raw_enemy_template
 	return src.duplicate() as Node3D
 
-func _spawn_static_crowd(count: int, merged: bool) -> void:
+func _update_active_mesh_stats() -> void:
+	_active_enemy_mix = {}
+	var count := maxi(1, _enemies.size())
+	if _active_cfg.mesh_mode == MESH_FACTORY:
+		_active_player_glyph = _active_cfg.chassis
+		var p_stat: Dictionary = _factory_glyph_stats.get(_active_cfg.chassis, {})
+		_active_player_surfaces = int(p_stat.get("armor_surfaces", 0))
+		for g in FACTORY_ENEMY_GLYPHS:
+			_active_enemy_mix[g] = 0
+		var nodes_sum := 0
+		var armor_surf_sum := 0
+		var total_surf_sum := 0
+		for u in _enemies:
+			_active_enemy_mix[u.glyph] = int(_active_enemy_mix.get(u.glyph, 0)) + 1
+			var st: Dictionary = _factory_glyph_stats.get(u.glyph, {})
+			nodes_sum += int(st.get("mesh_nodes", 0))
+			armor_surf_sum += int(st.get("armor_surfaces", 0))
+			total_surf_sum += int(st.get("total_surfaces", 0))
+		_active_enemy_mesh_nodes_avg = float(nodes_sum) / float(count)
+		_active_enemy_armor_surfaces_avg = float(armor_surf_sum) / float(count)
+		_active_enemy_total_surfaces_avg = float(total_surf_sum) / float(count)
+		_active_enemy_total_surfaces_sum = total_surf_sum
+		_active_enemy_mix_label = "口:%d/刀:%d/甲:%d" % [
+			int(_active_enemy_mix.get("口", 0)),
+			int(_active_enemy_mix.get("刀", 0)),
+			int(_active_enemy_mix.get("甲", 0)),
+		]
+	else:
+		_active_player_glyph = "draw.glb"
+		_active_player_surfaces = _raw_player_surfaces
+		var is_merged := _active_cfg.mesh_mode == MESH_MERGED
+		var nodes := _merged_enemy_mesh_nodes if is_merged else _raw_enemy_mesh_nodes
+		var surf := _merged_enemy_surfaces if is_merged else _raw_enemy_surfaces
+		_active_enemy_mix = {"maw.glb": _enemies.size()}
+		_active_enemy_mix_label = "maw.glb"
+		_active_enemy_mesh_nodes_avg = float(nodes)
+		_active_enemy_armor_surfaces_avg = float(surf)
+		_active_enemy_total_surfaces_avg = float(surf)
+		_active_enemy_total_surfaces_sum = surf * _enemies.size()
+
+func _spawn_static_crowd(count: int, mesh_mode: String) -> void:
 	var taken: Array[Vector2] = []
 	var min_dist := 1.85 if count <= 40 else 1.45
 	var attempts := 0
@@ -712,6 +875,7 @@ func _spawn_static_crowd(count: int, merged: bool) -> void:
 		taken.append(Vector2(cos(a) * r, sin(a) * r))
 		fallback_i += 1
 
+	var is_factory := mesh_mode == MESH_FACTORY
 	for idx in range(count):
 		var pt := taken[idx]
 		var unit := EnemyUnit.new()
@@ -719,14 +883,18 @@ func _spawn_static_crowd(count: int, merged: bool) -> void:
 		unit.root.position = Vector3(pt.x, 0.0, pt.y)
 		_dynamic_root.add_child(unit.root)
 
-		unit.visual = _create_enemy_visual(merged)
-		unit.visual.scale = Vector3.ONE * 0.57
-		unit.visual.position = Vector3(0.0, 0.93, 0.0)
-		unit.visual.rotation = Vector3(-0.37, _rng.randf_range(-0.32, 0.32), 0.06 * sin(float(idx)))
+		unit.is_factory = is_factory
+		unit.glyph = _pick_factory_enemy_glyph(idx) if is_factory else "口"
+		unit.visual = _create_enemy_visual(mesh_mode, unit.glyph)
+		if not is_factory:
+			unit.visual.scale = Vector3.ONE * 0.57
+			unit.visual.position = Vector3(0.0, 0.93, 0.0)
+			unit.visual.rotation = Vector3(-0.37, _rng.randf_range(-0.32, 0.32), 0.06 * sin(float(idx)))
 		unit.root.add_child(unit.visual)
 		_enemies.append(unit)
 
-func _spawn_combat_crowd(count: int, merged: bool) -> void:
+func _spawn_combat_crowd(count: int, mesh_mode: String) -> void:
+	var is_factory := mesh_mode == MESH_FACTORY
 	for idx in range(count):
 		var unit := EnemyUnit.new()
 		unit.root = Node3D.new()
@@ -741,14 +909,24 @@ func _spawn_combat_crowd(count: int, merged: bool) -> void:
 		)
 		_dynamic_root.add_child(unit.root)
 
-		unit.visual = _create_enemy_visual(merged)
-		unit.visual.scale = Vector3.ONE * 0.57
-		unit.visual.position = Vector3(0.0, 0.93, 0.0)
-		unit.visual.rotation = Vector3(-0.32, 0.0, 0.0)
+		unit.is_factory = is_factory
+		unit.glyph = _pick_factory_enemy_glyph(idx) if is_factory else "口"
+		unit.visual = _create_enemy_visual(mesh_mode, unit.glyph)
+		if not is_factory:
+			unit.visual.scale = Vector3.ONE * 0.57
+			unit.visual.position = Vector3(0.0, 0.93, 0.0)
+			unit.visual.rotation = Vector3(-0.32, 0.0, 0.0)
 		unit.root.add_child(unit.visual)
 
-		unit.hp = 2
-		unit.speed = _rng.randf_range(3.1, 4.3)
+		var base_speed := _rng.randf_range(3.1, 4.3)
+		if is_factory:
+			unit.max_hp = 4 if unit.glyph == "甲" else (2 if unit.glyph == "刀" else 1)
+			unit.hp = unit.max_hp
+			unit.speed = base_speed * (0.72 if unit.glyph == "甲" else (1.12 if unit.glyph == "刀" else 1.0))
+		else:
+			unit.max_hp = 2
+			unit.hp = 2
+			unit.speed = base_speed
 		unit.orbit_bias = _rng.randf_range(-0.22, 0.22)
 		unit.bob_phase = _rng.randf_range(0.0, TAU)
 		_enemies.append(unit)
@@ -765,9 +943,9 @@ func _respawn_enemy(unit: EnemyUnit) -> void:
 		spawn_x = clampf(-_player_root.position.x * 0.85, -ARENA_LIMIT, ARENA_LIMIT)
 		spawn_z = clampf(-_player_root.position.z * 0.85, -ARENA_LIMIT, ARENA_LIMIT)
 	unit.root.position = Vector3(spawn_x, 0.0, spawn_z)
-	unit.hp = 2
+	unit.hp = unit.max_hp
 	unit.flash_timer = 0.0
-	unit.visual.scale = Vector3.ONE * 0.57
+	unit.visual.scale = Vector3.ONE if unit.is_factory else Vector3.ONE * 0.57
 	unit.root.add_to_group("mobs")
 
 func _step_combat_simulation(sim_dt: float) -> void:
@@ -780,8 +958,12 @@ func _step_combat_simulation(sim_dt: float) -> void:
 	var prev_pos := _player_root.position
 	_player_root.position = Vector3(target_px, 0.0, target_pz)
 	var move_vel := (_player_root.position - prev_pos) / maxf(sim_dt, 0.0001)
-	_player_visual.position.y = 1.3 + 0.045 * sin(_sim_time * 3.1)
-	_player_visual.rotation.z = clampf(-move_vel.x * 0.025, -0.18, 0.18)
+	if _active_cfg.mesh_mode == MESH_FACTORY:
+		# GlyphFactory Hover node manages vertical bobbing on Chassis; apply lean tilt on anchor.
+		_player_visual.rotation.z = clampf(-move_vel.x * 0.025, -0.18, 0.18)
+	else:
+		_player_visual.position.y = 1.3 + 0.045 * sin(_sim_time * 3.1)
+		_player_visual.rotation.z = clampf(-move_vel.x * 0.025, -0.18, 0.18)
 	_aim_camera(_player_root.position)
 
 	# Enemy chase + lightweight spatial separation to prevent clumping.
@@ -810,24 +992,33 @@ func _step_combat_simulation(sim_dt: float) -> void:
 		pos.z = clampf(pos.z + step.y, -ARENA_LIMIT, ARENA_LIMIT)
 		u.root.position = pos
 
-		u.visual.rotation.y = atan2(dir.x, dir.y)
-		u.visual.position.y = 0.93 + 0.05 * sin(_sim_time * 4.2 + u.bob_phase)
-		if u.flash_timer > 0.0:
-			u.flash_timer = maxf(0.0, u.flash_timer - sim_dt)
-			var punch := 1.0 + 0.22 * (u.flash_timer / 0.14)
-			u.visual.scale = Vector3.ONE * (0.57 * punch)
+		if u.is_factory:
+			# In 0.2.0, factory glyphs face the camera and Hover handles bobbing while Skirt stays on floor.
+			if u.flash_timer > 0.0:
+				u.flash_timer = maxf(0.0, u.flash_timer - sim_dt)
+				var punch := 1.0 + 0.16 * (u.flash_timer / 0.14)
+				u.visual.scale = Vector3.ONE * punch
+			else:
+				u.visual.scale = Vector3.ONE
 		else:
-			u.visual.scale = Vector3.ONE * 0.57
+			u.visual.rotation.y = atan2(dir.x, dir.y)
+			u.visual.position.y = 0.93 + 0.05 * sin(_sim_time * 4.2 + u.bob_phase)
+			if u.flash_timer > 0.0:
+				u.flash_timer = maxf(0.0, u.flash_timer - sim_dt)
+				var punch := 1.0 + 0.22 * (u.flash_timer / 0.14)
+				u.visual.scale = Vector3.ONE * (0.57 * punch)
+			else:
+				u.visual.scale = Vector3.ONE * 0.57
 
 		if dist < 1.15:
 			if _player_invuln <= 0.0:
 				_player_invuln = 0.5
 			_respawn_enemy(u)
 
-	# Weapon firing per CONTRACT.md (0.36s interval, nearest mob aim, forward 16u, lateral <= 0.55, every 3rd shot pierces up to 3).
+	# Weapon firing per CONTRACT.md / 0.2.0 cadence (nearest mob aim, forward 16u, lateral <= 0.55, every 3rd shot pierces up to 3).
 	_fire_timer += sim_dt
-	while _fire_timer >= FIRE_INTERVAL:
-		_fire_timer -= FIRE_INTERVAL
+	while _fire_timer >= _active_fire_interval:
+		_fire_timer -= _active_fire_interval
 		_fire_weapon_volleys()
 
 	# Update transient combat tracers & hit impacts.
@@ -1047,9 +1238,15 @@ func _compute_scenario_result() -> Dictionary:
 	return {
 		"mode": _active_cfg.mode,
 		"enemies": _active_cfg.enemies,
-		"mesh_mode": "merged" if _active_cfg.merged else "raw",
-		"enemy_mesh_nodes": _merged_enemy_mesh_nodes if _active_cfg.merged else _raw_enemy_mesh_nodes,
-		"enemy_surfaces_per_unit": _merged_enemy_surfaces if _active_cfg.merged else _raw_enemy_surfaces,
+		"mesh_mode": _active_cfg.mesh_mode,
+		"player_chassis": _active_player_glyph,
+		"player_surfaces": _active_player_surfaces,
+		"enemy_mix": _active_enemy_mix.duplicate(),
+		"enemy_mix_label": _active_enemy_mix_label,
+		"enemy_mesh_nodes": snappedf(_active_enemy_mesh_nodes_avg, 0.01),
+		"enemy_surfaces_per_unit": snappedf(_active_enemy_armor_surfaces_avg, 0.01),
+		"enemy_total_surfaces_per_unit": snappedf(_active_enemy_total_surfaces_avg, 0.01),
+		"enemy_total_surfaces_crowd": _active_enemy_total_surfaces_sum,
 		"seed": _active_cfg.seed_val,
 		"warmup_sec": snappedf(_warmup_elapsed, 0.01),
 		"duration_sec": snappedf(_sample_elapsed, 0.01),
@@ -1115,16 +1312,25 @@ func _collect_environment_info() -> Dictionary:
 		"raw_enemy_surfaces": _raw_enemy_surfaces,
 		"merged_enemy_mesh_nodes": _merged_enemy_mesh_nodes,
 		"merged_enemy_surfaces": _merged_enemy_surfaces,
+		"factory_glyph_stats": _factory_glyph_stats.duplicate(true),
 		"cli_user_args": _cli_summary,
 	}
 
+func _format_surf_summary(r: Dictionary) -> String:
+	if str(r["mesh_mode"]) == MESH_FACTORY:
+		return "%.1f (+1 skirt)" % float(r["enemy_surfaces_per_unit"])
+	return "%d" % int(round(float(r["enemy_surfaces_per_unit"])))
+
 func _print_scenario_summary(r: Dictionary) -> void:
-	print("[BENCH_RESULT] mode=%s enemies=%d mesh=%s(nodes=%d,surf=%d) dur=%.2fs frames=%d avg_fps=%.1f 1pct_low=%.1f min_fps=%.1f avg_ms=%.2f p99_ms=%.2f max_ms=%.2f hitch25=%d hitch33=%d draws=%.1f prims=%.0f shots=%d hits=%d respawns=%d status=%s" % [
+	var surf_desc := "%.1f+skirt" % float(r["enemy_surfaces_per_unit"]) if str(r["mesh_mode"]) == MESH_FACTORY else "%d" % int(round(float(r["enemy_surfaces_per_unit"])))
+	print("[BENCH_RESULT] mode=%s enemies=%d mesh=%s(chassis=%s,mix=%s,nodes=%.0f,surf=%s) dur=%.2fs frames=%d avg_fps=%.1f 1pct_low=%.1f min_fps=%.1f avg_ms=%.2f p99_ms=%.2f max_ms=%.2f hitch25=%d hitch33=%d draws=%.1f prims=%.0f shots=%d hits=%d respawns=%d status=%s" % [
 		r["mode"],
 		r["enemies"],
 		r["mesh_mode"],
-		r["enemy_mesh_nodes"],
-		r["enemy_surfaces_per_unit"],
+		r["player_chassis"],
+		r["enemy_mix_label"],
+		float(r["enemy_mesh_nodes"]),
+		surf_desc,
 		r["duration_sec"],
 		r["frames"],
 		r["avg_fps"],
@@ -1205,30 +1411,35 @@ func _build_markdown_report(payload: Dictionary) -> String:
 	lines.append("| CLI User Args | `%s` |" % (env["cli_user_args"] if env["cli_user_args"] != "" else "(none)"))
 	lines.append("")
 
-	lines.append("## Benchmark Results (Static Showcase vs Live Combat)")
+	lines.append("## Benchmark Results (Static Showcase vs Live Combat — `raw` / `merged` / 0.2.0 `factory`)")
 	lines.append("")
-	lines.append("| Mode | Enemies | Mesh | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |")
-	lines.append("|---|---:|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|")
+	lines.append("| Mode | Enemies | Mesh | Units / Mix | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |")
+	lines.append("|---|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|")
 	var is_headless_run := bool(env["is_headless"])
 	var raw_60_combat: Dictionary = {}
 	var merged_60_combat: Dictionary = {}
+	var factory_60_combat: Dictionary = {}
 	for item in rows:
 		var r: Dictionary = item
 		if r["mode"] == MODE_COMBAT and int(r["enemies"]) == 60:
-			if r["mesh_mode"] == "raw":
+			if r["mesh_mode"] == MESH_RAW:
 				raw_60_combat = r
-			elif r["mesh_mode"] == "merged":
+			elif r["mesh_mode"] == MESH_MERGED:
 				merged_60_combat = r
+			elif r["mesh_mode"] == MESH_FACTORY:
+				factory_60_combat = r
 		var combat_col := "—"
 		if r["mode"] == MODE_COMBAT:
 			combat_col = "%d / %d / %d" % [r["combat_shots"], r["combat_hits"], r["combat_kills_respawned"]]
 		var draws_col := "n/a" if is_headless_run else ("%.1f" % r["avg_draw_calls"])
 		var prims_col := "n/a" if is_headless_run else ("%.0f" % r["avg_primitives"])
-		lines.append("| `%s` | %d | `%s` | %d | %.2f | %d | %.1f | %.1f | %.1f | %.2f / %.2f / %.2f | %d / %d | %s | %s | %s | `%s` |" % [
+		var units_col := "%s vs %s" % [r["player_chassis"], r["enemy_mix_label"]]
+		lines.append("| `%s` | %d | `%s` | `%s` | %s | %.2f | %d | %.1f | %.1f | %.1f | %.2f / %.2f / %.2f | %d / %d | %s | %s | %s | `%s` |" % [
 			r["mode"],
 			r["enemies"],
 			r["mesh_mode"],
-			r["enemy_surfaces_per_unit"],
+			units_col,
+			_format_surf_summary(r),
 			r["duration_sec"],
 			r["frames"],
 			r["avg_fps"],
@@ -1248,25 +1459,51 @@ func _build_markdown_report(payload: Dictionary) -> String:
 
 	var raw_surf := maxi(1, int(env["raw_enemy_surfaces"]))
 	var merged_surf := int(env["merged_enemy_surfaces"])
-	var surf_reduction_pct := 100.0 * float(raw_surf - merged_surf) / float(raw_surf)
-	lines.append("## Runtime Enemy Mesh-Merge Diagnostic (`maw.glb`)")
+	var merged_reduction_pct := 100.0 * float(raw_surf - merged_surf) / float(raw_surf)
+	var f_stats: Dictionary = env.get("factory_glyph_stats", {})
+	var maw_f := int(f_stats.get("口", {}).get("armor_surfaces", 7))
+	var blade_f := int(f_stats.get("刀", {}).get("armor_surfaces", 3))
+	var elite_f := int(f_stats.get("甲", {}).get("armor_surfaces", 6))
+	var mix60_armor := 42 * maw_f + 12 * blade_f + 6 * elite_f
+	var mix60_total := mix60_armor + 60
+	var mix60_avg_armor := float(mix60_armor) / 60.0
+	var factory_reduction_pct := 100.0 * (float(raw_surf) - mix60_avg_armor) / float(raw_surf)
+
+	lines.append("## Mesh Pipeline Diagnostic (`raw` vs `merged` vs 0.2.0 `factory`)")
 	lines.append("")
-	lines.append("- **Raw `maw.glb`**: `%d` `MeshInstance3D` nodes, `%d` surfaces per enemy (`%d` surfaces across 60 enemies)." % [
+	lines.append("- **Raw `maw.glb` (`--mesh=raw`)**: `%d` `MeshInstance3D` nodes, `%d` surfaces/enemy (`%d` surfaces across 60 enemies; dynamic shadows ON)." % [
 		env["raw_enemy_mesh_nodes"],
 		env["raw_enemy_surfaces"],
 		int(env["raw_enemy_surfaces"]) * 60,
 	])
-	lines.append("- **Runtime Merged (by material)**: `%d` `MeshInstance3D` node, `%d` surfaces per enemy (`%d` surfaces across 60 enemies, **-%.1f%%** surfaces)." % [
+	lines.append("- **Runtime Merged (`--mesh=merged` / `--merged`)**: `%d` `MeshInstance3D` node, `%d` surfaces/enemy (`%d` surfaces across 60 enemies, **-%.1f%%** surfaces; dynamic shadows ON)." % [
 		env["merged_enemy_mesh_nodes"],
 		env["merged_enemy_surfaces"],
 		int(env["merged_enemy_surfaces"]) * 60,
-		surf_reduction_pct,
+		merged_reduction_pct,
+	])
+	lines.append("- **0.2.0 Batched Factory (`--mesh=factory` / `--factory`, `res://glyph/factory.gd`)**: shared batched `ArrayMesh` per glyph (`口`: `%d`, `刀`: `%d`, `甲`: `%d`; players `弓`: `%d`, `引`: `%d`, `光`: `%d`, `火`: `%d` armor surfaces). Wave 2/3 60-enemy mix (`口:42 / 刀:12 / 甲:6`) averages **%.1f armor surfaces/enemy** (`%d` armor surfaces + `60` unshaded `Skirt` shadow discs = `%d` total, **-%.1f%%** armor surfaces vs raw, with enemy `cast_shadow = OFF`)." % [
+		maw_f,
+		blade_f,
+		elite_f,
+		int(f_stats.get("弓", {}).get("armor_surfaces", 8)),
+		int(f_stats.get("引", {}).get("armor_surfaces", 8)),
+		int(f_stats.get("光", {}).get("armor_surfaces", 6)),
+		int(f_stats.get("火", {}).get("armor_surfaces", 6)),
+		mix60_avg_armor,
+		mix60_armor,
+		mix60_total,
+		factory_reduction_pct,
 	])
 	if not is_headless_run and not raw_60_combat.is_empty() and not merged_60_combat.is_empty():
 		var fps_delta := float(merged_60_combat["avg_fps"]) - float(raw_60_combat["avg_fps"])
 		var draw_delta := float(merged_60_combat["avg_draw_calls"]) - float(raw_60_combat["avg_draw_calls"])
-		lines.append("- **60-Enemy `live_combat` Measured Delta (merged vs raw)**: Avg FPS `%+.1f`, Avg Draw Calls `%+.1f`." % [fps_delta, draw_delta])
-	lines.append("- `game/glyph/models/maw.glb` is left untouched (read-only); merging happens in memory inside `game/bench/bench.gd`.")
+		lines.append("- **60-Enemy `live_combat` Measured Delta (`merged` vs `raw`)**: Avg FPS `%+.1f`, Avg Draw Calls `%+.1f`." % [fps_delta, draw_delta])
+	if not is_headless_run and not raw_60_combat.is_empty() and not factory_60_combat.is_empty():
+		var fps_delta_f := float(factory_60_combat["avg_fps"]) - float(raw_60_combat["avg_fps"])
+		var draw_delta_f := float(factory_60_combat["avg_draw_calls"]) - float(raw_60_combat["avg_draw_calls"])
+		lines.append("- **60-Enemy `live_combat` Measured Delta (`factory` vs `raw`)**: Avg FPS `%+.1f`, Avg Draw Calls `%+.1f`." % [fps_delta_f, draw_delta_f])
+	lines.append("- Source assets (`game/glyph/models/*.glb`) and `game/glyph/factory.gd` are read-only; all benchmarking logic lives strictly inside `game/bench/`.")
 	lines.append("")
 	return "\n".join(lines) + "\n"
 
@@ -1279,13 +1516,14 @@ func _update_hud(last_frame_ms: float) -> void:
 	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var vp := get_viewport().get_visible_rect().size
+	var surf_label := "%.1f+1 skirt" % _active_enemy_armor_surfaces_avg if _active_cfg.mesh_mode == MESH_FACTORY else "%d" % int(round(_active_enemy_armor_surfaces_avg))
 	_hud_label.text = (
 		"C3 BENCH | %s (%d/%d)\n" +
 		"Phase: %s | Elapsed: %.1f / %.1fs | Viewport: %dx%d\n" +
 		"Live: %.1f FPS (%.2f ms) | Avg: %.1f FPS | Hitches >25ms: %d  >33.3ms: %d\n" +
-		"Draw Calls: %d | Prims: %d | Enemy Surfaces: %d (%s)\n" +
+		"Draw Calls: %d | Prims: %d | Enemy Surfaces: %s (%s | %s)\n" +
 		"Combat: shots=%d hits=%d respawns=%d\n" +
-		"Keys: [1]Static40 [2]Static60 [3]Combat40 [4]Combat60 [M]Merged [R]Reset [S]SaveReport [Esc]Quit"
+		"Keys: [1]Static40 [2]Static60 [3]Combat40 [4]Combat60 [M]Mesh(%s) [C]Chassis(%s) [R]Reset [S]Save [Esc]Quit"
 	) % [
 		_active_cfg.label(),
 		_scenario_index + 1,
@@ -1302,11 +1540,14 @@ func _update_hud(last_frame_ms: float) -> void:
 		_hitches_33ms,
 		draws,
 		prims,
-		_merged_enemy_surfaces if _active_cfg.merged else _raw_enemy_surfaces,
-		"merged" if _active_cfg.merged else "raw",
+		surf_label,
+		_active_cfg.mesh_mode,
+		_active_enemy_mix_label,
 		_shots_fired,
 		_hits_landed,
 		_kills_respawned,
+		_active_cfg.mesh_mode,
+		_active_cfg.chassis,
 	]
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -1319,15 +1560,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			get_tree().quit(0)
 		KEY_1:
-			_switch_interactive(MODE_STATIC, 40, _active_cfg.merged)
+			_switch_interactive(MODE_STATIC, 40, _active_cfg.mesh_mode, _active_cfg.chassis)
 		KEY_2:
-			_switch_interactive(MODE_STATIC, 60, _active_cfg.merged)
+			_switch_interactive(MODE_STATIC, 60, _active_cfg.mesh_mode, _active_cfg.chassis)
 		KEY_3:
-			_switch_interactive(MODE_COMBAT, 40, _active_cfg.merged)
+			_switch_interactive(MODE_COMBAT, 40, _active_cfg.mesh_mode, _active_cfg.chassis)
 		KEY_4:
-			_switch_interactive(MODE_COMBAT, 60, _active_cfg.merged)
+			_switch_interactive(MODE_COMBAT, 60, _active_cfg.mesh_mode, _active_cfg.chassis)
 		KEY_M:
-			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, not _active_cfg.merged)
+			var next_mesh := MESH_MERGED if _active_cfg.mesh_mode == MESH_RAW else (MESH_FACTORY if _active_cfg.mesh_mode == MESH_MERGED else MESH_RAW)
+			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, next_mesh, _active_cfg.chassis)
+		KEY_C:
+			var cur_i := VALID_CHASSIS.find(_active_cfg.chassis)
+			var next_chassis := VALID_CHASSIS[(cur_i + 1) % VALID_CHASSIS.size()]
+			_switch_interactive(_active_cfg.mode, _active_cfg.enemies, MESH_FACTORY, next_chassis)
 		KEY_R:
 			_start_scenario(_scenario_index)
 		KEY_S:
@@ -1337,11 +1583,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_report_path = "res://bench/REPORT.md"
 			_finalize_all_runs()
 
-func _switch_interactive(mode: String, enemies: int, merged: bool) -> void:
+func _switch_interactive(mode: String, enemies: int, mesh_mode: String, chassis: String) -> void:
 	var cfg := ScenarioConfig.new()
 	cfg.mode = mode
 	cfg.enemies = enemies
-	cfg.merged = merged
+	cfg.mesh_mode = mesh_mode
+	cfg.chassis = chassis
 	cfg.duration_sec = 30.0
 	cfg.warmup_sec = 1.0
 	cfg.seed_val = 3414
