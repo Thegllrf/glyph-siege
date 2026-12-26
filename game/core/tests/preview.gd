@@ -86,7 +86,8 @@ func _review() -> void:
 	app.siege.track.gain(60)
 	app.run._physics_process(99)
 	await _shot("04-level")
-	app.siege._learn(1)
+	while app.siege.step == app.siege.Step.LEVEL:
+		app.siege._learn(1)
 	app.forge.stock.assign([9, 6, 8, 4, 7])
 	app.siege._show()
 	await _settle(30)
