@@ -56,6 +56,15 @@ jobs:
           "$godot" --headless --path game --export-release "Windows Desktop" "../build/Windows/汉字机甲.exe"
           ls -l build/Windows
 
+      - name: Check the name and the version in the program
+        shell: pwsh
+        run: |
+          $info = (Get-Item build/Windows/汉字机甲.exe).VersionInfo
+          $info | Format-List ProductName, FileDescription, FileVersion, ProductVersion, CompanyName, LegalCopyright
+          $version = (Select-String -Path game/project.godot -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
+          $name = (Select-String -Path game/export_presets.cfg -Encoding utf8 -Pattern '^application/product_name="(.+)"').Matches[0].Groups[1].Value
+          if ($info.ProductName -ne $name -or $info.FileVersion -ne "$version.0") { exit 1 }
+
       - name: Start the game and play whole rounds
         run: |
           exe="$PWD/build/Windows/汉字机甲.exe"
