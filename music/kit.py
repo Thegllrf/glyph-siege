@@ -273,7 +273,7 @@ def master(x, target=-14.0, ceiling=-1.3):
     """Rumble out, light glue, then loudness and peaks. Returns the master and the gain curve that was applied."""
     x = eq(x, "high", 27, order=2)
     x = width(x, 1.0, 110)
-    x = squeeze(x * gain(-18 - lufs(x)), -14, 1.7, 0.03, 0.25)
+    x = squeeze(x * gain(-18 - lufs(x)), -9, 1.6, 0.03, 0.2)
     for _ in range(4):
         out = limit(x, ceiling)
         x = x * gain(target - lufs(out))

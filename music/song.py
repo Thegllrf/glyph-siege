@@ -60,9 +60,9 @@ class Song:
                 notes[i] = (a[0], b[0] - a[0]) + a[2:]
         return notes
 
-    def mix(self, levels, shape=None, after=None):
+    def mix(self, levels, shape=None, after=None, arc=((0, 0),)):
         """`levels`: loudness in LUFS that each stem has where it plays. `shape`: stem -> function on the rendered stem.
-        `after`: function on the dictionary of stems, for side-chains."""
+        `after`: function on the dictionary of stems, for side-chains. `arc`: (bar, dB) pairs, the loudness of the whole over time."""
         stems = {}
         for name in self.desk.dry:
             x = self.desk.render(name)
@@ -71,14 +71,19 @@ class Song:
             stems[name] = x * kit.gain(levels[name] - kit.lufs(x))
         if after:
             stems = after(stems)
-        self.stems = stems
+        ride = np.interp(np.arange(self.desk.n) / SR, [self.at(b) for b, _ in arc], [v for _, v in arc])
+        self.stems = stems = {name: x * kit.gain(ride)[:, None] for name, x in stems.items()}
         self.sum = sum(stems.values())
         return self.sum
 
-    def export(self, folder, target=-14.0, fade=1.5, stems=False, layers=None):
+    def export(self, folder, target=-14.0, fade=1.5, stems=False, layers=None, tone=(), wide=1.0):
+        """`tone`: equaliser steps for the whole, as arguments of kit.eq."""
         folder = pathlib.Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        out = kit.master(self.sum, target)
+        out = self.sum
+        for step in tone:
+            out = kit.eq(out, *step)
+        out = kit.master(kit.width(out, wide), target)
         n = seconds(fade)
         out[-n:] *= (np.linspace(1, 0, n) ** 1.5)[:, None]
         out[:64] *= np.linspace(0, 1, 64)[:, None]
