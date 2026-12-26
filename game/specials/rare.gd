@@ -12,6 +12,7 @@ const MAX_AGE := 14.0
 const WATER := Color(0.07, 0.72, 1.0)
 const FLAME := Color(1.0, 0.34, 0.045)
 const GOLD := Color(1.0, 0.78, 0.17)
+const ROUGE := Color(1.0, 0.30, 0.56) # Red and orange on the ground mean danger.
 const HP := {"奶奶": 3, "熙": 5, "区": 2, "雨": 4, "鸡": 2}
 const RAIN_RADIUS := 1.05
 const HOP_RADIUS := 1.15
@@ -144,7 +145,7 @@ func take_hit(amount: int) -> void:
 			_model.reparent(get_parent())
 			_model.burst()
 		_enter_form("区" if hot else "鸡")
-		_burst(FLAME if hot else WATER)
+		_burst(ROUGE if hot else WATER)
 		cue.emit("boom")
 		changed.emit(glyph)
 	else:

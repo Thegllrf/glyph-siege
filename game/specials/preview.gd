@@ -14,7 +14,8 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _shoot(label: String) -> void:
-	await RenderingServer.frame_post_draw
+	await process_frame
+	RenderingServer.force_draw(false) # Also when other windows cover this one.
 	root.get_texture().get_image().save_png(folder.path_join(label + ".png"))
 
 # Everything in `away` would stand in front of it.
@@ -60,7 +61,7 @@ func _run() -> void:
 	var close := Camera3D.new()
 	close.fov = 32.0
 	root.add_child(close)
-	var times: Array = Array(opt.times.split(",")).map(func(t: String) -> float: return float(t))
+	var times: Array = Array(opt.times.split(",", false)).map(func(t: String) -> float: return float(t))
 	var hits: Array = Array(opt.hits.split(",", false)).map(func(t: String) -> float: return float(t))
 	var at := foe.global_position
 	await _close(close, app.pilot.global_position, opt.mech + "-close", [app.overlay, app.run, foe])
@@ -78,15 +79,20 @@ func _run() -> void:
 				foe.take_hit(999)
 		await physics_frame
 		if opt.film:
+			app.waves.set_physics_process(false) # Nobody else comes.
+			for other: Node in get_nodes_in_group("mobs"):
+				if other != foe:
+					other.free()
 			if is_instance_valid(foe) and foe.alive:
 				foe._age = minf(foe._age, 3.0) # It may not leave the board.
-				var way := Vector3(-3.4, 0, 1.0) + (Vector3(1.0, 0, 0.4) if frame > 150 and frame < 330 else Vector3.ZERO)
-				app.pilot.global_position = app.pilot.global_position.lerp(at + way, 0.05)
+				var near := 3.0 if frame > 170 and frame < 330 else 5.6
+				app.pilot.global_position = app.pilot.global_position.lerp(at + Vector3(-0.75, 0, -0.65) * near, 0.05)
 			lens = lens.lerp(at, 0.08)
 			close.global_position = lens + Vector3(-0.4, 3.0, 9.6)
 			close.look_at(lens + Vector3(-0.6, 1.3, 0.0))
 			close.current = true
-			app.overlay.hide()
+			for other: Node in [app.chassis, app.overlay, app.run, app.pilot]:
+				other.hide()
 			if frame % 2 == 0:
 				await _shoot("film-%04d" % (frame / 2))
 		if times and frame >= times[0] * 60:
