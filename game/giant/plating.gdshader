@@ -17,7 +17,8 @@ void fragment() {
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	// The hottest lamps stay pale, the others take the colour of the stage.
-	vec3 fire = mix(ember, COLOR.rgb, smoothstep(.25, .45, COLOR.g)) * 1.5 * heat * (.86 + .14 * sin(clock * 4. - spot.x * 2.2));
+	// Above one the heat grows slowly: too much light would turn the strokes yellow, and gold is the player's.
+	vec3 fire = mix(ember, COLOR.rgb, smoothstep(.15, .45, COLOR.g)) * 1.7 * UV.y * min(heat, sqrt(heat)) * (.86 + .14 * sin(clock * 4. - spot.x * 2.2));
 	// A blow lights up the outline and the paint, so that the character stays readable under fire.
 	float edge = pow(1. - max(0., dot(NORMAL, VIEW)), 2.);
 	EMISSION = mix(m.light * min(1., heat), fire, m.lamp) + flash * (vec3(1., .36, .14) * (.03 + .45 * edge) + m.albedo * .5);
