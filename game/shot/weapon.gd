@@ -33,6 +33,7 @@ var crowd := false # The ten rounds: every volley of 馬 goes through one more e
 var blast := 0.0 # Added share of the explosion's radius.
 var counter := 0.0 # Added share of damage with the countering element.
 var element := "" # The tuned one of the 五行.
+var edge := 2.0 # Factor on the damage to an enemy of the countered element.
 var _glyph := "馬"
 var _upgraded := false
 var _shots := 0
@@ -191,9 +192,9 @@ func _strike(target: Node3D, volley: Volley) -> void:
 	if crit > 0.0 and randf() < crit:
 		amount *= 2
 		volley.critical(target.global_position + HIT_HEIGHT)
-	var dealt := Wuxing.hit(amount, element, kind) if kind else amount
-	if dealt > amount:
-		dealt = _whole(dealt * (1.0 + counter))
+	var dealt := amount
+	if kind and Wuxing.COUNTERS.get(element) == kind:
+		dealt = _whole(amount * edge * (1.0 + counter))
 		countered.emit(target.global_position + HIT_HEIGHT)
 		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
 	target.call(&"take_hit", dealt)
