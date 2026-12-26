@@ -29,7 +29,7 @@ const ROUNDS := [
 		"crests": [{"arc": 7}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.3, "health": [1, 1, 2, 4]},
 	{"news": "「刀」加入，看到红线就横移", "crowd": 20, "beat": 2.1, "group": 5, "core": 0.4, "raiders": 5, "lanes": 1, "forms": ["file", "arc"],
 		"crests": [{"arc": 12}], "knives": 0.3, "kin": 0.0, "elites": 0.0, "speed": 1.25, "health": [1, 1, 2, 4]},
-	{"news": "五行敌人来袭，用相克的属性迎战", "crowd": 29, "beat": 2.0, "group": 6, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["arc", "file"],
+	{"news": "五行敌人来袭，打倒它们收集令牌", "crowd": 29, "beat": 2.0, "group": 6, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["arc", "file"],
 		"crests": [{"front": 8}], "knives": 0.3, "kin": 0.5, "elites": 0.0, "speed": 1.25, "health": [1, 2, 2, 5]},
 	{"news": "精英「炎」「森」压阵，两翼夹击", "crowd": 35, "beat": 2.0, "group": 7, "core": 0.4, "raiders": 6, "lanes": 1, "forms": ["file", "pincer"],
 		"crests": [{"pincer": 16}, {"front": 8}], "knives": 0.3, "kin": 0.4, "elites": 0.1, "speed": 1.3, "health": [1, 2, 3, 6]},
@@ -81,6 +81,9 @@ var _owed := {}
 var _lane := 0.0
 var _marched := 0
 var _kin := 0
+var _guests := "" # An element that comes more often than the others, by this share.
+var _pull := 0.0
+var _breed := "金"
 var schedule := Encounters.new()
 var rare: Node3D
 var keep: Node3D  # The core, set before start. Without one everything hunts the player.
@@ -115,6 +118,12 @@ func start(player: Node3D, duration: int) -> void:
 		return
 	for i in mini(max_alive, 8):
 		_spawn(_angle + TAU * i / 8.0, 6.5 + (i % 3) * 1.65, false)
+
+## From the next round on. "" for none.
+func invite(element: String, share: float) -> void:
+	_guests = element
+	_pull = share if element else 0.0
+
 
 func begin_round(number: int, seconds: float) -> void:
 	_round = maxi(1, number)
@@ -240,9 +249,11 @@ func _emit_group() -> void:
 	if _beat % LANE_BEATS == 0:
 		_lane += GOLDEN_ANGLE
 		_kin += 1
+	if _beat % (LANE_BEATS / 2) == 0:
+		_breed = _guests if randf() < _pull else Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()]
 	_beat += 1
 	_angle += DRIFT
-	var kind: String = Wuxing.ELEMENTS[_kin % Wuxing.ELEMENTS.size()] if _due("kin", plan.kin) else "口"
+	var kind := _breed if _due("kin", maxf(plan.kin, 0.6 * _pull)) else "口"
 	var raiders := mini(plan.group, plan.raiders - _raiders())
 	var rest := 0.0
 	if not _crests.is_empty() and _elapsed >= _crests[0]:
