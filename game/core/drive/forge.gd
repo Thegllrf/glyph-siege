@@ -198,11 +198,12 @@ func trade(index:int, all := false) -> int:
 		if not all:
 			break
 	wallet += earned
+	_refresh()
 	return earned
 
 func pay(amount:int) -> void:
 	wallet -= amount
-	_run.balance = wallet
+	_refresh()
 
 func buy(index:int) -> void:
 	if not panel.visible or _run.finished or index<0 or index>=3:
