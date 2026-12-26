@@ -6,6 +6,7 @@ const Drone := preload("res://wave/drone.gd")
 var down := 0
 var hits := 0
 var knives := 0
+var elites := 0
 var failures := 0
 
 func _initialize() -> void:
@@ -26,6 +27,8 @@ func _run() -> void:
 	host.player_hit.connect(func(_amount): hits += 1)
 	host.spawned.connect(func(body, glyph):
 		_check(body.is_in_group("mobs"), "Spawn must follow group registration")
+		if glyph == "甲":
+			elites += 1
 		if glyph == "刀":
 			knives += 1)
 	host.start(player, 60)
@@ -44,7 +47,7 @@ func _run() -> void:
 	host.max_alive = 12
 	for i in 601:
 		host._physics_process(0.1)
-	_check(knives == 0 and get_node_count_in_group("mobs") == 12, "D1 only chasers, cap enforced")
+	_check(knives == 0 and elites == 0 and get_node_count_in_group("mobs") == 12, "D1 only chasers, cap enforced")
 	host.max_alive = 60
 	player.position = Vector3(14,0,14)
 	host.start(player, 180)
@@ -54,6 +57,17 @@ func _run() -> void:
 	for i in 90:
 		host._physics_process(0.1)
 	_check(knives > 0, "Second wave includes dashers")
+	_check(elites > 0, "Second wave includes an elite")
+	var tank := Drone.new()
+	root.add_child(tank)
+	tank.deploy(false,2.0,true)
+	tank.advance(0.1,Vector3(4,0,0))
+	_check(tank.position.x > 0 and tank.position.x < 0.2, "Elite advances more slowly")
+	tank.take_hit(3)
+	_check(tank.alive, "Elite survives three normal hits")
+	tank.take_hit(1)
+	_check(not tank.alive, "Fourth hit destroys the elite")
+	tank.queue_free()
 	var blade := Drone.new()
 	root.add_child(blade)
 	blade.deploy(true, 2.0)

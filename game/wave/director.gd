@@ -66,11 +66,12 @@ func _emit_wave() -> void:
 			break
 		var flank := PI if i >= 2 else 0.0
 		var knife := stage > 0 and i == 0 and _beat % (5 - stage) == 0
-		_spawn(_angle + flank + randf_range(-0.28, 0.28), 8.0 + (i % 2) * 2.1, knife)
+		var elite := stage > 0 and i == 1 and _beat % 14 == 0
+		_spawn(_angle + flank + randf_range(-0.28, 0.28), 8.0 + (i % 2) * 2.1, knife, elite)
 	_next_beat = _elapsed + BEATS[stage]
 	_beat += 1
 
-func _spawn(angle: float, distance: float, knife: bool) -> void:
+func _spawn(angle: float, distance: float, knife: bool, elite := false) -> void:
 	var origin := _pilot.global_position
 	origin.y = 0.0
 	var point := origin + Vector3(cos(angle), 0, sin(angle)) * distance
@@ -85,9 +86,9 @@ func _spawn(angle: float, distance: float, knife: bool) -> void:
 	drone.destroyed.connect(_on_destroyed.bind(drone))
 	drone.contact.connect(_on_contact)
 	var speed := randf_range(1.45, 2.15) + _elapsed * 0.006
-	drone.deploy(knife, speed)
+	drone.deploy(knife, speed, elite)
 	_swarm.append(drone)
-	spawned.emit(drone, "刀" if knife else "口")
+	spawned.emit(drone, "甲" if elite else ("刀" if knife else "口"))
 
 func _on_destroyed(drone: Drone) -> void:
 	if _swarm.has(drone):
