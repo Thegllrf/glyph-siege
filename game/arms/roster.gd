@@ -39,5 +39,15 @@ static func lines(id: String, count: int) -> Array[Dictionary]:
 	return result
 
 
+## What a weapon that was bought `count` times does now.
+static func state(id: String, count: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for change: Array in CHANGES[id]:
+		var value: float = ARMS[id][change[0]][clampi(count, 1, LEVELS) - 1]
+		if value:
+			result.append({"text": change[1] % _number(value), "good": true})
+	return result
+
+
 static func _number(value: float) -> String:
 	return str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value

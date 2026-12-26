@@ -126,6 +126,8 @@ func _cards() -> void:
 			_check(lines.any(func(line: Dictionary) -> bool: return "→" in line.text) == (level > 0), "Before and after: %s %d" % [id, level])
 	_check(Catalog.lines("bolt", 2)[1].text == "落雷 1 → 4 道" and Catalog.lines("moon", 0)[1].text == "月牙 1 枚", "Numbers of the cards")
 	_check(Catalog.lines("bolt", 1).any(func(line: Dictionary) -> bool: return line.text == "每道连锁 0 → 3 敌"), "The chain is new")
+	_check(Catalog.effect("bolt", 1).map(func(line: Dictionary) -> String: return line.text) == ["落雷 1 道", "每 3.2 秒一次"], "What an owned one does")
+	_check(Catalog.effect("moon", 3)[0].text == "月牙 4 枚" and Catalog.effect("coin", 2) == Catalog.lines("coin"), "At its level")
 	_check(Catalog.lines("arrow", 3).size() >= 2, "A full weapon still has a text")
 
 
