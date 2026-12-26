@@ -40,6 +40,33 @@ var _spark: MeshInstance3D
 var _spot: SpotLight3D
 
 
+static func _static_init() -> void:
+	if DisplayServer.get_name() != "headless":
+		_prepare.call_deferred()
+
+
+# Draws the bodies once, too small to see, as soon as there is a camera, with a lamp like the one of 熙. Otherwise
+# the shaders would be built when the first rare enemy arrives, and the game would stand still for that long.
+static func _prepare() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	while tree and not tree.root.get_camera_3d():
+		await tree.process_frame
+	var stand := Node3D.new()
+	tree.root.get_camera_3d().add_child(stand)
+	stand.position.z = -6.0
+	for body: Node3D in [Rig.new("鸡"), Factory.make("熙")]:
+		stand.add_child(body)
+		body.scale = Vector3.ONE * 0.002
+	var lamp := SpotLight3D.new()
+	lamp.light_energy = 0.001
+	lamp.spot_range = 40.0
+	stand.add_child(lamp)
+	for i in 4:
+		await tree.process_frame
+	if is_instance_valid(stand):
+		stand.queue_free()
+
+
 func deploy(text: String, target: Node3D) -> void:
 	assert(text in HP)
 	_target = target

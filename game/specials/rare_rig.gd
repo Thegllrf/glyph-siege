@@ -48,6 +48,7 @@ static func _pieces(text: String) -> Dictionary:
 func _init(text: String) -> void:
 	glyph = text
 	name = "Glyph_" + text
+	_beat = randf_range(0.0, TAU) # The strokes of glyph/factory.gd draw one number too: the seeds keep their games.
 	var kind := _pieces(text)
 	_chassis.name = "Chassis"
 	_chassis.position.y = kind.pivot
