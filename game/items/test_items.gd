@@ -6,8 +6,8 @@ const Bag := preload("res://items/bag.gd")
 const Stall := preload("res://items/stall.gd")
 const KEYS := ["damage", "rate", "crit", "pierce", "blast", "fate", "token", "lure", "sale", "burst", "speed", "dodge", "max_hp", "heal",
 	"mend", "shield", "life", "magnet", "income", "luck", "core_max", "core_heal", "core_mend", "core_guard", "charge",
-	"edict", "edict_round", "wing", "wing_damage", "mechs"]
-const OFFER := ["id", "glyph", "title", "tier", "lines", "price", "locked", "sold", "owned", "max"]
+	"edict", "edict_round", "wing", "wing_damage", "mechs", "arm"]
+const OFFER := ["id", "glyph", "title", "tier", "lines", "price", "locked", "sold", "owned", "max", "arm"]
 ## Seen elsewhere in the fight or on the level cards.
 const TAKEN := "車馬炮卒滅口刀死尸弩衝將金木水火土炎森锋弦疾修聚固养续砖拾步"
 var failures := 0
@@ -32,6 +32,7 @@ func _run() -> void:
 	_limits()
 	_stall()
 	_find()
+	_arms()
 	_locks()
 	_poor()
 	for i in 60:
@@ -64,7 +65,7 @@ func _catalogue() -> void:
 		var item: Dictionary = Catalog.ITEMS[id]
 		glyphs[item.glyph] = true
 		titles[item.title] = true
-		tiers[item.tier] += 1
+		tiers[item.tier] += int(not Catalog.is_arm(id)) # The tier of a second weapon rises with its level.
 		costs += int(item.stats.values().any(func(value: float) -> bool: return value < 0))
 		_check(item.glyph.length() == 1 and not item.glyph in TAKEN, "Glyph of " + id)
 		_check(item.title.length() in [2, 3] and item.get("flavor", "").length() <= 14, "Texts of " + id)
@@ -90,6 +91,8 @@ func _texts() -> void:
 	_check(Catalog.lines("pawnshop") == [{"text": "每回合收入 +24 文", "good": true}, {"text": "机体耐久上限 −1", "good": false}], "Lines of an item")
 	var latin := RegEx.create_from_string("[A-Za-z]")
 	for id: String in Catalog.ITEMS:
+		if Catalog.is_arm(id): # See arms/test_arms.gd.
+			continue
 		var item: Dictionary = Catalog.ITEMS[id]
 		var texts := [item.glyph, item.title, item.get("flavor", "")]
 		var index := 0
@@ -198,8 +201,8 @@ func _stall() -> void:
 		var tiers := 0
 		for number in 200:
 			for each in _stall_for(lucky, number, setting[0]).offers:
-				tiers += each.tier
-				_check(each.price == roundi(Catalog.ITEMS[each.id].price * (1 + Stall.PRICE_RISE * (setting[0] - 1))), "Price")
+				tiers += 0 if each.arm else each.tier
+				_check(each.price == roundi(Catalog.price(each.id, 0) * (1 + Stall.PRICE_RISE * (setting[0] - 1))), "Price")
 				_check(setting[0] > 1 or each.tier < 2, "Simple items in round 1")
 		means.append(tiers / 800.0)
 	_check(means[0] < 0.3 and means[1] > means[0] + 0.5 and means[2] > means[1] + 0.2, "Mean tiers: %s" % [means])
@@ -224,6 +227,38 @@ func _find() -> void:
 	for number in 400:
 		stall.open(9)
 		_check(stall.offers.all(func(offer: Dictionary) -> bool: return offer.id != Stall.FIND), "Once in a game")
+
+
+## Second weapons: one slot at most, always in the first break, two different ones, dearer with every level.
+func _arms() -> void:
+	var seen := {}
+	for number in 200:
+		var bag := Bag.new()
+		var stall := _stall_for(bag, number)
+		var first := stall.offers.filter(func(offer: Dictionary) -> bool: return offer.arm)
+		_check(first.size() == 1 and first[0].tier == 1 and first[0].owned == 0, "One in the first break")
+		seen[first[0].id] = true
+		var paid := 0
+		for round_number in range(1, 60):
+			stall.open(round_number)
+			_check(stall.offers.filter(func(offer: Dictionary) -> bool: return offer.arm).size() < 2, "Never two")
+			for i in Stall.SLOTS:
+				var offer: Dictionary = stall.offers[i]
+				if offer.arm:
+					_check(offer.tier == 1 + offer.owned and offer.lines == Catalog.lines(offer.id, offer.owned) and offer.max == 3, "The offer is the next level")
+					_check(offer.price == roundi(Catalog.ITEMS[offer.id].price * (1 + Catalog.ARM_RISE * offer.owned) * (1 + Stall.PRICE_RISE * (round_number - 1))), "Its price")
+					paid += int(stall.buy(i, 9999) > 0)
+		_check(paid == 6 and bag.arms().size() == 2 and bag.stat("arm") == 6, "Two weapons with three levels, not %d" % paid)
+		for id: String in ["bolt", "moon", "arrow"]:
+			_check(bag.full(id), "No room for " + id)
+	_check(seen.size() == 3, "Each of them can be the first")
+	var chance := Stall.new()
+	chance.setup(Bag.new(), _chance(3))
+	var count := 0
+	for number in 1000:
+		chance.open(4)
+		count += int(chance.offers.any(func(offer: Dictionary) -> bool: return offer.arm))
+	_check(absf(count / 1000.0 - Stall.ARM_CHANCE) < 0.05, "Share of breaks with one: %d of 1000" % count)
 
 
 func _locks() -> void:
@@ -292,7 +327,7 @@ func _long_run(number: int) -> void:
 				ids[offer.id] = true
 				_check(offer.keys() == OFFER and not offer.sold and not bag.full(offer.id), "Never a full item: " + offer.id)
 				_check(offer.owned == bag.count(offer.id) and offer.price > 0, "Offer matches the bag")
-				_check(offer.max == Catalog.ITEMS[offer.id].get("max", 0) and offer.lines == Catalog.lines(offer.id), "Offer matches the catalogue")
+				_check(offer.max == Catalog.ITEMS[offer.id].get("max", 0) and offer.lines == Catalog.lines(offer.id, offer.owned), "Offer matches the catalogue")
 			_check(ids.size() == Stall.SLOTS, "Never the same item twice")
 			for i in Stall.SLOTS:
 				var id: String = stall.offers[i].id
