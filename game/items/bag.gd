@@ -12,6 +12,7 @@ const LIMITS := {
 	"speed": [-0.3, 0.6],
 	"crit": [0.0, 1.0],
 	"burst": [0.0, 1.0],
+	"blast": [0.0, 1.0],
 	"dodge": [0.0, 0.6],
 	"max_hp": [-3, INF],
 	"core_max": [-30, INF],

@@ -191,7 +191,7 @@ func _circles() -> void:
 					live.append(gun)
 			for a in live.size():
 				for b in a:
-					_check(live[a]._mark_at.distance_to(live[b]._mark_at) >= Gunner.SPACING - 0.01, "room between the circles")
+					_check(live[a]._mark_at.distance_to(live[b]._mark_at) >= 4.0, "room between the circles")
 			most = maxi(most, live.size())
 			_check(fired <= 1, "one shot at a time")
 			if fired:
@@ -199,12 +199,31 @@ func _circles() -> void:
 				gap = minf(gap, clock - last)
 				last = clock
 		_check(most <= 3, "%d circles at once" % most)
+		if not moving:
+			for a in guns.size():
+				for b in a:
+					_check(guns[a].position.distance_to(guns[b].position) > 2.6, "guns stand apart: %.1f m" % guns[a].position.distance_to(guns[b].position))
 		_check(shots >= 20, "ten guns fired %d times" % shots)
 		_check(gap >= Gunner.SALVO_GAP - TICK, "%.2f s between two shots" % gap)
 		print("ten guns, player ", "moving" if moving else "standing", ": ", shots, " shots in 40 s, at most ", most, " circles, ", events.count("contact"), " hits, closest shots ", snappedf(gap, 0.01), " s")
 		events.clear()
 		for gun in guns:
 			gun.free()
+
+
+	# Three shells already on their way to one place: the fourth gun waits.
+	var full: Array[Gunner] = []
+	for i in 4:
+		full.append(_gun(Vector3(-6 + i * 4, 0, -5)))
+		full[i]._since_shot = 1.0
+	for i in 3:
+		_check(full[3]._is_free(HERE), "%d circles leave room for one more" % i)
+		full[i]._flight = 0.5
+		full[i]._mark_at = HERE + Vector3(4.5, 0, 0).rotated(Vector3.UP, TAU * i / 3.0)
+	_check(not full[3]._is_free(HERE), "never more than three circles near one player")
+	_check(full[3]._is_free(Vector3(0, 0, -12)), "a far target is not affected")
+	for gun in full:
+		gun.free()
 
 
 func _core() -> void:
