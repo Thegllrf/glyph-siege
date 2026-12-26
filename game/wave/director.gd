@@ -52,6 +52,10 @@ const DRIFT := 0.45  # From one group to the next. The open side moves slowly ar
 const LULL := 4.0
 const RUSH := 10.0  # The last seconds of every round but the first.
 const MARCH_PACE := 1.4
+const CALM := 4.0  # Before that a round has not begun properly, however empty the board is.
+const EMPTY_PACE := 0.4  # The groups come so much faster while the board is empty,
+const ROOMY := 0.6  # which is up to this share of the crowd.
+const GRACE := 1.0  # The round gets less short than the wait was: time to shoot is income too.
 const LANE_BEATS := 6
 const PLAYER_GAP := 7.0
 const REACH := 10.0  # From the player to the shapes around them.
@@ -76,6 +80,8 @@ var _round := 0
 var _began := 0.0
 var _ends := 0.0
 var _crests: Array[float] = []
+var closing := false  # Called early after the last formation: when the board is empty the round is over.
+var _late := 0  # Groups that an early call skipped. They follow as soon as there is room.
 var _orders: Array[Dictionary] = []  # Units on their way: at, kind, point, marches.
 var _owed := {}
 var _lane := 0.0
@@ -136,10 +142,41 @@ func begin_round(number: int, seconds: float) -> void:
 	_beat = 0
 	_orders.clear()
 	_crests.clear()
+	closing = false
+	_late = 0
 	var peaks: Array = _plan.crests
 	for i in peaks.size():
 		_crests.append(_elapsed + (seconds - RUSH) * (i + 1) / (peaks.size() + 0.5))
 	schedule.book(_elapsed + seconds * 0.5 if _round % ROUNDS.size() in RARE_ROUNDS else INF)
+
+## The next large formation: its shapes and the seconds until it comes. The last one is the closing rush.
+func outlook() -> Dictionary:
+	if _crests:
+		return {"forms": _plan.crests[_plan.crests.size() - _crests.size()].keys(), "left": _crests[0] - _elapsed}
+	return {"forms": [], "left": _ends - RUSH - _elapsed}
+
+## Nobody is here and nobody is on the way.
+func calm() -> bool:
+	return _elapsed > _began + CALM and _elapsed < _ends and _late == 0 and _swarm.is_empty() and _orders.is_empty() and not is_instance_valid(rare)
+
+## The next formation comes now. The groups that would have come before it follow, so that it costs no
+## income. After the rush has begun these are the last ones. Gives the seconds that the round is shorter by.
+func hasten() -> float:
+	var left: float = outlook().left
+	var last := left <= 0.0
+	var gap := (_ends if last else _elapsed + left) - maxf(_next_beat, _elapsed)
+	_late = maxi(int(last), roundi(gap / (_plan.beat * EMPTY_PACE * (0.5 if last and _round > 1 else 1.0))))
+	closing = last
+	_next_beat = INF if last else _elapsed
+	if last:
+		return 0.0
+	var saved := maxf(0.0, left - GRACE)
+	_began -= saved
+	_ends -= saved
+	schedule.next_at -= saved
+	for i in _crests.size():
+		_crests[i] -= saved if i else left
+	return saved
 
 func _physics_process(delta: float) -> void:
 	var siege := is_instance_valid(keep)
@@ -165,6 +202,11 @@ func _physics_process(delta: float) -> void:
 			_emit_group()
 		elif _duration == Encounters.SURVIVAL:
 			begin_round(_round + 1, 60.0) # The main scene of 0.5.0 does not call the rounds.
+	if _late > 0 and _swarm.size() + _orders.size() < _plan.crowd * ROOMY and _elapsed < _ends:
+		var beat := _next_beat
+		_emit_group()
+		_next_beat = beat
+		_late -= 1
 	_separation_timer -= delta
 	if _separation_timer <= 0:
 		_separate()
@@ -272,7 +314,7 @@ func _emit_group() -> void:
 	# Faster while the board is empty and slower while it is full: the crowd stays near the plan
 	# for weak and for strong mechs.
 	var swell := minf(1.0, 0.4 + (_elapsed - _began) / 15.0)
-	var pace := clampf(pow(_swarm.size() / (plan.crowd * swell), 2.0), 0.4, 3.0)
+	var pace := clampf(pow(_swarm.size() / (plan.crowd * swell), 2.0), EMPTY_PACE, 3.0)
 	if _round > 1 and _elapsed > _ends - RUSH:
 		pace *= 0.5
 	_next_beat = _elapsed + plan.beat * pace + rest

@@ -7,6 +7,7 @@ signal mended(amount: int)
 const Wheel := preload("res://five/wheel.gd")
 const Elements := preload("res://phases/elements.gd")
 const Stage := preload("res://fx/stage.gd")
+const Numbers := preload("res://feel/numbers.gd")
 const JUMP := 4.5
 const COLD := 1.2
 const FLAME := 1.8
@@ -91,7 +92,7 @@ func wave(center: Vector3, radius: float) -> void:
 				1: _mend()
 				2: _freeze(mob)
 				4: _push(mob)
-				0: mob.take_hit(maxi(1, int(_weapon.damage)))
+				0: _hit(mob, maxi(1, int(_weapon.damage)))
 
 
 func clear() -> void:
@@ -116,8 +117,13 @@ func _jump(from: Node3D, at: Vector3, dealt: int, count: int) -> Array:
 	for mob: Node3D in reached:
 		_stage().streak(Stage.DART, at + HEIGHT, _ground(mob) + HEIGHT, 0.2, 0.2)
 		_mark(0, _ground(mob))
-		mob.take_hit(maxi(1, dealt / 2))
+		_hit(mob, maxi(1, dealt / 2))
 	return reached
+
+
+func _hit(mob: Node3D, amount: int) -> void:
+	Numbers.tell(mob, amount)
+	mob.take_hit(amount)
 
 
 func _mend() -> void:
@@ -173,7 +179,7 @@ func _flare_up(flame: Dictionary) -> void:
 	stage.decal(Stage.SCORCH, flame.at, flame.radius * 0.8, 0.6)
 	stage.spray(Stage.EMBER, flame.at + HEIGHT * 0.5, minf(10.0, 4.0 + 2.0 * flame.radius), 0.35, 8, Vector3.UP)
 	for mob: Node3D in _near(flame.at, flame.radius):
-		mob.take_hit(maxi(1, int(_weapon.damage / 2)))
+		_hit(mob, maxi(1, int(_weapon.damage / 2)))
 		if flame.feeds:
 			_mend()
 		if flame.throws:
