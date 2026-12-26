@@ -24,14 +24,23 @@ func _run() -> void:
 		print(text," | surfaces ", armor.mesh.get_surface_count(), " | height ", size.y * armor.scale.y)
 		_check(armor.mesh.get_surface_count() <= 8, "Batching failed")
 		_check(armor.mesh == copy.mesh, "Instances should reuse geometry")
-		_check(armor.mesh.get_surface_count() >= 3, "Missing parts")
-		_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
-		_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
+		var jade := armor.has_node("Stroke_1")
+		_check(jade or armor.mesh.get_surface_count() >= 3, "Missing parts")
+		if jade:
+			_check(armor.position.length() < 0.1, "Uncentered visual")
+			_check(absf(Factory.WRITTEN[text] * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect height of the character")
+			_check(absf(armor.get_parent().altitude + Factory._sole(armor) * armor.scale.y - Factory.GAP[text]) < 0.001, "Feet of %s are not on the ground" % text)
+		else:
+			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
+			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
 		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
 		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
 		if text in ["車", "馬", "炮"]:
-			_check_drive(text, unit, armor, copy)
+			if jade:
+				_check_rig(text, unit, armor, copy)
+			else:
+				_check_drive(text, unit, armor, copy)
 		if text in ["熙", "雨"]:
 			_check(unit.has_method("set_lamps"), "Missing lamp controls")
 			_check(armor.get_child_count() == 4, "Expected four indicators")
@@ -85,6 +94,79 @@ func _check_element(text: String, size: Vector3, armor: MeshInstance3D) -> void:
 			gap = distance
 			closest = element
 	_check(closest == Wuxing.element_of(text), "%s looks like %s" % [text, closest])
+
+
+## The blades take turns, point into the aim in the frame of the shot and never jump in fast fire.
+func _check_blades(unit: Node3D, drive: Factory.Rig) -> void:
+	for beat: float in [0.39, 0.25, 0.08]:
+		var before := -1
+		for shot in 8:
+			var aim := Vector3.BACK.rotated(Vector3.UP, 0.4 * sin(shot))
+			unit.recoil(aim)
+			_check(unit.swinging != before, "The same arm twice")
+			before = unit.swinging
+			var hand: Vector3 = drive.rails[before].global_position
+			var blade: Vector3 = (unit.muzzle() - hand).normalized()
+			_check(blade.dot(aim) > 0.8, "Blade is off the aim at %.2f s: %.2f" % [beat, blade.dot(aim)])
+			var other: Vector3 = unit.muzzle(1 - before)
+			for i in roundi(beat * 120.0):
+				drive._process(1.0 / 120.0)
+				if beat < 0.1 and shot > 5:
+					_check(unit.muzzle(1 - before).distance_to(other) < 0.9, "The blade twitches")
+				other = unit.muzzle(1 - before)
+	drive._process(3.0)
+
+
+## Limbs by name, one surface per part, armour that opens, limbs that follow the movement.
+func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
+	var drive := unit.drive as Factory.Rig
+	var idle := copy.get_node("Drive") as Factory.Rig
+	var triangles := 0
+	var skins := {}
+	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
+		_check(part.mesh.get_surface_count() == 1, "One surface for %s of %s" % [part.name, text])
+		skins[part.get_active_material(0)] = true
+		triangles += part.mesh.surface_get_array_index_len(0) / 3
+	_check(skins.size() <= 6, "Too many materials in " + text)
+	_check(triangles <= 60000, "%d triangles in %s" % [triangles, text])
+	_check(drive.emitters.size() > 0 and drive.emitters[0] != idle.emitters[0], "Reactor power leaked")
+	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
+	_check(drive.plates.size() > 0, "Nothing opens in " + text)
+	for plate in drive.plates:
+		_check(plate.get_blend_shape_value(0) == 0.0, "%s starts open" % plate.name)
+	var start := armor.transform
+	var base_power := drive.emitters[0].emission_energy_multiplier
+	var tilt := (unit.get_node("Chassis") as Node3D).rotation.x
+	unit.call("recoil", Vector3.RIGHT)
+	if text == "車":
+		_check(armor.position.x > start.origin.x, "No step into the cut")
+	else:
+		_check(armor.position.x < start.origin.x, "Recoil didn't oppose aim")
+	_check(drive.emitters[0].emission_energy_multiplier > base_power, "Missing flash")
+	drive._process(2.0)
+	_check(armor.transform.is_equal_approx(start), "Recoil didn't settle")
+	if text == "車":
+		_check_blades(unit, drive)
+	# To the right: the machine leans into the movement and the legs stay behind.
+	for i in 40:
+		unit.position.x += Factory.Rig.TOP_SPEED / 60.0
+		drive._process(1.0 / 60.0)
+	_check(armor.rotation.z < -0.08, "No lean into the movement")
+	_check(is_zero_approx(armor.rotation.x), "Leans to the wrong side")
+	_check(drive.limbs["Head"].rotation.z > 0.0, "The head does not stay upright")
+	for i in 120:
+		drive._process(1.0 / 60.0)
+	_check(armor.transform.is_equal_approx(start), "Does not come to rest")
+	unit.call("empower")
+	drive._process(0.31)
+	drive._process(0.70)
+	for plate in drive.plates:
+		_check(plate.get_blend_shape_value(0) == 1.0, "%s stays closed" % plate.name)
+	_check(drive.emitters[0].emission_energy_multiplier > base_power, "No sustained boost")
+	_check(not idle.charged and idle.plates[0].get_blend_shape_value(0) == 0.0, "Motion leaked between units")
+	unit.call("empower")
+	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
+	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
 
 
 func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
