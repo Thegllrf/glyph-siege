@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| Timestamp (UTC) | `2026-12-26T03:04:26Z` |
+| Timestamp (UTC) | `2026-12-26T03:22:44Z` |
 | OS | `macOS 27.3.0` |
 | CPU | `Apple M4 Pro` (12 threads) |
 | GPU / Adapter | `n/a (headless)` |
@@ -15,25 +15,28 @@
 | Godot Version | `4.5.2-stable (official)` |
 | Viewport / Window | `1600x900` / `0x0` |
 | MSAA 3D / VSync | `4x` / `n/a (headless)` |
-| CLI User Args | `--suite=all --duration=1.5 --warmup=0.3` |
+| CLI User Args | `--suite=all --duration=1.2 --warmup=0.2` |
 
-## Benchmark Results (Static Showcase vs Live Combat — `raw` / `merged` / 0.2.0 `factory`)
+## Benchmark Results (Static Showcase vs Live Combat — `raw` / `merged` / `factory` / 0.3.0 FX & Rare)
 
-| Mode | Enemies | Mesh | Units / Mix | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |
-|---|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|
-| `static_showcase` | 40 | `raw` | `draw.glb vs maw.glb` | 53 | 1.50 | 218 | 145.0 | 117.0 | 116.1 | 6.89 / 8.48 / 8.61 | 0 / 0 | n/a | n/a | — | `UNVERIFIED_HEADLESS` |
-| `static_showcase` | 60 | `raw` | `draw.glb vs maw.glb` | 53 | 1.50 | 218 | 145.0 | 117.6 | 116.7 | 6.90 / 8.38 / 8.57 | 0 / 0 | n/a | n/a | — | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 40 | `raw` | `draw.glb vs maw.glb` | 53 | 1.50 | 218 | 144.9 | 115.6 | 112.8 | 6.90 / 8.51 / 8.87 | 0 / 0 | n/a | n/a | 5 / 7 / 1 | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 60 | `raw` | `draw.glb vs maw.glb` | 53 | 1.51 | 218 | 144.8 | 117.9 | 117.2 | 6.90 / 8.43 / 8.53 | 0 / 0 | n/a | n/a | 5 / 7 / 1 | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 40 | `merged` | `draw.glb vs maw.glb` | 7 | 1.50 | 218 | 144.9 | 116.7 | 116.5 | 6.90 / 8.55 / 8.58 | 0 / 0 | n/a | n/a | 5 / 7 / 1 | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 60 | `merged` | `draw.glb vs maw.glb` | 7 | 1.51 | 218 | 144.8 | 117.6 | 117.0 | 6.90 / 8.46 / 8.55 | 0 / 0 | n/a | n/a | 5 / 7 / 1 | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 40 | `factory` | `引 vs 口:28/刀:8/甲:4` | 6.1 (+1 skirt) | 1.50 | 218 | 144.9 | 117.2 | 116.5 | 6.90 / 8.48 / 8.59 | 0 / 0 | n/a | n/a | 5 / 5 / 4 | `UNVERIFIED_HEADLESS` |
-| `live_combat` | 60 | `factory` | `引 vs 口:42/刀:12/甲:6` | 6.1 (+1 skirt) | 1.50 | 218 | 144.9 | 117.8 | 117.3 | 6.90 / 8.41 / 8.53 | 0 / 0 | n/a | n/a | 5 / 7 / 5 | `UNVERIFIED_HEADLESS` |
+| Mode | Enemies | Mesh | Units / Mix | FX (Spawns) | Rare (Spawned) | Surf/Enemy | Dur (s) | Frames | Avg FPS | 1% Low FPS | Min FPS | Avg/P99/Max (ms) | Hitches (>25ms / >33.3ms) | Avg Draw Calls | Avg Prims | Combat (Shots/Hits/Respawns) | Status |
+|---|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|
+| `static_showcase` | 40 | `raw` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 53 | 1.20 | 174 | 144.9 | 117.0 | 115.9 | 6.90 / 8.47 / 8.63 | 0 / 0 | n/a | n/a | — | `UNVERIFIED_HEADLESS` |
+| `static_showcase` | 60 | `raw` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 53 | 1.20 | 174 | 144.9 | 118.9 | 118.1 | 6.90 / 8.35 / 8.47 | 0 / 0 | n/a | n/a | — | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 40 | `raw` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 53 | 1.20 | 174 | 144.9 | 117.1 | 116.9 | 6.90 / 8.53 / 8.56 | 0 / 0 | n/a | n/a | 3 / 5 / 1 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 60 | `raw` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 53 | 1.21 | 175 | 145.1 | 118.0 | 117.4 | 6.89 / 8.44 / 8.52 | 0 / 0 | n/a | n/a | 3 / 5 / 1 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 40 | `merged` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 7 | 1.20 | 174 | 144.9 | 118.6 | 117.7 | 6.90 / 8.36 / 8.50 | 0 / 0 | n/a | n/a | 3 / 5 / 1 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 60 | `merged` | `draw.glb vs maw.glb` | `off` (0) | `off` (0) | 7 | 1.20 | 174 | 144.9 | 117.5 | 117.3 | 6.90 / 8.49 / 8.52 | 0 / 0 | n/a | n/a | 3 / 5 / 1 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 40 | `factory` | `引 vs 口:28/刀:8/甲:4` | `off` (0) | `off` (0) | 6.1 (+1 skirt) | 1.20 | 174 | 144.9 | 118.3 | 117.3 | 6.90 / 8.38 / 8.53 | 0 / 0 | n/a | n/a | 3 / 3 / 2 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 60 | `factory` | `引 vs 口:42/刀:12/甲:6` | `off` (0) | `off` (0) | 6.1 (+1 skirt) | 1.20 | 174 | 144.9 | 119.0 | 119.0 | 6.90 / 8.40 / 8.40 | 0 / 0 | n/a | n/a | 3 / 5 / 3 | `UNVERIFIED_HEADLESS` |
+| `live_combat` | 60 | `factory` | `引 vs 口:42/刀:12/甲:6` | `on` (5) | `on` (1) | 6.1 (+1 skirt) | 1.20 | 174 | 144.9 | 117.9 | 117.3 | 6.90 / 8.44 / 8.52 | 0 / 0 | n/a | n/a | 3 / 5 / 2 | `UNVERIFIED_HEADLESS` |
 
-## Mesh Pipeline Diagnostic (`raw` vs `merged` vs 0.2.0 `factory`)
+## Mesh Pipeline & 0.3.0 Overhead Diagnostic (`raw` / `merged` / `factory` / FX / Rare)
 
 - **Raw `maw.glb` (`--mesh=raw`)**: `9` `MeshInstance3D` nodes, `53` surfaces/enemy (`3180` surfaces across 60 enemies; dynamic shadows ON).
 - **Runtime Merged (`--mesh=merged` / `--merged`)**: `1` `MeshInstance3D` node, `7` surfaces/enemy (`420` surfaces across 60 enemies, **-86.8%** surfaces; dynamic shadows ON).
 - **0.2.0 Batched Factory (`--mesh=factory` / `--factory`, `res://glyph/factory.gd`)**: shared batched `ArrayMesh` per glyph (`口`: `7`, `刀`: `3`, `甲`: `6`; players `弓`: `8`, `引`: `8`, `光`: `6`, `火`: `6` armor surfaces). Wave 2/3 60-enemy mix (`口:42 / 刀:12 / 甲:6`) averages **6.1 armor surfaces/enemy** (`366` armor surfaces + `60` unshaded `Skirt` shadow discs = `426` total, **-88.5%** armor surfaces vs raw, with enemy `cast_shadow = OFF`).
-- Source assets (`game/glyph/models/*.glb`) and `game/glyph/factory.gd` are read-only; all benchmarking logic lives strictly inside `game/bench/`.
+- **0.3.0 Combat FX (`--fx=on`, `res://fx/fx_director.gd`) & Rare Encounters (`--rare=on`, `res://specials/rare.gd`)**: attaches `rail_glow.tscn` to player chassis, triggers `impact.tscn` on hits / pierces / rare phase breaks (capped at 32 active), and cycles 1 active rare encounter (`奶奶`: `6`, `熙`: `6` -> `区`: `6`, `雨`: `6` -> `鸡`: `7` armor surfaces) alongside the crowd.
+- **0.3.0 Combined Worst-Case Overhead (`fx=on, rare=on` vs `fx=off, rare=off`, headless CPU only)**: FX Spawns `5`, Rare Spawned `1`, Avg Frame `+0.00 ms`.
+- Source assets (`game/glyph/models/*.glb`), `game/glyph/factory.gd`, `game/fx/`, and `game/specials/rare.gd` are read-only; all benchmarking logic lives strictly inside `game/bench/`.
 
