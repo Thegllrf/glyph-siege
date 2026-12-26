@@ -1,11 +1,13 @@
-"""玄光 象, the stamper: a war elephant that rears on two pillars and pounds with the other two.
+"""玄光 象, the war elephant: the character is the armour on its chest, the body stands behind it in depth.
 
     Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
         --python blender/xuan/elephant.py -- [look|bake|full] [output folder] [draft]
 
-The character is the face: 8, the bent hook, is the trunk, 9 and 10 run out into two tusks of jade.
-LegL/R > ShinL/R are the hind pillars. ArmL/R > ForeL/R > RailL/R are the front ones; RailL/R are the
-feet with the stamp ring, the pivot is the wrist and the sole looks along the limb. FinL/R are the ears.
+The head looks past the character to the left, with two ears, two tusks and a trunk that hangs clear
+of the strokes. In the high view the game leans Armor back: the twelve strokes, the chest, the neck and
+the head. Everything below Cart stays level: the body, the tower, the tail and the four legs.
+ArmL/R > ForeL/R > RailL/R are the forelegs: shoulder, wrist and foot; the feet carry the stamp ring.
+LegL/R > ShinL/R are the hind legs. FinL/R are the ears. Trunk_1 > Trunk_2 > Trunk_3 is the trunk.
 """
 import sys
 from pathlib import Path
@@ -13,9 +15,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
-from horse import at, axle, hinge, strut
+from horse import DARK, at, axle, hinge, strut
 
-FLOOR = -3.55
+FLOOR = -3.70
+BACK = np.array((sin(radians(46)), 0, -cos(radians(46))))        # from the chest to the rump
+SIDE = np.array((cos(radians(46)), 0, sin(radians(46))))         # to the flank that the player sees
+HEART = np.array((.15, .10, -1.75))
+HINGE = (0, -.95, -.35)          # Cart: here the level body meets the chest that leans back
 JEWEL = (-.20, -.06)            # the reactor sits at the root of the trunk
 
 
@@ -32,11 +38,6 @@ def curve(points, steps=2):
 def face(x, y):
     """The strokes lie on a forehead: full at the root of the trunk, falling back to the crown."""
     return .16 + prof((-2.5, .34), (-1.3, .18), (0, .34), (1.1, .24), (2.5, -.06))(y) - .15*abs(x)
-
-
-def tusked(x, y):
-    """The strokes 9 and 10 sweep forward to the lower left."""
-    return face(x, y) + .55*min(1., max(0., (-.7 - x)/1.4))**2
 
 
 # ------------------------------------------------------------ the character
@@ -61,12 +62,8 @@ def character(m, o):
         11: (curve(((1.44, -.16), (1.02, -.64), (.46, -.98))), prof((0, .17), (.5, .21), (1.3, .14)), (.35, .60), (), (.10, .02, .12)),
         12: (curve(((.86, -.86), (1.28, -1.50), (2.32, -2.04))), prof((0, .15), (1.0, .215), (1.5, .25), (1.95, .20)), (.35, .60), (), (.14, -.08, .12))}
     for number, (points, width, taper, cuts, push) in lines.items():
-        depth = tusked if number in TUSKS else face
         z = {5: -.02, 11: .02}.get(number, 0.)
-        m.put('Stroke_%d' % number, brush(points, width, taper, cuts, z=z, res=2.4).bend(lambda p: (p[0], p[1], p[2] + depth(p[0], p[1]))), move(*np.multiply(push, o)))
-    trunk(m, move(*np.multiply(lines[8][-1], o)), o)
-    for number in TUSKS:
-        tusk(m, number, move(*np.multiply(lines[number][-1], o)), o)
+        m.put('Stroke_%d' % number, brush(points, width, taper, cuts, z=z, res=2.4).bend(lambda p: (p[0], p[1], p[2] + face(p[0], p[1]))), move(*np.multiply(push, o)))
     c = np.array((*JEWEL, face(*JEWEL) + .28))
     m.joint('Iris', c)
     m.put('Stroke_8', ring(.255, .11, .14, 20, face='pale'), move(*np.multiply(lines[8][-1], o)) @ move(*c))
@@ -74,108 +71,122 @@ def character(m, o):
     iris(m, 'Iris', c, .205, 6, 1.2, o, 'sun')
 
 
-def trunk(m, shift, o):
-    """Dark rings behind stroke 8. The last ones curl forward to a mouth that glows when open."""
-    way = [np.array((x, y, face(x, y) - .30)) for x, y in TRUNK] + [np.array(p) for p in ((-.76, -2.36, .36), (-.78, -2.52, .74))]
-    for i, (a, b) in enumerate(zip(way, way[1:])):
-        r, n = .36 - .017*i, dist(a, b)
-        m.put('Stroke_8', stack([(r*.84, 0), (r, .05), (r, n*.62), (r*.84, n*.80)], 9, 'obsidian', edge='gold' if i % 2 else 'edge', bevel=0), shift @ bone(a, b) @ spin(90, 'x'), texel=.7)
-        m.put('Stroke_8', stack([(r*.72, n*.7), (r*.72, n*1.15)], 9, 'frame', bevel=0), shift @ bone(a, b) @ spin(90, 'x'), texel=.5)
-    f = shift @ bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
-    m.put('Stroke_8', stack([(.17, 0), (.23, .05), (.23, .12), (.17, .15)], 9, 'obsidian', edge='gold', bevel=.012), f)
-    m.put('Stroke_8', stack([(.13, .10), (.09, .13)], 9, 'sun', bevel=0), f @ move(0, 0, .05*o))
-
-
-def tusk(m, number, shift, o):
-    """The blade that carries the stroke and runs on past its tip, forward and up."""
-    a, b = TUSKS[number][2], TUSKS[number][-1]
-    low = number == 10
-    start, end = np.array((*a, tusked(*a) - .36)), np.array((*b, tusked(*b) - .34))
-    tip = end + (-.74 - .05*low, .66 + .06*low, 1.55 + .30*o)
-    path = lambda t: (1 - t)**2*start + 2*t*(1 - t)*(end + (-.10, -.10, -.02)) + t*t*tip
-    name = 'Stroke_%d' % number
-    m.put(name, leaf(path, prof((0, .16), (.35, .29), (.65, .23), (1, .008)), prof((0, .10), (.5, .13), (1, .008)), (.35, 1, 0), ('jade', 'jade', 'frame', 'frame'),
-                     stations=9, ridge=.1, light='sun', fuller=(.50, .95)), shift)
-
-
 # ------------------------------------------------------------ the body
 
+BARREL = ((-.25, .90, .95, -1.05, .05), (.35, 1.58, 1.52, -1.45, .10), (1.25, 1.84, 1.80, -1.62, .14), (2.35, 1.90, 1.84, -1.62, .14), (3.25, 1.70, 1.58, -1.40, .12), (3.95, 1.18, 1.05, -1.0, .08), (4.30, .55, .50, -.45, .04))
+
+
 def torso(m, o):
-    f = bone((0, 2.05, -.62), (0, -1.95, -.62))
-    barrel = ((0, 1.00, .24, -.90, .03), (.5, 1.62, .32, -1.25, .05), (1.6, 1.98, .36, -1.50, .07), (2.7, 1.84, .32, -1.40, .05), (3.5, 1.40, .26, -1.10, .04), (4.0, .90, .18, -.80, .03))
-    plated(m, 'Armor', barrel, f, (1.02, 2.30, 3.2), trim=None, core=.93)
-    for e in (1, -1):
-        # Light in the two windows of the character, hidden until the plates part.
+    f = bone((0, 2.05, -.62), (0, -1.75, -.62))
+    chest = ((0, 1.00, .24, -.60, .03), (.5, 1.60, .32, -.80, .05), (1.6, 1.96, .36, -.95, .07), (2.7, 1.82, .32, -.90, .05), (3.4, 1.40, .26, -.70, .04), (3.8, .90, .18, -.50, .03))
+    plated(m, 'Armor', chest, f, (1.02, 2.30), trim=None, core=.93)
+    for e in (1, -1):       # light in the two windows of the character, hidden until the plates part
         for y in (.78, .62):
             z = -.62 + .62*o
             m.put('Armor', wire([(e*.34 + .02, y, z), (e*.70 + .02, y, z), (e*1.06 + .02, y, z - .04)], .045, 'sun'))
-        # Flank plates like the blanket of a war elephant.
-        for i, (top, low, w) in enumerate(((1.45, .30, .50), (.38, -.80, .56), (-.70, -1.75, .46))):
-            g = bone((e*(1.78 + .06*(i == 1)), top, -.72), (e*(1.92 - .16*i), low, -.74), (e, 0, .55)) @ move(0, 0, .10*o)
-            m.put('Armor', hull(((0, w*.80, .16, -.10, .03), (.25, w, .24, -.10, .05), (dist((0, top), (0, low)) - .12, w*.94, .22, -.10, .05), (dist((0, top), (0, low)) + .04, w*.55, .10, -.08, .02)),
-                                'jade' if i == 1 else 'obsidian'), g)
-            m.put('Armor', ticks(4, .09, light='sun'), g @ move(.16, -.36, .29))
-        # Collar.
-        m.put('Armor', hull(((0, .20, .20, -.34, .05), (.50, .34, .28, -.46, .08), (1.10, .10, .08, -.14, .0))), bone((e*.34, 1.98, -.40), (e*1.45, 1.86, -.70)))
-        strut(m, 'Armor', (e*1.20, -1.10, -.10), (e*1.05, -1.86, -.24), .07)
-    # Hip and three cloths of plate between the pillars, one more over each thigh.
+    m.joint('Cart', HINGE)
+    b = bone(HEART, HEART + BACK, (0, 1, 0))
+    plated(m, 'Cart', BARREL, b, (.80, 1.75, 2.75, 3.55), gap=.06, core=.92)
+    # The blanket: three plates of armour on each flank.
     for e in (1, -1):
-        g = bone((e*1.42, -1.34, -.30), (e*2.02, -2.10, -.34), (e*.55, .2, 1)) @ move(0, 0, .10*o)
-        m.put('Armor', hull(((0, .34, .16, -.10, .04), (.34, .46, .24, -.10, .07), (.78, .38, .20, -.10, .05), (.98, .16, .10, -.08, .01))), g)
-        m.put('Armor', ticks(3, .09, light='sun'), g @ move(0, -.34, .32))
-    m.put('Armor', hull(((0, 1.00, .30, -.80, .04), (.45, 1.32, .36, -.95, .06), (.95, .80, .24, -.70, .04)), trim=None, bevel=.03), move(0, -1.40, -.72), texel=.8)
-    for x, n, fin in ((-.62, .86, 'obsidian'), (.62, .86, 'obsidian'), (0, 1.06, 'jade')):
-        g = bone((x, -2.06, -.18), (x*1.12, -2.06 - n, -.02)) @ spin(-14*o, 'x')
-        m.put('Armor', hull(((0, .28, .08, -.10, .03), (n*.6, .33, .12, -.10, .05), (n, .08, .05, -.05, .01)), fin), g @ move(0, 0, .06*(x == 0)))
-    # A carapace with louvres in place of the tower on the back.
-    b = bone((0, 2.10, -1.50), (0, -1.40, -1.75), (0, .1, -1))
-    plated(m, 'Armor', ((0, .70, .24, -.30, .05), (.55, 1.25, .62, -.30, .10), (1.7, 1.42, .74, -.30, .14), (2.8, 1.05, .52, -.30, .10), (3.5, .45, .20, -.20, .04)), b, (.95, 2.2), core=.9)
-    m.put('Armor', hull(((.2, .10, .60, .30, .04), (1.6, .20, .98, .40, .08), (3.0, .06, .58, .30, .02)), 'jade', trim='gold'), b @ move(0, -.05*o, .05 + .08*o))
-    for e in (1, -1):
-        m.put('Armor', vents(6, .50, .16, light='sun'), b @ move(e*.72, -1.10, .70) @ spin(e*14, 'y'), texel=.7)
-        g = bone((e*.62, 1.75, -1.95), (e*.86, 2.60 + .22*o, -2.35), (0, 0, -1))
-        m.put('Armor', nozzle(.24, .80), g)
-        m.put('Armor', stack([(.16, .60), (.16, .64)], 10, 'sun', bevel=0), g @ spin(90, 'x'))
+        for d, top, low, w, fin in ((.95, 1.05, -.95, .46, 'obsidian'), (1.90, 1.15, -1.15, .50, 'jade'), (2.80, 1.00, -.85, .42, 'obsidian')):
+            p = HEART + d*BACK + e*SIDE*1.84
+            g, n = bone(p + (0, top, 0) - e*SIDE*.42, p + (0, low, 0), e*SIDE), top - low
+            m.put('Cart', hull(((0, w*.8, .12, -.12, .03), (.25*n, w, .22, -.12, .05), (.80*n, w*.95, .18, -.12, .05), (n, w*.45, .08, -.08, .01)), fin), g @ move(0, 0, .04 + .10*o))
+            m.put('Cart', ticks(4, .10, light='sun'), g @ move(0, -.34*n, .32 + .10*o))
+    tower(m, o)
+    # The tail, a thin rod with a tuft.
+    root = HEART + 4.22*BACK + (0, .42, 0)
+    path = lambda t: root + (.55*t, -2.1*t, -.30*t) + np.array((.55, .5, -.3))*sin(pi*t)
+    m.put('Cart', leaf(path, prof((0, .11), (.75, .07), (.82, .16), (.92, .13), (1, .01)), prof((0, .10), (.75, .06), (1, .01)), (1, 0, .3), DARK, stations=9, ridge=0, light='sun', fuller=(.1, .95)))
+
+
+def tower(m, o):
+    """A low fighting tower with battlements on the back."""
+    base = HEART + 1.75*BACK + (0, 1.80, 0)
+    f = move(*base) @ spin(-46, 'y') @ spin(-90, 'x')
+    m.put('Cart', stack([(1.02, -.10), (1.10, .0), (1.10, .16), (.96, .24)], 4, 'obsidian', turn=pi/4, edge='gold', bevel=.03), f)
+    m.put('Cart', stack([(.80, .20), (.90, .78)], 4, 'obsidian', turn=pi/4, bevel=.03), f)
+    m.put('Cart', stack([(1.02, .74), (1.08, .80), (1.08, .92), (.98, .98)], 4, 'jade', turn=pi/4, edge='gold', bevel=.02), f)
+    for i in range(4):
+        g = f @ spin(90*i)
+        for x in (-.52, .52):
+            m.put('Cart', plate([(x - .16, .96), (x + .16, .96), (x + .13, 1.22 + .10*o), (x - .13, 1.22 + .10*o)], .60, .72, 'obsidian', bevel=.02), g @ spin(90, 'x') @ np.diag((1., 1., 1., 1.)))
+        m.put('Cart', wire([(-.40, -.70, .36), (.40, -.70, .36)], .07, 'sun'), g)
 
 
 def head(m, o):
-    """Twin domes, one slit of light, a guard over the root of the trunk and two short golden tusks."""
-    pivot = np.array((.12, 2.36, -.42))
+    """A high broad skull on a thick neck, brow plates, eyes, tusks, a trunk and two ears."""
+    crown, chin, look = np.array((-1.72, 3.40, -.40)), np.array((-2.34, 1.72, .26)), (-.62, -.10, .78)
+    pivot = np.array((-1.45, 2.35, -.75))
     m.joint('Head', pivot)
-    m.put('Armor', hull(((0, .34, .30, -.40, .04), (.62, .26, .22, -.30, .03)), 'frame', 'obsidian'), bone((.08, 1.92, -.55), pivot + (0, .16, 0)))
-    f = bone((.12, 3.16, -.62), (.12, 2.50, .24), (0, .75, .65)) @ np.diag((1.24, 1.14, 1.2, 1.))
-    skull = ((-.06, .30, .10, -.34, .03), (.20, .52, .26, -.44, .06), (.62, .58, .28, -.42, .06), (.92, .46, .18, -.32, .04), (1.10, .26, .08, -.20, .02))
-    m.put('Head', hull(cut(skull, -.06, .66), bevel=.018), f)
-    m.put('Head', hull(cut(skull, .74, 1.10), bevel=.018), f)
-    m.put('Head', hull(cut(skull, .60, .80, -.05), 'frame', 'frame', trim=None, bevel=.01), f, texel=.6)
-    m.put('Head', wire([(x, -.70 - .05*(abs(x) < .3), .235 - .42*max(0., abs(x) - .26)) for x in (-.55, -.40, -.26, 0, .26, .40, .55)], .062, 'sun'), f)
-    for e in (1, -1):
-        m.put('Head', hull(((0, .08, .10, -.10, .02), (.24, .20, .26, -.10, .06), (.58, .16, .20, -.10, .04), (.66, .08, .10, -.08, .01)), bevel=.018), f @ move(e*.24, .02, .22))
-        root = np.array((.12 + e*.50, 2.46, .10))
-        m.put('Head', leaf(lambda t: root + (e*(.10*t + .16*t*t), -.26*t + .52*t*t, .92*t), prof((0, .10), (.4, .11), (1, .008)), prof((0, .10), (1, .008)), (1, 0, 0), ('gold', 'gold', 'gold', 'gold'),
-                           stations=6, seam=0, bevel=.008), texel=.6)
-    m.put('Head', hull(((-.02, .05, .30, .10, .03), (.50, .10, .40, .10, .05), (1.02, .13, .22, .02, .05), (1.30, .05, .06, -.04, .01)), 'jade', bevel=.014), f)
+    neck = bone((-.45, .75, -1.35), (-1.75, 2.80, -.55), (-.5, .3, .8))
+    m.put('Armor', hull(((0, 1.05, .75, -.75, .08), (1.0, 1.02, .78, -.80, .10), (1.9, .80, .62, -.70, .08))), neck)
+    f = bone(crown, chin, look)
+    skull = ((-.05, .40, .18, -.55, .04), (.22, .78, .48, -.86, .08), (.80, .92, .70, -.95, .12), (1.28, .76, .74, -.78, .10), (1.72, .54, .64, -.44, .06), (1.95, .38, .50, -.22, .03))
+    plated(m, 'Head', skull, f, (1.02,), core=.92)
+    for e in (1, -1):       # the two domes of the skull
+        m.put('Head', hull(((-.12, .14, .16, -.40, .03), (.14, .34, .44, -.52, .08), (.62, .32, .52, -.30, .08), (.96, .12, .44, -.10, .03))), f @ move(e*.34, .06, .26))
+        m.put('Head', wire([(e*.84, -.98, .46), (e*.70, -1.08, .70), (e*.50, -1.12, .84)], .10, 'sun'), f)
+    m.put('Head', hull(((.10, .10, .62, .30, .04), (.60, .24, .92, .30, .08), (1.20, .20, .96, .30, .06), (1.62, .08, .78, .30, .02)), 'jade'), f @ move(0, 0, .02 + .06*o))
+    tusks(m, o)
+    trunk(m, o)
+    ears(m, o)
+
+
+def tusks(m, o):
+    for root, bend, tip in (((-2.02, 1.86, .62), (-2.55, .70, 2.05), (-4.05, 1.18, 2.75 + .2*o)), ((-2.86, 2.00, .10), (-3.55, .90, 1.15), (-4.95, 1.62, 1.55 + .2*o))):
+        a, b, c = map(np.array, (root, bend, tip))
+        path = lambda t: (1 - t)**2*a + 2*t*(1 - t)*b + t*t*c
+        m.put('Head', leaf(path, prof((0, .22), (.5, .19), (1, .01)), prof((0, .22), (.5, .18), (1, .01)), (.3, 1, .2), ('gold',)*4, stations=10, ridge=0, seam=0, bevel=.03))
+        m.put('Head', stack([(.25, 0), (.32, .06), (.32, .20), (.25, .26)], 10, 'obsidian', edge='gold'), bone(a, b) @ spin(90, 'x'))
+
+
+WAY = [np.array(p, float) for p in ((-2.42, 2.20, .62), (-2.88, 1.52, 1.18), (-3.18, .70, 1.46), (-3.30, -.20, 1.54), (-3.38, -1.08, 1.58), (-3.62, -1.82, 1.66), (-4.14, -2.20, 1.76), (-4.66, -1.98, 1.84), (-4.84, -1.50, 1.88))]
+
+
+def trunk(m, o):
+    """Rings over a dark core, in three limbs that can swing."""
+    way = curve(WAY, 2)
+    names, cut_at = ('Trunk_1', 'Trunk_2', 'Trunk_3'), (0, 5, 10)
+    for i, name in enumerate(names):
+        m.joint(name, way[cut_at[i]], names[i - 1] if i else 'Head')
+    k = len(way) - 1
+    for i, (a, b) in enumerate(zip(way, way[1:])):
+        node = names[sum(i >= c for c in cut_at) - 1]
+        r, n = .52 - .30*(i/k)**.8, dist(a, b)
+        g = bone(a, b) @ spin(90, 'x')
+        m.put(node, stack([(r*.86, -.02), (r, .05), (r*.97, n*.70), (r*.84, n*.84)], 10, 'jade' if i % 4 == 1 else 'obsidian', edge='gold' if i % 2 else 'edge', bevel=0), g, texel=.7)
+        m.put(node, stack([(r*.78, n*.7), (r*.76, n*1.12)], 10, 'frame', bevel=0), g, texel=.5)
+    g = bone(way[-2], way[-1]) @ spin(90, 'x') @ move(0, 0, dist(way[-2], way[-1]))
+    m.put('Trunk_3', stack([(.18, 0), (.25, .05), (.25, .13), (.19, .17)], 10, 'obsidian', edge='gold', bevel=.012), g)
 
 
 def ears(m, o):
-    """An ear is a sail of three plates around one hinge. They swing out when the machine is empowered."""
-    rim = ((72, 1.02), (47, 1.52), (22, 1.86), (-6, 1.90), (-34, 1.72), (-62, 1.22))      # degree and reach along the edge
-    for e, name in ((1, 'FinR'), (-1, 'FinL')):
-        root = np.array((.12 + e*.56, 2.62, -.66))
+    """An ear is a sail of three plates round one hinge, with a rib of light in each."""
+    rim = ((56, .80), (32, 1.36), (6, 1.84), (-24, 1.92), (-52, 1.70), (-80, 1.30))      # degree and reach along the edge
+    for name, root, out, k in (('FinR', (-1.22, 2.80, -.62), (.90, 0, -.44), 1.), ('FinL', (-2.60, 2.80, -.66), (-.90, 0, -.44), 1.)):
+        root, out = np.array(root), unit(out)
         m.joint(name, root)
-        m.put(name, stack([(.30, -.24), (.40, -.18), (.40, -.09), (.26, .04), (.16, .10)], 10, 'obsidian', edge='gold', bevel=.012), move(*root) @ spin(-e*(18 - 30*o), 'y'))
+        e = 1 if out[0] > 0 else -1
+        g = np.eye(4); g[:3, 0], g[:3, 1], g[:3, 2], g[:3, 3] = out, (0, 1, 0), np.cross(out, (0, 1, 0)), root
+        if g[2, 2] < 0:
+            g[:3, 2] *= -1
+        g = g @ spin(e*0, 'y')
+        m.put(name, stack([(.30, -.24), (.40, -.18), (.40, -.09), (.26, .04), (.16, .10)], 10, 'obsidian', edge='gold', bevel=.012), g)
         for i in range(3):
-            pts = [(r*cos(radians(a)), r*sin(radians(a))) for a, r in ((rim[2*i][0] - 1.5, .30), (rim[2*i][0] - 1.5, rim[2*i][1]), (rim[2*i + 1][0] + 1.5, rim[2*i + 1][1]), (rim[2*i + 1][0] + 1.5, .30))]
-            if i < 2:                       # the plates touch, a thin gap is left between them
-                a, r = rim[2*i + 2]
-                pts[2:3] = [pts[2], ((r - .03)*cos(radians(a + 3)), (r - .03)*sin(radians(a + 3)))]
-                pts[-1] = (.30*cos(radians(a + 3)), .30*sin(radians(a + 3)))
-            pts = [(e*x, y) for x, y in pts][::e]
-            f = move(*root) @ spin(-e*(18 - 30*o), 'y') @ spin(e*(4 + (14 - 14*i)*o)) @ move(0, 0, -.05*i)
-            m.put(name, plate(pts, -.05, .05, 'jade' if i == 1 else 'obsidian', edge='gold', bevel=.02), f)
-            a = radians(sum(rim[2*i + k][0] for k in (0, 1))/2 - (8 if i < 2 else 0))
-            reach = min(rim[2*i][1], rim[2*i + 1][1]) - .16
-            m.put(name, wire([(e*d*cos(a), d*sin(a), .062) for d in (.42, reach)], .040, 'sun'), f)
+            (a, r), (c, s) = rim[2*i], rim[2*i + 1]
+            pts = [(.28, a - 1.5), (r, a - 1.5), (s, c)]
+            if i < 2:
+                pts += [(rim[2*i + 2][1] - .03, rim[2*i + 2][0] + 1.5), (.28, rim[2*i + 2][0] + 1.5)]
+            else:
+                pts += [(.28, c)]
+            pts = [(q*k*cos(radians(t)), q*k*sin(radians(t))) for q, t in pts][::-1]
+            h = g @ spin((8 - 8*i)*o) @ move(0, 0, -.05*i)
+            m.put(name, plate(pts, -.05, .05, 'jade' if i != 1 else 'obsidian', edge='gold', bevel=.02), h)
+            t = radians(sum(rim[2*i + j][0] for j in (0, 1))/2 - (6 if i < 2 else 0))
+            q = min(rim[2*i][1], rim[2*i + 1][1])*k - .10
+            m.put(name, wire([(d*cos(t), d*sin(t), .062) for d in (.42, q)], .060, 'sun'), h)
 
 
 # ------------------------------------------------------------ the four pillars
@@ -212,40 +223,29 @@ def pillar(m, node, a, b, k, o, front=(0, 0, 1)):
     return f @ move(0, -n, 0)
 
 
+def limb(m, top, low, foot, a, b, c, o, k, front):
+    """Thigh or shoulder, a straight column and a round foot."""
+    f, n = bone(a, b, front), dist(a, b)
+    m.put(top, axle(.44*k, 1.0*k), move(*a))
+    plated(m, top, ((-.30, .46*k, .40*k, -.46*k, .05), (.25*n, .74*k, .58*k, -.66*k, .10), (.75*n, .64*k, .54*k, -.60*k, .09), (n + .06, .50*k, .44*k, -.48*k, .05)), f, (.52*n,))
+    pillar(m, low, b, c, 1.16*k, o, front)
+    stamp(m, foot, bone(c, np.add(c, (0, -1, 0)), front), .86*k, o)
+
+
 def legs(m, o):
-    for e, side in ((1, 'R'), (-1, 'L')):
-        hip, knee, ankle = (e*1.10, -1.62, -.86), (e*1.74, -2.18, -.40), (e*1.98, FLOOR + .57, -.52)
-        m.joint('Leg' + side, hip), m.joint('Shin' + side, knee, 'Leg' + side)
-        f, n = bone(hip, knee), dist(hip, knee)
-        m.put('Leg' + side, axle(.40, .90), move(*hip))
-        m.put('Leg' + side, hull(((-.08, .36, .26, -.46, .04), (.35, .56, .38, -.62, .08), (n + .08, .46, .36, -.50, .05))), f)
-        m.put('Leg' + side, hull(((.0, .16, .46, .20, .04), (.40, .30, .54, .20, .06), (n + .02, .12, .46, .20, .02)), 'jade'), f @ move(0, .04*o, .06*o))
-        g = pillar(m, 'Shin' + side, knee, ankle, 1.10, o, (e*.30, 0, 1))
-        stamp(m, 'Shin' + side, move(*ankle) @ spin(e*16, 'y'), .74, o)
-
-
-def arms(m, o):
-    """The left front pillar stands on the board, the right one is lifted and shows its sole.
-
-    Both are long enough to reach the board when they hang straight down from the shoulder.
-    """
-    plan = (('L', -1, (-2.30, 1.10, -.78), (-3.12, -.42, -1.02), (-3.34, FLOOR + .57, .42), (0, -1, 0)),
-            ('R', 1, (2.30, 1.20, -.78), (3.26, .42, -1.24), (3.24, -.74, 1.36), (.02, -.50, .87)))
-    for side, e, shoulder, elbow, wrist, sole in plan:
+    ankle = FLOOR + .52
+    for side, shoulder, wrist, foot in (('L', (-1.42, -.30, -1.15), (-1.92, -1.72, -.62), (-2.08, ankle, -.42)), ('R', (1.40, -.30, -1.15), (1.78, -1.72, -.70), (1.90, ankle, -.50))):
         arm, fore, rail = 'Arm' + side, 'Fore' + side, 'Rail' + side
-        s = np.array(shoulder)
-        m.joint(arm, s), m.joint(fore, elbow, arm), m.joint(rail, wrist, fore)
-        m.put(arm, axle(.42, 1.0), move(*s))
-        f, n = bone(s, elbow, (e*.3, .1, 1)), dist(s, elbow)
-        plated(m, arm, ((.02, .32, .30, -.34, .04), (n*.5, .42, .38, -.44, .07), (n - .10, .32, .30, -.34, .04)), f, (n*.48,))
-        strut(m, arm, at(f, 0, -.14, -.46), at(f, 0, -n + .04, -.44), .06)
-        pauldron(m, arm, s + (-.52*e, .30, .06), s + (1.42*e, .52, -.18), 1.24, o, light='sun')
-        crest = bone(s + (-.36*e, .86 + .10*o, .02), s + (1.10*e, .92 + .22*o, -.18), (0, 1, .25))
-        m.put(arm, hull(((0, .06, .12, -.14, .03), (.45, .15, .30, -.14, .08), (1.05, .10, .20, -.14, .05), (1.46, .02, .04, -.06, .0)), 'jade', bevel=.018), crest)
-        pillar(m, fore, elbow, wrist, 1.12, o, (e*.2, .5, 1))
-        way = unit(sole)
-        g = bone(wrist, np.add(wrist, way), (0, .5, 1) if way[2] < .5 else (0, 1, .4))
-        stamp(m, rail, g, .76, o)
+        m.joint(arm, shoulder, 'Cart'), m.joint(fore, wrist, arm), m.joint(rail, foot, fore)
+        limb(m, arm, fore, rail, shoulder, wrist, foot, o, 1., (0, 0, 1))
+    for side, e, d in (('R', 1, 3.45), ('L', -1, 2.95)):
+        hip = HEART + 3.10*BACK + e*.98*SIDE + (0, -.35, 0)
+        knee = HEART + (d - .35)*BACK + e*1.10*SIDE
+        foot = HEART + d*BACK + e*1.12*SIDE
+        knee[1], foot[1] = -1.80, ankle
+        top, low = 'Leg' + side, 'Shin' + side
+        m.joint(top, hip, 'Cart'), m.joint(low, knee, top)
+        limb(m, top, low, low, hip, knee, foot, o, 1.02, SIDE)
 
 
 def make(o):
@@ -253,11 +253,9 @@ def make(o):
     character(m, o)
     torso(m, o)
     head(m, o)
-    ears(m, o)
     legs(m, o)
-    arms(m, o)
     return m
 
 
 if __name__ == '__main__':
-    run('elephant', make, strokes=12, side=1, hover=0)
+    run('elephant', make, strokes=12, side=-1, hover=0)
