@@ -1,14 +1,12 @@
 [gd_resource type="Theme" load_steps=5 format=3]
 
-[sub_resource type="SystemFont" id="chinese"]
-font_names = PackedStringArray("PingFang SC", "Heiti SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Source Han Sans CN", "WenQuanYi Micro Hei", "sans-serif")
-font_weight = 600
+[ext_resource type="FontFile" path="res://fonts/sans.ttf" id="chinese"]
 
 [sub_resource type="FontVariation" id="text"]
-fallbacks = Array[Font]([SubResource("chinese")])
+fallbacks = Array[Font]([ExtResource("chinese")])
 
 [sub_resource type="FontVariation" id="chinese_bold"]
-base_font = SubResource("chinese")
+base_font = ExtResource("chinese")
 variation_embolden = 0.55
 
 [sub_resource type="FontVariation" id="bold"]
