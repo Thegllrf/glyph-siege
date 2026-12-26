@@ -34,6 +34,7 @@ func facet(key: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 
 func finish(parent: Node3D, skin: Material) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
+	_whole.index() # Shared corners are worked out once: a third fewer.
 	piece.mesh = _whole.commit()
 	piece.material_override = skin
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

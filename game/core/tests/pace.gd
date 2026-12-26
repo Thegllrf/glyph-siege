@@ -1,50 +1,109 @@
 extends SceneTree
-# How long a frame of round 8 takes, with a real window and no limit on the frame rate.
-# godot --path game --position 30,40 --fixed-fps 60 -s res://core/tests/pace.gd -- 馬 2
-# The last number magnifies the 3D picture (up to 2, so four times the pixels). macOS never shows
-# more than 120 pictures a second: a fast GPU needs the load, or every version reads 8.3 ms.
+# Where the time of a picture goes. Plays to a round, freezes one moment and draws it again and again
+# without showing it, then once more with each part switched off. Needs a window and a quiet machine.
+# godot --path game --fixed-fps 60 -s res://core/tests/pace.gd -- round=10 view=high scale=1.6 off=glow,msaa
+# scale 1.6 has the pixels of 2560x1440. shot=<folder> saves a picture of every line. "again" switches
+# nothing off: what it saves is the error of the measurement. Without off= all parts are measured.
+# A picture that is shown instead waits for the screen, on macOS at least 8.3 ms.
 var app: Node
+var opt := {"round": "8", "view": "low", "scale": "1", "mech": "馬", "off": "", "shot": "", "repeat": "12", "seed": "411"}
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		opt[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	_measure.call_deferred()
 
-func _play(frames: int) -> PackedFloat32Array:
-	var spent := PackedFloat32Array()
-	for i in frames:
+func _play(ticks: int) -> void:
+	for i in ticks:
 		if app.mode == app.Mode.PAUSED:
 			app._action("resume")
 		app.run.hp = app.run.max_hp
 		app.siege.keep.repair(99)
-		var since := Time.get_ticks_usec()
-		await RenderingServer.frame_post_draw
-		spent.append((Time.get_ticks_usec() - since) / 1000.0)
-	spent.sort()
-	return spent
+		await physics_frame
+
+func _reach(number: int) -> void:
+	if number > 10:
+		app.run.endless = true
+		app.run.held = number - 2
+		app.run.elapsed = app.run.Schedule.ends(number - 1) - 0.01
+		app.waves._elapsed = app.run.elapsed - app.run.skipped
+	while app.run.held < number - 1:
+		app.run._physics_process(99)
+		while app.siege.step == app.siege.Step.LEVEL:
+			app.siege._learn(0)
+		app.siege.leave()
+
+## Name -> list of [object, property, value while it is off].
+func _parts() -> Dictionary:
+	var arena: Node = app.arena
+	var world: Environment = arena.environment
+	var hidden := func(nodes: Array) -> Array:
+		return nodes.filter(func(node: Node) -> bool: return node.visible).map(func(node: Node) -> Array: return [node, "visible", false])
+	var horizon: Array = arena.get_children().filter(func(node: Node) -> bool: return node.get_script() == preload("res://core/drive/horizon.gd"))
+	return {
+		"again": [],
+		"msaa": [[root, "msaa_3d", Viewport.MSAA_DISABLED]],
+		"msaa2x": [[root, "msaa_3d", Viewport.MSAA_2X]],
+		"glow": [[world, "glow_enabled", false]],
+		"fog": [[world, "fog_enabled", false]],
+		"shadow": [[arena.evening.key_light, "shadow_enabled", false]],
+		"foes": hidden.call(get_nodes_in_group("mobs")),
+		"mech": hidden.call([app.chassis]),
+		"board": hidden.call([arena._court]),
+		"horizon": hidden.call(horizon),
+		"hud": hidden.call([app.overlay, app.run]),
+		"world": [[root, "disable_3d", true]],
+	}
+
+func _middle(values: Array) -> float:
+	values.sort()
+	return values[values.size() / 2]
 
 func _measure() -> void:
-	seed(411)
+	seed(int(opt.seed))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
 	app.sfx.muted = true
-	var args := OS.get_cmdline_user_args()
-	app.selected = args[0] if args else "馬"
-	root.scaling_3d_scale = float(args[1]) if args.size() > 1 else 1.0
+	app.selected = opt.mech
 	app.start(app.SIEGE)
 	await _play(30)
-	while app.run.held < 7:
-		app.run._physics_process(99)
-		while app.siege.step == app.siege.Step.LEVEL:
-			app.siege._learn(0)
-		app.siege.leave()
-	await _play(900)
-	for view in ["first", "second"]:
-		var spent := await _play(240)
-		print("PACE %s view: median %.1f ms, slowest tenth %.1f ms, %d enemies, %d draw calls, %d k triangles" % [view,
-			spent[120], spent[216], get_nodes_in_group("mobs").size(),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+	_reach(int(opt.round))
+	if app.pilot.wide != (opt.view == "high"):
 		app.pilot.switch_view()
-	print("3D picture at ", root.scaling_3d_scale)
+	await _play(900)
+	paused = true
+	root.scaling_3d_scale = float(opt.scale)
+	await process_frame
+	var parts := _parts()
+	var names: Array = ["all"] + (Array(opt.off.split(",")) if opt.off else parts.keys())
+	var spent := {}
+	var asked := {}
+	for turn in int(opt.repeat):
+		names.shuffle()
+		for name: String in names:
+			var before := []
+			for change: Array in parts.get(name, []):
+				before.append(change[0].get(change[1]))
+				change[0].set(change[1], change[2])
+			for i in 5:
+				RenderingServer.force_draw(false)
+			var since := Time.get_ticks_usec()
+			for i in 20:
+				RenderingServer.force_draw(false)
+			spent.get_or_add(name, []).append((Time.get_ticks_usec() - since) / 20000.0)
+			asked[name] = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+			if opt.shot and turn == 0:
+				root.get_texture().get_image().save_png(opt.shot.path_join(name + ".png"))
+			for i in before.size():
+				parts[name][i][0].set(parts[name][i][1], before[i])
+	print("PACE round %s, %s view, 3D picture at %s, %s, %d enemies" % [opt.round, opt.view, opt.scale,
+		RenderingServer.get_current_rendering_method(), get_nodes_in_group("mobs").size()])
+	var whole := _middle(spent.all)
+	for name: String in ["all"] + parts.keys():
+		if spent.has(name):
+			var time := _middle(spent[name])
+			print("%-8s %6.2f ms %4d %%  %4d draw calls %4d k triangles" % [name, time, roundi((time / whole - 1.0) * 100), asked[name][0], asked[name][1]])
 	quit()
