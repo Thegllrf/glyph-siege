@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Factory := preload("res://glyph/factory.gd")
-const Rack := preload("res://swap/rack.gd")
+const Body := preload("res://swap/body.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Pilot := preload("res://pilot/pilot.gd")
 var failures := 0
@@ -452,9 +452,12 @@ func _check_cart(text: String) -> void:
 		drive._process(3.0)
 	var dot := armor.get_node("Stroke_8") as MeshInstance3D
 	var stands := dot.global_transform
-	var mech := Rack.Mech.new(text, unit)
-	mech.pose(0.3)
-	mech.settle()
+	var mech := Body.new(text, unit)
+	mech.start()
+	mech.amount = 0.3
+	mech.step(0.0)
+	mech.step(0.0)
+	mech.finish()
 	_check(dot.global_transform.is_equal_approx(stands), "%s: the change of mechs moves a stroke" % text)
 	# Towards the camera the top of the wheels goes ahead.
 	var wheel := cart.get_node("WheelR") as MeshInstance3D
