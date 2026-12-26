@@ -22,12 +22,13 @@ void fragment() {
 	float hem = silk * smoothstep(.36 - fwidth(edge), .36 + fwidth(edge), edge);
 	float rim = pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
 	Metal m = lacquer(COLOR.rgb, billet, 3.1, rim * (1. - silk));
-	vec3 cloth = mix(pow(COLOR.rgb, vec3(2.2)) * .7, vec3(.50, .24, .06), hem);
+	vec3 cloth = mix(pow(COLOR.rgb, vec3(2.2)) * .25, vec3(.30, .09, .025), hem);
 	ALBEDO = mix(ember * .25, mix(m.albedo, cloth, silk), metal);
 	METALLIC = metal * (1. - silk) * m.metallic;
 	ROUGHNESS = mix(m.roughness, .75, silk);
+	SPECULAR = .5 - .4 * silk;
 	float pulse = .82 + .18 * sin(clock * 4.0 - (billet.x + billet.z) * 2.2);
 	EMISSION = ember * heat * pulse * (1. - metal)
 		+ mix(m.light, cloth * .28, silk) * metal
-		+ vec3(1., .55, .30) * flash * .30;
+		+ vec3(1., .36, .14) * flash * .06;
 }

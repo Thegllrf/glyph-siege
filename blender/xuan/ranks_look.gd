@@ -1,7 +1,7 @@
 extends SceneTree
 # The army on the real board: twelve in two rows, then ninety, from both cameras, at round 1 and at round 8.
 # "heavy": 弩 冲 砲, turned to four sides, then with a crowd of 60 around them.
-# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick|heavy]
+# godot --path game --fixed-fps 60 --resolution 1600x900 -s <repo>/blender/xuan/ranks_look.gd -- <folder> [quick|heavy|giant|general]
 const Factory := preload("res://glyph/factory.gd")
 const ROWS := ["尸", "刀", "口", "甲", "死", "炎", "金", "木", "水", "火", "土", "森"]
 var folder: String
@@ -101,6 +101,11 @@ func _run() -> void:
 	app.waves.process_mode = Node.PROCESS_MODE_DISABLED
 	for mob in get_nodes_in_group("mobs"):
 		mob.queue_free()
+	for lord in ["giant", "general"]:
+		if lord in OS.get_cmdline_user_args():
+			await _show_lord({"giant": "res://giant/giant.gd", "general": "res://boss/general.gd"}[lord], {"giant": 4, "general": 9}[lord])
+			quit()
+			return
 	var hero: Vector3 = app.pilot.global_position
 	if "heavy" in OS.get_cmdline_user_args():
 		await _show_heavy(hero)
@@ -127,3 +132,40 @@ func _run() -> void:
 	await _pass(80)
 	await _shot("crowd_8")
 	quit()
+
+
+## 死 or 將 with a crowd: walking, raising its arms, damaged, falling.
+func _show_lord(path: String, hour: int) -> void:
+	app.arena.evening.set_hour(hour, 0)
+	for i in 30:
+		_unit("尸" if i % 2 else ROWS[[6, 7, 8, 9, 10][i / 2 % 5]], Vector3(-10.5 + 1.9 * (i % 6), 0, -9.0 + 2.6 * (i / 6)))
+	var lord: Node3D = load(path).new()
+	app.arena.add_child(lord)
+	lord.position = Vector3(4.6, 0, -4.2)
+	app.pilot.register_foe(lord)
+	if "pilot" in lord:
+		lord.pilot = app.pilot
+	lord.deploy(app.siege.keep)
+	await _pass(110)
+	await _shot("lord")
+	app.pilot.switch_view()
+	await _pass(90)
+	await _shot("lord_low")
+	for i in 600:
+		await _pass(1)
+		if lord._phase == lord.Phase.WARN and lord._remain < 0.45:
+			break
+	await _shot("lord_raise_low")
+	app.pilot.switch_view()
+	await _pass(20)
+	for i in 600:
+		await _pass(1)
+		if lord._phase == lord.Phase.WARN and lord._remain < 0.45:
+			break
+	await _shot("lord_raise")
+	lord.take_hit(int(lord.hp * 0.7))
+	await _pass(70)
+	await _shot("lord_torn")
+	lord.take_hit(9999)
+	await _pass(100)
+	await _shot("lord_fall")
