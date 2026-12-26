@@ -1,4 +1,5 @@
-"""C 重装机甲: heavy mecha horns, distorted guitar chugs, war drums, industrial anvils, heroic brass and choir. C minor, 110 BPM.
+"""C 重装机甲: half-time, 75 beats a minute. A distorted riff with a flat second and a tritone, horns above it in fifths, taiko in
+triplets, iron, choir. C minor with D flat and G flat; no pentatonic tune and no Chinese solo voice, so that it stands apart from A and B.
 
 uv run --with numpy --with scipy python music/demo_c.py OUT_FOLDER [--stems]
 """
@@ -8,268 +9,177 @@ import numpy as np
 import kit
 import drums as D
 import strings as S
-import winds as W
 import synth as Y
+import winds as W
 from song import Song
 
-MARCH_BRASS = """c4:1.5^ eb4:.5 f4:1 g4:1 | g4:2^ f4:1 eb4:1 | ab3:1.5^ c4:.5 eb4:1.5 -:.5 | bb3:1.5^ d4:.5 f4:1.5 g4:.5 |
-                 c4:1.5^ eb4:.5 g4:1^ f4:1 | eb4:1.5^ g4:.5 bb4:1.5^ g4:.5 | f4:1.5^ ab4:.5 g4:1 f4:1 | g4:3^ -:1"""
-
-LIFT_HORN = """ab4:2^ g4:1 eb4:1 | bb4:2^ g4:1 f4:1 | c5:1.5^ bb4:.5 c5:1 eb5:1^ | d5:2.5^~ g4:.5 -:1"""
-
-ANTHEM = """c5:1.5^ g5:.5^ f5:1 eb5:.5 f5:.5 | g5:2^ eb5:1 c5:1 | bb4:1.5^ f5:.5 eb5:1 d5:.5 eb5:.5 | d5:2.5^ c5:.5 d5:1 |
-            c5:1.5^ g5:.5^ bb5:1^ g5:.5 f5:.5 | eb5:1.5^ f5:.5 g5:1.5^ eb5:.5 | f5:1^ g5:.5 ab5:.5 g5:1^ f5:1 | g5:1.5^ bb5:.5^ c6:2^~"""
-
-MARCH_ROOTS = ["c2", "c2", "ab1", "bb1", "c2", "eb2", "f2", "g1"]
-LIFT_ROOTS = ["ab1", "bb1", "c2", "g1"]
-CLIMAX_ROOTS = ["c2", "ab1", "bb1", "g1", "c2", "ab1", "f1", "g1"]
-
-CHOIR_VOICINGS = {
-    "Cm": ("c4", "g4", "c5", "eb5"),
-    "Ab": ("ab3", "eb4", "ab4", "c5"),
-    "Bb": ("bb3", "f4", "bb4", "d5"),
-    "G5": ("g3", "d4", "g4", "d5"),
-    "Fm": ("f3", "c4", "f4", "ab4"),
-}
+# Lengths in sixteenths. Small letters after the slash: `m` is damped with the hand.
+RIFF = """c2:3 c2:1/m c2:2/m c2:2 eb2:4 db2:2 c2:2/m | c2:3 c2:1/m c2:2/m c2:2 gb2:3 f2:3 eb2:2
+          c2:3 c2:1/m c2:2/m c2:2 eb2:4 db2:2 c2:2/m | ab1:3 ab1:1/m ab1:2/m ab1:2 bb1:4 b1:4"""
+# The horns sing the riff's own steps a fifth higher and in long notes; the last bar climbs into the next G.
+HYMN = """g4:6^ c5:2 bb4:4^ ab4:4 | c5:6^ eb5:2 db5:3^ c5:3 bb4:2 | g4:6^ c5:2 eb5:4^~ db5:4 | eb5:8^~ f5:4^ gb5:4^
+          g5:6^~ eb5:2 bb5:4^~ ab5:4 | g5:6^ eb5:2 db5:3^ c5:3 bb4:2 | c5:4^ eb5:4 g5:4^~ f5:4 | eb5:8^~ f5:4^ gb5:4^"""
+# Root of the harmony for every change inside the four bars: (bar, sixteenth, length, chord).
+CHANGES = [(0, 0, 8, "C"), (0, 8, 4, "Eb"), (0, 12, 4, "Db"), (1, 0, 8, "C"), (1, 8, 3, "Gb"), (1, 11, 3, "F"), (1, 14, 2, "Eb"),
+           (2, 0, 8, "C"), (2, 8, 4, "Eb"), (2, 12, 4, "Db"), (3, 0, 8, "Ab"), (3, 8, 4, "Bb"), (3, 12, 4, "B")]
+VOICES = {"C": ("c4", "g4", "eb5"), "Eb": ("bb3", "g4", "eb5"), "Db": ("ab3", "f4", "db5"), "Gb": ("bb3", "gb4", "db5"), "F": ("a3", "f4", "c5"),
+          "Ab": ("c4", "ab4", "eb5"), "Bb": ("d4", "bb4", "f5"), "B": ("eb4", "b4", "gb5")}
 
 
-def power_chord(root):
-    r = kit.midi(root)
-    return [r, r + 7, r + 12]
+def riff(song, bar, times=1, bars=4):
+    """(second, length, note, force, damped) for every stroke."""
+    out = []
+    for turn in range(times):
+        place = 0
+        for word in RIFF.replace("|", " ").split():
+            note, length = word.split(":")
+            damped = length.endswith("/m")
+            length = int(length.replace("/m", ""))
+            if place < bars * 16:
+                out.append((song.at(bar + turn * 4, place / 4), length * song.beat / 4, kit.midi(note), 0.75 if damped else 1.0, damped))
+            place += length
+    return out
 
 
-def add_chug_bars(song, start_bar, roots, pattern, out_list):
-    """Append heavy mecha guitar chug events: `X` open power chord, `x` palm-muted stomp."""
-    for bar_i, root in enumerate(roots):
-        chord = power_chord(root)
-        for s, ch in enumerate(pattern):
-            if ch == ".":
-                continue
-            muted = ch != "X"
-            length = (0.42 if not muted else 0.17) * song.beat
-            force = 1.0 if not muted else (0.82 if ch == "x" else 0.65)
-            out_list.append((song.at(start_bar + bar_i, s / 4), length, chord, force, muted))
+def machine(song, strokes, db=0.0, horns=0.0):
+    """The riff on guitars left and right, bass in the middle, and low horns that make it easy to sing along."""
+    put = song.desk.put
+    put("chug", Y.chug([(a, b * (0.55 if m else 0.93), [n, n + 7, n + 12], f, m) for a, b, n, f, m in strokes], dirt=15.0, tone=3600.0), 0.0, db, 0, 0.12)
+    for a, b, n, f, m in strokes:
+        put("bass", Y.bass(n, b * (0.5 if m else 0.95), f, 520, 1500, 2.8), a, db, 0, 0.03)
+    if horns is not None:
+        line = [(a, b * 0.9, n + 12, 0.9) for a, b, n, f, m in strokes if not m]
+        put("horns", W.brass(line, 4, edge=0.75, spread=0.5, dark=1.1), 0.0, db + horns, 0, 0.3)
 
 
-def add_sub_bass(song, start_bar, roots, pattern, db, cutoff=680.0, snap=1500.0, dirt=2.8):
-    for bar_i, root in enumerate(roots):
-        r = kit.midi(root)
-        sub = r - 12 if r >= 41 else r
-        for s, ch in enumerate(pattern):
-            if ch == ".":
-                continue
-            force = 1.0 if ch == "X" else 0.78
-            length = (0.75 if ch == "X" else 0.32) * song.beat
-            x = Y.bass(sub, length, force=force, cutoff=cutoff, snap=snap, dirt=dirt)
-            song.desk.put("bass", x, song.at(start_bar + bar_i, s / 4), db, 0.0, 0.04)
+def choir(song, bar, vowels, db, force, singers=4, low=False):
+    for i, (b, step, length, chord) in enumerate(CHANGES):
+        voices = VOICES[chord] + ((kit.midi(VOICES[chord][0]) - 12,) if low else ())
+        song.desk.put("choir", W.choir(voices, length * song.beat / 4 * 0.98, vowels[b % len(vowels)], singers, 0.18 if length > 3 else 0.06, 0.25, force),
+                      song.at(bar + b, step / 4), db, 0, 0.36)
 
 
 def main(folder, stems):
-    rooms = {
-        "hall": kit.hall(2.3, 0.40, 0.024, 0.30, 1.15, seed=31),
-        "metal": kit.hall(1.3, 0.62, 0.012, 0.42, 0.85, seed=37),
-    }
-    song = Song("C", 110.0, 26, 3.5, rooms, seed=33)
+    song = Song("C", 75.0, 17, 4.6, parts=((2, 4), (8, 8)), seed=35,
+                rooms={"hall": kit.hall(2.6, 0.38, 0.026, 0.30, 1.2, seed=31), "metal": kit.hall(1.4, 0.62, 0.012, 0.42, 0.85, seed=37)})
     put, hits, at = song.desk.put, song.hits, song.at
+    tight = dict(spread=0.0015)
+    # From the bottom up: kick 46 Hz, bass 52-78, guitars from 100, taiko 92 and 130, everything else above.
+    kick = lambda f: Y.kick(f, f=46.0, length=0.45)
+    snare = lambda f: kit.width(Y.snare(f, tail=0.26, f=164.0), 1.2)
+    taiko = lambda f: D.crowd(lambda: D.skin(kit.rng.uniform(86, 98), f, 0.85, 0.4, 0.035, 0.55, 0.85), 5, 0.010)
+    high = lambda f: D.crowd(lambda: D.skin(kit.rng.uniform(128, 142), f, 0.5, 0.35, 0.022, 0.7, 0.8), 3, 0.007, 0.5)
+    iron, plate = (lambda f: Y.anvil(f, 760.0)), (lambda f: Y.anvil(f, 430.0))
+    ride = lambda f: D.cymbal(f, 0.55, 460.0, 0.8)
 
-    big_drum = lambda f: D.big(f, f=55.0)
-    kick_hit = lambda f: Y.kick(f, f=44.0, length=0.42)
-    snare_hit = lambda f: Y.snare(f, tail=0.20, f=172.0)
-    army = lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(92, 108)), 6, 0.010)
-    anvil_hi = lambda f: Y.anvil(f, 760.0)
-    anvil_lo = lambda f: Y.anvil(f, 470.0)
-
-    chug_events = []
-    bow_events = []
-
-    # 0-3 Intro: reactor ignition — sub boom, great gong, colossal footsteps, mecha braams & dark choir.
+    # 0-1 It stands up.
     song.mark(0, "intro")
-    put("gong", D.great_gong(1.0, 7.0), at(0), 0, 0, 0.26)
-    put("low", Y.boom(3.4, 32.7), at(0), -1, 0, 0.16)
-    put("braam", Y.braam("c2", at(2) - 0.1, force=0.85, dirt=2.4), at(0), -2, 0, 0.32)
-    put("braam", Y.braam("c2", at(1, 3.5), force=0.95, dirt=2.7), at(2), 0, 0, 0.32)
-    put("choir", W.choir(("c3", "g3", "c4"), at(3, 2.5), vowel="oo", singers=4, attack=0.9, release=0.7, force=0.75), at(0, 0.4), -3, 0, 0.38)
-    hits("low", big_drum, 0, "X....... ........ | X....... X....... | X....... X....... | X...X... X.X.X.X.", -1, 0, 0.28, grow=(0.8, 1.0))
-    hits("metal", anvil_lo, 1, "........ X....... | ........ X....... | ....X... ....X...", -4, -0.35, 0.30, room="metal")
-    hits("mid", army, 2, "x....... x....... | x..x..x. x.xxXXXX", -5, 0, 0.26, grow=(0.65, 1.0))
-    put("fx", Y.riser(at(1, 3.2), 200, 6200), at(2, 0.7), -5, 0, 0.18)
+    put("gong", D.great_gong(1.0, 7.5), 0.0, 0, 0, 0.26)
+    put("sub", Y.boom(3.6, 36.0), 0.0, 0, 0, 0.14)
+    put("horns", Y.braam("c2", at(0, 3.4), 0.85, 2.3), 0.0, 1, 0, 0.32)
+    put("horns", Y.braam("db2", at(0, 1.8), 0.95, 2.6), at(1), 2, 0, 0.32)
+    put("horns", Y.braam("c2", at(0, 1.5), 0.95, 2.6), at(1, 2), 2, 0, 0.32)
+    put("choir", W.choir(("c3", "g3", "c4"), at(1) * 1.5, "oo", 4, 1.2, 0.8, 0.7), at(0, 1), -3, 0, 0.4)
+    hits("drums", kick, 0, "X....... X....... | X....... X.....X.", 0, 0, 0.14, **tight)
+    hits("iron", plate, 0, "....x... ....x... | ....x... ....x...", -3, -0.4, 0.4, room="metal")
+    hits("taiko", taiko, 0, "........ ......xx | ......xx", -2, 0, 0.3)
+    hits("taiko", taiko, 1, "............ xxxxxxXXXXXX", -1, 0, 0.3, grid=6, grow=(0.5, 1.0))
+    put("fx", Y.riser(at(1, -0.2), 200, 6500), at(1), -4, 0, 0.16)
 
-    # 4-11 March: Pacific Rim / Gundam heavy stomping ostinato + armored brass + pipa war accents.
-    song.mark(4, "march")
-    put("low", Y.boom(2.6, 32.7), at(4), -2, 0, 0.14)
-    put("cymbal", D.cymbal(0.9, 1.8), at(4), -4, 0, 0.25)
-    put("cymbal", D.cymbal(0.8, 1.5), at(8), -5, 0, 0.25)
-    add_chug_bars(song, 4, MARCH_ROOTS, "X..x..X. x.x.X.x.", chug_events)
-    add_sub_bass(song, 4, MARCH_ROOTS, "X..x..X. ..x.X...", db=0, cutoff=680, snap=1500, dirt=2.7)
-    for bar_i in (0, 2, 4, 6):
-        put("braam", Y.braam(MARCH_ROOTS[bar_i], at(1, 2.0), force=0.82, dirt=2.5), at(4 + bar_i), -3, 0, 0.30)
+    # 2-5 It walks.
+    song.mark(2, "theme")
+    put("sub", Y.boom(2.8, 36.0), at(2), -2, 0, 0.12)
+    put("cymbal", D.cymbal(0.9, 2.2), at(2), -3, 0, 0.26)
+    machine(song, riff(song, 2))
+    choir(song, 2, ("oo", "oo", "oo", "oh"), -3, 0.7, 3)
+    hits("drums", kick, 2, "X..x..X. ....x... | X..x..X. ...x..x. | X..x..X. ....x... | X..x..X. ....X...", 0, 0, 0.05, **tight)
+    hits("snare", snare, 2, "........ X....... |" * 3 + "........ X...X.xx", 0, 0, 0.26, room="metal", **tight)
+    hits("taiko", high, 2, "o.-.o.-. o.-.o.-. |" * 3 + "o.-.o.-. ........", -5, 0.35, 0.26)
+    hits("taiko", taiko, 3, "............ .........xxx", -1, -0.15, 0.28, grid=6)
+    hits("taiko", taiko, 5, "............ xxxxxxXXXXXX", -1, 0, 0.28, grid=6, grow=(0.6, 1.0))
+    hits("iron", iron, 2, "....x... ....x... |" * 4, -4, -0.45, 0.3, room="metal")
+    hits("iron", plate, 2, "........ ......x. |" * 4, -4, 0.45, 0.3, room="metal")
+    hits("cymbal", ride, 2, "o...o...o...o...|" * 4, -7, 0.3, 0.18, spread=0.003)
 
-    march_line = song.line(MARCH_BRASS, 4, force=0.86)
-    put("brass", W.brass(march_line, players=5, edge=1.05, spread=0.55, dark=0.95), 0.0, 0, 0, 0.30)
-    put("brass", W.brass([(a, b, c - 12, f * 0.85) + tuple(r) for a, b, c, f, *r in march_line],
-                         players=4, edge=0.9, spread=0.45, dark=1.15), 0.0, -1, 0, 0.28)
-    for bar_i, root in enumerate(MARCH_ROOTS):
-        r = kit.midi(root)
-        for s in (0, 3, 6, 8, 10, 12, 14):
-            bow_events.append((at(4 + bar_i, s / 4), 0.12, r, 0.95 if s in (0, 8) else 0.72))
-        if bar_i >= 4:
-            for s in (0, 2, 3, 6, 8, 10, 12, 14):
-                p = r + (24 if s in (0, 6, 12) else 31)
-                put("pipa", S.pipa(p, 0.26, 0.85 if s % 4 == 0 else 0.65, hold=0.11),
-                    at(4 + bar_i, s / 4) + song.human(0.003), -2, 0.34, 0.16)
+    # 6-7 It bends its knees: the bottom drops out, everything climbs by half steps.
+    song.mark(6, "build")
+    climb = [("ab1", 4), ("a1", 4), ("bb1", 4), ("b1", 4), ("c2", 4), ("db2", 4), ("d2", 2), ("eb2", 1), ("f2", 1)]
+    place, low, tops = 0, [], []
+    for i, (note, beats4) in enumerate(climb):
+        n = kit.midi(note)
+        for j in range(beats4):
+            low.append((at(6, (place + j) / 4), 0.10, n, 0.6 + 0.4 * place / 28))
+            low.append((at(6, (place + j) / 4), 0.10, n + 12, 0.5 + 0.4 * place / 28))
+        tops.append((at(6, place / 4), beats4 * song.beat / 4 * 0.98, n + 31, 0.6 + 0.35 * place / 28))
+        if beats4 == 4:
+            put("choir", W.choir((n + 24, n + 31, n + 36), song.beat, "oh" if i < 3 else "ah", 4, 0.12, 0.2, 0.6 + 0.06 * i), at(6, place / 4), -1, 0, 0.36)
+        place += beats4
+    put("bows", S.bowed(low, 7, bright=3400), 0.0, 0, 0, 0.2)
+    put("horns", W.brass(tops, 5, edge=1.0, spread=0.6), 0.0, 1, 0, 0.32)
+    hits("taiko", taiko, 6, "x.....x.....x.....x..... | x..x..x..x..xxxxxxXXXXXX", 0, 0, 0.28, grid=6, grow=(0.6, 1.0))
+    hits("taiko", high, 6, "..x..x..x..x..x..x..x..x | xxxxxxxxxxxxxxxxxx", -3, 0.3, 0.28, grid=6, grow=(0.5, 1.0))
+    hits("drums", kick, 6, "X....... X....... | X...X... X.X.", -1, 0, 0.1, **tight)
+    hits("iron", iron, 6, "....x... ....x... | ..x...x. x.x.", -3, -0.4, 0.3, room="metal")
+    put("cymbal", D.swell(at(1, 2.6)), at(6, 0.4), -3, 0, 0.26)
+    put("fx", Y.riser(at(1, 3), 250, 9000), at(6), -2, 0, 0.16)
 
-    hits("low", big_drum, 4, "X.....X. ..x.X... |" * 7 + "X.....X. X.X.XXXX", 0, 0, 0.24)
-    hits("low", kick_hit, 4, "X..x..X. ..x.X... |" * 7 + "X..x..X. X.X.X.X.", -2, 0, 0.06)
-    hits("mid", snare_hit, 4, "....X.......X... |" * 7 + "....X...X.x.XXXX", -1, 0, 0.22)
-    hits("mid", army, 4, "x..x..x. x.xx..x. |" * 7 + "x..x..x. XxxxXXXX", -3, 0, 0.24)
-    hits("metal", anvil_hi, 4, "....X.......X... |" * 4 + "....X..o....X..x |" * 4, -3, -0.42, 0.24, room="metal")
-    hits("metal", anvil_lo, 4, "........ ..x..... |" * 8, -5, 0.42, 0.24, room="metal")
-    hits("metal", lambda f: D.small_gong(f, 490.0), 7, "........ X...X...", -7, 0.3, 0.28)
-    hits("metal", lambda f: D.small_gong(f, 490.0), 11, "........ X...X...", -6, 0.3, 0.28)
+    # 8-15 It strikes. New: the hymn in the horns, the full choir, twice as many strokes in the second half.
+    song.mark(8, "climax")
+    for bar, db in ((8, 1), (12, 0)):
+        put("sub", Y.boom(3.2, 36.0), at(bar), db, 0, 0.12)
+        put("gong", D.great_gong(1.0, 6.5), at(bar), db - 1, 0, 0.26)
+        put("cymbal", D.cymbal(1.0, 2.6), at(bar), db - 1, 0, 0.26)
+    machine(song, riff(song, 8, 2), 0, -4)
+    hymn = song.line(HYMN, 8, force=0.92, unit=0.25, spread=0.01)
+    put("hymn", W.brass(hymn, 6, edge=1.15, spread=0.65, dark=0.9), 0.0, 0, 0, 0.32)
+    put("hymn", W.brass([(a, b, n - 12, f * 0.9) + tuple(r) for a, b, n, f, *r in hymn], 4, edge=1.0, spread=0.5), 0.0, -2, 0, 0.3)
+    choir(song, 8, ("ah",), 0, 0.95, 4)
+    choir(song, 12, ("ah",), 1, 1.0, 5, low=True)
+    beat_ = "X..x..X. ....x... | X..x..X. ...x..x. | X..x..X. ....x... |"
+    hits("drums", kick, 8, beat_ + "X..x..X. ..X.X.X. |" + beat_ + "X..x..X. X.X.X.X.", 1, 0, 0.05, **tight)
+    hits("snare", snare, 8, "........ X....... |" * 3 + "........ X...X.xx |" + "........ X....... |" * 3 + "........ X.xxXXXX", 1, 0, 0.26, room="metal", **tight)
+    hits("taiko", taiko, 8, "X.....x. ..x..... |" * 3 + "X.....x. ........ |" + "X..x..x. ..x.x.x. |" * 3 + "X..x..x.", 0, -0.1, 0.26)
+    for bar in (11, 15):
+        hits("taiko", taiko, bar, "............ xxxxxxXXXXXX", 1, 0, 0.28, grid=6, grow=(0.6, 1.0))
+    hits("taiko", high, 8, "x.o.x.o. x.o.x.o. |" * 4 + "xoooxooo xoooxooo |" * 4, -4, 0.35, 0.24)
+    hits("iron", iron, 8, "....X... ....X... |" * 4 + "..x.X.x. ..x.X.x. |" * 4, -3, -0.45, 0.28, room="metal")
+    hits("iron", plate, 8, "X....... ......x. |" * 8, -3, 0.45, 0.28, room="metal")
+    hits("cymbal", ride, 8, "x...x...x...x...|" * 4 + "x.o.x.o.x.o.x.o.|" * 4, -5, 0.3, 0.18, spread=0.003)
+    low = [(at(8 + b, (step + j) / 4), 0.10, kit.midi({"C": "c3", "Eb": "eb3", "Db": "db3", "Gb": "gb3", "F": "f3", "Ab": "ab2", "Bb": "bb2", "B": "b2"}[chord]) + (12 if j % 4 == 2 else 0),
+            0.95 if j % 4 == 0 else 0.65) for turn in (0, 4) for b, step, length, chord in [(c[0] + turn,) + c[1:] for c in CHANGES] for j in range(length)]
+    put("bows", S.bowed(low, 7, bright=3800), 0.0, 0, 0, 0.2)
 
-    # 12-15 Lift: heroic tension surge — choir + horn fanfare climbing into climax.
-    song.mark(12, "lift")
-    add_chug_bars(song, 12, LIFT_ROOTS[:3], "X.x.X.x. X.x.X.x.", chug_events)
-    add_chug_bars(song, 15, ["g1"], "X.x.X.x. X.......", chug_events)
-    add_sub_bass(song, 12, LIFT_ROOTS[:3], "X.x.X.x. X.x.X.x.", db=0, cutoff=820, snap=1800, dirt=2.9)
-    add_sub_bass(song, 15, ["g1"], "X.x.X.x. X.......", db=0, cutoff=900, snap=1900, dirt=3.0)
-    for bar_i, cname in enumerate(("Ab", "Bb", "Cm", "G5")):
-        dur = at(1) if bar_i < 3 else at(0, 3.0)
-        put("choir", W.choir(CHOIR_VOICINGS[cname], dur, vowel="oh" if bar_i < 2 else "ah",
-                             singers=5, attack=0.22, release=0.35, force=0.82 + 0.05 * bar_i),
-            at(12 + bar_i), -1, 0, 0.34)
-    lift_line = song.line(LIFT_HORN, 12, force=0.90)
-    put("brass", W.brass(lift_line, players=5, edge=1.1, spread=0.6, dark=0.9), 0.0, 0, 0, 0.32)
-    put("brass", W.brass([(a, b, c - 12, f * 0.8) + tuple(r) for a, b, c, f, *r in lift_line],
-                         players=4, edge=0.95, spread=0.5, dark=1.05), 0.0, -2, 0, 0.30)
-    for bar_i, root in enumerate(LIFT_ROOTS):
-        r = kit.midi(root)
-        limit_s = 16 if bar_i < 3 else 12
-        for s in range(0, limit_s, 2):
-            bow_events.append((at(12 + bar_i, s / 4), 0.11, r + (12 if s % 4 == 2 else 0), 0.8 + 0.05 * bar_i))
-    hits("low", big_drum, 12, "X...X... X...X... | X...X... X...X... | X.X.X.X. X.X.X.X. | X.X.X.X. X.......", 0, 0, 0.24, grow=(0.8, 1.0))
-    hits("low", kick_hit, 12, "X...X... X...X... | X...X... X...X... | X.x.X.x. X.x.X.x. | X.X.X.X. X.......", -2, 0, 0.06)
-    hits("mid", army, 12, "x.x.x.x. x.x.x.x. | x.x.x.x. x.x.x.xx | xxxxxxxx xxxxxxxx | xxxxxxxx XXXX....", -2, 0, 0.24, grow=(0.7, 1.0))
-    hits("metal", anvil_hi, 12, "....X... ....X... | ....X... ....X... | ..X...X. ..X...X. | X.X.X.X. X...X...", -3, -0.35, 0.24, room="metal")
-    put("cymbal", D.swell(at(1, 2.8)), at(14, 0.2), -3, 0, 0.26)
-    put("fx", Y.riser(at(1, 2.8), 260, 8800), at(14, 0.2), -2, 0, 0.18)
-
-    # 16-23 Climax: towering heroic mecha-siege anthem — full brass, soaring choir, chugs, war drums & suona!
-    song.mark(16, "climax")
-    put("gong", D.great_gong(1.0, 6.5), at(16), 0, 0, 0.26)
-    put("gong", D.great_gong(0.85, 5.5), at(20), -4, 0, 0.26)
-    put("low", Y.boom(3.0, 32.7), at(16), 1, 0, 0.14)
-    put("low", Y.boom(2.6, 32.7), at(20), -1, 0, 0.14)
-    add_chug_bars(song, 16, CLIMAX_ROOTS, "X.xxX.xx X.xxX.x.", chug_events)
-    add_sub_bass(song, 16, CLIMAX_ROOTS, "X..xX..x X..xX.x.", db=1, cutoff=850, snap=1900, dirt=3.1)
-    for bar_i in (0, 2, 4, 6):
-        put("braam", Y.braam(CLIMAX_ROOTS[bar_i], at(1, 3.0), force=0.92, dirt=2.8), at(16 + bar_i), -1, 0, 0.30)
-
-    climax_chords = ("Cm", "Ab", "Bb", "G5", "Cm", "Ab", "Fm", "G5")
-    for bar_i, cname in enumerate(climax_chords):
-        put("choir", W.choir(CHOIR_VOICINGS[cname], at(1) * 0.96, vowel="ah", singers=5, attack=0.14, release=0.35, force=0.95),
-            at(16 + bar_i), 1, 0, 0.34)
-
-    anthem = song.line(ANTHEM, 16, force=0.95)
-    put("brass", W.brass(anthem, players=6, edge=1.2, spread=0.65, dark=0.88), 0.0, 1, 0, 0.30)
-    put("brass", W.brass([(a, b, c - 12, f * 0.9) + tuple(r) for a, b, c, f, *r in anthem],
-                         players=5, edge=1.05, spread=0.55, dark=1.0), 0.0, 0, 0, 0.28)
-    # Suona joins in the second half (bars 20-23) as the unmistakable Chinese war-mech battle cry!
-    suona_half = [n for n in anthem if n[0] >= at(20) - 0.05]
-    put("suona", W.suona(suona_half), 0.0, -1, 0.12, 0.30)
-
-    for bar_i, root in enumerate(CLIMAX_ROOTS):
-        r = kit.midi(root)
-        for s in (0, 2, 3, 4, 6, 8, 10, 11, 12, 14):
-            bow_events.append((at(16 + bar_i, s / 4), 0.10, r, 1.0 if s in (0, 8) else 0.72))
-            bow_events.append((at(16 + bar_i, s / 4), 0.10, r + 12, 0.75 if s in (0, 8) else 0.5))
-        for s in (0, 3, 6, 8, 11, 14):
-            put("pipa", S.pipa(r + 24 + (7 if s in (3, 11) else 12), 0.26, 0.85, hold=0.12),
-                at(16 + bar_i, s / 4) + song.human(0.003), -2, -0.35, 0.16)
-
-    hits("low", big_drum, 16, "X.....X. X..x..x. |" * 7 + "X..X..X. X.X.XXXX", 1, 0, 0.22)
-    hits("low", kick_hit, 16, "X..x..X. X..x..x. |" * 7 + "X..X..X. X.X.X.X.", -1, 0, 0.05)
-    hits("mid", snare_hit, 16, "....X.......X..x |" * 7 + "....X...X.x.XXXX", 1, 0, 0.20)
-    hits("mid", army, 16, "X.xxX.xx X.xxXxxx |" * 7 + "X..X..X. XxXxXXXX", -1, 0, 0.24)
-    hits("metal", anvil_hi, 16, "....X... ....X..x |" * 7 + "X..X..X. X...X...", -2, -0.45, 0.24, room="metal")
-    hits("metal", anvil_lo, 16, "X....... ..x..... |" * 7 + "X..X..X. ........", -4, 0.45, 0.24, room="metal")
-    for bar in range(16, 24):
-        put("cymbal", D.cymbal(1.0 if bar % 4 == 0 else 0.65, 2.0 if bar % 4 == 0 else 1.0),
-            at(bar), -1 if bar % 4 == 0 else -7, 0.18 if bar % 2 else -0.18, 0.25)
-        if bar % 2:
-            put("metal", D.small_gong(0.8, 500.0), at(bar, 2.0), -6, 0.32, 0.26)
-
-    # 24-25 Outro: three seismic mech stomps and a colossal obsidian-and-brass final impact.
-    song.mark(24, "outro")
-    stomp_pat = "X...X...X.....xx | X..............."
-    hits("low", big_drum, 24, stomp_pat, 2, 0, 0.28, spread=0.002)
-    hits("low", kick_hit, 24, stomp_pat, 0, 0, 0.08, spread=0.002)
-    hits("mid", army, 24, stomp_pat, 0, 0, 0.28, spread=0.002)
-    hits("mid", snare_hit, 24, "X...X...X...XXXX | X...............", 1, 0, 0.24, spread=0.002)
-    hits("metal", anvil_hi, 24, "X...X...X....... | X...............", -1, -0.35, 0.28, room="metal")
-    hits("metal", anvil_lo, 24, "X...X...X....... | X...............", -1, 0.35, 0.28, room="metal")
-
-    for beat, root in ((0.0, "ab1"), (1.0, "bb1"), (2.0, "g1")):
-        chug_events.append((at(24, beat), 0.36 * song.beat, power_chord(root), 1.0, False))
-        for n in power_chord(root):
-            bow_events.append((at(24, beat), 0.24, n, 1.0))
-    chug_events.append((at(25), 1.6, power_chord("c2"), 1.0, False))
-    for n in power_chord("c2"):
-        bow_events.append((at(25), 1.4, n, 1.0))
-
-    put("chug", Y.chug(chug_events, dirt=15.0, tone=3200.0), 0.0, 0, 0, 0.16)
-    put("bows", S.bowed(bow_events, players=7, bright=3200, release=0.08), 0.0, 0, 0, 0.22)
-
-    outro_brass = [(at(24, b), 0.25, n, 0.95) for b, n in ((0, "ab4"), (1, "bb4"), (2, "g4"))] + [(at(25), 1.7, "c5", 1.0)]
-    put("brass", W.brass(outro_brass, players=6, edge=1.2, spread=0.65), 0.0, 2, 0, 0.34)
-    put("brass", W.brass([(a, b, kit.midi(c) - 12, f) for a, b, c, f in outro_brass], players=5, edge=1.1, spread=0.55), 0.0, 1, 0, 0.32)
-    put("braam", Y.braam("c2", 2.4, force=1.0, dirt=2.9), at(25), 1, 0, 0.32)
-    put("choir", W.choir(CHOIR_VOICINGS["Cm"], 2.0, vowel="ah", singers=5, attack=0.10, release=0.8, force=1.0), at(25), 1, 0, 0.36)
-    put("suona", W.suona([(at(25), 1.7, "c5", 0.88, 140)]), 0.0, -2, 0.1, 0.36)
-    put("low", Y.boom(3.6, 32.7), at(25), 2, 0, 0.18)
-    put("gong", D.great_gong(1.0, 7.0), at(25), 1, 0, 0.28)
-    put("cymbal", D.cymbal(1.0, 2.5), at(25), -2, 0, 0.28)
-    for note in ("c4", "g4", "c5"):
-        put("pipa", S.pipa(note, 1.5, 0.95, hold=1.2), at(25), -1, -0.25, 0.22)
-
-    glue = lambda x: kit.squeeze(x, -15, 2.6, 0.018, 0.14)
+    # 16 One step, and it stands.
+    song.mark(16, "outro")
+    put("sub", Y.boom(4.0, 36.0), at(16), 2, 0, 0.16)
+    put("gong", D.great_gong(1.0, 7.5), at(16), 1, 0, 0.28)
+    put("cymbal", D.cymbal(1.0, 2.8), at(16), -1, 0, 0.28)
+    machine(song, [(at(16), 2.6 * song.beat, kit.midi("c2"), 1.0, False)], 0, 0)
+    put("hymn", W.brass([(at(16), 2.6 * song.beat, "g5", 1.0, 120)], 6, edge=1.2, spread=0.65), 0.0, 0, 0, 0.34)
+    put("hymn", W.brass([(at(16), 2.6 * song.beat, "c5", 1.0)], 4, edge=1.1, spread=0.5), 0.0, 0, 0, 0.34)
+    put("choir", W.choir(("c3", "g3", "c4", "g4", "c5"), 2.6 * song.beat, "ah", 5, 0.08, 0.8, 1.0), at(16), 1, 0, 0.38)
+    for stem, maker, db in (("drums", kick, 1), ("snare", snare, 1), ("taiko", taiko, 2), ("iron", iron, 0), ("iron", plate, 0)):
+        hits(stem, maker, 16, "X", db, 0, 0.3, **tight)
+    hits("iron", plate, 16, "........ ....x...", -4, -0.3, 0.5, room="metal")
 
     def after(s):
-        # Heavy guitars, brass and choir yield briefly under each colossal stomp.
-        key = kit.follow(s["low"], 0.002, 0.13)
-        dip = 1.0 - 0.42 * np.clip(key / (np.percentile(key, 99) + 1e-9), 0, 1)
-        for name in ("chug", "bass", "braam", "brass", "choir"):
-            s[name] = s[name] * dip[:, None]
-        return s
+        kit.duck(s, "drums", ("bass", "sub"), 0.70, 0.10)
+        kit.duck(s, "drums", ("chug", "horns"), 0.30, 0.12)
+        kit.duck(s, "snare", ("chug", "choir", "hymn"), 0.30, 0.14)
 
-    song.mix(
-        {"low": -20.2, "mid": -21.0, "metal": -24.0, "gong": -25.5, "cymbal": -24.5, "fx": -26.0,
-         "bass": -20.5, "braam": -19.5, "chug": -20.0, "bows": -23.0, "brass": -17.5, "choir": -22.0,
-         "pipa": -21.0, "suona": -18.0},
-        {"low": lambda x: kit.eq(glue(x), "bell", 55, 0.9, 1.0),
-         "mid": lambda x: kit.eq(kit.eq(glue(x), "bell", 280, 0.8, -2.5), "highshelf", 6500, 0.7, -4.5),
-         "bass": lambda x: kit.eq(x, "high", 34, order=2),
-         "braam": lambda x: kit.eq(kit.eq(x, "bell", 320, 0.8, -3.0), "bell", 620, 0.8, 2.0),
-         "chug": lambda x: kit.eq(kit.eq(x, "high", 90), "bell", 420, 0.9, -2.5),
-         "bows": lambda x: kit.eq(x, "bell", 300, 0.8, -2.0),
-         "brass": lambda x: kit.squeeze(kit.eq(x, "bell", 950, 0.8, -1.2), -19, 2.0, 0.015, 0.14),
-         "choir": lambda x: kit.eq(x, "high", 180),
-         "pipa": lambda x: kit.squeeze(x, -19, 2.0, 0.008, 0.10),
-         "suona": lambda x: kit.squeeze(x, -20, 2.0, 0.01, 0.14)},
-        after,
-        arc=((0, -1.0), (3.8, -0.5), (4, -1.5), (11.8, -0.5), (12, -1.5), (15.6, 0.5),
-             (16, 1.5), (23.8, 1.5), (24, 1.8)),
-    )
-    song.export(
-        folder, stems=stems, wide=1.28,
-        tone=(("lowshelf", 60, 0.7, -2.2), ("bell", 280, 0.8, -2.0), ("highshelf", 5000, 0.7, 3.0)),
-        layers={
-            "calm": ["choir", "braam", "gong"],
-            "battle": ["low", "mid", "bass", "chug", "bows"],
-            "storm": ["metal", "cymbal", "brass", "pipa", "fx"],
-            "boss": ["suona", "brass", "choir"],
-        },
-    )
+    glue = lambda x: kit.squeeze(x, -15, 2.6, 0.018, 0.14)
+    song.mix({"drums": -19.5, "snare": -22.5, "taiko": -21.5, "iron": -24.0, "gong": -26.0, "cymbal": -28.0, "fx": -28.0, "sub": -22.0, "bass": -20.5,
+              "chug": -18.5, "horns": -21.5, "hymn": -17.5, "bows": -24.5, "choir": -22.5},
+             {"drums": glue, "snare": glue, "taiko": lambda x: kit.eq(glue(x), "high", 72, order=2),
+              "bass": lambda x: kit.eq(kit.eq(x, "high", 46, order=2), "bell", 300, 0.8, -3), "sub": lambda x: kit.eq(x, "high", 30),
+              "chug": lambda x: kit.eq(kit.eq(x, "high", 100, order=2), "bell", 420, 0.9, -2.5),
+              "horns": lambda x: kit.eq(kit.eq(x, "high", 85), "bell", 320, 0.8, -2.5), "bows": lambda x: kit.eq(x, "high", 150),
+              "hymn": lambda x: kit.squeeze(kit.eq(x, "high", 160), -19, 2.0, 0.015, 0.14), "choir": lambda x: kit.eq(x, "high", 180)},
+             after, arc=((0, -1), (1.9, 0), (2, -1.5), (5.9, -1.5), (6, -3), (7.7, 0.5), (8, 0.5), (11.9, 0.5), (12.1, 1.2), (16, 1.5)))
+    song.export(folder, stems=stems, wide=1.25, tone=(("bell", 290, 0.8, -2.0), ("highshelf", 4500, 0.7, 4.0)))
+    theme, peak = (2, 4), (8, 8)
+    walk = ["drums", "snare", "taiko", "iron", "cymbal", "sub", "bass", "chug", "horns", "choir"]
+    song.loops(folder, {"calm": (theme, ["choir", "taiko"], 5), "battle": (theme, walk, 0), "storm": (peak, walk + ["bows", "gong"], 0), "boss": (peak, list(song.stems), 0)})
 
 
 if __name__ == "__main__":

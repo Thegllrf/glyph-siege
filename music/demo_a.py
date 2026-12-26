@@ -12,7 +12,7 @@ import winds as W
 from song import Song
 
 THEME = """d5:1.5^ a5:.5 g5:1 f5:.5 g5:.5 | a5:2^ d5:1 c5:1 | d5:1.5^ a5:.5 c6:1 a5:.5 g5:.5 | a5:3^ -:1
-           c6:1.5^ d6:.5 c6:.5 a5:.5 g5:1 | f5:1 g5:.5 a5:.5 d5:2^ | f5:1.5 g5:.5 f5:.5 d5:.5 c5:1 | d5:3.5^ -:.5"""
+           c6:1.5^ a5:.5 d6:1^ c6:.5 a5:.5 | f5:1 g5:.5 a5:.5 d5:2^ | f5:1.5 g5:.5 f5:.5 d5:.5 c5:1 | d5:3.5^ -:.5"""
 PEAK = """d5:1.5^ a5:.5^ g5:1 f5:.5 g5:.5 | a5:2^ d5:1 c5:1 | d5:1.5^ a5:.5 c6:1^ a5:.5 g5:.5 | a5:3^~ -:.5 c6:.5
           d6:1.5^~ f6:.5 d6:.5 c6:.5 a5:1 | c6:1^ a5:.5 g5:.5 a5:2^ | f5:1 g5:.5 a5:.5 g5:.5 a5:.5 c6:1^ | d6:4^~"""
 # Root of every half bar under the two forms of the tune.
@@ -47,7 +47,7 @@ def pipa_line(song, notes, db, pan, low=True):
 
 
 def main(folder, stems):
-    song = Song("A", 112.5, 26, 3.4, {"hall": kit.hall(2.1, 0.42, 0.022, 0.32), "near": kit.hall(0.9, 0.5, 0.008, 0.5, 0.6, seed=9)}, 11)
+    song = Song("A", 112.5, 26, 3.4, parts=((4, 8), (16, 8)), seed=11, rooms={"hall": kit.hall(2.1, 0.42, 0.022, 0.32), "near": kit.hall(0.9, 0.5, 0.008, 0.5, 0.6, seed=9)})
     put, hits, at = song.desk.put, song.hits, song.at
     big = lambda f: D.big(f)
     army = lambda f: D.crowd(lambda: D.tang(f, kit.rng.uniform(98, 112)), 6, 0.009)
@@ -125,7 +125,11 @@ def main(folder, stems):
     song.mark(16, "climax")
     tune = song.line(PEAK, 16, force=0.88)
     put("suona", W.suona(tune), 0.0, 0, -0.06, 0.30)
-    put("dizi", W.dizi([(a, b, c + (12 if c < 86 else 0), 0.7) + tuple(r) for a, b, c, _, *r in tune], breath=0.08), 0.004, -6, 0.3, 0.34)
+    # The flute answers in the gaps, then flies its own line over the second half.
+    over = song.line("-:4 | -:2 a6:.25 c7:.25 a6:.25 g6:.25 a6:1~ | -:4 | -:1 a6:.5 g6:.5 a6:.5 c7:.5 a6:1", 16, force=0.7)
+    put("dizi", W.dizi(over, breath=0.08), 0.0, -4, 0.3, 0.34)
+    over = song.line("a6:3~ f6:.5 a6:.5 | g6:2 c7:2~ | d7:1.5~ c7:.5 a6:1 g6:.5 a6:.5 | d7:4~", 20, force=0.8)
+    put("dizi", W.dizi(over, breath=0.08, shake=(6.2, 45, 0.2)), 0.0, -2, 0.3, 0.34)
     pipa_line(song, song.line(PEAK, 16, force=0.9), -1, 0.4, low=True)
     low, chords = [], []
     for half in range(16):
@@ -151,7 +155,7 @@ def main(folder, stems):
         put("zheng", S.zheng(steps_[[0, 2, 1, 3, 2, 4, 3, 1][i % 8]], 1.2, 0.7 if i % 4 == 0 else 0.5), at(16, i / 4) + song.human(0.005), -4, -0.5, 0.2)
     hits("low", big, 16, "X.....x. X..x.... | X.....x. X..x..x. |" * 3 + "X.....x. X..x..x. | X..X..X. X.X.XXXX", 0, 0, 0.24)
     groove = "X.xxX.xx X.xxXxxx | X.xxX.xx XxxxX.xx |"
-    hits("mid", army, 16, groove * 3 + "X.xxX.xx XxxxXxxx | X..X..X. XxXxXXXX", -3, 0, 0.24, spread=0.005)
+    hits("mid", army, 16, groove + "X.xxX.xx X.xxXxxx | X.xxX... XXXXXXXX |" + groove + "X.xxX.xx XxxxXxxx | X..X..X. XxXxXXXX", -3, 0, 0.24, spread=0.005)
     hits("mid", small, 16, "..o...o. ..o..oo. |" * 7 + "........ ........", -8, -0.5, 0.26, spread=0.006)
     hits("high", D.ban, 16, "....x... ....x..x | ....x... ....x.xx |" * 4, -5, 0.15, 0.2)
     hits("high", D.rim, 16, "o.x.o.x. o.x.o.xo |" * 7 + "o..o..o. ........", -9, 0.55, 0.2)
@@ -186,11 +190,7 @@ def main(folder, stems):
 
     def after(s):
         # The low strings and the horns step back for a moment under the great drum.
-        key = kit.follow(s["low"], 0.002, 0.12)
-        dip = 1 - 0.45 * np.clip(key / (np.percentile(key, 99) + 1e-9), 0, 1)
-        for name in ("bows", "brass"):
-            s[name] = s[name] * dip[:, None]
-        return s
+        kit.duck(s, "low", ("bows", "brass"), 0.45, 0.12)
 
     song.mix({"low": -21.5, "mid": -20, "high": -25.5, "gong": -26, "cymbal": -27.5, "pipa": -20, "zheng": -23, "dizi": -23,
               "suona": -18.5, "bows": -22, "brass": -22},
@@ -198,9 +198,10 @@ def main(folder, stems):
               "zheng": lambda x: kit.eq(x, "high", 110), "suona": lambda x: kit.squeeze(x, -20, 2, 0.01, 0.15),
               "pipa": lambda x: kit.squeeze(x, -20, 2, 0.01, 0.12), "brass": lambda x: kit.eq(x, "bell", 1100, 0.8, -2)}, after,
              arc=((0, -1), (3.9, 0), (4, -2), (11.9, -1), (12, -5), (15.6, 0), (16, 1), (24, 1.5)))
-    song.export(folder, stems=stems, wide=1.25, tone=(("lowshelf", 70, 0.7, -2), ("bell", 260, 0.8, -1.5), ("highshelf", 4500, 0.7, 4)),
-                layers={"calm": ["zheng", "dizi", "gong"], "battle": ["low", "mid", "high", "pipa", "bows"],
-                                             "storm": ["cymbal", "brass"], "boss": ["suona"]})
+    song.export(folder, stems=stems, wide=1.25, tone=(("lowshelf", 70, 0.7, -2), ("bell", 260, 0.8, -1.5), ("highshelf", 4500, 0.7, 4)))
+    theme, peak = (4, 8), (16, 8)
+    song.loops(folder, {"calm": (theme, ["zheng", "dizi"], 3), "battle": (theme, ["low", "mid", "high", "cymbal", "pipa", "bows", "zheng", "dizi"], 0),
+                        "storm": (peak, ["low", "mid", "high", "cymbal", "gong", "bows", "brass", "zheng", "pipa"], 0), "boss": (peak, list(song.stems), 0)})
 
 
 if __name__ == "__main__":

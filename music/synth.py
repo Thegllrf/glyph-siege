@@ -184,3 +184,14 @@ def braam(note, length=2.4, force=1.0, dirt=2.6):
     env = np.clip(t / 0.055, 0, 1) * np.where(t < length, 1.0, np.exp(-(t - length) / 0.14))
     out = eq(0.75 * body + 0.45 * sub, "high", 32) * env[:, None]
     return out / (np.abs(out).max() + 1e-9) * force
+
+
+def lead(notes, voices=7, cents=13.0, cutoff=5200.0, under=0.5, **shape):
+    """Many saws that sing one line in stereo, with the octave below. `notes` as in winds.phrase."""
+    import winds
+    shape.setdefault("glide", 0.03)
+    shape.setdefault("shake", (5.5, 14, 0.3))
+    f, loud = winds.phrase(notes, **shape)
+    out = stack(f, voices, cents, 0.8) + under * stack(f / 2, 3, 8, 0.3)
+    out = kit.sweep(out, 500 + cutoff * loud, 0.9, "low", 128, 2) * loud[:, None]
+    return eq(out, "high", 220) / (np.abs(out).max() + 1e-9)
