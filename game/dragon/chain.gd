@@ -27,6 +27,7 @@ var skin := ShaderMaterial.new()
 var _ups: Array[Vector3] = []
 var _links: MultiMesh
 var _scales: MultiMesh
+var _shades: MultiMesh
 var _haunch := MeshInstance3D.new()
 var _tail := MeshInstance3D.new()
 var _clock := 0.0
@@ -48,22 +49,34 @@ func _init() -> void:
 	_ups.resize(COUNT + 1)
 	_ups.fill(Vector3.UP)
 	skin.shader = preload("res://dragon/link.gdshader")
-	_links = _row("link")
-	_scales = _row("scale")
+	_links = _row(Plating.parts("link")[0].mesh)
+	_scales = _row(Plating.parts("scale")[0].mesh)
+	# Plain barrels throw the shadow: thousands of small faces would cost twice as much there as in the picture.
+	var barrel := CylinderMesh.new()
+	barrel.height = PITCH
+	barrel.top_radius = 0.62
+	barrel.bottom_radius = 0.62
+	barrel.radial_segments = 8
+	barrel.rings = 0
+	_shades = _row(barrel, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	_scale_at = Plating.parts("scale")[0].at
 
 
-func _row(part: String) -> MultiMesh:
+func _row(mesh: Mesh, shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> MultiMesh:
 	var row := MultiMesh.new()
 	row.transform_format = MultiMesh.TRANSFORM_3D
 	row.use_custom_data = true
-	row.mesh = Plating.parts(part)[0].mesh
+	row.use_colors = true # Without them the compatibility renderer multiplies the paint by zero.
+	row.mesh = mesh
 	row.instance_count = COUNT
+	for i in COUNT:
+		row.set_instance_color(i, Color.WHITE)
 	row.custom_aabb = AABB(Vector3(-40, -2, -60), Vector3(80, 40, 100))
 	var view := MultiMeshInstance3D.new()
 	view.multimesh = row
 	view.material_override = skin
 	view.layers = 2
+	view.cast_shadow = shadow
 	add_child(view)
 	return row
 
@@ -164,6 +177,7 @@ func cut(gone: int) -> Array[MeshInstance3D]:
 		pieces.append(_loose(_links.mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
 	_links.visible_instance_count = _left
 	_scales.visible_instance_count = _left
+	_shades.visible_instance_count = _left
 	_tail.hide()
 	_haunch.visible = _left > HIPS
 	return pieces
@@ -194,6 +208,7 @@ func _draw(wound: float) -> void:
 		var own := Color(heat[i], flash[i], i * 0.8, marked[i])
 		_links.set_instance_transform(i, pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO))
 		_links.set_instance_custom_data(i, own)
+		_shades.set_instance_transform(i, pose * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 		_scales.set_instance_transform(i, pose * Transform3D(Plating.UPRIGHT if not _bare.has(i) else Basis.from_scale(Vector3.ONE * 0.0001), _scale_at))
 		_scales.set_instance_custom_data(i, own)
 		if i == HIPS:

@@ -64,8 +64,10 @@ func _init() -> void:
 		elif part.role == "arm":
 			_arms[piece] = part
 		(plates if part.stage else trunk if part.role else strokes).append(piece)
+		if not part.role: # It lies on the breastplate, whose shadow is enough.
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_light.light_cull_mask = 1
-	_light.omni_range = 9.0
+	_light.omni_range = 6.5
 	_light.position = Vector3(0, 1.8, 1.6)
 	_body.add_child(_light)
 	chain.dress(_skin)

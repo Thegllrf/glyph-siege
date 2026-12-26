@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+render_mode unshaded, blend_premul_alpha, cull_back, shadows_disabled, fog_disabled, depth_draw_never;
 // The fire of the breath: a tube that leaves the mouth, bends down to the board and runs over it.
 #include "res://scene/renderer.gdshaderinc"
 uniform float strength = 1.0;
@@ -46,5 +46,7 @@ void fragment() {
 	float body = smoothstep(.0, .85, face) * smoothstep(along * .55, along * .55 + .45, n + .30);
 	body *= smoothstep(1., .82, along) * smoothstep(0., .02, along);
 	vec3 fire = mix(vec3(1., .10, .015), vec3(1.1, .46, .10), body * body * (1. - .5 * along));
-	ALBEDO = added(fire * body * strength * mix(.55, .80, smoothstep(.1, .4, along)), 1.);
+	ALBEDO = added(fire * body * strength * mix(.80, 1.15, smoothstep(.1, .4, along)), 1.);
+	// It covers a part of the red mark below it, or both together would turn yellow.
+	ALPHA = dimmed(.75 * body * strength);
 }
