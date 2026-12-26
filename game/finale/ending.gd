@@ -205,7 +205,7 @@ func _open_break() -> void:
 	_flash.light_color = Color("ff8a5a")
 	_throw_sparks(Vector3.ZERO, Color("ff7a3c"))
 	_let_ash_fall(Vector3.ZERO)
-	_lamp(Vector3(-1.6, 7.0, 1.0), Color("9cc6e4"), 14.0)
+	_lamp(Vector3(-1.6, 7.0, 1.0), Color("9cc6e4"), 26.0)
 	_clear_view(Vector3.ZERO, 3.3)
 
 
