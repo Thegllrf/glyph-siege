@@ -20,7 +20,10 @@ func key(code: Key) -> void:
 		root.push_input(e,true)
 
 func _settle() -> void:
-	for i in 4:
+	await _wait(4)
+
+func _wait(frames: int) -> void:
+	for i in frames:
 		await process_frame
 
 func _test() -> void:
@@ -74,7 +77,7 @@ func _test() -> void:
 	check(app.run.won and paused,"Quick victory")
 	key(KEY_ESCAPE)
 	check(app.mode==app.Mode.RESULT,"A late pause does not skip the report")
-	await create_timer(.7).timeout
+	OS.delay_msec(700)
 	key(KEY_ESCAPE)
 	await _settle()
 	app=current_scene
@@ -90,11 +93,10 @@ func _test() -> void:
 		check(app.siege.edict.charges==1,"No skills during the break")
 		key(KEY_ESCAPE)
 		check(app.siege.step==2 and not app.forge.panel.visible and paused,"Upgrade page")
-		await _settle()
-		await create_timer(.3).timeout
+		await _wait(20)
 		key(option)
 		check(app.siege.step==3 and paused,"Deployment page")
-		await create_timer(.3).timeout
+		await _wait(20)
 		key(option)
 		check(app.siege.step==0 and not paused and app.siege.bar.visible,"Second round")
 		check([app.run.lives,app.siege.wings.size(),app.siege.edict.charges]==[int(option==KEY_1),int(option==KEY_2),1+int(option==KEY_3)],"Deployment took effect")

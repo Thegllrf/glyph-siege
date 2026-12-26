@@ -13,7 +13,7 @@ const INK := Color("0d1718")
 const CINNABAR := Color("a53c28")
 const ALARM := Color("ff785e")
 const STEPS := ["交易","升级","部署"]
-const HINTS := ["","选好强化，迎接下一波。","选好支援，迎接下一波。"]
+const HINTS := ["","选好强化，迎接下一回合。","选好支援，迎接下一回合。"]
 const STRIP := Rect2(105,4,1390,47)
 const SKIP := Rect2(1287,9,200,37)
 const CARDS := [Rect2(330,97,354,626), Rect2(708,97,354,626), Rect2(1086,97,354,626)]
@@ -213,7 +213,7 @@ func _strip() -> void:
 	# Beats once a second: 1 when a new second starts, then fading.
 	var beat := fposmod(_left,1.) if urgent and _live else 0.
 	_plate(STRIP,Color("0c1516").lerp(CINNABAR,.55*beat),ALARM if urgent else BRASS,12)
-	_label("第 %d 波结束" % _round,129,36,23,PAPER,170)
+	_label("第 %d 回合结束" % _round,129,36,23,PAPER,170)
 	for i in 3:
 		_arrow(i,Vector2(322+i*196,9))
 	var tone := ALARM if urgent else PAPER

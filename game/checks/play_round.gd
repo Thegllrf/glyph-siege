@@ -29,6 +29,8 @@ var hits := 0
 var evolved := 0
 var breaks := 0
 var siege: Node
+var page := 0
+var page_frames := 0
 var results: Array[bool] = []
 var frames := 0
 var clock := 0  # frames of unpaused play
@@ -139,6 +141,17 @@ func steer() -> void:
 	set_axis("move_left", "move_right", push.x)
 	set_axis("move_up", "move_down", push.y)
 
+## Chooses the card, or leaves the page when there is nothing to choose or the card is sold out.
+func shop() -> void:
+	if siege.step != page:
+		page = siege.step
+		page_frames = 0
+	page_frames += 1
+	if page_frames == 30 and page > 1:
+		press((KEY_0 + pick) as Key)
+	elif page_frames == 60:
+		press(KEY_ENTER)
+
 ## Towards a place 4 m from the raider that is closest to the core.
 func defend(here: Vector2) -> Vector2:
 	var goal := Vector2(0.0, 3.0)
@@ -186,8 +199,8 @@ func _process(_delta: float) -> bool:
 		if absf(pilot.global_position.x) > 14.01 or absf(pilot.global_position.z) > 14.01:
 			out_of_bounds += 1
 		steer()
-		if siege and siege.step and frames % 30 == 0:
-			press(KEY_ENTER if siege.step == 1 else (KEY_0 + pick) as Key)
+		if siege and siege.step:
+			shop()
 		if frames > (duration + 20) * 60:
 			problems.append("round did not end")
 			results.append(false)
