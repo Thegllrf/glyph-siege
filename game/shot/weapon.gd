@@ -59,7 +59,9 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 	var volley := Volley.new(_glyph, powered, piercing)
 	add_child(volley)
 	discharged.emit(piercing)
-	var hits_left := 3 if piercing else 1
+	var hits_left := 1
+	if not cannon:
+		hits_left = 4 if piercing else 2
 	var half_width := HALF_WIDTH
 	if laser:
 		hits_left = 4 if powered else 2
