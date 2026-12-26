@@ -105,7 +105,7 @@ static func make(text: String) -> Node3D:
 		body.scale = Vector3.ONE * factor
 		mount.altitude = (0.0 if grounded else GAP[text]) - _sole(body) * factor
 		mount.position.y = mount.altitude
-		mount.sway = 0.0 if grounded or text in ["炮", "象"] else 1.0
+		mount.sway = 0.0 if grounded else 1.0
 	elif not ranked: # That mesh is in metres and centred already.
 		var bounds := body.mesh.get_aabb()
 		var factor: float = HEIGHT[text] / bounds.size.y
@@ -278,16 +278,12 @@ class Rig extends Drive:
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
 	const THRUST := {"馬": 0.35, "炮": 0.55}
-	# The front legs of 象: upper arm, forearm and sole of the right one, lifted and on the ground.
-	const LIFTED: Array[Vector3] = [Vector3(0.96, -0.78, -0.46), Vector3(-0.04, -0.76, 1.80), Vector3(0.04, -0.52, 0.86)]
-	const PLANTED: Array[Vector3] = [Vector3(0.45, -1.60, 0.05), Vector3(0.15, -2.80, 0.50), Vector3.DOWN]
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
 	var jets: Array[MeshInstance3D] = []
 	var spikes: Array[Vector3] = [] ## The way of each flame.
 	var tips: Array # For each weapon: its tip, its tip when open, the direction of its width.
-	var raised: Array[float] = [0.0, 1.0] # The front feet of 象. At rest the right one is up.
 	var folding := false ## The swap moves the strokes.
 	var flow := Vector2.ZERO
 	var turning := 0.0
@@ -302,6 +298,17 @@ class Rig extends Drive:
 	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
+	# 象 walks on four legs, in the order in which the feet leave the ground. Its body runs back to the right.
+	const LEGS := [["LegL", "ShinL", "FootL"], ["ArmL", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["ArmR", "ForeR", "RailR"]]
+	const FLANK := Vector3(0.695, 0.0, 0.719)
+	const PACE := 7.0 # Of its steps, in radians a second.
+	const ALERT := 5.0 # An enemy closer than this, in metres, makes it ready to stamp.
+	const STEP := Vector2(0.75, 0.62) # How far and how high a foot goes.
+	const STAMP: Array[Vector3] = [Vector3(-0.45, 1.25, 0.45), Vector3(0.75, 1.25, 0.30)] # Where a lifted forefoot is, beside the character.
+	var bones := [] # For each leg: its three parts, the hip, the two bones and the axis of the knee.
+	var raised: Array[float] = [0.0, 0.0] # The forefeet of 象.
+	var trumpet := 0.0 # How high its trunk is.
+	var rock := Vector2.ZERO
 	var cart: Node3D
 	var hinge: Vector3
 	var turret := false
@@ -364,6 +371,12 @@ class Rig extends Drive:
 		if model == "炮":
 			for spade in fins:
 				plates.erase(spade)
+		if limbs.has("FootL"):
+			for names: Array in LEGS:
+				var parts: Array = names.map(func(part: String) -> Node3D: return limbs[part])
+				var thigh: Vector3 = parts[1].position
+				var shin: Vector3 = parts[2].position
+				bones.append([parts, parts[0].position, thigh, shin, thigh.cross(shin).normalized()])
 
 	# The blend shape moves every link to the place of the next one.
 	static func _link(track: ArrayMesh) -> float:
@@ -406,7 +419,7 @@ class Rig extends Drive:
 			active = WEAPON.get(model, 1 - active)
 			if model == "象":
 				active = int(raised[1] >= raised[0])
-			beat = lerpf(beat, clampf(quiet, 0.05, 0.8 if model == "象" else 0.5), 0.6)
+			beat = lerpf(beat, clampf(quiet, 0.05, 0.42 if model == "象" else 0.5), 0.6)
 			aims[active] = direction
 			quiet = 0.0
 			since[active] = 0.0
@@ -429,25 +442,23 @@ class Rig extends Drive:
 		var aim := frame.inverse() * direction
 		# A swordsman steps into the cut, a gun is pushed back.
 		hull.position = rest + aim * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
-		if model == "象":
-			hull.position = rest + Vector3.DOWN * 0.16 * force
 		hull.rotation = Vector3(0.13 * flow.y, 0.0, -0.13 * flow.x)
-		if model == "象":
-			hull.rotation += Vector3(0.10, 0.0, 0.10 * (1 - 2 * active)) * force
+		if bones:
+			rock = _rock(force)
+			hull.rotation += Vector3(-rock.y, 0.0, rock.x)
 		iris.rotation.z += delta * (0.61 + 2.5 * open + 8.2 * kick + 6.0 * pulse)
 		if cart:
 			_roll(delta)
-			if not turret:
+			if model == "象":
+				_pound(delta, open, force)
+			elif not turret:
 				_fight(frame, open, force)
 			_level(frame, force)
 			if turret:
 				_aim(delta, force)
 		else:
 			_walk(frame.get_euler().x, delta)
-			if model == "象":
-				_pound(delta, force)
-			else:
-				_fight(frame, open, force)
+			_fight(frame, open, force)
 		for plate in plates:
 			var amount := maxf(open, 0.75 * turning) if plate in fins else open
 			if _opened.get(plate, 0.0) != amount:
@@ -487,7 +498,7 @@ class Rig extends Drive:
 			var side := float(2 * i - 1)
 			var suffix := "R" if i else "L"
 			var sway := sin(age * 1.7 + i * 1.9)
-			if model in ["炮", "象"]:
+			if model == "炮":
 				var step := side * sin(stride) * speed
 				_turn("Leg" + suffix, Vector3(upright + 0.32 * step * flow.y, 0.0, -0.32 * step * flow.x))
 				_turn("Shin" + suffix, Vector3(0.30 * maxf(0.0, step), 0.0, 0.0))
@@ -511,7 +522,7 @@ class Rig extends Drive:
 			gear = signf(flow.y)
 		travel += gear * speed * TOP_SPEED * delta / hull.scale.x
 		steer = lerpf(steer, STEER * gear * flow.x, 1.0 - exp(-6.0 * delta))
-		stride += delta * 11.0 * speed
+		stride += delta * (PACE if model == "象" else 11.0) * speed
 		for wheel in wheels:
 			var axle: Vector3 = AXLE.get(model, Vector3.RIGHT)
 			if String(wheel.name).ends_with("L"):
@@ -531,7 +542,7 @@ class Rig extends Drive:
 				_swing("Shin" + side, -0.60 * speed * maxf(0.0, -cos(phase)))
 			for number: String in ["7", "8"]:
 				_swing("Shin_" + number, 0.90 * speed * maxf(0.0, -cos(stride + GALLOP["Stroke_" + number])))
-		else:
+		elif model != "象":
 			for i in 2:
 				var suffix := "R" if i else "L"
 				var sway := sin(age * 1.7 + i * 1.9)
@@ -551,9 +562,17 @@ class Rig extends Drive:
 		var push := direction * (-0.136 if model == "炮" else (0.06 if model == "車" else -0.06)) * force
 		if model == "馬":
 			push.y = 0.07 * minf(1.0, flow.length()) * absf(sin(stride))
+		elif model == "象": # Heavy: it sinks after each step and under each blow, and never leaves the ground.
+			var speed := minf(1.0, flow.length())
+			push = Vector3.DOWN * (0.13 * force + 0.05 * speed * (0.5 + 0.5 * sin(2.0 * stride)))
 		var leaning := Basis(hull.quaternion)
 		hull.position = rest + frame.inverse() * (pivot + push) - leaning * pivot
 		var stand := Basis(Vector3.UP, steer)
+		if bones:
+			var sway := Basis(FLANK.cross(Vector3.UP), rock.x) * Basis(FLANK, -rock.y)
+			var dip := Vector3.UP * push.y / hull.scale.x
+			stand *= sway
+			_stand(Transform3D(sway, dip).affine_inverse())
 		if turret and direction:
 			stand = Basis(direction.cross(Vector3.UP), 0.02 * force) * stand
 		cart.quaternion = ((frame * leaning).inverse() * stand).get_rotation_quaternion()
@@ -626,26 +645,59 @@ class Rig extends Drive:
 				rails[i].position = sockets[i] - rails[i].quaternion * tips[i][0].normalized() * THRUST[model] * force
 		hull.rotation.y = twist
 
-	# 象 pounds with its front feet in turn: one comes down with the shot, the other is drawn up.
-	func _pound(delta: float, force: float) -> void:
+	# 象 pounds with its forefeet in turn. One comes down with the shot, then the other is drawn up and
+	# with it the trunk. Without an enemy close by it stands or walks on all four.
+	func _pound(delta: float, open: float, force: float) -> void:
 		var idle := quiet > 1.8 * beat
+		var ready := seek != Vector3.ZERO and seek.length() < ALERT
 		for i in 2:
-			var side := float(2 * i - 1)
-			var suffix := "R" if i else "L"
-			var goal := float(i) if idle else float(i != active and quiet > 0.2 * beat)
-			raised[i] = move_toward(raised[i], goal, delta * (18.0 if goal < raised[i] and not idle else 2.4 / beat))
-			var amount := smoothstep(0.0, 1.0, 1.0 - raised[i] if i else raised[i])
-			var arm: Node3D = limbs["Arm" + suffix]
-			var fore: Node3D = limbs["Fore" + suffix]
-			var from: Array[Vector3] = [fore.position, sockets[i], LIFTED[2] if i else Vector3.DOWN]
-			var turned := Quaternion.IDENTITY
-			var parts: Array[Node3D] = [arm, fore, rails[i]]
-			for k in 3:
-				var way := (PLANTED if i else LIFTED)[k] * Vector3(side, 1.0, 1.0)
-				var turn := Quaternion(from[k].normalized(), (turned.inverse() * way).normalized())
-				turned *= turn
-				parts[k].quaternion *= Quaternion.IDENTITY.slerp(turn, amount)
-			fins[i].rotation = Vector3(0.0, side * (0.05 * sin(age * 1.7 + i) + 0.35 * force + 0.25 * turning), 0.0)
+			var goal := 0.0
+			if i != active and (ready or not idle) and quiet > 0.2 * beat:
+				goal = 1.0
+			raised[i] = move_toward(raised[i], goal, delta * (18.0 if goal < raised[i] and not idle else (4.0 if idle else 2.4 / beat)))
+		var up := smoothstep(0.0, 1.0, maxf(raised[0], raised[1]))
+		trumpet = lerpf(trumpet, up, 1.0 - exp(-delta * (14.0 if up > trumpet else 22.0)))
+		var speed := minf(1.0, flow.length())
+		var slow := sin(age * 1.3)
+		var lash := 0.05 * slow + 0.10 * speed * sin(stride)
+		_turn("Trunk_1", Vector3(-0.10 * trumpet, 0.0, lash - 0.35 * trumpet + 0.10 * force))
+		_turn("Trunk_2", Vector3(0.0, 0.0, 1.3 * lash - 0.62 * trumpet + 0.16 * force))
+		_turn("Trunk_3", Vector3(0.0, 0.0, 0.06 * sin(age * 1.3 - 0.9) + 1.3 * lash - (0.75 + 0.2 * open) * trumpet))
+		_turn("Head", Vector3(-0.05 * flow.y - 0.07 * trumpet + 0.12 * force, 0.12 * flow.x, 0.03 * speed * sin(stride)))
+		_turn("Tail", Vector3(0.06 * slow, 0.0, 0.10 * sin(age * 1.9) + 0.16 * speed * sin(stride)))
+		for i in 2:
+			var flap := 0.06 * sin(age * 1.7 + i) + 0.10 * speed * sin(stride + i) + 0.30 * force + 0.25 * turning
+			fins[i].rotation = Vector3(0.0, (2 * i - 1) * flap, 0.0)
+
+	# How the body of 象 rolls and pitches: over the feet that stand, up before the blow, down with it.
+	func _rock(force: float) -> Vector2:
+		var roll := 0.045 * minf(1.0, flow.length()) * sin(stride) + 0.05 * force * (1 - 2 * active) + 0.03 * (raised[1] - raised[0])
+		return Vector2(roll, (0.05 if charged else 0.03) * trumpet - 0.05 * force)
+
+	# Four legs with their feet on the ground, whatever the body above does.
+	func _stand(body: Transform3D) -> void:
+		var speed := minf(1.0, flow.length())
+		var way := Basis(Vector3.UP, -steer) * Vector3(flow.x, 0.0, flow.y).limit_length()
+		for i in bones.size():
+			var parts: Array = bones[i][0]
+			var hip: Vector3 = bones[i][1]
+			var thigh: Vector3 = bones[i][2]
+			var shin: Vector3 = bones[i][3]
+			var knee: Vector3 = bones[i][4]
+			var phase: float = stride - i * PI * 0.5
+			var step := -way * STEP.x * cos(phase) + Vector3.UP * STEP.y * speed * maxf(0.0, sin(phase))
+			if i % 2:
+				step = step.lerp(STAMP[i / 2], smoothstep(0.0, 1.0, raised[i / 2]))
+			var leg: Vector3 = body * (hip + thigh + shin + step) - hip
+			var a := thigh.length()
+			var b := shin.length()
+			var length := clampf(leg.length(), absf(a - b) + 0.05, (a + b) * 0.9995)
+			var bend := acos(clampf((length * length - a * a - b * b) / (2.0 * a * b), -1.0, 1.0)) - thigh.angle_to(shin)
+			var fold := Quaternion(knee, bend)
+			var swing := Quaternion((thigh + fold * shin).normalized(), leg.normalized())
+			parts[0].quaternion = swing
+			parts[1].quaternion = fold
+			parts[2].quaternion = (swing * fold).inverse() * body.basis.get_rotation_quaternion()
 
 	# How far an arm has left its rest, and where in the cut it is, from -1 to 1. The shot
 	# falls on the middle of the cut: 0.03 at once, the end after a tenth of a second. The arm
@@ -793,7 +845,7 @@ static func _batch(source: Node3D) -> ArrayMesh:
 # The lowest point of the feet, wheels or tracks in the coordinates of the model.
 static func _sole(body: Node3D) -> float:
 	var lowest := 0.0
-	for kind in ["Shin*", "Wheel*", "Track*"]:
+	for kind in ["Shin*", "Foot*", "Wheel*", "Track*"]:
 		for foot: MeshInstance3D in body.find_children(kind, "MeshInstance3D", true, false):
 			var low := _bottom(foot.mesh) if body.has_node("Cart") else foot.mesh.get_aabb().position.y
 			var above: Node3D = foot
