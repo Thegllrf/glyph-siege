@@ -52,6 +52,7 @@ var peak := 0
 var dead_in_group := 0
 var out_of_bounds := 0
 var retried := false
+var guest: Node
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -213,6 +214,17 @@ func value(id: String) -> float:
 		total += stats[stat] * WORTH.get(stat, 0.0)
 	return total
 
+## The giants throw their own dice. With a seed the same command plays the same game again.
+func seed_guest() -> void:
+	if siege._guest == guest:
+		return
+	guest = siege._guest
+	if guest:
+		for node: Node in [guest] + guest.find_children("*", "", true, false):
+			var dice: Variant = node.get("_dice")
+			if dice is RandomNumberGenerator:
+				dice.seed = 1
+
 ## Towards a place 4 m from the raider that is closest to the core.
 func defend(here: Vector2) -> Vector2:
 	var goal := Vector2(0.0, 3.0)
@@ -260,6 +272,8 @@ func _process(_delta: float) -> bool:
 		if absf(pilot.global_position.x) > 14.01 or absf(pilot.global_position.z) > 14.01:
 			out_of_bounds += 1
 		steer()
+		if siege:
+			seed_guest()
 		if siege and siege.step:
 			shop()
 		else:
