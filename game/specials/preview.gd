@@ -1,0 +1,87 @@
+extends SceneTree
+## Pictures of a rare enemy in the running game, from both cameras and close up. Needs a window.
+## godot --path game -s res://specials/preview.gd -- 奶奶 <folder> [times=0.3,1.2,2.0] [hits=2.5] [end=9] [film]
+## hits: seconds at which it loses all it may lose. film: every third frame of the low view as well.
+const Rare := preload("res://specials/rare.gd")
+var app: Node
+var folder := ""
+var opt := {"times": "0.3,1.2,2.2", "hits": "", "end": "6", "film": ""}
+
+func _initialize() -> void:
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true) # Keys typed elsewhere stay there.
+	_run.call_deferred()
+
+func _shoot(label: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(folder.path_join(label + ".png"))
+
+# The game pauses by itself when its window is not in front.
+func _resume() -> void:
+	if app.mode == app.Mode.PAUSED:
+		app._action("resume")
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	folder = args[1]
+	for arg in args.slice(2):
+		opt[arg.get_slice("=", 0)] = arg.get_slice("=", 1) if "=" in arg else "1"
+	seed(5)
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	app.sfx.muted = true
+	app.selected = "馬"
+	app.start(app.SIEGE)
+	app.pilot.global_position = Vector3(-6, 0, 8)
+	app.pilot.reach = func() -> float: return 0.0 # He holds his fire.
+	for i in 40:
+		_resume()
+		await physics_frame
+	var foe := Rare.new()
+	app.waves.add_child(foe)
+	foe.global_position = app.pilot.global_position + Vector3(5.6, 0, -4.6)
+	foe.deploy(args[0], app.pilot)
+	var close := Camera3D.new()
+	close.fov = 32.0
+	root.add_child(close)
+	var usual := root.get_camera_3d()
+	var times: Array = Array(opt.times.split(",")).map(func(t: String) -> float: return float(t))
+	var hits: Array = Array(opt.hits.split(",", false)).map(func(t: String) -> float: return float(t))
+	var at := foe.global_position
+	for frame in int(float(opt.end) * 60):
+		_resume()
+		app.run.hp = app.run.max_hp
+		if is_instance_valid(foe) and foe.is_inside_tree():
+			at = foe.global_position
+			if hits and frame >= hits[0] * 60:
+				hits.pop_front()
+				foe.take_hit(999)
+		await physics_frame
+		if opt.film and frame % 3 == 0:
+			await _shoot("film-%04d" % (frame / 3))
+		if times and frame >= times[0] * 60:
+			var label := "%s-%.1f" % [args[0], times.pop_front()]
+			paused = true
+			for wide in [false, true]:
+				app.pilot.wide = wide
+				app.pilot._blend = float(wide)
+				app.pilot._follow(0.0)
+				for mount: Node3D in app.pilot._foes:
+					mount.rotation.x = deg_to_rad(-32.0 if wide else -9.0)
+				await process_frame
+				await _shoot(label + ("-high" if wide else "-low"))
+				if not wide:
+					close.global_position = at + Vector3(0.9, 2.5, 7.4)
+					close.look_at(at + Vector3.UP * 1.45)
+					close.current = true
+					for other: Node in [app.chassis, app.overlay, app.run]:
+						other.hide()
+					await process_frame
+					await _shoot(label + "-close")
+					usual.current = true
+					for other: Node in [app.chassis, app.overlay, app.run]:
+						other.show()
+			app.pilot.wide = false
+			app.pilot._blend = 0.0
+			paused = false
+	quit()
