@@ -21,10 +21,12 @@ instance uniform vec3 gait = vec3(1., 0., 0.);
 // The mech stands 13 m away in the low camera. In the high one nothing comes this close.
 uniform float front = .65;
 varying vec3 spot;
+varying vec2 margin;	// Distance to the edge of the plate, and that of its middle.
 varying flat float dim;
 varying flat float lit;
 
 #include "res://foes/iron.gdshaderinc"
+#include "res://foes/plate.gdshaderinc"
 #include "res://foes/element.gdshaderinc"
 #include "res://scene/renderer.gdshaderinc"
 
@@ -41,6 +43,7 @@ vec3 yawed(vec3 p, float a) {
 
 void vertex() {
 	spot = VERTEX;
+	margin = CUSTOM0.xy;
 	int at = int(UV2.x + .5);
 	float beat = TIME * tempo + gait.z;
 	float idle = sin(TIME * 2.3 + gait.z * 3.);
@@ -89,12 +92,14 @@ void vertex() {
 
 void fragment() {
 	Iron m = iron(spot, COLOR.rgb, vec2(min(UV.x, .7), UV.y), dot(NORMAL, VIEW));
-	if (UV.x > 1.5) m = element(m, spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
+	vec3 grid = fwidth(spot);
+	if (UV.x > .3 && UV.x < 1.5 && UV.y < .5) m = plated(m, spot, margin, max(grid.x, max(grid.y, grid.z)), UV.x);
+	else if (UV.x > 1.5) m = element(m, spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
 	ALBEDO = m.albedo * dim;
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;
 	SPECULAR = .5 * dim;
-	EMISSION = m.light * dim * lit + act.z * (vec3(1., .30, .12) * .40 + m.albedo * .6);
+	EMISSION = m.light * dim * lit + act.z * (vec3(1., .30, .12) * .28 + m.albedo * .5);
 	ALBEDO = shown(ALBEDO);
 	EMISSION = shown(EMISSION);
 }

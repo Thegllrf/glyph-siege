@@ -79,8 +79,8 @@ func _run() -> void:
 		mob.queue_free()
 	if args.size() < 3 or "cams" in args:
 		for i in 12:
-			_put(kinds[i / 4 % kinds.size()] if kinds.size() < 4 else kinds[i % kinds.size()],
-				app.pilot.global_position + Vector3((1.9 if i % 6 > 2 else -1.9) + 2.7 * (i % 6 - 2.5), 0, -4.0 + 4.6 * (i / 6)), HEADINGS[(i * 5 + i / 6) % 6])
+			_put(kinds[(i + i / 6) % kinds.size()] if kinds.size() < 4 else kinds[i % kinds.size()],
+				app.pilot.global_position + Vector3((1.7 if i % 6 > 2 else -1.7) + 2.9 * (i % 6 - 2.5), 0, -4.4 + 4.6 * (i / 6)), HEADINGS[(i * 5 + i / 6) % 6])
 		await _pass(80)
 		await _shot("cams_high")
 		app.pilot.switch_view()
@@ -118,10 +118,11 @@ func _run() -> void:
 			_clear()
 	if "acts" in args:
 		for kind in kinds:
+			var room := maxf(2.3, Army.mesh(kind).get_meta(&"character").x * 1.75)
 			for i in POSES.size():
-				var mount := _put(kind, Vector3(-6.5 + 2.6 * i, 0, 6.0), 0.9, POSES[i][1])
+				var mount := _put(kind, Vector3((i - 2.5) * room, 0, 6.0), 0.9, POSES[i][1])
 				mount.gait.z = i * 2.2
-			eye.position = Vector3(0, 4.6, 6.0 + 16.0)
+			eye.position = Vector3(0, 1.0 + room * 1.3, 6.0 + room * 6.2)
 			eye.look_at(Vector3(0, 1.0, 6.0))
 			eye.make_current()
 			await _pass(30)
