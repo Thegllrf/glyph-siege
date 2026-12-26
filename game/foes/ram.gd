@@ -17,7 +17,6 @@ const CHARGE_SPEED := 7.0
 const TURN := 2.5
 const TOUCH_EVERY := 1.0
 const GUARD_TIME := 0.22
-const HEIGHT := 1.62
 
 enum Phase { WALK, BRACE, CHARGE, BACK }
 
@@ -33,7 +32,7 @@ var _guard: MeshInstance3D
 
 
 func _init() -> void:
-	_build(Node3D.new(), HEIGHT, &"ram_glyph", &"ram", 2.5)
+	_build("冲", 2.5)
 	_guard = Hull.piece(&"guard", &"guard", _rig)
 	_guard.hide()
 
@@ -124,16 +123,14 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 func _pose(delta: float) -> void:
 	_jolt = move_toward(_jolt, 0.0, delta * 3.5)
 	var tension := 1.0 - _remain / BRACE_TIME if _phase == Phase.BRACE else 0.0
-	var lean := -0.13 * smoothstep(0.0, 0.7, tension) + 0.20 * _jolt * _jolt
-	if _phase == Phase.CHARGE:
-		lean = 0.10
-	var shake := 0.035 * tension * sin(_clock * 63.0)
-	if _phase == Phase.WALK:
-		shake = 0.018 * sin(_clock * 11.0)
-	_rig.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, lean)
-	_rig.position = _rig.basis.x * shake - facing() * 0.25 * smoothstep(0.0, 0.7, tension)
-	_parts[1].set_instance_shader_parameter(&"pace", 0.0 if _phase == Phase.BRACE else 1.0)
-	_mount.position = Vector3(_rig.position.x, HEIGHT + absf(shake), _rig.position.z)
+	figure.x = smoothstep(0.0, 0.7, tension)
+	figure.y = 0.7 if _phase == Phase.CHARGE else _jolt * _jolt
+	heading = _yaw
+	_rig.rotation.y = _yaw
+	_rig.position = facing() * -0.25 * figure.x
+	var shake := _rig.basis.x * 0.035 * tension * sin(_clock * 63.0)
+	_mount.position.x = shake.x
+	_mount.position.z = shake.z
 	if _guard_left > 0.0:
 		_guard_left -= delta
 		var spent := 1.0 - maxf(0.0, _guard_left) / GUARD_TIME
