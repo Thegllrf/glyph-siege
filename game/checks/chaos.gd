@@ -186,6 +186,8 @@ func _meddle(siege: Node) -> void:
 	if dice.randf() < 0.01 and is_instance_valid(siege.giant):
 		siege.giant.take_hit(dice.randi_range(20, 400))
 	if dice.randf() < 0.002:
+		siege.bag.add("type") # Unlocks the other mechs.
+	if dice.randf() < 0.002:
 		siege.track.gain(dice.randi_range(10, 200))
 	if dice.randf() < 0.0005:
 		siege.keep.hurt(999)

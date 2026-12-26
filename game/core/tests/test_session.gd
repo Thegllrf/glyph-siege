@@ -176,7 +176,20 @@ func _test() -> void:
 	app=current_scene
 	check(app.duration==app.SIEGE and not app.pilot.wide,"The view is remembered")
 	key(KEY_F)
+	await process_frame
+	check(app.rack.glyph==app.selected and not app.tiles.open,"The bar shows the chosen mech alone")
+	app.run.notice = ""
+	for number: Key in [KEY_2,KEY_3,KEY_KP_4]:
+		key(number)
+	check(app.rack.glyph==app.selected and app.run.chassis==app.selected and app.rack.cooldown==0.,"No other mech without the item")
+	check("活字印" in app.run.notice,"A word why nothing changes")
+	app.run.notice = ""
 	key(KEY_2)
+	check(app.run.notice=="","Said twice at most")
+	app.siege.bag.add("type")
+	key(KEY_2)
+	await process_frame
+	check(app.tiles.open,"The bar shows all four")
 	check(app.rack.glyph=="馬" and app.run.chassis=="馬" and app.weapon._glyph=="馬" and app.chassis==app.rack.chassis,"Change the mech")
 	check(is_equal_approx(app.pilot.fire_interval,app.SIEGE_INTERVALS["馬"]) and not app.weapon._upgraded,"Rate of fire of the new mech")
 	key(KEY_3)
