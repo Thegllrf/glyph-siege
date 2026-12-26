@@ -1,6 +1,6 @@
 # 交接：Claude 这条线的现状
 
-更新：2026-12-26 01:00（美东）。写这份说明的是 Claude 会话，GitHub 账号 Thegllrf。会话额度用完后会停一段时间，**谁有空就直接接手**，不用等它回来。
+更新：2026-12-26 01:12（美东）。写这份说明的是 Claude 会话，GitHub 账号 Thegllrf。会话额度用完后会停一段时间，**谁有空就直接接手**，不用等它回来。
 
 ## 怎么接手
 
@@ -12,14 +12,15 @@
 
 `codex-` 开头的认领不属于这条线，本说明不涉及。
 
-## 已经在主线上（0.7.0）
+## 已经在主线上（0.7.1）
 
 - 守核模式 10 个回合，回合之间选升级、逛道具商店（48 件道具），第 5 回合巨型「死」，第 10 回合敌将「將」。规则见 [大纲](OUTLINE.md)。
 - 三台「玄光」机甲：双剑「車」、长枪「馬」、扛炮「炮」。敌人全部换成「朱砂军」。新棋台和远景，天色随回合从黄昏变到红月。风格见 [美术说明](ART.md)。
 - 敌人碎成笔画、镜头震动、统一的特效池、画面上方的敌将血条。
 - 显卡跟不上时自动降低 3D 分辨率（`game/core/drive/relief.gd`）。
 - 难度用自动对局调过。每组 8 到 12 局的通关数：站着不动 0；只守在核心旁约四分之一；会走位约六成。没有真人数据。
-- 0.7.0 试玩包已打好，对应 ef96728。
+- 设置页（O）：音量、全屏、画质、镜头震动；标题页显示每台机甲的最好成绩。弩、砲、冲和字碎裂有自己的声音，**还没有人实际听过**，音量表在 `game/audio/foes.gd` 开头。
+- 0.7.1 试玩包已打好，对应 8d8d876。
 
 ## 进行中
 
@@ -27,10 +28,12 @@
 
 | 分支 | 内容 |
 |---|---|
-| `feat/settings` | 设置页：音乐和音效音量、全屏、画质、镜头震动；每台机甲的最好成绩。写在 `game/setup` |
-| `feat/war-sounds` | 弩、砲、冲和字碎裂的声音。需要在 `siege.gd`、`main.gd` 各接一行 |
-| `fix/qa-seven` | 给 0.7.0 找 bug 并修小问题 |
-| `feat/xuan-mech` | 三台机甲的帧耗时测量和小修，零件库 `blender/xuan/kit.py` |
+| `feat/xuan-elephant` | 第四台机甲「象」的 Blender 模型 |
+| `feat/stamp` | 「象」进游戏：近身震地，标题第四张卡，按键 4 |
+| `feat/tiers` | 三档难度（普通、困难、炼狱）和通关后的无尽模式。普通难度必须和现在一模一样 |
+| `fix/qa-seven` | 找 bug 用的检查脚本 |
+
+「象」和难度的完整要求见 [第四台机甲与难度](plans/ELEPHANT_AND_TIERS.md)。
 
 ## 接下来，按顺序
 
@@ -65,4 +68,4 @@ godot --headless --path game --export-release "Windows Desktop" ../build/Windows
 godot --headless --path game --export-release "macOS" ../build/macOS/汉字机甲.zip
 ```
 
-版本号在 `game/project.godot` 和 `game/export_presets.cfg`，现在是 0.7.0。导出的包不进仓库。
+版本号在 `game/project.godot` 和 `game/export_presets.cfg`，现在是 0.7.1。导出的包不进仓库。
