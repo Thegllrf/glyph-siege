@@ -77,6 +77,7 @@ func _test() -> void:
 	run._physics_process(15.0)
 	await process_frame
 	check(events == ["evolve", "won"] and run.won, "short run won")
+	check(run.current_glyph == "引" and run.chassis == "弓", "only bow changes glyph")
 	run.get_node("HUD/返回主菜单").pressed.emit()
 	check(events.back() == "menu", "menu request")
 	reset()
@@ -131,5 +132,25 @@ func _test() -> void:
 		run.hurt(5)
 		run.request_exit(true)
 		check(events == ["lost", "retry"], "restart guard cleared")
+	for chassis in ["光", "火"]:
+		run.chassis = chassis
+		reset()
+		check(run.current_glyph == chassis and not run.upgraded, "initial " + chassis)
+		for i in 8:
+			run.add_kill()
+		check(run.current_glyph == chassis and events == ["evolve"], "weapon upgrade " + chassis)
+		run.hurt(5)
+		check(run.current_glyph == chassis and run.finished, "defeat report " + chassis)
+		reset()
+		run._physics_process(45)
+		run._physics_process(15)
+		await process_frame
+		check(run.current_glyph == chassis and events == ["evolve", "won"], "victory report " + chassis)
+	var hud = run.get_node("HUD")
+	var font: Font = hud.get_theme_default_font()
+	for weapon in hud.WEAPONS.values():
+		for text in weapon.detail:
+			check(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x <= 331, "weapon description fits")
+		check(font.get_string_size(weapon.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x <= 450, "upgrade notification fits")
 	print("Round checks: %d passed, %d failed" % [checks - failures, failures])
 	quit(1 if failures else 0)
