@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // The place of a cannon on a chess board: four corner brackets in a dashed ring.
 // progress 0 to 1: a white ring closes in, and the shell lands when it reaches the centre. 1 to 2: the shock fades.
+#include "res://scene/renderer.gdshaderinc"
 uniform float progress = 0.0;
 uniform vec3 tint : source_color = vec3(1.0, .05, .42);
 
@@ -30,5 +31,7 @@ void fragment() {
 	float wave = (band(r - .30 - .62 * shock, .09) + .7 * (1.0 - shock)) * (1.0 - shock) * inside;
 	float landed = step(1.0, progress);
 	ALPHA = clamp(mix(warn, wave, landed), 0.0, 1.0);
-	ALBEDO = mix(tint * 1.25, vec3(1.5, 1.35, 1.4), mix(light, .45 * (1.0 - shock), landed));
+	ALBEDO = mix(light_of(tint) * 1.25, vec3(1.5, 1.35, 1.4), mix(light, .45 * (1.0 - shock), landed));
+	ALPHA = cover(ALBEDO, ALPHA);
+	ALBEDO = shown(ALBEDO);
 }
