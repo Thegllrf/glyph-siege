@@ -10,8 +10,10 @@ static func rows(bag: RefCounted, run: CanvasLayer, forge: Node) -> Array:
 		result.append({"name": title, "value": value, "good": change >= 0.0})
 	add.call("伤害", "%.2f" % weapon.damage, weapon.damage - 1.0)
 	add.call("射速", "%.1f / 秒" % (1.0 / pilot.fire_interval), forge._base_period - pilot.fire_interval)
-	for row: Array in [["暴击率", "crit"], ["相克伤害", "counter"], ["炮火范围", "blast"], ["击破引爆率", "burst"]]:
+	for row: Array in [["暴击率", "crit"], ["炮火范围", "blast"], ["击破引爆率", "burst"]]:
 		add.call(row[0], _share(bag.stat(row[1])), bag.stat(row[1]))
+	var odds: float = forge.Wheel.odds(forge.touch.fate) * (1.0 + forge.touch.more)
+	add.call("命格触发率", "%d%%" % roundi(odds * 100.0), odds)
 	add.call("穿透", "%+d" % weapon.pierce, weapon.pierce)
 	add.call("移动速度", _share(pilot.move_speed / forge._speed - 1.0), pilot.move_speed - forge._speed)
 	add.call("闪避", _share(run.dodge), run.dodge)

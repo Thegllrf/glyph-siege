@@ -42,6 +42,10 @@ volley.fire(origin, endpoint, chassis.muzzle(), 1 if chassis.swinging == 1 else 
 - Ground effects have `render_priority` -2: every warning of an enemy is drawn on top of them.
 - What repeats many times a second gets smaller and shorter: ask `stage.room(kind)` for the factor.
 - Red and orange belong to the enemies. The fire of 炮 always has a jade edge.
+  The exception is the 命格 火 in the siege, which the player has chosen: its shots are red with a white core.
+- A shot in the colour of an element: `weapon.dyes` holds the elements, one shot takes the next one.
+  `volley` sets `stage.dye` while it draws, and each effect carries the number in its life. `dye()` in
+  `common.gdshaderinc` keeps white and colours the rest. Marks for special hits keep their own colours.
 
 ## Check it
 
