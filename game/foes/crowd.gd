@@ -13,6 +13,19 @@ static var _rows := 1  # The first one stays at rest, for models without a mount
 static var _spare := {}  # Mesh -> materials whose machine is gone.
 
 
+## For the few others that are many of one material: the shader has the value as OWN.
+static func set_apart(view: GeometryInstance3D) -> void:
+	if alone:
+		view.material_override = (view.material_override if view.material_override else view.mesh.surface_get_material(0)).duplicate()
+
+
+static func tell(view: GeometryInstance3D, what: StringName, value: Variant) -> void:
+	if alone:
+		view.material_override.set_shader_parameter(what, value)
+	else:
+		view.set_instance_shader_parameter(what, value)
+
+
 static func sheet() -> ImageTexture:
 	if not _sheet:
 		_table = Image.create_empty(2, ROWS, false, Image.FORMAT_RGBAF)

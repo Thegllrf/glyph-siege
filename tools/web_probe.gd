@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "lead": "0", "from": "1", "to": "10"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -81,11 +81,11 @@ func _report(what: String) -> void:
 
 
 func _measure(what: String, seconds: float) -> void:
-	spent.clear()
 	watch = true
 	await _drive(seconds)
 	watch = false
 	_report(what)
+	spent.clear()
 
 
 func _play() -> void:
@@ -112,11 +112,15 @@ func _play() -> void:
 		root.scaling_3d_scale = float(opt.scale)
 	if opt.msaa != "":
 		root.msaa_3d = int(opt.msaa) as Viewport.MSAA
-	if int(opt.round) > 1:
-		watch = false
-		_reach(int(opt.round))
-		await _drive(12.0)
-	await _measure("round %s" % opt.round, float(opt.play))
+	if opt.tour:
+		await _tour()
+		print("DONE")
+		return
+	for number in opt.round.split(","):
+		if int(number) > 1:
+			_reach(int(number))
+			await _drive(float(opt.lead))
+		await _measure("round " + number, float(opt.play))
 	for part: String in opt.off.split(",", false):
 		var hidden := _switch(part)
 		await _drive(1.0)
@@ -171,3 +175,61 @@ func _switch(part: String) -> Array[Callable]:
 				air.glow_enabled = false
 				undo.append(func() -> void: air.glow_enabled = true)
 	return undo
+
+
+## Everything the game can show, so that --record sees all shaders. tour=1: everything, tour=2: only the mech and three rounds.
+func _tour() -> void:
+	Engine.time_scale = 2.0
+	Engine.physics_ticks_per_second = 120
+	for number in range(int(opt.from), int(opt.to) + 1):
+		if number > 1:
+			_reach(number)
+		if opt.tour == "2" and number not in [1, 5, 10]:
+			continue
+		await _drive(3.0)
+		_everyone()
+		match number:
+			2, 5:
+				for id: String in ["bolt", "moon", "arrow", "recruit", "rattan", "firecracker", "fuse"]:
+					app.siege.bag.add(id)
+				app.siege._equip()
+			3:
+				for id: String in app.siege.bag.Catalog.ITEMS if "Catalog" in app.siege.bag else []:
+					app.siege.bag.add(id)
+				app.siege._equip()
+			4, 6, 7, 8, 9:
+				app.waves._spawn_rare(["奶奶", "熙", "区", "雨", "鸡"][[4, 6, 7, 8, 9].find(number)])
+				for glyph: String in ["車", "馬", "炮", "象"]:
+					app.rack.swap(glyph)
+					await _drive(2.0)
+		await _drive(5.0)
+		app.pilot.switch_view()
+		_everyone()
+		app._action("edict")
+		await _drive(4.0)
+		for mob in get_nodes_in_group("mobs"):
+			if mob.has_method("take_hit"):
+				mob.take_hit(9999)
+		await _drive(4.0)
+		app.pilot.switch_view()
+		print("tour: round %d, %d mobs" % [number, get_nodes_in_group("mobs").size()])
+	Engine.time_scale = 1.0
+	if opt.to != "10":
+		return
+	app.run.hp = 1
+	app.run.hurt(99)
+	await _wait(6.0)
+
+
+func _everyone() -> void:
+	const HEAVY := {"弩": "res://foes/crossbow.gd", "冲": "res://foes/ram.gd", "砲": "res://gunner/gunner.gd"}
+	var kinds := ["尸", "刀", "金", "木", "水", "火", "土", "炎", "森"]
+	for i in kinds.size():
+		app.waves._enlist(kinds[i], app.pilot.global_position + Vector3(cos(i) * 7.0, 0, sin(i) * 6.0), i % 2 == 0)
+	for kind: String in HEAVY:
+		var foe: Node3D = load(HEAVY[kind]).new()
+		app.waves.add_child(foe)
+		foe.global_position = Vector3(6.0, 0, 4.0 - 4.0 * HEAVY.keys().find(kind))
+		app.waves.add_foe(foe)
+		app.pilot.register_foe(foe)
+		foe.deploy(1.2, 9)
