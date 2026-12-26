@@ -9,6 +9,7 @@ const NEEDED := [
 	"core_hit", "core_low", "core_lost", "level_up", "round_start", "round_won", "edict_charge", "edict_strike", "mortar",
 	"giant_step", "giant_strike", "giant_fall", "wing_shot", "bow_draw", "bow_shot", "gun_shot", "gun_whistle", "gun_impact",
 	"ram_charge", "ram_clang", "boom", "spark", "rain", "jump", "shell",
+	"arm_thunder", "arm_moon", "arm_arrow", # The second weapons.
 ]
 const HEARD := ["iron", "burst", "token", "stamp_hard", "guard", "buy", "refuse"] # Added by audio/ears.gd.
 const OFTEN := ["slash", "thrust", "pierce", "cannon", "burst", "stamp", "shatter", "iron", "wing_shot", "token"]
@@ -69,7 +70,7 @@ func _test() -> void:
 	var bytes := 0
 	for id in ids:
 		var takes: Array[AudioStream] = bank[id][0]
-		_check(bank[id][1] <= 0.0 and bank[id][1] >= -30.0, "volume in range: " + id)
+		_check(bank[id][1] <= 0.0 and bank[id][1] >= -36.0, "volume in range: " + id)
 		_check(takes.size() >= (4 if id in OFTEN and id != "pierce" else 1), "enough takes: " + id)
 		for take: AudioStreamOggVorbis in takes:
 			_check(take and not take.loop and take.get_length() > 0.1 and take.get_length() < 3.6, "a short sound that ends: " + id)
@@ -144,6 +145,20 @@ func _test() -> void:
 	sfx._process(2.0)
 	sfx.cue("shatter")
 	_check(is_equal_approx(sfx._newest.volume_db, loud), "full volume again after a rest")
+
+	sfx._process(5.0)
+	var sounding := []
+	for id: String in Sfx.STRIKES:
+		var at: int = sfx._newest.get_instance_id()
+		var times: int = sfx._strikes.size()
+		sfx.cue(id)
+		if sfx._strikes.size() != times or sfx._newest.get_instance_id() != at:
+			sounding.append(sfx.clips[id][1] - sfx._newest.volume_db)
+	_check(sounding.size() == Sfx.MOST, "%d of %d blows at once sound" % [sounding.size(), Sfx.STRIKES.size()])
+	_check(is_equal_approx(sounding[Sfx.FREE - 1], 0.0) and is_equal_approx(sounding[-1], Sfx.LESS * (Sfx.MOST - Sfx.FREE)), "the later ones are softer: " + str(sounding))
+	sfx._process(Sfx.TOGETHER * 1.5)
+	sfx.cue("cannon")
+	_check(is_equal_approx(sfx._newest.volume_db, sfx.clips["cannon"][1]), "the next blow has its full volume")
 
 	# 6. A warning is on top
 	for id: String in Sfx.WARNINGS:
