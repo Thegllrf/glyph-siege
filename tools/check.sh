@@ -24,7 +24,7 @@ round 60 kite 1 &
 for card in 1 2 3; do round 180 kite $card & done
 # Mechs added after the first playable version.
 if grep -q '_select_chassis' game/core/main.gd; then
-  for glyph in 光 火; do round 180 kite 2 $glyph & round 60 idle 1 $glyph & done
+  for glyph in 馬 炮; do round 180 kite 2 $glyph & round 60 idle 1 $glyph & done
 fi
 wait
 grep -h '^bot=' "$logs"/round*.log

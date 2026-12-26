@@ -1,5 +1,5 @@
 extends SceneTree
-# Visual smoke run with real menu clicks, the HUD, a paused choice and both forms.
+# Visual smoke run with real menu clicks, the HUD, a paused choice and both camera modes.
 # Supply an empty directory after --. Never overwrite an existing capture.
 var folder: String
 
@@ -34,14 +34,14 @@ func _review() -> void:
 	app.sfx.muted = true
 	await _shot("01-title")
 	for i in [1,2,0]:
-		_click(Vector2(194+194*i,321))
-		var glyph: String = ["弓","光","火"][i]
+		_click(Vector2(196+196*i,355))
+		var glyph: String = ["車","馬","炮"][i]
 		if app.selected!=glyph:
 			push_error("Cannot select "+glyph)
 			quit(1)
 			return
 		await _shot("01-"+glyph)
-	_click(Vector2(328,601))
+	_click(Vector2(328,548))
 	if app.duration!=180:
 		push_error("Cannot activate long mode")
 		quit(1)
@@ -49,6 +49,11 @@ func _review() -> void:
 	for i in 19:
 		await physics_frame
 	await _shot("02-battle")
+	app.pilot.switch_view()
+	for i in 36:
+		await physics_frame
+	await _shot("02-overhead")
+	app.pilot.switch_view()
 	app._action("pause")
 	await _shot("03-paused")
 	app._action("resume")
