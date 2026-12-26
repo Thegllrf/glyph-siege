@@ -16,6 +16,7 @@ var gradient := GradientTexture2D.new()
 var muted := false
 var selected := 0
 var setup := preload("res://setup/panel.gd").new()
+var tiers := preload("res://setup/tiers.gd").new()
 const GLYPHS := ["車","馬","炮","象"]
 const SPECS := ["双剑剑气","四发连射","远程聚能","踏地震波"]
 const HINTS := ["让敌机排成一线，升级后可贯穿四台。","快速齐射，升级后每三轮击穿前排。","拉开 2.75 米以上，命中时引爆周围敌机。","走进敌群踏地，震波击中身边所有敌机。"]
@@ -51,6 +52,8 @@ func _ready() -> void:
 	Options.apply(get_viewport())
 	if Options.values.full:
 		Options.apply_window()
+	add_child(tiers)
+	tiers.chosen.connect(queue_redraw)
 	add_child(setup)
 	set_view(false)
 
@@ -83,6 +86,7 @@ func set_view(pause_mode: bool) -> void:
 		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4])==pausing
 	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
 	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
+	tiers.visible = not pausing
 	setup.hide()
 	queue_redraw()
 
