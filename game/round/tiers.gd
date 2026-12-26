@@ -3,7 +3,7 @@ extends RefCounted
 ## game as the tables of director.gd, siege.gd and escort.gd have it.
 ## early: rounds by which 五行, 炎, 森 and the enemies with a craft of their own come sooner.
 ## crowd, beat, speed, health, elites: factors on the plan of a round. group, raiders: added to it.
-## drop: kills for one token. giant: factor on the health of 死 and 將.
+## drop: kills for one token. giant: factor on the health of 死, 將 and 龍.
 const LEVELS := [
 	{"name": "普通", "early": 0, "crowd": 1.0, "beat": 1.0, "speed": 1.0, "health": 1.0, "elites": 1.0, "group": 0, "raiders": 0, "drop": 12, "giant": 1.0},
 	{"name": "困难", "early": 1, "crowd": 1.1, "beat": 0.96, "speed": 1.03, "health": 1.1, "elites": 1.0, "group": 0, "raiders": 0, "drop": 13, "giant": 1.15},
@@ -50,7 +50,7 @@ static func late(number: int) -> float:
 	return pow(LATE, maxi(0, number - 2 * ROUNDS))
 
 
-## Factor on the health of the giant or the general of this round.
+## Factor on the health of the great enemy of this round.
 static func giant(number: int, tier: int) -> float:
 	return LEVELS[tier].giant * pow(HARDER.giant, maxi(0, number - ROUNDS))
 
@@ -63,8 +63,17 @@ static func craft(number: int, tier: int) -> int:
 	return number if number == 5 else mini(ROUNDS - 1, number + LEVELS[tier].early)
 
 
+## The great enemy of every fifth round. After the victory 龍 takes the place of 死.
+static func lord(number: int) -> String:
+	if number % ROUNDS == 0:
+		return "將"
+	return "龍" if number > ROUNDS else "死"
+
+
 ## What the announcement says about a round after the tenth.
 static func news(number: int) -> String:
 	if number % ROUNDS == 0:
 		return "「將」再次出战"
-	return "巨型「死」又来了，比上次更硬" if number % 5 == 0 else NEWS[number % 5 - 1]
+	if number % 5 == 0:
+		return "云层里有东西在动，「龍」要来了" if number < 2 * ROUNDS else "「龍」又来了，比上次更硬"
+	return NEWS[number % 5 - 1]

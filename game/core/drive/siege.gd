@@ -20,15 +20,22 @@ const ONCE: Array[String] = ["heal", "max_hp", "life", "core_max", "core_heal", 
 const BURSTS := 2
 const Giant := preload("res://giant/giant.gd")
 const Boss := preload("res://boss/general.gd")
+const Dragon := preload("res://dragon/dragon.gd")
 const GIANT_ROUND := 5
-const BOSS_ROUND := 10 # The victory. After it every fifth round has one of the two.
+const BOSS_ROUND := 10 # The victory. Tiers.lord tells who comes in every fifth round.
 const GUEST_DELAY := 6.0
 const GIANT_HEALTH := 90
 const BOSS_HEALTH := 260
+const DRAGON_HEALTH := 280
 const GIANT_STRIKE := 6
 const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
-const RAGE := ["", "將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]
+## Who it is, its health in its first round, and what is said when it comes, falls and changes.
+const LORDS := {
+	"死": [Giant, GIANT_HEALTH, "巨型「死」正走向太极核心！", "巨型「死」已倒下！", []],
+	"將": [Boss, BOSS_HEALTH, "敌将「將」亲自出战！", "敌将已倒下！", ["將軍！离开亮起的线路", "敌将狂怒，从火环的缺口穿过去"]],
+	"龍": [Dragon, DRAGON_HEALTH, "「龍」破云而下！", "「龍」已坠落！", ["龙身要缠住核心，打断发亮的龙节", "龙息将至，绕开火扇或贴近龙身"]],
+}
 const RECOIL := 3.2 # Metres that a hit on the mech clears around it.
 const SIEGE_GROWTH := 0.25 # Added share of the damage to the core for every round held.
 const REPAIR := 3 # Health that the mech gets back in every break.
@@ -155,7 +162,7 @@ func _physics_process(_delta: float) -> void:
 	if _run.elapsed >= _guest_at:
 		_guest_at = INF
 		_send_giant()
-	elif is_instance_valid(giant) and giant.alive and _run.elapsed >= _step_at:
+	elif is_instance_valid(giant) and giant.alive and not giant is Dragon and _run.elapsed >= _step_at:
 		if not giant.global_position.is_equal_approx(_trail):
 			cue.emit("giant_step")
 		_trail = giant.global_position
@@ -173,33 +180,35 @@ func _shelled(hit: bool) -> void:
 		_waves.player_hit.emit(1)
 
 func _send_giant() -> void:
-	var final: bool = (_run.held + 1) % BOSS_ROUND == 0
+	var glyph := Tiers.lord(_run.held + 1)
+	var lord: Array = LORDS[glyph]
 	if not is_instance_valid(_guest):
 		_raise_guest()
 	giant = _guest
 	_guest = null
-	if final:
+	if lord[4]:
 		giant.pilot = _pilot
-		giant.summon.connect(escort.summon)
 		giant.swept.connect(_giant_swept)
 		giant.cue.connect(cue.emit)
-		giant.enraged.connect(func(stage: int) -> void: _run.announce(RAGE[mini(stage, 2)]))
+		giant.enraged.connect(func(stage: int) -> void: _run.announce(lord[4][clampi(stage, 1, 2) - 1]))
+	if giant is Boss:
+		giant.summon.connect(escort.summon)
 	# From the side away from the player, not from behind the low camera and not under the panels.
-	giant.global_position = Vector3(-11.0 if _pilot.global_position.x > 0 else 11.0, 0, 1.0 if final else -1.0)
+	giant.global_position = Vector3(-11.0 if _pilot.global_position.x > 0 else 11.0, 0, -1.0 if glyph == "死" else 1.0)
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
-	giant.destroyed.connect(_giant_down.bind(final))
-	giant.toppled.connect(func(at: Vector3) -> void: felled.emit(at, "將" if final else "死", 3.0))
+	giant.destroyed.connect(_giant_down.bind(lord[3]))
+	giant.toppled.connect(func(at: Vector3) -> void: felled.emit(at, glyph, 3.0))
 	giant.deploy(keep)
-	boss_bar.follow(giant, "將" if final else "死")
-	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
+	boss_bar.follow(giant, glyph)
+	_run.announce(lord[2])
 	cue.emit("core_low")
 
 ## Built during the break before its round, because that takes a tenth of a second.
 func _raise_guest() -> void:
-	var final: bool = (_run.held + 1) % BOSS_ROUND == 0
-	_guest = (Boss if final else Giant).new()
-	_guest.max_hp = roundi((BOSS_HEALTH if final else GIANT_HEALTH) * Tiers.giant(_run.held + 1, tier))
+	var lord: Array = LORDS[Tiers.lord(_run.held + 1)]
+	_guest = lord[0].new()
+	_guest.max_hp = roundi(lord[1] * Tiers.giant(_run.held + 1, tier))
 	add_child(_guest)
 
 ## A blow that reached the mech but not the core.
@@ -213,9 +222,9 @@ func _giant_strike() -> void:
 	if giant.strikes(_pilot.global_position):
 		_waves.player_hit.emit(1)
 
-func _giant_down(final: bool) -> void:
+func _giant_down(words: String) -> void:
 	cue.emit("giant_fall")
-	_run.announce("敌将已倒下！" if final else "巨型「死」已倒下！")
+	_run.announce(words)
 	track.gain(GIANT_WORTH)
 	_waves.enemy_down.emit()
 	if _run.held + 1 == BOSS_ROUND:
