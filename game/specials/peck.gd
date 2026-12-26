@@ -5,7 +5,7 @@ extends Node3D
 const LOCK := 3.0 # Seconds without F.
 const REST := 5.0 # Seconds between two forced changes.
 const SWING := 0.25
-const FEATHERS := 9
+const FEATHERS := 12
 const CLUCK := "cluck"
 
 var _pilot: Node3D
@@ -24,13 +24,15 @@ func setup(pilot: Node3D, run: CanvasLayer, waves: Node, sfx: Node) -> void:
 	_pilot = pilot
 	_run = run
 	_sfx = sfx
+	if not CLUCK in sfx.clips: # Now, or the game would wait for it at the first hit.
+		sfx.clips[CLUCK] = [_cluck(), -13.0]
 	run.connect("hurt_feedback", _hurt)
 	waves.connect("rare_arrived", func(unit: Node3D, _glyph: String, _number: int) -> void: _rare = unit)
 
 
 func _ready() -> void:
 	var leaf := PrismMesh.new()
-	leaf.size = Vector3(0.20, 0.62, 0.03)
+	leaf.size = Vector3(0.32, 0.95, 0.04)
 	for i in FEATHERS:
 		var plume := MeshInstance3D.new()
 		plume.mesh = leaf
@@ -56,8 +58,6 @@ func _hurt(blocked: bool) -> void:
 	_pilot.haste = 20.0
 	_pilot.switch_view()
 	_run.announce("被鸡啄晕了！3 秒后可按 F 切回")
-	if not CLUCK in _sfx.clips:
-		_sfx.clips[CLUCK] = [_cluck(), -13.0]
 	_sfx.cue(CLUCK)
 	_from = _pilot.global_position
 	_age = 0.0
