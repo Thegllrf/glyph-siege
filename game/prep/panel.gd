@@ -29,7 +29,7 @@ const TRIGRAMS := [7,6,2,4,0,1,5,3]
 const GUARD := 0.25
 const URGENT := 5.0
 
-var _song := SystemFont.new()
+var _song: Font = preload("res://fonts/serif.tres")
 var _step := 0
 var _round := 1
 var _cards: Array = []
@@ -50,8 +50,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_song.font_names = PackedStringArray(["Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "serif"])
-	_song.font_weight = 700
 	for i in 3:
 		_button("Card" + str(i),_choose.bind(i))
 	_button("Skip",_skip)
