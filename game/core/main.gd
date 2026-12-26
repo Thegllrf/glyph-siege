@@ -35,6 +35,7 @@ var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 const Forge := preload("res://core/drive/forge.gd")
+const Purse := preload("res://five/purse.gd")
 var forge: Forge
 const Siege := preload("res://core/drive/siege.gd")
 const SIEGE := preload("res://round/run.gd").SIEGE
@@ -153,7 +154,7 @@ func start(seconds: int) -> void:
 	_toughen(selected)
 	run.hp = run.max_hp
 	if seconds != 30:
-		forge = Forge.new()
+		forge = Purse.new() if seconds == SIEGE else Forge.new()
 		arena.add_child(forge)
 		forge.setup(pilot,weapon,run,overlay)
 		forge.panel.closed.connect(_close_shop)
@@ -169,7 +170,6 @@ func start(seconds: int) -> void:
 			if id in ["core_hit","core_low","core_lost"]:
 				arena.pulse(BLOOD))
 		weapon.countered.connect(siege.pops.show_at)
-		forge.belt.counters = true
 		# The first model of a glyph takes several milliseconds to build.
 		for glyph in ["金","木","水","火","土","炎","森"]:
 			factory.make(glyph).free()
@@ -458,7 +458,9 @@ func _input(event: InputEvent) -> void:
 		elif slot >= 0:
 			forge.tune(slot)
 		elif key == KEY_SPACE:
-			if forge.cast():
+			if siege:
+				siege.release()
+			elif forge.cast():
 				sfx.cue("evolve")
 		elif card >= 0 and rack:
 			rack.swap(Rack.GLYPHS[card])

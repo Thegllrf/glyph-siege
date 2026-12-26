@@ -9,11 +9,6 @@ const SKILLS := ["锐刃  伤害 +1 · 6 秒","回春  恢复 1 点耐久 · 冷
 const COST := 3
 const TIMERS := [6.,30.,8.,5.,0.]
 const POWER_PRICE := 120
-const Wheel := preload("res://five/wheel.gd")
-const COIN := 5 # The drop of an enemy without an element.
-const COIN_WORTH := 14
-const CHARGE := 60 # Kills for one great strike.
-const STRIKE_RADIUS := 6.0
 
 var stock := [0,0,0,0,0]
 var wallet := 0
@@ -23,18 +18,7 @@ var forged := 0
 var springs := 0
 var repairs := 0 # In this round. Without a limit, standing still and repairing wins.
 var track: RefCounted # The levels and items of the siege, null in the other modes.
-var bag: RefCounted:
-	set(value):
-		bag = value
-		wheel = Wheel.new()
-		stock = wheel.held
-		bag.wheel = wheel
-		wheel.changed.connect(_turned)
-		_weapon.edge = Wheel.COUNTER
-		_weapon.element = ""
-## The rules of the elements in the siege, null in the other modes: tokens are attributes there.
-var wheel: RefCounted
-var charge := 0
+var bag: RefCounted
 ## The siege sells far more tokens in one break.
 var discount := 2.0 # For each one sold.
 var least := 6
@@ -50,7 +34,7 @@ var _weapon: Node3D
 var _run: CanvasLayer
 var _drops := preload("res://stock/drops.gd").new()
 var _aura := preload("res://phases/aura.gd").new()
-var belt := preload("res://phases/belt.gd").new()
+var belt: Control = preload("res://phases/belt.gd").new()
 var panel := preload("res://workshop/panel.gd").new()
 
 func setup(pilot:Node3D, weapon:Node3D, run:CanvasLayer, overlay:CanvasLayer) -> void:
@@ -76,23 +60,14 @@ func on_kill(foe: Node3D) -> void:
 	if _run.finished:
 		return
 	_defeats += 1
-	charge = mini(CHARGE, charge + 1)
 	if _defeats % drop_every == 0:
 		var index := (_defeats / drop_every - 1) % 5
 		if foe.get("element"):
 			index = ELEMENTS.find(foe.element)
-		elif wheel:
-			index = COIN
 		_drops.drop(foe.global_position, index, 1)
 
 func _collect(index:int, amount:int) -> void:
-	if _run.finished or get_tree().paused or index < 0 or index > COIN or amount <= 0:
-		return
-	if index == COIN:
-		credit(amount * COIN_WORTH)
-		return
-	if wheel:
-		wheel.gain(index, amount)
+	if _run.finished or get_tree().paused or index < 0 or index >= 5 or amount <= 0:
 		return
 	var gained := amount * (2 if active == index else 1)
 	stock[index] += gained
@@ -105,7 +80,7 @@ func credit(amount:int) -> void:
 		_refresh()
 
 func tune(index:int) -> void:
-	if index < 0 or index >= 5 or get_tree().paused or _run.finished or wheel:
+	if index < 0 or index >= 5 or get_tree().paused or _run.finished:
 		return
 	active = index
 	_weapon.element = ELEMENTS[active]
@@ -113,33 +88,12 @@ func tune(index:int) -> void:
 	_refresh()
 	tuned.emit(active)
 
-## Other tokens: other attributes, and perhaps another element that leads.
-func _turned() -> void:
-	var fate: Dictionary = wheel.fate()
-	_weapon.element = ELEMENTS[fate.lead] if fate.lead >= 0 else ""
-	if fate.lead >= 0 and fate.lead != active:
-		active = fate.lead
-		_aura.tune(active)
-		tuned.emit(active)
-	_refresh()
-
-func _strike() -> bool:
-	if charge < CHARGE:
-		_run.announce("气还没有攒满")
-		return false
-	charge = 0
-	_weapon.burst(_pilot.global_position, STRIKE_RADIUS, 2 + 2 * int(_weapon.damage))
-	_run.announce("大招 · %s" % Wheel.title(wheel.fate()))
-	return true
-
 func _live(i:int) -> bool:
 	return _until[i] > _run.elapsed
 
 func cast() -> bool:
 	if _run.finished or get_tree().paused:
 		return false
-	if wheel:
-		return _strike()
 	if stock[active] < COST:
 		_run.announce("%s不足  ·  同属性拾取可得双份" % ELEMENTS[active])
 		return false
@@ -204,14 +158,12 @@ func _physics_process(_delta:float) -> void:
 func restock(stage:int) -> void:
 	_stage = stage
 	sales.fill(0)
-	if wheel:
-		wheel.restock()
 	repairs = 0
 
 func prices() -> Array:
 	var result := []
 	for i in 5:
-		result.append(wheel.price(i) if wheel else maxi(least, PRICES[(i+_stage*2)%5]-int(discount*sales[i])))
+		result.append(maxi(least, PRICES[(i+_stage*2)%5]-int(discount*sales[i])))
 	return result
 
 func offers() -> Array:
@@ -238,8 +190,8 @@ func sell(index:int) -> void:
 
 ## Sells one token, or all of this element. Returns what they brought.
 func trade(index:int, all := false) -> int:
-	var earned: int = wheel.sell(index, all) if wheel else 0
-	while not wheel and stock[index] > 0:
+	var earned := 0
+	while stock[index] > 0:
 		earned += prices()[index]
 		stock[index] -= 1
 		sales[index] += 1
@@ -284,9 +236,7 @@ func _refresh() -> void:
 
 func _hint() -> void:
 	var label: String = SKILLS[active]
-	if wheel:
-		label = "空格   大招    气 %d / %d    %s" % [charge,CHARGE,Wheel.title(wheel.fate())]
-	elif _live(active):
+	if _live(active):
 		label = "%s%s  ·  剩余 %d 秒" % [label.left(2),"冷却" if active==1 else "中",ceili(_until[active] - _run.elapsed)]
 	elif active==4 and _run.shields>0:
 		label = "壁垒生效中"

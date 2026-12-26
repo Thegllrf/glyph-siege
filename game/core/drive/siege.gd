@@ -13,6 +13,7 @@ const Sheet := preload("res://core/drive/sheet.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Options := preload("res://setup/options.gd")
 const MAX_WINGS := 4
+const MOST_STRIKES := 3 # Of the breath. Items can bring more.
 ## These stats are given out once, when they are bought.
 const ONCE: Array[String] = ["heal", "max_hp", "life", "core_max", "core_heal", "edict"]
 ## An exploding enemy can set off the next one, a few in each step so that it can be seen.
@@ -38,7 +39,6 @@ var step := Step.FIGHT
 var keep := preload("res://keep/core.gd").new()
 var bar := preload("res://keep/bar.gd").new()
 var edict := preload("res://edict/edict.gd").new()
-var tile := preload("res://edict/tile.gd").new()
 var prep := preload("res://prep/panel.gd").new()
 var track := preload("res://level/track.gd").new()
 var meter := preload("res://level/bar.gd").new()
@@ -92,11 +92,13 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
 	waves.keep_hit.connect(func(amount: int) -> void: keep.hurt(roundi(amount * (1.0 + _run.held * SIEGE_GROWTH) * Tiers.late(_run.held + 1))))
-	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi") + bag.stat("qi"))))
+	forge.touch.mended.connect(keep.repair)
+	forge.charged.connect(func() -> void:
+		if edict.charges < MOST_STRIKES:
+			_arm(1))
 	forge.track = track
 	forge.bag = bag
-	forge.discount = 0.25
-	forge.least = 8
+	bag.wheel = forge.wheel
 	forge.drop_every = Tiers.LEVELS[tier].drop
 	_chance.seed = randi()
 	stall.setup(bag, _chance)
@@ -117,15 +119,15 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	forge.tuned.connect(func(index: int) -> void: keep.tint(Elements.COLORS[index]))
 	keep.tint(Elements.COLORS[forge.active])
 	add_child(edict)
-	edict.charges = 1
-	edict.spent.connect(tile.show_charges)
-	edict.landed.connect(func(_kills: int) -> void: cue.emit("edict_strike"))
+	edict.spent.connect(func(left: int) -> void: forge.strikes = left)
+	edict.landed.connect(func(_kills: int) -> void:
+		forge.touch.wave(edict.global_position, edict.RADIUS)
+		cue.emit("edict_strike"))
+	_arm(1)
 	overlay.add_child(bar)
 	bar.watch(keep)
 	overlay.add_child(meter)
 	meter.watch(track)
-	overlay.add_child(tile)
-	tile.show_charges(edict.charges)
 	overlay.add_child(boss_bar)
 	overlay.add_child(prep)
 	prep.chosen.connect(_learn)
@@ -232,7 +234,6 @@ func _core_struck(_amount: int, left: int) -> void:
 func show_hud(enabled: bool) -> void:
 	boss_bar.visible = enabled and is_instance_valid(giant) and giant.hp > 0
 	bar.visible = enabled
-	tile.visible = enabled
 	meter.visible = enabled
 
 func release() -> bool:
@@ -300,7 +301,7 @@ func _learn(index: int) -> void:
 func _arm(orders: int) -> void:
 	if orders > 0:
 		edict.charges += orders
-		tile.show_charges(edict.charges)
+		_forge.strikes = edict.charges
 
 ## The pause menu covers the pages of the break and gives them back.
 func cover(hidden: bool) -> void:
