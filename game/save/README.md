@@ -1,4 +1,10 @@
-# `game/save` — Persistent Profile, Codex & Awards Store
+# `game/save`
+
+`store.gd` reads and writes the files that the game really uses: `progress.json` and `settings.json` in `user://` (the folder `glyph-siege`). `setup/options.gd` calls it, `test_store.gd` tests it.
+
+The rest of this page describes `profile.gd`, a module from the first round that the game does not load yet.
+
+# Persistent Profile, Codex & Awards Store
 
 Pure `RefCounted` JSON persistence module (`res://save/profile.gd`) for player preferences, cumulative/per-chassis run records, the 7-entry easter-egg codex, and unlockable awards.
 
