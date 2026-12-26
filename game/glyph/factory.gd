@@ -73,7 +73,7 @@ static func make(text: String) -> Node3D:
 	else:
 		anchor = LampRig.new() if LAMPS.has(text) else Node3D.new()
 	anchor.name = "Glyph_" + text
-	var mount := Hover.new()
+	var mount: Node3D = Ranks.mount(text) if ranked else Hover.new()
 	mount.name = "Chassis"
 	mount.altitude = 1.25 if player else (1.06 if text == "甲" else 0.80)
 	if RARE_COLORS.has(text) or ELEMENT_COLORS.has(text) or text in ["尸", "死"]:
