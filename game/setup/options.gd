@@ -4,13 +4,14 @@ extends RefCounted
 
 const Relief := preload("res://core/drive/relief.gd")
 const Tiers := preload("res://round/tiers.gd")
+const Store := preload("res://save/store.gd")
 const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
 const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1, "numbers": 1}
 const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1], "numbers": [0, 1]}
 
-static var path := "user://setup.json" # Empty: nothing is read or written.
+static var folder := "user://" # Empty: nothing is read or written.
 static var values := DEFAULTS.duplicate()
 static var best := {} # Glyph -> [furthest round reached, games won] on the first difficulty.
 static var higher := {} # The same for "車 困难" and so on.
@@ -21,27 +22,26 @@ static var _before := 0
 static var _reached := 0
 
 
-## Reads the file once per process. Whatever is missing or makes no sense gets its default.
+## Reads the files once per process. Whatever is missing or makes no sense gets its default.
 static func load_once() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	# Tests, bots and picture scripts run as the main loop (`-s`). They must not touch the player's own file.
-	if path == "user://setup.json" and Engine.get_main_loop().get_script():
-		path = ""
-	var parser := JSON.new() # Its static function would report a broken file as an error.
-	var data := {}
-	if path != "" and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
-		data = parser.data
+	# Tests, bots and picture scripts run as the main loop (`-s`). They must not touch the player's own files.
+	if folder == "user://" and Engine.get_main_loop().get_script():
+		folder = ""
+	var saved := Store.read(folder) if folder != "" else {"progress": {}, "settings": {}, "old": false}
 	for key: String in DEFAULTS:
-		values[key] = _whole(data, key, LIMITS[key][0], LIMITS[key][1], DEFAULTS[key])
+		values[key] = _whole(saved.settings, key, LIMITS[key][0], LIMITS[key][1], DEFAULTS[key])
 	for glyph: String in GLYPHS:
-		best[glyph] = _record_of(data, glyph)
+		best[glyph] = _record_of(saved.progress, glyph)
 		for level: Dictionary in Tiers.LEVELS.slice(1):
-			higher[glyph + " " + level.name] = _record_of(data, glyph + " " + level.name)
-	tier = _whole(data, "tier", 0, Tiers.LEVELS.size() - 1, 0)
+			higher[glyph + " " + level.name] = _record_of(saved.progress, glyph + " " + level.name)
+	tier = _whole(saved.progress, "tier", 0, Tiers.LEVELS.size() - 1, 0)
 	if not is_open(tier):
 		tier = 0
+	if saved.old:
+		save()
 
 
 static func _record_of(data: Dictionary, id: String) -> Array:
@@ -78,19 +78,14 @@ static func _whole(data: Dictionary, key: String, low: int, high: int, otherwise
 
 
 static func save() -> void:
-	if path == "":
+	if folder == "":
 		return
-	var data := values.duplicate()
-	data.tier = tier
+	var data := {"tier": tier}
 	for book: Dictionary in [best, higher]:
 		for id: String in book:
 			data[id + " round"] = book[id][0]
 			data[id + " wins"] = book[id][1]
-	# A crash while writing must not cost the old file.
-	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if file and file.store_string(JSON.stringify(data, "\t")):
-		file.close()
-		DirAccess.rename_absolute(path + ".new", path)
+	Store.write(folder, data, values)
 
 
 ## Makes volume and picture follow the settings.
