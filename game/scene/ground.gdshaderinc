@@ -113,12 +113,11 @@ void fragment() {
 	float current = 1.-abs(texture(grain,vec2(p.x*.030-drift*.004,p.y*.17)+fine.rg*.03).r*2.-1.);
 #if FIELD == 1
 	stone = mix(stone,snow,powder*.62);
-	// Ice: black water far below, cracks and bubbles at two depths, a little snow blown across.
+	// Ice: black water far below, cracks at two depths, a little snow blown across.
 	float split = texture(grain,(p+sink*.10)*.105+broad.rg*.05).b;
 	float crack = (1.-smoothstep(.010,.050,split))*.9+(1.-smoothstep(.015,.085,texture(grain,(p+sink*.75)*.067+.4).b))*.35;
-	float bubble = smoothstep(.70,.80,texture(grain,(p+sink*.45)*.34).g);
-	vec3 ice = mix(vec3(.005,.020,.036),vec3(.022,.072,.105),deep)+vec3(.070,.135,.150)*crack+vec3(.03,.06,.065)*bubble;
-	ice = mix(ice,vec3(.075,.105,.130),smoothstep(.56,.76,texture(grain,p*vec2(.05,.16)+.2).r)*.6);
+	vec3 ice = mix(vec3(.005,.020,.036),vec3(.022,.072,.105),deep)+vec3(.070,.135,.150)*crack;
+	ice = mix(ice,vec3(.075,.105,.130),smoothstep(.56,.74,ripple)*.6);
 	stone = mix(stone,ice,river);
 #elif FIELD == 2
 	// The quench: black water under a grating.

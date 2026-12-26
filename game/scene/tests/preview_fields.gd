@@ -2,6 +2,7 @@ extends SceneTree
 ## Pictures of a battlefield with its crowd, both views, in some rounds. Needs a window.
 ## godot --path game --resolution 1600x900 --fixed-fps 60 -s res://scene/tests/preview_fields.gd -- <folder> field=1
 ## Also: rounds=1,5,8,10 ticks=600 mech=馬 name=new_ and empty=1 for the field without enemies.
+## rounds=0 is the title.
 
 const Options := preload("res://setup/options.gd")
 var app: Node
@@ -37,9 +38,15 @@ func _run() -> void:
 	current_scene = app
 	app.sfx.muted = true
 	app.selected = opt.mech
+	var rounds: PackedStringArray = opt.rounds.split(",")
+	if rounds[0] == "0":
+		for i in 90:
+			await physics_frame
+		await _shot("%sfield%s_title" % [opt.name, opt.field])
+		rounds.remove_at(0)
 	app.start(app.SIEGE)
 	await _play(30)
-	for number: String in opt.rounds.split(","):
+	for number in rounds:
 		while app.run.held < int(number) - 1:
 			app.run._physics_process(99)
 			while app.siege.step == app.siege.Step.LEVEL:
