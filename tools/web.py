@@ -25,15 +25,25 @@ from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PART = 20_000_000  # Bytes.
+IMPORT_SECONDS = 300
 
 
 def godot(project: pathlib.Path, *arguments: str) -> None:
     importing = "--import" in arguments
-    # After an import the editor sometimes crashes while it quits. The next run then has little left to do.
+    # After an import the editor sometimes crashes while it quits, or hangs in its own crash report.
+    # The next run goes on where the last one ended.
     for attempt in range(3 if importing else 1):
-        done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments], capture_output=True, text=True)
+        try:
+            done = subprocess.run([sys.argv[1], "--headless", "--path", str(project), *arguments],
+                    capture_output=True, text=True, timeout=IMPORT_SECONDS if importing else None)
+        except subprocess.TimeoutExpired:
+            done = None
+            print(f"the import did not end within {IMPORT_SECONDS} s ({attempt + 1} of 3)", flush=True)
+            continue
         if done.returncode == 0:
             break
+    if done is None:
+        sys.exit("the import hangs")
     if done.returncode or ("ERROR" in done.stderr and not importing):
         sys.exit(done.stdout + done.stderr)
 
