@@ -5,8 +5,12 @@ signal sell(index: int, all: bool)
 signal buy(index: int)
 signal lock(index: int)
 signal reroll()
+signal turn(index: int) # Tokens into the element that they feed.
+signal call_in(index: int) # Enemies of an element for the next round.
 signal closed()
 
+const Wheel := preload("res://five/wheel.gd")
+const Dial := preload("res://five/dial.gd")
 const FRAME := Vector2(1600, 900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -29,7 +33,8 @@ const TIERS := [
 ## The eight trigrams clockwise from the top, the innermost line in the lowest bit.
 const TRIGRAMS := [7, 6, 2, 4, 0, 1, 5, 3]
 const BLANK := {"round": 1, "rounds": 10, "wallet": 0, "stock": [0, 0, 0, 0, 0], "prices": [0, 0, 0, 0, 0], "offers": [],
-	"reroll_price": 0, "owned": [], "sheet": [], "message": "", "shopping": true}
+	"reroll_price": 0, "owned": [], "sheet": [], "message": "", "shopping": true,
+	"turn_price": 0, "call_price": 0, "called": -1}
 
 const CARD := Vector2(280, 406)
 const SHELF := Vector2(64, 126)
@@ -38,12 +43,15 @@ const BUY := Rect2(14, 346, 252, 48) # On the card, like LOCK and TEXT.
 const LOCK := Rect2(226, 12, 42, 42)
 const TEXT := Rect2(18, 206, 244, 132)
 const REROLL := Rect2(952, 544, 280, 48)
-const LEDGER := Vector2(64, 646)
-const LEDGER_STEP := 117.0
+const WHEEL := Vector2(166, 758)
+const ORBIT := 76.0
+const SEAL := 24.0
+const LEDGER := Vector2(290, 650)
+const LEDGER_STEP := 94.0
 const NOTE_WIDTH := 840.0
-const BAG := Rect2(674, 646, 558, 218)
+const BAG := Rect2(786, 646, 446, 218)
 ## Columns, tile and gap of the owned items, the first one that holds them all.
-const GRIDS := [[8, 64, 6], [10, 50, 6], [12, 41, 5], [14, 35, 4], [18, 26, 4]]
+const GRIDS := [[6, 64, 6], [8, 50, 6], [10, 40, 5], [12, 33, 4], [16, 24, 4]]
 const SHEET := Rect2(1258, 152, 278, 520)
 const CLOSE := Rect2(1258, 690, 278, 174)
 ## Players still hammer keys when a round ends, so the first moments take no input.
@@ -81,8 +89,10 @@ func _ready() -> void:
 	_button("Reroll", REROLL, _reroll)
 	for i in 5:
 		var corner := LEDGER + Vector2(i * LEDGER_STEP, 0)
-		_button("Sell%d" % i, Rect2(corner + Vector2(0, 126), Vector2(108, 42)), _sell.bind(i, false))
-		_button("All%d" % i, Rect2(corner + Vector2(0, 174), Vector2(108, 42)), _sell.bind(i, true))
+		_button("Sell%d" % i, Rect2(corner + Vector2(0, 74), Vector2(88, 41)), _sell.bind(i, false))
+		_button("All%d" % i, Rect2(corner + Vector2(0, 123), Vector2(88, 41)), _sell.bind(i, true))
+		_button("Turn%d" % i, Rect2(corner + Vector2(0, 172), Vector2(88, 41)), _turn_over.bind(i))
+		_button("Call%d" % i, Rect2(Dial.point(WHEEL, ORBIT, i) - Vector2.ONE * SEAL, Vector2.ONE * SEAL * 2.0), _call_in.bind(i))
 	_button("Close", CLOSE, _close)
 	resized.connect(_layout)
 	_layout()
@@ -324,6 +334,28 @@ func _sell(index: int, all: bool) -> void:
 		_refuse("Sell%d" % index)
 
 
+func _turn_over(index: int) -> void:
+	if not _ready_for_input():
+		return
+	if not _state.shopping or _state.stock[index] == 0:
+		_refuse("Sell%d" % index)
+	elif _state.wallet < _state.turn_price:
+		_refuse("Sell%d" % index, true)
+	else:
+		turn.emit(index)
+
+
+func _call_in(index: int) -> void:
+	if not _ready_for_input():
+		return
+	if not _state.shopping or _state.called >= 0:
+		_refuse("Call%d" % index)
+	elif _state.wallet < _state.call_price:
+		_refuse("Call%d" % index, true)
+	else:
+		call_in.emit(index)
+
+
 func _close() -> void:
 	if _ready_for_input():
 		closed.emit()
@@ -340,6 +372,8 @@ func _refresh() -> void:
 	for i in 5:
 		for each: String in ["Sell%d", "All%d"]:
 			_enable(each % i, _state.shopping and _state.stock[i] > 0)
+		_enable("Turn%d" % i, _state.shopping and _state.stock[i] > 0, _state.wallet >= _state.turn_price)
+		_enable("Call%d" % i, _state.shopping, _state.called < 0 and _state.wallet >= _state.call_price)
 	_enable("Close", true)
 	queue_redraw()
 
@@ -726,7 +760,7 @@ func _counter() -> void:
 	var text: String = _state.message.replace("\n", " ").strip_edges()
 	var tone := BRASS
 	if text == "":
-		text = "按 1 到 4 购买，Shift 加数字锁住，留到下回合。" if shopping else "战斗中只能查看，回合结束后才能买卖。"
+		text = "1 到 4 购买，Shift 加数字锁住；Z X C V B 卖一枚令牌，加 Shift 全卖；点五行盘引敌。" if shopping else "战斗中只能查看，回合结束后才能买卖。"
 		tone = FADED
 	tone = tone.lerp(PAPER, _beat("message"))
 	for i in _state.offers.size():
@@ -735,6 +769,10 @@ func _counter() -> void:
 			tone = PAPER
 	if shopping and _tile_under >= 0 and _tile_under < _state.owned.size():
 		text = _hint(_state.owned[_tile_under])
+		tone = PAPER
+	var forecast := _forecast()
+	if forecast:
+		text = forecast
 		tone = PAPER
 	draw_rect(Rect2(68, 555, 5, 26), tone)
 	_label(text, 88, 577, 23, tone, NOTE_WIDTH)
@@ -764,48 +802,76 @@ func _counter() -> void:
 
 
 func _ledger() -> void:
-	var shopping: bool = _state.shopping
-	_label("五行令牌", 64, 635, 27, PAPER, 130, 0.0, true)
-	if shopping:
-		_label("按键卖一枚，加 Shift 全卖", 640, 633, 19, FADED, 380, 1.0)
+	var held: Array = _state.stock
+	var fate := Wheel.read(held)
+	var clash: bool = fate.kind == Wheel.CLASH
+	var title := Wheel.title(fate) if fate.kind else "命格"
+	_label(title, 64, 635, 27, LOSS if clash else PAPER, 210, 0.0, true)
+	_label(Wheel.effect(fate), 754, 633, 19, LOSS if clash else BRASS if fate.kind else FADED, 460, 1.0)
+	var under := -1
+	for i in 5:
+		if _hot("Call%d" % i):
+			under = i
+	Dial.paint(self, WHEEL, ORBIT, SEAL, held, under, _state.called)
+	var stats := Wheel.stats_of(held)
 	for i in 5:
 		var a := LEDGER + Vector2(i * LEDGER_STEP + _shake("Sell%d" % i), 0)
-		var held: int = _state.stock[i]
 		var tint: Color = TINT[i].lerp(PAPER, 0.18)
-		if held == 0:
+		if held[i] == 0:
 			tint = tint.lerp(INK, 0.45)
-		var p := a + Vector2(30, 31)
-		draw_circle(p, 27, INK.lerp(tint, 0.13), true, -1, true)
-		draw_circle(p, 27, tint, false, 1.7, true)
-		_label(ELEMENTS[i], p.x, p.y + 11, 31, tint, 40, 0.5, true)
 		var pulse := _beat("stock%d" % i)
-		_label(str(held), a.x + 84, a.y + 42, 32, (PAPER if held else Color("88928a")).lerp(BRASS, pulse), 48, 0.5)
-		_label("单价 %d 文" % _state.prices[i], a.x + 54, a.y + 94, 20, BRASS if held else FADED, 108, 0.5)
-		for all: bool in [false, true]:
-			var what := ("All%d" if all else "Sell%d") % i
-			var r: Rect2 = _boxes[what]
-			r.position.x += a.x - LEDGER.x - i * LEDGER_STEP
-			var fill := Color("1e2a2a")
-			var ink := BRASS
-			var edge := Color("9b875f")
-			if held == 0 or not shopping:
-				fill = Color("121b1c")
-				ink = Color("6f7a74")
-				edge = Color("2c3836")
-			elif _down(what):
-				fill = Color("4a4a35")
-				r.position.y += 2
-			elif _hot(what):
-				fill = Color("38433b")
-				ink = Color("ffe5b9")
-				edge = ink
-			_plate(r, fill, edge)
-			if not all:
-				if shopping:
-					_keycap(KEYS[i], Rect2(r.position + Vector2(8, 7), Vector2(28, 28)), ink)
-				_label("卖一", r.position.x + (72 if shopping else 54), r.position.y + 29, 21, ink, 60, 0.5)
-			else:
-				_label("全部卖出", r.get_center().x, r.position.y + 29, 20, ink, 96, 0.5)
+		_label(ELEMENTS[i], a.x + 22, a.y + 33, 33, tint, 40, 0.5, true)
+		_label(str(held[i]), a.x + 64, a.y + 33, 31, (PAPER if held[i] else Color("88928a")).lerp(BRASS, pulse), 48, 0.5)
+		_label("%s %s" % [Wheel.SHORT[i], Wheel.amount(i, stats)], a.x + 44, a.y + 59, 17, tint, 90, 0.5)
+		_ledger_button("Sell%d" % i, a.x, held[i] > 0, KEYS[i], "卖 %d" % _state.prices[i])
+		_ledger_button("All%d" % i, a.x, held[i] > 0, "", "全卖")
+		_ledger_button("Turn%d" % i, a.x, held[i] > 0, "", "化%s" % ELEMENTS[Wheel.FEEDS[i]])
+
+
+func _ledger_button(what: String, x: float, usable: bool, cap: String, text: String) -> void:
+	var r: Rect2 = _boxes[what]
+	r.position.x = x
+	var fill := Color("1e2a2a")
+	var ink := BRASS
+	var edge := Color("9b875f")
+	if not usable:
+		fill = Color("121b1c")
+		ink = Color("6f7a74")
+		edge = Color("2c3836")
+	elif _down(what):
+		fill = Color("4a4a35")
+		r.position.y += 2
+	elif _hot(what):
+		fill = Color("38433b")
+		ink = Color("ffe5b9")
+		edge = ink
+	_plate(r, fill, edge)
+	if cap:
+		_keycap(cap, Rect2(r.position + Vector2(6, 7), Vector2(26, 27)), ink)
+	_label(text, r.get_center().x + (15 if cap else 0), r.position.y + 28, 20, ink, 52 if cap else 80, 0.5)
+
+
+## What the button under the mouse would do to the tokens, "" for none.
+func _forecast() -> String:
+	var held: Array = _state.stock
+	for i in 5:
+		var after := held.duplicate()
+		if _hot("Call%d" % i):
+			if _state.called >= 0:
+				return "下回合的五行敌人多半是「%s」。" % ELEMENTS[_state.called]
+			return "花 %d 文引敌：下回合多来「%s」敌人，掉的令牌也多是%s。" % [_state.call_price, ELEMENTS[i], ELEMENTS[i]]
+		if _hot("Turn%d" % i):
+			var moved := mini(Wheel.TURN, held[i])
+			after[i] -= moved
+			after[Wheel.FEEDS[i]] += moved
+			return "花 %d 文，%d 枚%s化%s：%s" % [_state.turn_price, moved, ELEMENTS[i], ELEMENTS[Wheel.FEEDS[i]], Wheel.outcome(held, after)]
+		if _hot("Sell%d" % i):
+			after[i] -= 1
+			return "卖一枚%s：%s" % [ELEMENTS[i], Wheel.outcome(held, after)]
+		if _hot("All%d" % i):
+			after[i] = 0
+			return "%s全部卖掉：%s" % [ELEMENTS[i], Wheel.outcome(held, after)]
+	return ""
 
 
 ## The place of one owned item.
@@ -818,9 +884,9 @@ func _tile(index: int) -> Rect2:
 
 
 func _bag() -> void:
-	draw_line(Vector2(657, 620), Vector2(657, 864), HAIR, 1.25)
+	draw_line(Vector2(770, 620), Vector2(770, 864), HAIR, 1.25)
 	var owned: Array = _state.owned
-	_label("已有道具", 674, 635, 27, PAPER, 130, 0.0, true)
+	_label("已有道具", BAG.position.x, 635, 27, PAPER, 130, 0.0, true)
 	var note := "%d 种" % owned.size()
 	if not _state.shopping and not owned.is_empty():
 		note += "  ·  悬停查看单件效果"
@@ -829,12 +895,12 @@ func _bag() -> void:
 		var item: Dictionary = owned[_tile_under]
 		note = "%s ×%d" % [item.title, item.count]
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
-	_label(note, 1232, 633, 21, tone, 400, 1.0)
+	_label(note, 1232, 633, 21, tone, 300, 1.0)
 	# Empty drawers, as many as still fit.
 	if owned.is_empty() and not _state.shopping:
 		_plate(BAG.grow(-4), Color("101b1c"), Color("344547"), 12)
-		_label("尚未装备道具", 953, 738, 28, PAPER, 430, 0.5, true)
-		_label("回合结束后，到字铺卖出令牌、购入道具", 953, 783, 21, FADED, 498, 0.5)
+		_label("尚未装备道具", BAG.get_center().x, 738, 28, PAPER, 430, 0.5, true)
+		_label("回合结束后，到字铺购入道具", BAG.get_center().x, 783, 21, FADED, 420, 0.5)
 		return
 	var drawer := owned.size()
 	while BAG.grow(1).encloses(_tile(drawer)):

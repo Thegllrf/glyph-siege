@@ -19,13 +19,13 @@ const CARDS := {
 	"heal": {"stat": "heal", "amount": 2, "max": 3, "glyph": "修", "title": "整修", "detail": "立即恢复 %s 点耐久"},
 	"magnet": {"stat": "magnet", "amount": 2, "max": 2, "glyph": "聚", "title": "聚灵", "detail": "令牌吸附距离 +%s 米"},
 	"core_heal": {"stat": "core_heal", "amount": 15, "max": 3, "glyph": "固", "title": "固本", "detail": "太极核心恢复 %s 点"},
-	"qi": {"stat": "qi", "amount": 1, "max": 2, "glyph": "养", "title": "养气", "detail": "每次拾取令牌，核心气 +%s"},
+	"charge": {"stat": "charge", "amount": 0.15, "max": 2, "glyph": "养", "title": "养气", "detail": "大招攒气速度 +%s"},
 	"edict": {"stat": "edict", "amount": 1, "max": 2, "glyph": "续", "title": "续令", "detail": "天令「滅」次数 +%s"},
 	"brick": {"stat": "core_heal", "amount": 5, "glyph": "砖", "title": "添砖", "detail": "太极核心恢复 %s 点"},
 	"glean": {"stat": "magnet", "amount": 0.5, "glyph": "拾", "title": "拾遗", "detail": "令牌吸附距离 +%s 米"},
 	"step": {"stat": "speed", "amount": 0.01, "glyph": "步", "title": "碎步", "detail": "移动速度 +%s"},
 }
-const PERCENT := ["damage", "interval", "speed"]
+const PERCENT := ["damage", "interval", "speed", "charge"]
 
 var level := 1
 var xp := 0
@@ -82,7 +82,7 @@ func rank(id: String) -> int:
 	return _ranks.get(id, 0)
 
 
-## The sum of all ranks taken, 0 without any. `damage`, `interval` and `speed` are shares of the base value
+## The sum of all ranks taken, 0 without any. `damage`, `interval`, `speed` and `charge` are shares of the base value
 ## (0.16 is 16%). For `heal`, `core_heal` and `edict` apply the difference that a `take` makes.
 func bonus(stat: String) -> float:
 	var total := 0.0

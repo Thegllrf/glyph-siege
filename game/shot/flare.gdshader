@@ -3,10 +3,12 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 stencil_mode read, compare_not_equal, 1; // Never over the character of the player, see core/arena.gd.
 // Everything that flies along a shot: the sword wave of 車 and the cut that throws it, the darts and the
 // spear of 馬, the smoke behind the shell of 炮. See stage.gd for the numbers in the transform.
+#include "res://scene/renderer.gdshaderinc"
 #include "res://fx/common.gdshaderinc"
 
 uniform float now;
 varying flat vec4 info; // kind, age, power, seed
+varying flat vec4 hue;
 varying flat vec3 size; // length of the shot, half width of the wave, seconds of flight
 varying vec2 path; // metres along the shot, -1 to 1 across. The wave: across, metres from its front
 
@@ -16,6 +18,7 @@ const float TAIL = 2.3;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
+	hue = hue_of(form);
 	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit. For smoke: how much it hides halfway, height of its bow
 	vec3 beam = MODEL_MATRIX[2].xyz;
 	float age = now - form.y;
@@ -156,10 +159,10 @@ vec4 smoke(float x, float y) {
 	float t = clamp(since / 0.34, 0.0, 1.0);
 	float puff = noise(vec2(x * 1.5 + info.w * 40.0, y * 1.6 + info.y * 1.8)) * 0.65 + noise(vec2(x * 4.2, y * 4.0 - info.y * 3.0)) * 0.35;
 	float d = abs(y + (puff - 0.5) * 0.55) / (0.34 + 0.46 * t);
-	float shown = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.92, 1.0, u));
-	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * shown;
+	float seen = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.92, 1.0, u));
+	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * seen;
 	float ash = body * smoothstep(t * 1.05 - 0.22, t * 1.05, puff) * 0.46;
-	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * shown;
+	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * seen;
 	vec4 hot = glow(EMBER * 1.2 + GOLD * exp(-d * d * 26.0) + JADE * 0.55 * line(d - 0.86, 0.16), heat + 0.25 * body * (1.0 - smoothstep(0.0, 0.09, since)));
 	return over(hot, vec4(vec3(0.030, 0.030, 0.032) * ash, ash));
 }
@@ -177,6 +180,8 @@ void fragment() {
 	} else {
 		c = smoke(path.x, path.y);
 	}
-	ALBEDO = c.rgb;
+	ALBEDO = dye(c.rgb, hue);
 	ALPHA = c.a;
+	ALBEDO = added(ALBEDO, 1.0);
+	ALPHA = dimmed(ALPHA);
 }

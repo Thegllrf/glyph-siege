@@ -3,7 +3,7 @@ extends SceneTree
 
 const Track := preload("res://level/track.gd")
 const Bar := preload("res://level/bar.gd")
-const STATS := ["damage", "interval", "speed", "heal", "magnet", "core_heal", "qi", "edict"]
+const STATS := ["damage", "interval", "speed", "heal", "magnet", "core_heal", "charge", "edict"]
 var failures := 0
 var _heard: Array = []
 

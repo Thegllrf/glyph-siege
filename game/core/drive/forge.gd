@@ -34,7 +34,7 @@ var _weapon: Node3D
 var _run: CanvasLayer
 var _drops := preload("res://stock/drops.gd").new()
 var _aura := preload("res://phases/aura.gd").new()
-var belt := preload("res://phases/belt.gd").new()
+var belt: Control = preload("res://phases/belt.gd").new()
 var panel := preload("res://workshop/panel.gd").new()
 
 func setup(pilot:Node3D, weapon:Node3D, run:CanvasLayer, overlay:CanvasLayer) -> void:
