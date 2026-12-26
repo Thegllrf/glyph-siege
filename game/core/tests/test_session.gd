@@ -134,6 +134,15 @@ func _test() -> void:
 		key(KEY_R)
 		await _settle()
 		app=current_scene
+	check(app.pilot.wide,"The siege starts from above")
+	key(KEY_F)
+	key(KEY_R)
+	key(KEY_ESCAPE)
+	key(KEY_R)
+	await _settle()
+	app=current_scene
+	check(app.duration==180 and not app.pilot.wide,"The view is remembered")
+	key(KEY_F)
 	key(KEY_2)
 	check(app.rack.glyph=="馬" and app.run.chassis=="馬" and app.weapon._glyph=="馬" and app.chassis==app.rack.chassis,"Change the mech")
 	check(is_equal_approx(app.pilot.fire_interval,.36) and not app.weapon._upgraded,"Rate of fire of the new mech")

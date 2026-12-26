@@ -15,6 +15,8 @@ const FACTORY := "res://glyph/factory.gd"
 static var pending_duration := 0
 static var muted := false
 static var selected := "車"
+## The siege starts from above: the low view hides whoever comes from behind. F is remembered.
+static var overhead := true
 
 var mode := Mode.TITLE
 var duration := 0
@@ -103,7 +105,7 @@ func start(seconds: int) -> void:
 	pilot.fire_interval = INTERVALS[selected]
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
-	pilot.configure_view(selected, chassis, seconds == 30)
+	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == 180 and overhead))
 	radar.pilot = pilot
 	pilot.connect("fire",_fire)
 	weapon.discharged.connect(_discharge)
@@ -129,6 +131,7 @@ func start(seconds: int) -> void:
 		siege = Siege.new()
 		arena.add_child(siege)
 		siege.setup(pilot,run,forge,waves,overlay)
+		siege.cue.connect(sfx.cue)
 		siege.resumed.connect(_next_round)
 		siege.levelled.connect(_level_up,CONNECT_DEFERRED)
 		rack = Rack.new()
@@ -140,7 +143,8 @@ func start(seconds: int) -> void:
 		overlay.add_child(tiles)
 		radar.keep = siege.keep
 	waves.start(pilot,seconds)
-	sfx.cue("start")
+	sfx.cue("round_start" if siege else "start")
+	sfx.music(2 if seconds == 60 else 1)
 
 func _rare_arrived(unit: Node3D, glyph: String, number: int) -> void:
 	scanner.track(unit,number)
@@ -220,7 +224,7 @@ func _swapped(glyph: String) -> void:
 	if evolved:
 		weapon.upgrade()
 		pilot.set_evolved()
-	sfx.cue("start")
+	sfx.cue("swap")
 
 func _process(_delta: float) -> void:
 	if tiles and mode == Mode.RUNNING:
@@ -261,14 +265,15 @@ func _intermission(_number: int) -> void:
 	waves.halt()
 	_hold()
 	siege.intermission()
-	sfx.cue("evolve")
+	sfx.cue("round_won")
+	sfx.music(0)
 
 # Deferred: the level is reached inside the hit that destroys an enemy.
 func _level_up() -> void:
 	if mode == Mode.RUNNING and not run.finished and siege.track.pending > 0:
 		_hold()
 		siege.level_up()
-		sfx.cue("evolve")
+		sfx.cue("level_up")
 
 func _hold() -> void:
 	mode = Mode.PREP
@@ -286,7 +291,8 @@ func _next_round() -> void:
 		_level_up.call_deferred() # Reached with the last hit of the round.
 	if fresh:
 		run.announce("第 %d 回合开始  ·  守住太极核心" % (run.held+1))
-	sfx.cue("start")
+		sfx.cue("round_start")
+		sfx.music(run.held+1)
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
@@ -297,7 +303,9 @@ func _end(won: bool) -> void:
 		receipt.queue_free()
 	_flight_ui(false)
 	get_tree().paused = true
-	sfx.cue("evolve" if won else "end")
+	sfx.music(-1)
+	if not run.core_lost:
+		sfx.cue("evolve" if won else "end")
 
 func _reload(seconds: int) -> void:
 	if mode == Mode.LEAVING:
@@ -373,8 +381,7 @@ func _input(event: InputEvent) -> void:
 		elif card >= 0 and rack:
 			rack.swap(Rack.GLYPHS[card])
 		elif key == KEY_G and siege:
-			if siege.release():
-				sfx.cue("cannon")
+			siege.release()
 		else:
 			return
 	else:
@@ -405,6 +412,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_action("resume" if mode == Mode.PAUSED else "pause")
 	elif key == KEY_F and mode == Mode.RUNNING:
 		pilot.switch_view()
+		if siege:
+			overhead = pilot.wide
 	elif key == KEY_R and mode in [Mode.PAUSED,Mode.RESULT]:
 		_reload(duration)
 	elif key == KEY_H and mode == Mode.PAUSED:

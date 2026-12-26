@@ -3,6 +3,7 @@ extends Node
 signal resumed()
 ## The caller stops the fight and answers with level_up().
 signal levelled()
+signal cue(id: String)
 
 enum Step { FIGHT, TRADE, UPGRADE, DEPLOY, LEVEL }
 const Elements := preload("res://phases/elements.gd")
@@ -27,6 +28,8 @@ var _pilot: Node3D
 var _run: CanvasLayer
 var _forge: Node
 var _hand: Array = []
+var _struck_at := -1.0
+var _alarmed := false
 var _chance := RandomNumberGenerator.new()
 
 func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay: CanvasLayer) -> void:
@@ -35,7 +38,9 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	_forge = forge
 	add_child(keep)
 	keep.begin()
+	keep.struck.connect(_core_struck)
 	keep.fallen.connect(run.lose_core)
+	keep.fallen.connect(cue.emit.bind("core_lost"))
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
 	waves.keep_hit.connect(keep.hurt)
@@ -49,6 +54,7 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	add_child(edict)
 	edict.charges = 1
 	edict.spent.connect(tile.show_charges)
+	edict.landed.connect(func(_kills: int) -> void: cue.emit("edict_strike"))
 	overlay.add_child(bar)
 	bar.watch(keep)
 	overlay.add_child(meter)
@@ -59,13 +65,27 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	prep.chosen.connect(_choose)
 	prep.skipped.connect(advance)
 
+## Many enemies can hit within one second, which should not become noise.
+func _core_struck(_amount: int, left: int) -> void:
+	var low: bool = left * 3 <= keep.max_hp
+	if low and not _alarmed:
+		cue.emit("core_low")
+		_run.announce("太极核心告急！")
+	elif _run.elapsed - _struck_at > 0.4:
+		_struck_at = _run.elapsed
+		cue.emit("core_hit")
+	_alarmed = low
+
 func show_hud(enabled: bool) -> void:
 	bar.visible = enabled
 	tile.visible = enabled
 	meter.visible = enabled
 
 func release() -> bool:
-	return edict.release(_pilot.global_position)
+	var released: bool = edict.release(_pilot.global_position)
+	if released:
+		cue.emit("edict_charge")
+	return released
 
 func intermission() -> void:
 	fresh = true
@@ -138,6 +158,7 @@ func _launch() -> void:
 	var wing := Wing.new()
 	add_child(wing)
 	wing.setup(_pilot, keep)
+	wing.shot.connect(func(_from: Vector3, _to: Vector3) -> void: cue.emit("wing_shot"))
 	wing.guard = not wings.is_empty()
 	wings.append(wing)
 
