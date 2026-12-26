@@ -6,7 +6,7 @@ const Bag := preload("res://items/bag.gd")
 const Stall := preload("res://items/stall.gd")
 const KEYS := ["damage", "rate", "crit", "pierce", "blast", "fate", "token", "lure", "sale", "burst", "speed", "dodge", "max_hp", "heal",
 	"mend", "shield", "life", "magnet", "income", "luck", "core_max", "core_heal", "core_mend", "core_guard", "charge",
-	"edict", "edict_round", "wing", "wing_damage"]
+	"edict", "edict_round", "wing", "wing_damage", "mechs"]
 const OFFER := ["id", "glyph", "title", "tier", "lines", "price", "locked", "sold", "owned", "max"]
 ## Seen elsewhere in the fight or on the level cards.
 const TAKEN := "車馬炮卒滅口刀死尸弩衝將金木水火土炎森锋弦疾修聚固养续砖拾步"
@@ -31,6 +31,7 @@ func _run() -> void:
 	_bag()
 	_limits()
 	_stall()
+	_find()
 	_locks()
 	_poor()
 	for i in 60:
@@ -202,6 +203,27 @@ func _stall() -> void:
 				_check(setting[0] > 1 or each.tier < 2, "Simple items in round 1")
 		means.append(tiers / 800.0)
 	_check(means[0] < 0.3 and means[1] > means[0] + 0.5 and means[2] > means[1] + 0.2, "Mean tiers: %s" % [means])
+
+
+## The other mechs are a find: not in the first rounds, and not in every game.
+func _find() -> void:
+	var bag := Bag.new()
+	var stall := Stall.new()
+	stall.setup(bag, _chance(8))
+	var games := 0
+	for game in 400:
+		var found := false
+		for number in range(1, 10):
+			stall.open(number)
+			var here := stall.offers.any(func(offer: Dictionary) -> bool: return offer.id == Stall.FIND)
+			_check(not here or number >= Stall.FIND_ROUND, "Too early: round %d" % number)
+			found = found or here
+		games += int(found)
+	_check(games > 100 and games < 200, "A third to a half of the games, not %d of 400" % games)
+	bag.add(Stall.FIND)
+	for number in 400:
+		stall.open(9)
+		_check(stall.offers.all(func(offer: Dictionary) -> bool: return offer.id != Stall.FIND), "Once in a game")
 
 
 func _locks() -> void:

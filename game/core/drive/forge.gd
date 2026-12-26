@@ -119,15 +119,28 @@ func cast() -> bool:
 	return true
 
 func apply() -> void:
-	# Rebuild from base values so expiring buffs never erase upgrades.
-	_weapon.damage = (1. + forged + int(_live(0)) + _bonus("damage")) * maxf(.2, 1. + _item("damage"))
-	_weapon.crit = _item("crit")
-	_weapon.pierce = maxi(0, int(_item("pierce")))
-	_weapon.blast = maxf(-.5, _item("blast"))
-	_weapon.counter = maxf(0., _item("counter"))
-	_pilot.fire_interval = _base_period * pow(.90,springs) * (.5 if _live(3) else 1.) * (1. - _bonus("interval")) / maxf(.3, 1. + _item("rate"))
-	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.) * maxf(.4, 1. + _bonus("speed") + _item("speed"))
-	_drops.magnet = maxf(1., _drops.MAGNET_RADIUS + _bonus("magnet") + _item("magnet"))
+	var now := worth()
+	for stat: String in ["damage","crit","pierce","blast","counter"]:
+		_weapon.set(stat, now[stat])
+	_pilot.fire_interval = now.interval
+	_pilot.move_speed = now.speed
+	_drops.magnet = now.magnet
+
+## The values of the mech, rebuilt from the base so that expiring buffs never erase upgrades. `card` and `item`
+## come on top of the levels and the items: what would they be with one more of these?
+func worth(card := {}, item := {}) -> Dictionary:
+	var level := func(stat:String) -> float: return _bonus(stat) + card.get(stat, 0.)
+	var goods := func(stat:String) -> float: return _item(stat) + item.get(stat, 0.)
+	return {
+		"damage": (1. + forged + int(_live(0)) + level.call("damage")) * maxf(.2, 1. + goods.call("damage")),
+		"crit": goods.call("crit"),
+		"pierce": maxi(0, int(goods.call("pierce"))),
+		"blast": maxf(-.5, goods.call("blast")),
+		"counter": maxf(0., goods.call("counter")),
+		"interval": _base_period * pow(.90,springs) * (.5 if _live(3) else 1.) * (1. - level.call("interval")) / maxf(.3, 1. + goods.call("rate")),
+		"speed": _speed * (1.3 if _live(2) else 1.) * maxf(.4, 1. + level.call("speed") + goods.call("speed")),
+		"magnet": maxf(1., _drops.MAGNET_RADIUS + level.call("magnet") + goods.call("magnet")),
+	}
 
 func _bonus(stat:String) -> float:
 	return track.bonus(stat) if track else 0.
