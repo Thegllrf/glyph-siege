@@ -35,6 +35,7 @@ window.warmPrograms = async function (canvas, url, onProgress) {
 		if (!real.getProgramParameter(program, gl.LINK_STATUS)) window.warmPrograms.failed = (window.warmPrograms.failed ?? 0) + 1;
 	};
 	const looks = [];
+	const since = performance.now();
 	for (const { vertex, fragment, varyings, mode, times, draws } of programs) {
 		const parts = [text(vertex), text(fragment), varyings];
 		for (let i = 0; i < times; i++) {
@@ -49,23 +50,27 @@ window.warmPrograms = async function (canvas, url, onProgress) {
 	}
 	const total = waiting.length + looks.length;
 	const pause = () => new Promise((done) => setTimeout(done, 15));
-	for (let since = performance.now(); waiting.length;) {
+	for (let last = performance.now(); waiting.length;) {
 		if (parallel) {
 			for (let i = waiting.length; i--;) if (real.getProgramParameter(waiting[i], parallel.COMPLETION_STATUS_KHR)) finish(waiting.splice(i, 1)[0]);
 			if (waiting.length) await pause();
 		} else {
 			finish(waiting.pop());
-			if (performance.now() - since > 30) await pause(since = performance.now());
+			if (performance.now() - last > 30) await pause(last = performance.now());
 		}
 		onProgress?.(total - waiting.length - looks.length, total);
 	}
+	const compiled = performance.now();
 	await drawOnce(gl, looks, (left) => onProgress?.(total - left, total));
+	window.warmPrograms.spent = [compiled - since, performance.now() - compiled].map(Math.round); // For tools/web_probe.mjs.
 
 	// From here on the engine talks to these.
+	const create = gl.createShader.bind(gl);
+	gl.createShader = (type) => Object.assign(create(type), { kind: type });
 	gl.shaderSource = (shader, source) => { shader.source = source; };
 	gl.compileShader = () => {};
 	gl.getShaderParameter = (shader, what) => (what === gl.COMPILE_STATUS ? true : real.getShaderParameter(shader, what));
-	gl.attachShader = (program, shader) => { (program.parts ??= {})[real.getShaderParameter(shader, gl.SHADER_TYPE)] = shader.source; };
+	gl.attachShader = (program, shader) => { (program.parts ??= {})[shader.kind] = shader.source; };
 	gl.detachShader = () => {};
 	gl.transformFeedbackVaryings = (program, varyings, mode) => { program.varyings = varyings; program.mode = mode; };
 	gl.linkProgram = (program) => {
