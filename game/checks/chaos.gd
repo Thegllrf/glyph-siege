@@ -45,7 +45,8 @@ func _play() -> void:
 		app = current_scene
 		if app == null or not app.is_node_ready():
 			continue
-		app.sfx.muted = true
+		if DisplayServer.get_name() != "headless": # Without a window nothing is heard, but the sounds still run.
+			app.sfx.muted = true
 		var mode: String = app.Mode.keys()[app.mode]
 		modes[mode] = modes.get(mode, 0) + 1
 		if app.mode != app.Mode.TITLE and app.mode != app.Mode.LEAVING:
@@ -98,7 +99,7 @@ func _act() -> void:
 				_meddle(siege)
 			elif siege: # Nobody wins ten rounds with random keys.
 				app.run.hp = maxi(3, app.run.hp)
-				siege.keep.hp = maxi(20, siege.keep.hp)
+				siege.keep.hp = mini(siege.keep.max_hp, maxi(50, siege.keep.hp))
 		app.Mode.PAUSED:
 			if dice.randf() < 0.1:
 				_press(KEY_ESCAPE if whole else PAUSE[dice.randi_range(0, PAUSE.size() - 1)])
@@ -162,7 +163,11 @@ func _check(mode: String) -> void:
 		shown += int(mech.unit.visible)
 	if shown != 1:
 		_problem("%d mechs visible" % shown)
-	# However often the mech changes, its values follow from the items alone.
+	# The forge looks for skills that have ended only ten times a second.
+	for i in 5:
+		if app.forge._until[i] > 0.0 and not app.forge._live(i):
+			return
+	# However often the mech changes, its values follow from items, levels and skills alone.
 	var damage: float = app.weapon.damage
 	var interval: float = app.pilot.fire_interval
 	app.forge.apply()
