@@ -7,6 +7,7 @@ extends SceneTree
 ## head for the core). With 象 human and guard stay about 2 m from the nearest enemy.
 ## --pick=1|2|3 chooses the level cards of the 480 s siege. --tier=1|2 plays it harder, and
 ## --endless goes on after the victory until the mech or the core falls.
+## --arms=none|moon|bolt,arrow names the second weapons that the bot buys, otherwise any two.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
@@ -17,7 +18,7 @@ const Schedule := preload("res://round/schedule.gd")
 const WORTH := {"damage": 10.0, "rate": 10.0, "crit": 7.0, "pierce": 1.0, "blast": 1.0, "fate": 4.0, "token": 3.0, "lure": 1.0, "sale": 0.1, "burst": 6.0,
 	"speed": 3.0, "dodge": 5.0, "max_hp": 0.6, "heal": 0.3, "mend": 1.2, "shield": 1.2, "life": 3.0, "magnet": 0.1,
 	"income": 0.02, "luck": 0.5, "core_max": 0.02, "core_heal": 0.02, "core_mend": 0.1, "core_guard": 4.0,
-	"charge": 3.0, "edict": 0.4, "edict_round": 1.0, "wing": 1.5, "wing_damage": 1.0}
+	"charge": 3.0, "edict": 0.4, "edict_round": 1.0, "wing": 1.5, "wing_damage": 1.0, "arm": 1.5}
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
 
 var bot := "kite"
@@ -58,6 +59,7 @@ var guest: Node
 var tier := 0
 var endless := false
 var onward := false # Past the victory.
+var wanted: PackedStringArray = ["bolt", "moon", "arrow"]
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -76,6 +78,8 @@ func _initialize() -> void:
 			chassis = {"弓":"馬", "光":"車", "火":"炮"}.get(chassis, chassis)
 		elif arg.begins_with("--tier="):
 			tier = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--arms="):
+			wanted = arg.get_slice("=", 1).split(",")
 		elif arg == "--endless":
 			endless = true
 		elif arg.begins_with("--pick="):
@@ -218,6 +222,8 @@ func shop() -> void:
 		press(KEY_ENTER)
 
 func value(id: String) -> float:
+	if Catalog.is_arm(id) and not id in wanted:
+		return 0.0
 	var stats: Dictionary = Catalog.ITEMS[id].stats
 	var total := 0.0
 	for stat: String in stats:
@@ -330,6 +336,7 @@ func judge() -> void:
 			problems.append("%d rounds held and %d breaks at %.1fs" % [run.held, breaks, end_at])
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
+		line += " arms=%s" % ",".join(siege.bag.arms().map(func(id: String) -> String: return "%s%d" % [id, siege.bag.count(id)]))
 		line += " items=%d damage=%.2f interval=%.3f" % [siege.bag.owned().size(), weapon.damage, pilot.fire_interval]
 		if breaks > 1 and siege.bag.owned().is_empty():
 			problems.append("nothing was bought")
