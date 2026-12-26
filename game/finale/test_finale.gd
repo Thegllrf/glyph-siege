@@ -158,10 +158,21 @@ func _victory() -> void:
 	check(ending.kind == ending.Kind.MECH and not app.chassis.is_visible_in_tree(), "a second ending follows")
 
 
+func _glow() -> Array[float]:
+	var glow: Array[float] = []
+	for piece: MeshInstance3D in app.chassis.find_children("*", "MeshInstance3D", true, false):
+		for i in piece.mesh.get_surface_count() if piece.mesh else 0:
+			var skin := piece.get_active_material(i)
+			if skin is BaseMaterial3D and skin.emission_enabled:
+				glow.append(skin.emission_energy_multiplier)
+	return glow
+
+
 func _defeats() -> void:
 	for glyph: String in ["車", "馬", "炮", "象"]:
 		load("res://core/main.gd").selected = glyph
 		await _game(6)
+		var glow := _glow()
 		await _wait(200)
 		app.pilot.global_position = Vector3(13.9, 0, 13.9)
 		app.run.invulnerable = 0.0
@@ -176,6 +187,8 @@ func _defeats() -> void:
 			if absf(box.get_center().y - .8) > .8 or absf(box.get_center().x) > 14.2 or absf(box.get_center().z) > 14.2:
 				check(false, "%s: %s lies at %s" % [glyph, part.node.name, box.get_center()])
 		check(not app.run.get_node("HUD")._endless.visible and app.run.get_node("HUD").modulate.a == 1.0, "no endless rounds after a defeat")
+		await _game(6)
+		check(glow.size() > 0 and _glow() == glow, "the lights of the next %s" % glyph)
 	load("res://core/main.gd").selected = "車"
 	await _game(7)
 	await _wait(300)
