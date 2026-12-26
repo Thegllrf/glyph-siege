@@ -80,7 +80,7 @@ func _test() -> void:
 
 
 func _files() -> void:
-	const NONE := {"車": [0, 0], "馬": [0, 0], "炮": [0, 0]}
+	const NONE := {"車": [0, 0], "馬": [0, 0], "炮": [0, 0], "象": [0, 0]}
 	for text: String in ["", "{", "[1,2]", "null", "\u0001", "{\"music\": \"loud\", \"sound\": -5, \"quality\": 9, \"full\": [], \"shake\": null, \"車 round\": 99}"]:
 		start_with(text)
 		check(Options.values == Options.DEFAULTS and Options.best == NONE, "a broken file gives the defaults: " + text)
@@ -112,7 +112,7 @@ func _records() -> void:
 		Options.begin_round("炮", number)
 	check(Options.finish(true) == "「炮」第 1 次通关", "a win")
 	again()
-	check(Options.best == {"車": [3, 0], "馬": [0, 0], "炮": [10, 1]} and Options.record("炮") == "通关 1 次", "every mech has its own record")
+	check(Options.best == {"車": [3, 0], "馬": [0, 0], "炮": [10, 1], "象": [0, 0]} and Options.record("炮") == "通关 1 次", "every mech has its own record")
 
 
 func _effects() -> void:
