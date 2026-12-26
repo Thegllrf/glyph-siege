@@ -9,37 +9,40 @@ const BRONZE := 4
 const GOLD := 5
 const JADE := 6
 const LAMP := 7
+const Evening := preload("res://scene/evening.gd")
+const QUICK := 4 # The hour of the quick modes, until mood() says otherwise.
 const DECK_CENTER := Vector3(1.68,0,0)
 
 var environment := Environment.new()
 var hero: Node3D
 var time := 0.0
 var menu_set := Node3D.new()
+var evening := Evening.new()
 var _court := Node3D.new()
 var _dial: Node3D
+var _view: Node3D # The horizon behind the title.
 
 
 func _ready() -> void:
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("0c1115")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("cfdedc")
-	environment.ambient_light_energy = .48
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.glow_enabled = true
 	environment.glow_intensity = .84
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Lights add up after the tone mapping there and burn out sooner.
+		environment.glow_intensity = .5
+		evening.strength = .8
 	environment.glow_bloom = .025
 	environment.fog_enabled = true
-	environment.fog_density = .007
-	environment.fog_light_color = Color("51483c")
-	environment.fog_light_energy = .46
+	environment.fog_density = .0046
+	# The visible sky is a mesh of the horizon. This one is only reflected.
 	var sky := Sky.new()
-	var gradient := ProceduralSkyMaterial.new()
-	gradient.sky_top_color = Color("586873")
-	gradient.sky_horizon_color = Color("fde8b7")
-	gradient.ground_horizon_color = Color("66564c")
-	gradient.ground_bottom_color = Color("09111a")
-	sky.sky_material = gradient
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://scene/glass.gdshader")
+	sky.sky_material = glass
 	environment.sky = sky
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var world := WorldEnvironment.new()
@@ -48,18 +51,36 @@ func _ready() -> void:
 	add_child(world)
 	for side in 2:
 		var light := DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-42,-36,0) if side == 0 else Vector3(-33,139,0)
-		light.light_energy = 1.35 if side == 0 else 1.71
-		light.light_color = Color("ffe9c2") if side == 0 else Color("bdeaf2")
-		light.light_specular = .46 if side == 0 else .24
+		light.rotation_degrees = Vector3(-42,-36,0)
+		light.light_specular = .46 if side == 0 else .9
 		light.shadow_enabled = side == 0
-		light.directional_shadow_max_distance = 54
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		light.directional_shadow_max_distance = 48
 		add_child(light)
+		if side == 0:
+			evening.key_light = light
+		else:
+			evening.rim_light = light
+	evening.name = "Evening"
+	evening.environment = environment
+	evening.reflect_in(glass)
+	evening.set_hour(Evening.TITLE,0)
+	add_child(evening)
 	_court.name = "Chessboard"
 	add_child(_court)
 	_board()
 	add_child(menu_set)
 	set_process(false)
+
+
+## Round 1 is a golden afternoon, 4 to 7 a clear night, 10 a red moon. Blends for some seconds.
+func mood(round_number: int, seconds: float) -> void:
+	evening.set_hour(clampi(round_number,1,10),seconds)
+
+
+## A ring of light that runs outwards from the core through the grooves of the board.
+func pulse(color: Color) -> void:
+	evening.pulse(color)
 
 
 func _panel(root: Node3D, mesh: Mesh, pos: Vector3, shader: Shader) -> MeshInstance3D:
@@ -77,35 +98,9 @@ func _panel(root: Node3D, mesh: Mesh, pos: Vector3, shader: Shader) -> MeshInsta
 func _board() -> void:
 	var slab := PlaneMesh.new()
 	slab.size = Vector2(28.86,28.86)
-	_panel(_court,slab,Vector3.DOWN*.02,preload("res://core/ground.gdshader"))
-	var frame := Cast.new()
-	frame.plate(INK,Vector3(0,-.9,0),Vector3(30,1.7,30),.42,.04)
-	frame.plate(BRONZE,Vector3(0,-.56,0),Vector3(30.6,.12,30.6),.47,.025)
-	frame.plate(IRON,Vector3(0,-.88,0),Vector3(31,.44,31),.64,.09)
-	frame.plate(INK,Vector3(0,-1.7,0),Vector3(30.75,1.1,30.75),1.27,.08)
-	for side in 4:
-		frame.frame = Transform3D(Basis(Vector3.UP,side*PI/2),Vector3.ZERO)
-		frame.plate(BRONZE,Vector3(0,-.06,14.46),Vector3(28.9,.15,.12),.02,.012)
-		for i in 12:
-			var c := Vector3((i-5.5)*2.4,0,15.03)
-			frame.plate(IRON,c+Vector3.DOWN*.23,Vector3(2.37,.46,.99),.13,.047)
-			frame.plate(STEEL,c+Vector3.UP*.015,Vector3(2.32,.10,.78),.12,.024)
-			frame.plate(INK,c+Vector3.UP*.067,Vector3(1.84,.014,.35),.087)
-			frame.plate(LAMP,c+Vector3.UP*.079,Vector3(1.36,.016,.055),.015)
-			frame.plate(BRONZE,c+Vector3(0,-.24,.44),Vector3(2.30,.29,.28),.083,.038)
-			for s in [-1,1]:
-				var at := c+Vector3(s*.96,.081,0)
-				frame.plate(BRONZE,at,Vector3(.16,.068,.74),.048,.01)
-				frame.plate(GOLD,at+Vector3.UP*.04,Vector3(.063,.015,.43))
-			for j in 6:
-				frame.plate(STEEL,c+Vector3((j-2.5)*.32,-.50,.465),Vector3(.13,.68,.08),.02)
-		frame.frame.origin = frame.frame.basis*Vector3(15,0,15)
-		frame.arc(IRON,.001,.84,.075,.78,PI/8,TAU,8)
-		frame.arc(BRONZE,.53,.80,.14,.15,PI/8,TAU,8)
-		frame.arc(INK,.001,.53,.085,.12,0,TAU,32)
-		frame.arc(JADE,.425,.46,.108,.035,0,TAU,32)
-		frame.arc(GOLD,.001,.30,.21,.14,PI/8,TAU,8)
-	frame.bake(_court)
+	var stone := _panel(_court,slab,Vector3.DOWN*.02,preload("res://core/ground.gdshader"))
+	evening.dress(stone.material_override)
+	preload("res://scene/rim.gd").new().build(_court,evening)
 	var ink := SystemFont.new()
 	ink.font_names = PackedStringArray(["Songti SC","STSong","SimSun","Noto Serif CJK SC","PingFang SC"])
 	for x in [-1,1]:
@@ -137,12 +132,13 @@ func showroom() -> void:
 	lens.dof_blur_far_transition = 6.8
 	lens.dof_blur_amount = .20
 	cam.attributes = lens
-	cam.position = Vector3(0,3.35,6.96)
+	cam.position = Vector3(0,2.75,7.1)
 	menu_set.add_child(cam)
-	cam.look_at(Vector3(0,1.5,0))
-	var curtain := QuadMesh.new()
-	curtain.size = Vector2(33,16.5)
-	_panel(menu_set,curtain,Vector3(4.28,0,-11),preload("res://core/forge/mist.gdshader"))
+	cam.look_at(Vector3(0,1.6,0))
+	if DisplayServer.get_name() != "headless":
+		_view = preload("res://core/drive/horizon.gd").new()
+		add_child(_view)
+		_view.open(environment)
 	_plinth()
 	_gate()
 	_spot(Vector3(4.5,5.5,-1.65),Color("ffc679"),4.5)
@@ -243,7 +239,7 @@ func _gate() -> void:
 	menu_set.add_child(aperture)
 	var enamel := QuadMesh.new()
 	enamel.size = Vector2(5.36,5.36)
-	var backplate := _panel(aperture,enamel,Vector3.DOWN*.40,preload("res://core/forge/enamel.gdshader"))
+	var backplate := _panel(aperture,enamel,Vector3.DOWN*.40,preload("res://scene/moon_gate.gdshader"))
 	backplate.rotation.x = -PI/2
 	var gate := Cast.new()
 	gate.arc(INK,2.43,2.91,.01,.38)
@@ -317,9 +313,11 @@ func deploy() -> void:
 	_court.show()
 	environment.tonemap_exposure = 1.
 	environment.ssao_enabled = false
-	environment.ambient_light_energy = .48
+	mood(QUICK,0)
 	menu_set.hide()
 	menu_set.queue_free()
+	if _view:
+		_view.queue_free()
 	set_process(false)
 
 
