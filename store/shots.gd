@@ -3,13 +3,13 @@ extends "res://checks/play_round.gd"
 ## keys as a player: no added health, no skipped rounds, nothing placed by hand. Its walking is the only thing that is not
 ## a person. Needs a window. From the root of the repository:
 ##   $GODOT --path game --resolution 1920x1080 --fixed-fps 60 --disable-vsync -s "$PWD/store/shots.gd" -- --out=<folder> --run=clouds
-## --run=clouds|late|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
+## --run=clouds|late|rare|snow|foundry, --only=title,early takes some of its scenes, --burst=3 takes three pictures of each to choose
 ## from (0.6 s apart), --seed=N and --chassis=馬 play another game.
 ## If the mech falls before the last scene, the script says so and ends with an error: take another seed. With --headless
 ## in front of -s nothing is drawn or saved, which finds a good seed in a minute or two.
 
 ## name: [round, seconds into it, view, enemies]. From that second on the picture waits until so many enemies are close and
-## inside the frame. "guest" waits for 死 or 將. Round 0 is the title, "shop" the break after that round.
+## inside the frame. "guest" waits for 死 or 將, a name for that rare enemy. Round 0 is the title, "shop" the break after that round.
 const RUNS := {
 	"clouds": {"tier": 0, "chassis": "車", "seed": 4, "scenes": {
 		"title": [0, 0, "", 0],
@@ -21,6 +21,11 @@ const RUNS := {
 		"crowd": [8, 12, "low", 16],
 		"grown": [9, 15, "low", 6],
 		"general": [10, 12, "low", "guest"],
+	}},
+	"rare": {"tier": 0, "chassis": "馬", "seed": 1, "scenes": { # One comes in the middle of rounds 3, 6 and 8, in an order that the dice decide.
+		"granny": [0, 0, "low", "奶奶"],
+		"radiance": [0, 0, "low", "熙"],
+		"rain": [0, 0, "low", "雨"],
 	}},
 	"snow": {"tier": 1, "chassis": "馬", "seed": 3, "scenes": {
 		"snow_low": [3, 10, "low", 8],
@@ -46,6 +51,7 @@ var left := 0 # Pictures still to take of this scene.
 var label := ""
 var held := -1
 var ticks := 0 # Of this round.
+var seen := 0 # Frames for which the rare enemy has been in the picture.
 var most := 0 # Enemies in the frame so far.
 var title_wait := 150
 var number := 3 # Of the dice.
@@ -119,7 +125,7 @@ func _process(delta: float) -> bool:
 func _watch() -> void:
 	if held != run.held:
 		for key: String in scenes.keys(): # Its round is over.
-			if scenes[key][2] != "shop" and scenes[key][0] == held + 1:
+			if scenes[key][2] != "shop" and held >= 0 and scenes[key][0] == held + 1:
 				printerr("MISS %s, at most %d enemies in the frame" % [key, most])
 				scenes.erase(key)
 				missed += 1
@@ -139,7 +145,20 @@ func _watch() -> void:
 					_shoot(key, 1)
 					return
 			continue
-		if siege.step != 0 or held + 1 != plan[0]:
+		if siege.step != 0 or plan[0] not in [0, held + 1]:
+			continue
+		if plan[3] is String and plan[3] != "guest":
+			var unit: Node3D = current_scene.waves.rare
+			if not is_instance_valid(unit) or unit.glyph != plan[3]:
+				continue
+			wanted = true
+			if pilot.wide:
+				pilot.switch_view()
+			seen = seen + 1 if _framed(unit, 8.0) else 0
+			if seen > 45:
+				seen = 0
+				_shoot(key, 1)
+				return
 			continue
 		if ticks < plan[1] * 60 - WARM:
 			continue
@@ -156,15 +175,18 @@ func _watch() -> void:
 
 ## Enemies that are close to the mech and not at the edge of the picture.
 func _in_frame() -> int:
-	var camera := root.get_camera_3d()
-	var inner := Rect2(Vector2(1600, 900) * 0.06, Vector2(1600, 900) * 0.88)
 	var count := 0
 	for mob: Node3D in get_nodes_in_group("mobs"):
-		var at := mob.global_position + Vector3.UP
-		if at.distance_to(pilot.global_position) < (14.0 if pilot.wide else 9.0) and not camera.is_position_behind(at) and inner.has_point(camera.unproject_position(at)):
-			count += 1
+		count += int(_framed(mob, 14.0 if pilot.wide else 9.0))
 	most = maxi(most, count)
 	return count
+
+
+func _framed(body: Node3D, reach: float) -> bool:
+	var camera := root.get_camera_3d()
+	var inner := Rect2(Vector2(1600, 900) * 0.06, Vector2(1600, 900) * 0.88)
+	var at := body.global_position + Vector3.UP
+	return at.distance_to(pilot.global_position) < reach and not camera.is_position_behind(at) and inner.has_point(camera.unproject_position(at))
 
 
 func _shoot(key: String, wait: int) -> void:
