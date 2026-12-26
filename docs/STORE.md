@@ -207,7 +207,7 @@ Single-player, no internet connection needed. Played with the keyboard, mouse su
 
 ## 3. 商店图片
 
-`store/capsule.gd` 用游戏里的模型和场景直接渲染。`store/lettering.gd` 是我们自己画的 22 笔装甲字，没有用任何字体。副标题和英文名用游戏自带的 OFL 字体，换名字只改 `capsule.gd` 开头的 `SUBTITLE` 和 `ENGLISH` 两行。
+`store/capsule.gd` 用游戏里的模型和场景直接渲染。`store/lettering.gd` 是我们自己画的 22 笔装甲字，没有用任何字体。副标题和英文名用游戏自带的 OFL 字体，换名字只改 `game/core/names.gd`。
 
 | 构图 | 内容 | 看法 |
 |---|---|---|
