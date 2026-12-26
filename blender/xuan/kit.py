@@ -39,8 +39,8 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-HEX = dict(pale='DFE9DD', shade='A9BDB0', obsidian='0C1114', edge='3A474D', frame='2B3338', jade='0F6F62', gold='C9A24A',
-           ink='3DF5D8', arc='E2FFF6', sun='FFC24A', ember='FF7A2A')
+HEX = dict(pale='D3DFD2', shade='93A99C', obsidian='0C1114', edge='4A5A61', frame='262E33', jade='0A574D', gold='D0A244',
+           ink='1CEBC4', arc='D2FFF0', sun='FFC24A', ember='FF7A2A')
 # Metallic and roughness.
 SURFACE = dict(pale=(.0, .34), shade=(.0, .45), obsidian=(.15, .16), edge=(.55, .20), frame=(.70, .42), jade=(.30, .27), gold=(.92, .30))
 LIGHTS = ('ink', 'arc', 'sun', 'ember')
@@ -324,13 +324,14 @@ class Machine:
 
 # ------------------------------------------------------------ strokes
 
-def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=.24, z=0., light='ink', lean=.4, res=3.5):
+def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=.24, z=0., light='ink', lean=.4, res=3.5, clasp=None):
     """One stroke of a character as jade armour with a light seam along its centre line.
 
     points  corners of the stroke in writing order, (x, y)
     width   half width: a number, or a function of the distance from the start
     taper   (start, end): None is a slanted cut, a number the length of a brush point
     cuts    distances at which the armour is split by a slanted gap
+    clasp   finish of the thin bands that hold the plates on both sides of a cut, or None
     """
     p = np.array(points, float)
     legs = np.linalg.norm(np.diff(p, axis=0), axis=1)
@@ -387,6 +388,14 @@ def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=
             part = loft(Soup(), rings, ['frame', 'frame', 'shade', 'pale', 'pale', 'pale', 'gold', 'frame', 'frame'], .011,
                         edge=['frame', 'frame', 'pale', 'pale', 'pale', 'pale', 'gold', 'frame', 'frame'], cap_fin='shade', crease=26)
             solid.join(part)
+        for c in cuts if clasp else ():
+            for at_ in (c - gap/2 - .055, c + gap/2 + .055):
+                rows = []
+                for ds in (-.013, .013):
+                    r_ = [ring(at_ + ds, side, lean*side)[j] for j in (2, 3, 4, 5)]
+                    up = [(x, y, q + .010) for x, y, q in r_]
+                    rows.append([*up, *[(x, y, q - .03) for x, y, q in r_[::-1]]])
+                solid.join(loft(Soup(), rows, clasp, 0, cap_fin=clasp))
     # The seam lies deep in the slot, as wide as the slot is.
     lo, hi = (taper[0] or 0)*.45 + .03, total - (taper[1] or 0)*.45 - .03
     marks = sorted({lo, hi, *[c for c in at[1:-1]], *np.linspace(lo, hi, max(2, ceil((hi - lo)*2)))})
@@ -401,7 +410,7 @@ def brush(points, width, taper=(None, None), cuts=(), gap=.030, slot=.016, deep=
 
 # ------------------------------------------------------------ armour forms
 
-def hull(sections, front='obsidian', side='obsidian', back='frame', trim='gold', bevel=.018):
+def hull(sections, front='obsidian', side='obsidian', back='frame', trim='gold', bevel=.024):
     """A faceted solid along -Y. Section: (distance, half width, front, back, ridge).
 
     trim is the finish of the two edges that frame the front facets, None for no line.
@@ -413,7 +422,7 @@ def hull(sections, front='obsidian', side='obsidian', back='frame', trim='gold',
                 edge=['edge', 'edge', 'edge', 'edge', t, 'edge', t, 'edge', 'edge'], cap_fin=side, crease=6)
 
 
-def shells(sections, gap=.014, front='obsidian', side='obsidian', trim='gold', bevel=.018):
+def shells(sections, gap=.014, front='obsidian', side='obsidian', trim='gold', bevel=.024):
     """The same solid split along its ridge: (right half, left half). The gap shows the machine."""
     out = []
     for e in (1, -1):
@@ -447,9 +456,11 @@ def plated(m, node, sections, matrix, splits=(), gap=.035, mirror=False, front='
 def leaf(path, width, depth, across, fins=('obsidian', 'jade', 'frame', 'frame'), edge='gold', stations=9, ridge=.35, bevel=.014, seam=.022, light='ink', fuller=(.08, .88)):
     """A blade of diamond section along path(t), t in 0..1, with light along its ridge.
 
-    across is the direction of its width. seam=0 leaves the light out.
+    across is the direction of its width. seam=0 leaves the light out. edge is the finish of
+    the two cutting edges, or a pair.
     """
     rings, spine = [], []
+    left, right = (edge, edge) if isinstance(edge, str) else edge
     marks = np.linspace(0, 1, stations)
     for t in marks:
         p = np.array(path(t), float)
@@ -463,7 +474,7 @@ def leaf(path, width, depth, across, fins=('obsidian', 'jade', 'frame', 'frame')
         rings.append([p - n*w, crest, p + n*w, p + n*w*ridge - up*h*.8])
         if fuller[0] <= t <= fuller[1]:
             spine.append(crest + up*.004)
-    s = loft(Soup(), rings, fins, bevel, edge=[edge, 'edge', edge, 'edge'], cap_fin='frame', crease=20)
+    s = loft(Soup(), rings, fins, bevel, edge=[left, 'edge', right, 'edge'], cap_fin='frame', crease=20)
     return s.join(wire(spine, seam, light)) if seam and len(spine) > 1 else s
 
 
@@ -536,11 +547,11 @@ def iris(m, node, centre, radius, blades=6, twist=1.3, o=0., light='ink', core='
     m.put(node, stack([(radius*.24, -.02), (radius*.24, .05), (radius*.12, .10)], 6, core, bevel=0), move(x, y, z))
     for i in range(blades):
         a = i*tau/blades
-        near = .42 + .22*o
+        near = .26 + .36*o
         def path(t, a=a):
             r = radius*(1.02 - (1.02 - near)*max(t, 0)**1.2)
             return r*cos(a + twist*t), r*sin(a + twist*t), .015
-        m.put(node, leaf(path, prof((0, .02), (.35, radius*.21), (1, .01)), flat(.035), (cos(a + .7), sin(a + .7), 0), ('obsidian', 'jade', 'frame', 'frame'),
+        m.put(node, leaf(path, prof((0, .02), (.40, radius*.27), (1, .01)), flat(.035), (cos(a + .7), sin(a + .7), 0), ('obsidian', 'jade', 'frame', 'frame'),
                          stations=7, bevel=.006, seam=0), move(x, y, z))
 
 
@@ -626,16 +637,26 @@ def hand(m, node, wrist, along, k=1., mirror=False):
     return (f @ (0, -.24*k, .10*k, 1))[:3]
 
 
-def sword(m, node, grip, direction, across, length, width, light='ink', fins=('obsidian', 'obsidian', 'obsidian', 'obsidian'), curve=.05):
-    """A brush-stroke blade: dark, gold at the edges, one line of light, a leaf-shaped guard."""
+def sword(m, node, grip, direction, across, length, width, light='ink', fins=('obsidian', 'obsidian', 'obsidian', 'obsidian'), curve=.05, o=None):
+    """A brush-stroke blade: dark, gold at the edges, one line of light, a leaf-shaped guard.
+
+    With o it is the broad blade of 車: a cutting edge of light, and when o is 1 a longer blade
+    of light comes out of the steel.
+    """
     d, x = unit(direction), unit(across)
     g = np.asarray(grip, float)
     m.put(node, wire([g - d*.46, g, g + d*.30], .11, 'frame'))
     m.put(node, stack([(.03, -.62), (.075, -.52), (.075, -.44)], 6, 'gold', bevel=.006), _along(g, d))
     m.put(node, leaf(lambda t: g + d*(.32 + .20*(2*t - 1)**2) + x*(t - .5)*max(.9, width*4.2), prof((0, .01), (.5, .10), (1, .01)), flat(.075), d, ('gold', 'gold', 'frame', 'frame'),
                      stations=7, seam=0))
-    m.put(node, leaf(lambda t: g + d*(.36 + (length - .36)*t) + x*curve*length*t*t, prof((0, width*.45), (.10, width), (.72, width*.88), (1, .008)),
-                     prof((0, .05), (.2, .065), (1, .008)), x, fins, stations=12, ridge=.1, seam=.026, light=light))
+    def path(grow):
+        return lambda t: g + d*(.36 + (length*grow - .36)*t) + x*curve*length*t*t
+    wide = prof((0, width*.45), (.10, width), (.72, width*.88), (1, .008))
+    broad = o is not None
+    m.put(node, leaf(path(1), wide, prof((0, .05), (.2, .065 + .03*broad), (1, .008)), x, fins, stations=12, ridge=.1, seam=.036 if broad else .026,
+                     light=light, edge=('gold', light) if broad else 'gold', bevel=.030 if broad else .014))
+    if broad:
+        m.put(node, leaf(path(1 + .10*o), lambda t: wide(t)*(.80 + .42*o) + .004, flat(.020), x, (light,)*4, edge=light, stations=10, seam=0, bevel=.004))
 
 
 def _along(at, d):
@@ -808,10 +829,10 @@ def solid_material(name):
         band = n.math('MULTIPLY', n.ramp(phase, .50, .52), n.math('SUBTRACT', 1., n.ramp(phase, .55, .80)))
         color = n.mix(n.math('MULTIPLY', band, n.math('ADD', .04, n.math('MULTIPLY', lit, .14))), color, srgb('9FB4B8'))
     height = n.math('MULTIPLY', grain, .05)
-    if name in ('obsidian', 'jade', 'frame', 'pale'):
-        size = dict(pale=(.62, .9), frame=(.24, .16), jade=(.55, .34), obsidian=(.60, .42))[name]
+    if name in ('obsidian', 'jade', 'frame'):
+        size = dict(frame=(.24, .16), jade=(.55, .34), obsidian=(.60, .42))[name]
         brick = n('TexBrick', 1, _set=dict(offset=.37, squash=1.), Vector=flow, Scale=1., Mortar_Size=.0045, Mortar_Smooth=.1, Brick_Width=size[0], Row_Height=size[1])
-        color = n.mix(n.math('MULTIPLY', brick, .75 if name == 'pale' else .9), color, tint*(.35 if name == 'pale' else .15))
+        color = n.mix(n.math('MULTIPLY', brick, .9), color, tint*.15)
         height = n.math('SUBTRACT', height, brick)
     if name == 'pale':
         # Veins of jade in the white.
@@ -1123,12 +1144,12 @@ def pictures(folder, top, objects, low, high, broad, draft, only=(), hover=.35, 
         for l in kit:
             l.hide_render = True
     # Dusk: the sun stands low behind the machine, so that its shadow runs to the camera.
-    lamp('SUN', (-6*side, 13, 4.2), 7.5, 'FFD9A6', .012)
+    lamp('SUN', (-11*side, 10, 4.6), 6.5, 'FFD9A6', .012)
     lamp('AREA', (8*side, -10, 7), 1500, 'F2F7F2', 3.5, (0, 0, .3))
     lamp('AREA', (6*side, 8, 4), 1800, '9FF0E4', 3)
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, low - hover))
     m, tree = fresh('Ground')
-    close(tree, principled(tree, Base_Color=srgb('59645F'), Roughness=.8))
+    close(tree, principled(tree, Base_Color=srgb('4A5450'), Roughness=.95, Specular_IOR_Level=.15))
     bpy.context.object.data.materials.append(m)
     t = Nodes(world.node_tree)
     sep = world.node_tree.nodes.new('ShaderNodeSeparateXYZ')
