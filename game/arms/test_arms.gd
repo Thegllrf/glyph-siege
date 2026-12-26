@@ -126,7 +126,7 @@ func _cards() -> void:
 			_check(lines.any(func(line: Dictionary) -> bool: return "→" in line.text) == (level > 0), "Before and after: %s %d" % [id, level])
 	_check(Catalog.lines("bolt", 2)[1].text == "落雷 1 → 4 道" and Catalog.lines("moon", 0)[1].text == "月牙 1 枚", "Numbers of the cards")
 	_check(Catalog.lines("bolt", 1).any(func(line: Dictionary) -> bool: return line.text == "每道连锁 0 → 3 敌"), "The chain is new")
-	_check(Catalog.effect("bolt", 1).map(func(line: Dictionary) -> String: return line.text) == ["落雷 1 道", "每 3.2 秒一次"], "What an owned one does")
+	_check(Catalog.effect("bolt", 1).map(func(line: Dictionary) -> String: return line.text) == ["落雷 1 道", "每 3 秒一次"], "What an owned one does")
 	_check(Catalog.effect("moon", 3)[0].text == "月牙 4 枚" and Catalog.effect("coin", 2) == Catalog.lines("coin"), "At its level")
 	_check(Catalog.lines("arrow", 3).size() >= 2, "A full weapon still has a text")
 
@@ -145,7 +145,7 @@ func _bolt() -> void:
 	await _field("bolt", 1, group + [single])
 	await _wait(1.5)
 	_check(_sum(group) == 5 and single.hits.is_empty(), "One strike into the group, not %d and %d" % [_sum(group), single.hits.size()])
-	_check(group[0].hits == [15], "One and a half times the damage: %s" % [group[0].hits])
+	_check(group[0].hits == [18], "Its share of the damage: %s" % [group[0].hits])
 	group = _crowd(Vector3(4, 0, 0), 4)
 	var others := [Dummy.new(Vector3(4, 0, 4)), Dummy.new(Vector3(4, 0, 7)), Dummy.new(Vector3(4, 0, 10)), Dummy.new(Vector3(4, 0, 13))]
 	await _field("bolt", 2, group + others)
@@ -182,7 +182,7 @@ func _arrow() -> void:
 		await _field("arrow", level, [weak, tough])
 		await _wait(2.4)
 		_check(tough.hits.size() == Roster.ARMS.arrow.arrows[level - 1] and is_instance_valid(weak) and weak.hits.is_empty(), "All arrows at the toughest: %d" % tough.hits.size())
-	var line := range(5).map(func(i: int) -> Dummy: return Dummy.new(Vector3(3 + i, 0, 0), 12))
+	var line := range(5).map(func(i: int) -> Dummy: return Dummy.new(Vector3(3 + i, 0, 0), 15))
 	await _field("arrow", 2, line)
 	await _wait(2.4)
 	_check(get_nodes_in_group("mobs").is_empty(), "One arrow each is enough, %d left" % get_nodes_in_group("mobs").size())
