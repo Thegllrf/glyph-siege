@@ -5,6 +5,7 @@ extends Node2D
 
 const GAP := 9.0 # Between two characters.
 const WORD := "汉字机甲"
+const PITCH := 116.0 # From one line to the next.
 ## [points, width, slant of the first end, slant of the last end, 1 for a stroke that ends in a point]
 const STROKES := {
 	"汉": [
@@ -31,7 +32,7 @@ const STROKES := {
 		[[Vector2(51, 11), Vector2(83, 11), Vector2(83, 89), Vector2(98, 89), Vector2(98, 69)], 12, 0, 5, 0],
 	],
 	"甲": [
-		[[Vector2(12, 5), Vector2(12, 71)], 14, 4, 0, 0],
+		[[Vector2(12, 11), Vector2(12, 71)], 14, 0, 0, 0],
 		[[Vector2(6, 11), Vector2(88, 11), Vector2(88, 71)], 13, 0, 0, 0],
 		[[Vector2(12, 37), Vector2(88, 37)], 11, 0, 0, 0],
 		[[Vector2(6, 64), Vector2(94, 64)], 13, 0, 0, 0],
@@ -46,18 +47,29 @@ const JADE := Color("35cdb4")
 var size := 100.0
 var spread := 1.0 # Of the glow of the seams. 0 for very small pictures.
 var rim := 3.2
+var rows := 1 # 2 sets the name in two lines of two.
 var flat_ink := false # Only the shape in one colour, for tests of the outline.
 
 
 func width() -> float:
-	return size * (WORD.length() * 100.0 + (WORD.length() - 1) * GAP) / 100.0
+	var count := WORD.length() / rows
+	return size * (count * 100.0 + (count - 1) * GAP) / 100.0
+
+
+func height() -> float:
+	return size * (104.0 + (rows - 1) * PITCH) / 100.0
+
+
+func _place(i: int) -> Vector2:
+	var count := WORD.length() / rows
+	return Vector2(i % count * (100.0 + GAP), i / count * PITCH) * size / 100.0
 
 
 func _draw() -> void:
 	var k := size / 100.0
 	var all := []
 	for i in WORD.length():
-		draw_set_transform(Vector2(i * (100.0 + GAP) * k, 0), 0, Vector2.ONE * k)
+		draw_set_transform(_place(i), 0, Vector2.ONE * k)
 		for part: Array in STROKES[WORD[i]]:
 			var plate := outline(part)
 			all.append([i, part, plate])
@@ -65,7 +77,7 @@ func _draw() -> void:
 				for grown: PackedVector2Array in Geometry2D.offset_polygon(plate, rim, Geometry2D.JOIN_MITER):
 					draw_colored_polygon(_moved(grown, shift), RIM)
 	for entry: Array in all:
-		draw_set_transform(Vector2(entry[0] * (100.0 + GAP) * k, 0), 0, Vector2.ONE * k)
+		draw_set_transform(_place(entry[0]), 0, Vector2.ONE * k)
 		_plate(entry[1], entry[2])
 
 

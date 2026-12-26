@@ -153,7 +153,7 @@ func _plan_a() -> void:
 
 
 func _view_a(kind: String, wide: float) -> void:
-	_look(Vector3(-0.9, 0.9, 17.0), Vector3(0.5, 2.0, 0), 47.0)
+	_look(Vector3(-0.85, 0.9, 14.3), Vector3(0.35, 1.75, 0), 59.0)
 	if wide > 2.0:
 		_look(Vector3(-0.8, 1.2, 14.4), Vector3(0.7, 2.6, 0), 31.0)
 
@@ -171,7 +171,7 @@ func _plan_b() -> void:
 
 
 func _view_b(kind: String, wide: float) -> void:
-	_look(Vector3(0, 1.2, 15.2), Vector3(0, 4.15, 0), 42.0)
+	_look(Vector3(0, 1.2, 15.2), Vector3(0, 4.0, 0), 42.0)
 	if wide > 2.0:
 		_look(Vector3(0, 1.6, 14.0), Vector3(0, 2.4, 0), 27.0)
 
@@ -179,27 +179,28 @@ func _view_b(kind: String, wide: float) -> void:
 ## C: a duel seen from the ground, the small 車 against the towering 死.
 func _plan_c() -> void:
 	arena.mood(5, 0)
-	_mech("車", Vector3(-3.0, 0, 6.4), 0.42, 1.0)
-	_lord(Giant, Vector3(2.6, 0, 1.0), 1.6, -0.25, 1.2)
-	_lamp(Vector3(-4.5, 2.2, 8.5), Color("a9fff0"), 2.6, 8.0)
+	_mech("車", Vector3(1.75, 0, 8.6), 0.30, 0.50)
+	_lord(Giant, Vector3(4.0, 0, -0.6), 1.9, -0.22, 1.2)
+	_lamp(Vector3(0.6, 1.8, 10.6), Color("a9fff0"), 1.6, 5.0)
 	_lamp(Vector3(2.5, 0.8, 4.6), Color("ff4a22"), 5.0, 9.0)
 	for i in 30:
 		await physics_frame
 
 
 func _view_c(kind: String, wide: float) -> void:
-	_look(Vector3(-0.9, 0.3, 15.0), Vector3(0.2, 2.3, 0), 52.0)
+	_look(Vector3(0.2, 0.75, 13.2), Vector3(-0.1, 2.9, 0), 55.0)
 	if wide > 2.0:
 		_look(Vector3(-0.6, 0.5, 13.4), Vector3(0.3, 2.9, 0), 33.0)
 
 
 # --- The title ----------------------------------------------------------------------------------------------------
 
-## Where the name stands: middle of the word as a share of the picture, and its width as a share.
+## Where the name stands: its middle as a share of the picture, its width as a share, the number of lines,
+## and the height at which the subtitle stands when that is not right below the name.
 const PLACES := {
 	"a": {"main": [0.5, 0.70, 0.70], "small": [0.5, 0.50, 0.93]},
-	"b": {"main": [0.5, 0.21, 0.74], "small": [0.5, 0.50, 0.93]},
-	"c": {"main": [0.5, 0.70, 0.70], "small": [0.5, 0.50, 0.93]},
+	"b": {"main": [0.5, 0.21, 0.74, 1, 0.885], "small": [0.5, 0.50, 0.93]},
+	"c": {"main": [0.235, 0.45, 0.385, 2], "small": [0.5, 0.50, 0.93]},
 }
 
 
@@ -207,17 +208,23 @@ func _title(plan: String, kind: String, area: Vector2) -> void:
 	var small := kind == "small"
 	var place: Array = [0.5, 0.5, 0.94] if kind == "logo" else PLACES[plan].get(kind, PLACES[plan].main)
 	var word := Lettering.new()
+	word.rows = place[3] if place.size() > 3 else 1
 	word.size = area.x * place[2] / word.width() * word.size
 	word.spread = 0.0 if small else 1.0
 	word.rim = 4.5 if small else 3.2
-	word.position = Vector2(area.x * place[0] - word.width() * 0.5, area.y * place[1] - word.size * 0.52)
+	word.position = Vector2(area.x * place[0] - word.width() * 0.5, area.y * place[1] - word.height() * 0.5)
 	if kind != "logo":
-		_veil(area, word.position.y - word.size * 0.55, word.position.y + word.size * 1.55, 0.72 if small else 0.62)
+		if word.rows == 1:
+			_veil(Rect2(0, word.position.y - word.size * 0.55, area.x, word.size * 2.1), Vector2.DOWN, 0.45 if small else 0.60)
+		else:
+			_veil(Rect2(-area.x * 0.3, 0, area.x * 1.05, area.y), Vector2.RIGHT, 0.75)
 	cover.add_child(word)
 	if small:
 		return
-	var foot := word.position + Vector2(0, word.size * 1.22)
-	var tall := word.size * 0.21
+	var foot := word.position + Vector2(0, word.height() + word.size * (0.18 if word.rows == 1 else 0.13))
+	if place.size() > 4:
+		foot.y = area.y * place[4]
+	var tall := word.size * (0.21 if word.rows == 1 else 0.17)
 	var x := foot.x
 	if opt.sub:
 		var wide := serif.get_string_size(opt.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tall)).x + tall * 0.9
@@ -251,20 +258,20 @@ func _words(text: String, font: Font, at: Vector2, tall: float, tint: Color, gap
 	label.position = at + Vector2(0, tall * 0.71 - label.size.y * 0.5)
 
 
-## Darkens the band behind the name.
-func _veil(area: Vector2, from: float, to: float, depth: float) -> void:
+## Darkens a band behind the name. `way` is the direction in which it fades in and out.
+func _veil(box: Rect2, way: Vector2, depth: float) -> void:
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.32, 0.72, 1.0])
 	var dark := Color("031012", depth)
 	fade.colors = PackedColorArray([Color(dark, 0), dark, dark, Color(dark, 0)])
 	var paint := GradientTexture2D.new()
 	paint.gradient = fade
-	paint.fill_to = Vector2(0, 1)
-	paint.width = 8
+	paint.fill_to = way
+	paint.width = 512
 	paint.height = 512
 	var band := TextureRect.new()
 	band.texture = paint
 	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	band.position = Vector2(0, from)
-	band.size = Vector2(area.x, to - from)
+	band.position = box.position
+	band.size = box.size
 	cover.add_child(band)
