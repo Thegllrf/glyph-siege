@@ -16,13 +16,19 @@ var mouth := Vector3.ZERO
 var _angle := 0.0
 var _before := 0.0
 var _mark := _paint(preload("res://dragon/fan.gdshader"))
+var _over := _paint(preload("res://dragon/over.gdshader"))
 var _fire := _paint(preload("res://dragon/jet.gdshader"))
 var _jet: MeshInstance3D
 
 
 func _init() -> void:
 	super()
-	_layer(_fan(), _mark).position.y = 0.058
+	var fan := _fan()
+	_layer(fan, _mark).position.y = 0.058
+	_layer(fan, _over).position.y = 0.058
+	_over.set_shader_parameter("shape", 1)
+	_over.set_shader_parameter("size", Vector2(NEAR, FAR))
+	_over.set_shader_parameter("angle", HALF)
 	var tube := CylinderMesh.new()
 	tube.top_radius = 1.0
 	tube.bottom_radius = 1.0
@@ -122,6 +128,7 @@ func _draw(since: float) -> void:
 	_mark.set_shader_parameter("progress", 1.0 + since / warning if since < 0.0 else 1.0 + gone)
 	_mark.set_shader_parameter("swept", _angle / HALF * 0.5 + 0.5 if since >= 0.0 else -1.0)
 	_mark.set_shader_parameter("clock", age)
+	_over.set_shader_parameter("progress", 1.0 + since / warning if since < 0.0 else 1.0 + minf(1.0, since / SWEEP))
 	_jet.visible = since >= 0.0
 	_fire.set_shader_parameter("mouth", mouth)
 	var ray := _ray()
