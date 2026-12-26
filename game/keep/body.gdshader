@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 1; // The player does not shine through it, see pilot/through.gdshader.
 // Lacquer taiji in a cast metal rim. The mesh is precut into shards, see core.gd.
 
 const int SHARDS = 13;
