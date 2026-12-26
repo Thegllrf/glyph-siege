@@ -55,16 +55,28 @@ Standalone Five-Element (`五行切换`) combat engine and HUD badge for Glyph S
 - `element_color(el: String) -> Color`
 - `next_generating(el: String) -> String`
 - `enemy_affinity(glyph: String) -> String`
+- `element_of(glyph: String) -> String` — Same table: the five characters, `炎` (火), `森` (木) and the older enemies. `""` for anything else, including `尸` and `死`.
+- `hit(base: int, attacker: String, defender: String) -> int` — Whole-number damage for the main game. Both arguments are elements, so pass `element_of(glyph)` for an enemy.
+
+`compute_damage` rounds to the nearest number, which hides most of the rule at 1 to 3 damage. `hit` rounds up when countering and down when countered, never below 1, and ignores resonance:
+
+| base | countering (`×1.35`, up) | neutral or unknown | countered (`×0.85`, down) |
+| :--- | :--- | :--- | :--- |
+| 1 | 2 | 1 | 1 |
+| 2 | 3 | 2 | 1 |
+| 3 | 5 | 3 | 2 |
+
+An enemy that falls to one neutral hit never needs more than two when countered.
 
 ### Deterministic Enemy Affinities
 
 | Element | Color | Enemy Glyphs |
 | :--- | :--- | :--- |
-| `金` | `#ffe074` | `刀`, `闪` |
-| `木` | `#56e88a` | `口`, `鸡` |
-| `水` | `#4fd8ff` | `雨`, `回` |
-| `火` | `#ff5e4d` | `熙`, `区` |
-| `土` | `#c78246` | `甲`, `奶奶` |
+| `金` | `#ffe074` | `金`, `刀`, `闪` |
+| `木` | `#56e88a` | `木`, `森`, `口`, `鸡` |
+| `水` | `#4fd8ff` | `水`, `雨`, `回` |
+| `火` | `#ff5e4d` | `火`, `炎`, `熙`, `区` |
+| `土` | `#c78246` | `土`, `甲`, `奶奶` |
 
 ---
 
