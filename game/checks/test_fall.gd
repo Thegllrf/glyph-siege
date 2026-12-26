@@ -1,7 +1,7 @@
 extends SceneTree
 ## The final boss falls at random moments, with one point of health and of the core left. Nothing
 ## may turn the victory into a defeat before the report.
-## godot --headless --fixed-fps 60 --path game -s res://checks/fall.gd
+## godot --headless --fixed-fps 60 --path game -s res://checks/test_fall.gd
 
 const GAMES := 30
 const MOVES := ["move_left", "move_right", "move_up", "move_down"]
