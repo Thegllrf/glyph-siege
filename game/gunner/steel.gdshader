@@ -8,5 +8,5 @@ void fragment() {
 	ALBEDO = tint + vec3(.10, .06, .05) * rim * metal;
 	METALLIC = .4 * metal;
 	ROUGHNESS = .4;
-	EMISSION = tint * mix(2.6, .12, metal);
+	EMISSION = tint * mix(1.9, .06, metal);
 }

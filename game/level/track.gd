@@ -6,8 +6,8 @@ extends RefCounted
 signal levelled(level: int)
 
 ## One or two levels in each of the ten rounds. They are spent when the round is over.
-const FIRST_COST := 60
-const COST_STEP := 7
+const FIRST_COST := 30
+const COST_STEP := 9
 const HAND := 3
 
 ## `amount` is the effect of one rank. It also fills the number in `detail`, so they cannot differ.

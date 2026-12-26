@@ -42,6 +42,7 @@ var siege: Siege
 const NEWS := ["尸群列队逼近，守住太极核心","「刀」加入，看到红线就横移","五行敌人来袭，用相克的属性迎战","「弩」远远瞄准，红线亮起就躲开",
 	"巨型「死」就要来了","「砲」轰击地面，离开落点","「冲」直奔核心，绕到侧面打","五行大军压境","全军出动，守住最后的防线","敌将「將」亲自出战"]
 const INTERVALS := {"車":0.39,"馬":0.36,"炮":0.56}
+const SIEGE_INTERVALS := {"車":0.25,"馬":0.20,"炮":0.37} # Crowds of up to 120.
 const Rack := preload("res://swap/rack.gd")
 var rack: Rack
 var tiles: Control
@@ -106,7 +107,8 @@ func start(seconds: int) -> void:
 	add_child(run)
 	run.chassis = selected
 	weapon.configure(selected)
-	pilot.fire_interval = INTERVALS[selected]
+	weapon.crowd = seconds == SIEGE
+	pilot.fire_interval = _interval(selected)
 	chassis = factory.make(selected)
 	pilot.add_child(chassis)
 	pilot.configure_view(selected, chassis, seconds == 30 or (seconds == SIEGE and overhead))
@@ -198,7 +200,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue("cannon" if run.chassis=="炮" else ("pierce" if piercing else "bolt"))
+	sfx.cue({"炮": "cannon", "車": "slash"}.get(run.chassis, "pierce" if piercing else "bolt"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
@@ -226,12 +228,15 @@ func _evolve() -> void:
 	weapon.upgrade()
 	sfx.cue("evolve")
 
+func _interval(glyph: String) -> float:
+	return (SIEGE_INTERVALS if duration == SIEGE else INTERVALS)[glyph]
+
 func _swapped(glyph: String) -> void:
 	chassis = rack.chassis
 	run.chassis = glyph
 	run.get_node("HUD").queue_redraw()
 	weapon.configure(glyph)
-	forge.rebase(INTERVALS[glyph])
+	forge.rebase(_interval(glyph))
 	pilot.configure_view(glyph,chassis,pilot.wide)
 	if evolved:
 		weapon.upgrade()
