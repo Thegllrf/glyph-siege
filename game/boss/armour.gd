@@ -131,8 +131,8 @@ static func _plate(data: Array) -> Dictionary:
 	var length := from.distance_to(to)
 	var cast := Cast.new()
 	cast.frame = _along(from, to, center)
-	cast.plate(INK, Vector3.DOWN * 0.03, Vector3(length, 0.18, width), 0.14, 0.03)
-	cast.plate(GOLD, Vector3.UP * 0.07, Vector3(length - 0.07, 0.14, width - 0.08), 0.12, 0.05)
+	cast.plate(BRONZE, Vector3.DOWN * 0.03, Vector3(length - 0.06, 0.18, width - 0.06), 0.12, 0.03)
+	cast.plate(GOLD, Vector3.UP * 0.07, Vector3(length, 0.14, width), 0.13, 0.06)
 	cast.plate(LACQUER, Vector3.UP * 0.13, Vector3(length - 0.3, 0.05, 0.09), 0.02, 0.01)
 	for side in [-1, 1]:
 		cast.plate(BRONZE, Vector3(side * (length * 0.5 - 0.11), 0.13, 0), Vector3(0.05, 0.05, width - 0.14), 0.01, 0.01)
