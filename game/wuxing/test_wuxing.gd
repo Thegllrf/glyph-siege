@@ -23,6 +23,7 @@ func check(ok: bool, what: String) -> void:
 func _test() -> void:
 	_test_cycles_and_multipliers()
 	_test_colors_and_affinities()
+	_test_hit()
 	_test_switching_cooldown_and_resonance()
 	await _test_pause_freeze_and_expiry()
 	_test_damage_rounding_and_begin_reset()
@@ -79,6 +80,36 @@ func _test_colors_and_affinities() -> void:
 		covered[aff] = true
 	check(covered.size() == 5, "Enemy affinities cover all 5 elements")
 	check(Wuxing.enemy_affinity("未知") == "", "Unknown enemy glyph is neutral")
+
+
+func _test_hit() -> void:
+	for glyph in Wuxing.ELEMENTS:
+		check(Wuxing.element_of(glyph) == glyph, "Element of " + glyph)
+	check(Wuxing.element_of("炎") == "火" and Wuxing.element_of("森") == "木", "Elite elements")
+	check(Wuxing.element_of("甲") == "土", "element_of covers the older enemies")
+	for glyph in ["尸", "死", "車", "未知", ""]:
+		check(Wuxing.element_of(glyph) == "", "No element for '%s'" % glyph)
+
+	# Rows attack, columns defend, order 金木水火土: + counters, - is countered.
+	var order := ["金", "木", "水", "火", "土"]
+	var table := ["0+0-0", "-000+", "000+-", "+0-00", "0-+00"]
+	var expected := {"0": [1, 2, 3], "+": [2, 3, 5], "-": [1, 1, 2]}
+	for a in 5:
+		for d in 5:
+			for base in [1, 2, 3]:
+				var want: int = expected[table[a][d]][base - 1]
+				var got := Wuxing.hit(base, order[a], order[d])
+				check(got == want, "hit(%d, %s, %s) = %d, expected %d" % [base, order[a], order[d], got, want])
+	for base in [1, 2, 3]:
+		for pair in [["", ""], ["", "木"], ["金", ""], ["风", "木"], ["金", "尸"], ["火", "炎"]]:
+			check(Wuxing.hit(base, pair[0], pair[1]) == base, "Neutral hit %s on '%s' to '%s'" % [base, pair[0], pair[1]])
+	for base in range(1, 41):
+		var strong := Wuxing.hit(base, "水", "火")
+		var weak := Wuxing.hit(base, "金", "火")
+		check(strong > base and strong * 100 >= base * 135 and (strong - 1) * 100 < base * 135, "Counter rounds up at %d" % base)
+		check(weak >= 1 and weak * 2 >= base and weak <= base, "At most two hits instead of one at %d" % base)
+	for value in [0, -4]:
+		check(Wuxing.hit(value, "金", "木") >= 1 and Wuxing.hit(value, "火", "水") == 1 and Wuxing.hit(value, "", "") == 1, "Never below 1")
 
 
 func _test_switching_cooldown_and_resonance() -> void:
