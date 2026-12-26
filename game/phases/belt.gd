@@ -94,4 +94,4 @@ func _draw() -> void:
 	_text(money, 580, 44, 21 if money.length() < 6 else 17, GOLD)
 	draw_rect(Rect2(520, 61, 42, 25), RIM, false, 1.0)
 	_text("Tab", 541, 80, 17, PEARL)
-	_text("工坊", 591, 81, 21, PEARL)
+	_text("道具" if counters else "工坊", 591, 81, 21, PEARL)
