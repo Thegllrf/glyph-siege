@@ -1,5 +1,7 @@
 """A copy of the project that is small to download, for tools/web.py. The project itself stays as it is.
 Needs `pip install fonttools`."""
+import hashlib
+import json
 import pathlib
 import re
 import shutil
@@ -12,6 +14,7 @@ MODELS = ["glyph/models/chariot", "glyph/models/horse", "glyph/models/cannon", "
 UNUSED = ["showcase", "bench", "checks", "growth/gear_Obsidian_*"]
 BARE = {"meshes/generate_lods": "false", "meshes/create_shadow_meshes": "false"}
 PICTURES = {"import_script/path": '"res://web/slim.gd"', "gltf/embedded_image_handling": "3"}  # As they are. The script makes them small.
+SOUNDS = pathlib.Path(__file__).resolve().parent.parent / "music/web"
 FONTS = ["fonts/sans.ttf", "fonts/serif.otf"]
 TEXTS = {".gd", ".tscn", ".tres", ".json", ".godot", ".cfg", ".txt"}
 
@@ -48,6 +51,16 @@ def shorten(path: pathlib.Path, kept: set[str]) -> None:
         raise SystemExit(f"{path.name}: missing {''.join(sorted(lost))}")
 
 
+def quieten(folder: pathlib.Path) -> None:
+    """Puts the smaller sounds in the place of those in `folder`."""
+    known = json.loads((SOUNDS / "sources.json").read_text())
+    for path in folder.rglob("*.ogg"):
+        name = path.relative_to(folder).as_posix()
+        if known.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
+            raise SystemExit(f"{name} is new or changed: run music/web_ogg.py")
+        shutil.copy(SOUNDS / name, path)
+
+
 def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
     """Copies `source` to `copy`, shrinks it there and imports it. `godot(project, *arguments)` runs the editor."""
     shutil.copytree(source, copy, ignore=shutil.ignore_patterns("test_*", "preview_*", "tests"))
@@ -57,7 +70,15 @@ def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
     for name in MODELS:
         change(copy / f"{name}.glb.import", BARE | PICTURES)
     change(copy / "specials/rare.glb.import", BARE)
+    quieten(copy / "audio")
     kept = characters(copy)
     for name in FONTS:
         shorten(copy / name, kept)
     godot(copy, "--import")
+    # A crash in the middle must not end in a build without a model or a sound.
+    for path in copy.rglob("*.import"):
+        if ".godot" in path.parts:
+            continue
+        for made in re.findall(r'"res://([^"]+)"', "".join(re.findall(r"^dest_files=.*$", path.read_text(encoding="utf-8"), re.M))):
+            if not (copy / made).is_file() or (copy / made).stat().st_size == 0:
+                raise SystemExit(f"{path.name}: not imported")
