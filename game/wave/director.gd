@@ -11,6 +11,7 @@ signal keep_hit(amount: int)
 const Drone := preload("res://wave/drone.gd")
 const Encounters := preload("res://wave/encounters.gd")
 const Rare := preload("res://specials/rare.gd")
+const Tiers := preload("res://round/tiers.gd")
 const EDGE := 14.0
 const BEATS := [0.92, 0.88, 0.80]
 const GOLDEN_ANGLE := 2.39996323
@@ -69,6 +70,8 @@ var _beat := 0
 var _angle := 0.0
 var _swarm: Array[Node3D] = []
 var _separation_timer := 0.0
+var tier := 0  # Difficulty, set before start.
+var _plan: Dictionary = ROUNDS[0]
 var _round := 0
 var _began := 0.0
 var _ends := 0.0
@@ -114,17 +117,20 @@ func start(player: Node3D, duration: int) -> void:
 		_spawn(_angle + TAU * i / 8.0, 6.5 + (i % 3) * 1.65, false)
 
 func begin_round(number: int, seconds: float) -> void:
-	_round = clampi(number, 1, ROUNDS.size())
+	_round = maxi(1, number)
+	_plan = Tiers.plan(ROUNDS, _round, tier)
+	if _round > ROUNDS.size() and _round % ROUNDS.size() == 1:
+		schedule.begin_siege() # The three rare ones again.
 	_began = _elapsed
 	_ends = _elapsed + seconds
 	_next_beat = _elapsed + OPENING
 	_beat = 0
 	_orders.clear()
 	_crests.clear()
-	var peaks: Array = ROUNDS[_round - 1].crests
+	var peaks: Array = _plan.crests
 	for i in peaks.size():
 		_crests.append(_elapsed + (seconds - RUSH) * (i + 1) / (peaks.size() + 0.5))
-	schedule.book(_elapsed + seconds * 0.5 if _round in RARE_ROUNDS else INF)
+	schedule.book(_elapsed + seconds * 0.5 if _round % ROUNDS.size() in RARE_ROUNDS else INF)
 
 func _physics_process(delta: float) -> void:
 	var siege := is_instance_valid(keep)
@@ -230,7 +236,7 @@ func _emit_wave() -> void:
 # One group of the siege. The element and the lane hold for a few groups, so that tuning once
 # answers all of them and the player can step into the way.
 func _emit_group() -> void:
-	var plan: Dictionary = ROUNDS[_round - 1]
+	var plan := _plan
 	if _beat % LANE_BEATS == 0:
 		_lane += GOLDEN_ANGLE
 		_kin += 1
@@ -293,7 +299,7 @@ func _shape(form: String, count: int, kind: String) -> void:
 				var place := (i - (count - 1) / 2.0) * minf(1.8, 2.0 * EDGE / count)
 				_order(absf(place) * 0.05, kind, axis * EDGE + axis.cross(Vector3.UP) * place, true)
 		"lanes":
-			var lanes: int = ROUNDS[_round - 1].lanes
+			var lanes: int = _plan.lanes
 			for i in lanes:
 				_file(_lane + PI * 0.6 * i, ceili(count / float(lanes)), kind, true)
 
@@ -348,7 +354,7 @@ func _release() -> void:
 			return
 
 func _enlist(kind: String, point: Vector3, marches: bool) -> void:
-	var plan: Dictionary = ROUNDS[_round - 1]
+	var plan := _plan
 	if point.distance_to(_pilot.global_position) < PLAYER_GAP:
 		point = _entry(atan2(point.z, point.x)) # The player ran towards it.
 	var drone := Drone.new()
