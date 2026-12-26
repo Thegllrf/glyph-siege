@@ -39,5 +39,5 @@ void fragment() {
 	ALBEDO = mix(paint + vec3(.10, .035, .02) * rim * (1. - enamel), COLOR.rgb * .3, lamp);
 	METALLIC = mix(UV.x, .6, chip) * (1. - lamp);
 	ROUGHNESS = mix(.30, .62, wear);
-	EMISSION = COLOR.rgb * UV.y * (lamp * 2.4 + (1. - lamp) * (1. - chip));
+	EMISSION = COLOR.rgb * UV.y * (lamp * 1.7 + (1. - lamp) * (1. - chip));
 }

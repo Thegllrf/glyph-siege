@@ -17,7 +17,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-LACQUER, IRON, EDGE, RUST = '0B090A', '1D191A', '4B3F3A', '3A1A12'
+LACQUER, IRON, EDGE, RUST = '08090C', '15181E', '3C424C', '2A1410'
 RED, LIT, DEEP, EMBER, CORE = 'A3150A', 'E24A20', '4A0A06', 'FF5A18', 'FFC46A'
 SUN = np.array((-.40, .80, .45)) / np.linalg.norm((-.40, .80, .45))
 
@@ -100,7 +100,7 @@ class Machine:
             rings.append([tuple(c + x*u*w + n*v*d) for u, v in ((1, -.2), (.55, .8), (-.55, .8), (-1, -.2), (-.5, -.8), (.5, -.8))])
         self.loft([r[::-1] for r in rings], paint, metal=metal)
 
-    def spike(self, a, b, wide, paint=(EDGE, RUST), metal=.7, glow=0.):
+    def spike(self, a, b, wide, paint=(EDGE, IRON), metal=.7, glow=0.):
         a, b = np.array(a, float), np.array(b, float)
         y = unit(b - a)
         x = unit(np.cross(y, (0, 0, 1) if abs(y[2]) < .9 else (1, 0, 0)))
@@ -227,7 +227,9 @@ def leg(m, hip, knee, foot, phase, size=1.):
     m.limb(hip, knee, (.10*size, .13*size, .09*size), (.10*size, .12*size, .08*size), (IRON, LACQUER), out)
     m.limb(knee + (0, .06*size, 0), foot + (0, .08, 0), (.10*size, .15*size, .035*size), (.09*size, .13*size, .035*size), (EDGE, LACQUER), out)
     m.spike(knee + (0, .02, 0), knee + unit((knee[0]*.6, .9, -.1))*.32*size, .075*size)
-    m.limb(knee - out*.09*size, knee + out*.13*size, (.055*size,)*3, (.055*size,)*3, m.light, (0, 1, 0), 0.)
+    a, b = knee + (0, .02, 0) + out*.115*size, knee*.55 + foot*.45 + (0, .05, 0) + out*.118*size
+    x = unit(np.cross(b - a, out))*.022*size
+    m.face([a - x, b - x*.3, b + x*.3, a + x], m.light, 0., 1.)
     way = unit((foot[0]*.5, 0, .8 if foot[2] >= -.1 else -.8))
     for a in (-32, 32):
         toe = (turn('y', a)[:3, :3] @ way)*.24*size
@@ -244,17 +246,19 @@ def skull(m, size=1.):
         [(-.10, -.21, .20), (.10, -.21, .20), (.17, -.03, .19), (.09, .06, .17), (-.09, .06, .17), (-.17, -.03, .19)])], (EDGE, LACQUER))
     for e in (-1, 1):
         # The brow overhangs the eye and runs back into a horn.
-        m.limb((0, .07*s, .22*s), (e*.27*s, .16*s, .06*s), (.05*s,)*3, (.05*s,)*3, (EDGE, IRON), (0, 1, .3))
+        m.limb((0, .055*s, .24*s), (e*.28*s, .19*s, .06*s), (.05*s,)*3, (.05*s,)*3, (EDGE, IRON), (0, 1, .3))
         m.spike((e*.24*s, .14*s, .06*s), (e*.44*s, .42*s, -.12*s), .07*s)
         m.spike((e*.09*s, -.18*s, .15*s), (e*.13*s, -.40*s, .27*s), .05*s)
-    eye(m, (0, -.05*s, .215*s), .15*s)
+    eye(m, (0, -.045*s, .215*s), .115*s)
 
 
-def eye(m, at, wide):
+def eye(m, at, r):
+    """One round lens in a dark socket; the brow cuts off its top."""
     x, y, z = at
-    h = wide*.42
-    m.face([(x - wide, y + h*.7, z - .02), (x - wide*.3, y - h*.7, z), (x + wide*.3, y - h*.7, z), (x + wide, y + h*.7, z - .02), (x, y + h*.45, z)], m.light, 0., 1.)
-    m.face([(x - wide*.4, y - h*.4, z + .008), (x + wide*.4, y - h*.4, z + .008), (x + wide*.3, y + h*.25, z + .008), (x - wide*.3, y + h*.25, z + .008)], CORE, 0., 1.)
+    ring = lambda k, h: [(x + cos(a)*r*k, y + sin(a)*r*k, z + h) for a in (pi/8 + i*pi/4 for i in range(8))]
+    m.loft([ring(1.45, -.05), ring(1.30, .03), ring(1., .0)], LACQUER, (False, False))
+    m.face(ring(1., .0), m.light, 0., 1.)
+    m.face(ring(.5, .012), CORE, 0., 1.)
 
 
 # ------------------------------------------------------------ machines
@@ -272,8 +276,8 @@ def husk():
         m.spike((x, y, -.18), (x*1.3, y + long*.62, -.24 - long*.60), .10)
     for e in (-1, 1):       # heat between the shell and the hump
         m.face([(e*.665, -.06, -.17), (e*.665, .40, -.17), (e*.60, .36, -.27), (e*.60, -.06, -.27)][::e], m.light, 0., 1.)
-    m.frame = move(.20, -.40, .20) @ turn('x', -24)
-    skull(m, 1.05)
+    m.frame = move(.20, -.36, .20) @ turn('x', -20)
+    skull(m, 1.22)
     m.frame = np.eye(4)
     g = -m.ground
     for e in (-1, 1):
