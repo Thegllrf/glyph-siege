@@ -96,6 +96,8 @@ func visible_pools() -> int:
 
 
 func _process(delta: float) -> void:
+	if get_parent() is Window and get_parent().get_child_count() == 1:
+		queue_free() # Outside an arena nobody else removes it: the last one leaves too.
 	now += delta
 	for pool in _pools:
 		pool.visible = now < pool.until or now < WARM
