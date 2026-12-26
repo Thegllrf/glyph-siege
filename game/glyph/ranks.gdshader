@@ -36,8 +36,10 @@ void fragment() {
 	float chip = enamel * smoothstep(.64, .68, wear);
 	vec3 paint = mix(COLOR.rgb * mix(.55, 1.25, wear), vec3(.03, .022, .02), chip * .9);
 	float rim = pow(1. - max(0., dot(NORMAL, VIEW)), 3.);
-	ALBEDO = mix(paint + vec3(.10, .035, .02) * rim * (1. - enamel), COLOR.rgb * .3, lamp);
+	// Dark iron would vanish on a dark board: its outline catches the fire.
+	vec3 warm = vec3(.42, .15, .06) * rim * (1. - enamel) * (1. - lamp);
+	ALBEDO = mix(paint + warm * .4, COLOR.rgb * .3, lamp);
 	METALLIC = mix(UV.x, .6, chip) * (1. - lamp);
 	ROUGHNESS = mix(.30, .62, wear);
-	EMISSION = COLOR.rgb * UV.y * (lamp * 1.7 + (1. - lamp) * (1. - chip));
+	EMISSION = COLOR.rgb * UV.y * (lamp * 1.7 + (1. - lamp) * (1. - chip)) + warm * .5;
 }
