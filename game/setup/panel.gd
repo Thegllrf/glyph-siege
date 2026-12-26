@@ -1,6 +1,6 @@
 extends Control
-## The settings page. It lies over the title or the pause menu, writes into options.gd and applies
-## every change at once. `changed` tells the main scene what else has to follow.
+## The settings page. It lies over the title or the pause menu, writes into options.gd, and every
+## change is applied and saved at once. `changed` tells the main scene what else has to follow.
 signal changed(what: String)
 
 const Options := preload("res://setup/options.gd")
@@ -58,11 +58,6 @@ func open() -> void:
 	queue_redraw()
 
 
-func close() -> void:
-	Options.save()
-	hide()
-
-
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event is InputEventKey or event.keycode == KEY_M or event.meta_pressed or event.ctrl_pressed or event.alt_pressed:
 		return
@@ -81,7 +76,7 @@ func _input(event: InputEvent) -> void:
 	elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and ROWS[_row].has("values"):
 		_step(1, true)
 	elif event.keycode in [KEY_ESCAPE, KEY_O]:
-		close()
+		hide()
 	elif event.keycode == KEY_BACKSPACE:
 		_reset()
 	queue_redraw()
@@ -112,6 +107,7 @@ func _reset() -> void:
 func _follow(what: String) -> void:
 	Options.apply(get_viewport())
 	Options.apply_window()
+	Options.save()
 	changed.emit(what)
 	queue_redraw()
 
@@ -134,8 +130,6 @@ func _gui_input(event: InputEvent) -> void:
 	var at: Vector2 = event.position * FRAME / size
 	var press: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if _drag >= 0:
-			Options.save()
 		_drag = -1
 	_under = "reset" if RESET.has_point(at) else "done" if DONE.has_point(at) else ""
 	for i in ROWS.size():
@@ -158,7 +152,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif press and _under == "reset":
 		_reset()
 	elif press and _under == "done":
-		close()
+		hide()
 	mouse_default_cursor_shape = CURSOR_ARROW if _under == "" else CURSOR_POINTING_HAND
 	queue_redraw()
 
