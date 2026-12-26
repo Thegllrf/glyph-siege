@@ -6,6 +6,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 
 uniform float now;
 varying flat vec4 info; // kind, age, power, seed
+varying flat vec4 hue;
 varying flat vec3 size; // length of the shot, half width of the wave, seconds of flight
 varying vec2 path; // metres along the shot, -1 to 1 across. The wave: across, metres from its front
 
@@ -15,6 +16,7 @@ const float TAIL = 2.3;
 
 void vertex() {
 	vec3 form = MODEL_MATRIX[0].xyz; // half width, birth, life
+	hue = hue_of(form);
 	vec3 look = MODEL_MATRIX[1].xyz; // kind, power, lane. For a cut: side * (1 + power). For darts: metres to the first hit. For smoke: how much it hides halfway, height of its bow
 	vec3 beam = MODEL_MATRIX[2].xyz;
 	float age = now - form.y;
@@ -176,6 +178,6 @@ void fragment() {
 	} else {
 		c = smoke(path.x, path.y);
 	}
-	ALBEDO = c.rgb;
+	ALBEDO = dye(c.rgb, hue);
 	ALPHA = c.a;
 }
