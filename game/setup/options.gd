@@ -7,8 +7,8 @@ const Tiers := preload("res://round/tiers.gd")
 const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
-const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1}
-const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1]}
+const DEFAULTS := {"music": 100, "piece": 0, "sound": 100, "quality": -1, "full": 0, "shake": 1}
+const LIMITS := {"music": [0, 100], "piece": [0, 3], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1]}
 
 static var path := "user://setup.json" # Empty: nothing is read or written.
 static var values := DEFAULTS.duplicate()
@@ -112,10 +112,10 @@ static func is_full() -> bool:
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 
-## The player of the music gets the music bus, every other one below `sfx` the bus for sounds.
+## Everything that belongs to the music gets the music bus, every other one below `sfx` the bus for sounds.
 static func route(sfx: Node) -> void:
 	for player: AudioStreamPlayer in sfx.find_children("*", "AudioStreamPlayer", true, false):
-		player.bus = &"Music" if player.get_parent() == sfx.score else &"Sound"
+		player.bus = &"Music" if sfx.score.is_ancestor_of(player) else &"Sound"
 
 
 static func _bus(bus: String) -> int:
