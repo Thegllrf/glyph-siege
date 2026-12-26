@@ -370,8 +370,10 @@ func _cost() -> void:
 
 ## The real weapon: found by group, as wide as it looks, and the armour counts.
 func _weapon() -> void:
+	var arena := Node3D.new() # The effects of the weapon live in it, too.
+	root.add_child(arena)
 	var weapon := Weapon.new()
-	root.add_child(weapon)
+	arena.add_child(weapon)
 	weapon.damage = 3
 	var foe := _foe(Ram, Vector3(9, 0, 0), 1.2, 9)
 	var player := Vector3(4, 0, 0.75)
@@ -382,7 +384,7 @@ func _weapon() -> void:
 	foe.advance(TICK, core.position, player)
 	weapon.shoot(player, Vector3.FORWARD)
 	_check(foe._hp == 5, "hurt from the side, %d left" % foe._hp)
-	weapon.queue_free()
+	arena.queue_free()
 	foe.queue_free()
 	await process_frame
 
