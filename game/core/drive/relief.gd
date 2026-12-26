@@ -9,6 +9,7 @@ const HICCUP := 0.25
 const SCALES: Array[float] = [1.0, 0.8, 0.65, 0.5]
 
 static var step := 0 # Stays for the next game: the card does not get faster.
+static var fixed := -1 # A step chosen on the settings page, which ends the automatic. -1: none.
 var _slow := SLOW
 var _slow_for := 0.0
 var _smooth := 0.0
@@ -21,7 +22,7 @@ func _ready() -> void:
 	var rate := DisplayServer.screen_get_refresh_rate()
 	if rate > 0:
 		_slow = maxf(SLOW, 1.3 / rate)
-	_apply()
+	apply(get_viewport())
 
 
 func _process(_delta: float) -> void:
@@ -34,7 +35,7 @@ func _process(_delta: float) -> void:
 
 ## Takes the length of one frame. Returns true when it lowered the picture.
 func feel(spent: float) -> bool:
-	if spent > HICCUP or step == SCALES.size() - 1:
+	if fixed >= 0 or spent > HICCUP or step == SCALES.size() - 1:
 		return false
 	_smooth = lerpf(_smooth, spent, 0.1)
 	_slow_for = _slow_for + spent if _smooth > _slow else 0.0
@@ -43,12 +44,11 @@ func feel(spent: float) -> bool:
 	_slow_for = 0.0
 	_smooth = 0.0
 	step += 1
-	_apply()
+	apply(get_viewport())
 	return true
 
 
-func _apply() -> void:
-	var view := get_viewport()
-	view.scaling_3d_scale = SCALES[step]
-	if step >= 2:
-		view.msaa_3d = Viewport.MSAA_DISABLED
+static func apply(view: Viewport) -> void:
+	var now := fixed if fixed >= 0 else step
+	view.scaling_3d_scale = SCALES[now]
+	view.msaa_3d = Viewport.MSAA_DISABLED if now >= 2 else ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
