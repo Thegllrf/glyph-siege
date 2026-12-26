@@ -77,6 +77,8 @@ func _go() -> void:
 	await _lights()
 	await _trail()
 	print("Feel: %d checks, %d failures" % [checks, failures])
+	app.queue_free()
+	await process_frame
 	quit(mini(failures, 1))
 
 
@@ -141,17 +143,17 @@ func _numbers() -> void:
 		app.waves._enlist("口", Vector3(-13, 0, i - 14.0), false)
 		foes.append(app.waves._swarm.back())
 		foes[i].set_physics_process(false)
-	var value := func(foe: Node3D) -> float:
-		return numbers.multimesh.get_instance_transform(numbers._open[foe.get_instance_id()][0]).basis.y.x
+	var value := func(foe: Node3D) -> int:
+		return numbers._open[foe.get_instance_id()][2]
 	numbers._busy.clear()
 	Numbers.tell(foes[0], 2)
 	Numbers.tell(foes[0], 3)
-	_check(value.call(foes[0]) == 5.0, "hits on one enemy are one number")
+	_check(value.call(foes[0]) == 5, "hits on one enemy are one number")
 	for foe in foes:
 		Numbers.tell(foe, 1)
 	_check(numbers._busy.size() == Numbers.CROWD, "no more than %d plain ones" % Numbers.CROWD)
 	Numbers.tell(foes[29], 7, Numbers.CRIT)
-	_check(value.call(foes[29]) == 7.0, "a crit always finds room")
+	_check(value.call(foes[29]) == 7, "a crit always finds room")
 	Options.values.numbers = 0
 	app.menu.setup.changed.emit("numbers")
 	numbers._open.clear()
