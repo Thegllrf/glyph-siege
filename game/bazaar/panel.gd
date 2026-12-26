@@ -9,6 +9,9 @@ signal turn(index: int) # Tokens into the element that they feed.
 signal call_in(index: int) # Enemies of an element for the next round.
 signal closed()
 
+## Gets the id of an offer and gives one text for each of its lines, "1.00 → 1.05", or "" where no number changes.
+var preview := Callable()
+
 const Wheel := preload("res://five/wheel.gd")
 const Dial := preload("res://five/dial.gd")
 const FRAME := Vector2(1600, 900)
@@ -103,6 +106,9 @@ func present(state: Dictionary) -> void:
 	var old := _state
 	_state = state.duplicate(true)
 	_state.merge(BLANK.duplicate(true))
+	for offer: Dictionary in _state.offers:
+		if preview.is_valid() and offer and not offer.sold and not offer.get("arm", false):
+			offer.changes = preview.call(offer.id)
 	if not _state.shopping and (not visible or old.shopping or old.round != _state.round):
 		_manual.start(_state)
 	if _state.shopping:
@@ -439,21 +445,28 @@ func _wrap(text: String, font: Font, px: int, width: float) -> PackedStringArray
 
 
 ## The largest size at which all effect lines of a card fit into TEXT.
-func _compose(lines: Array) -> Dictionary:
+## The largest letters that have room. `changes` stand at the right end of their lines, on a row of their own
+## where a line is too long, and not at all if the card would be too full.
+func _compose(lines: Array, changes := []) -> Dictionary:
 	var font := get_theme_default_font()
 	var made := {}
 	for px: int in [23, 22, 21, 20, 19, 18, 17, 16]:
 		var pitch := px + 6
 		var parts := []
 		var height := -7.0
-		for line: Dictionary in lines.slice(0, 4):
+		for i in mini(4, lines.size()):
+			var line: Dictionary = lines[i]
 			var rows := _wrap(line.text.replace("\n", " "), font, px, TEXT.size.x - 34)
-			parts.append({"rows": rows, "good": line.good})
+			var change: String = changes[i].replace(" → ", "→").replace("→−", "→ −") if i < changes.size() else ""
+			var wide := func(text: String, size: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			if change and wide.call(rows[-1], px) + wide.call(change, px - 3) + 10.0 > TEXT.size.x - 30:
+				rows.append("")
+			parts.append({"rows": rows, "good": line.good, "change": change})
 			height += rows.size() * pitch + 7
 		made = {"px": px, "pitch": pitch, "parts": parts, "height": height}
 		if height <= TEXT.size.y:
-			break
-	return made
+			return made
+	return _compose(lines) if changes else made
 
 
 func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, align := 0.0, song := false) -> void:
@@ -615,6 +628,9 @@ func _card(i: int, offer: Dictionary) -> void:
 	_label(look.name, 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
 	for k: int in offer.tier + 1:
 		_diamond(Vector2(56 + k * 13, 30), 5, look.tone)
+	if offer.get("arm", false):
+		draw_rect(Rect2(14, 54, 66, 25), look.tone, false, 1.25)
+		_label("副武器", 47, 73, 18, look.tone, 60, 0.5)
 	if offer.max > 0 or offer.owned > 0:
 		var tint: Color = look.tone if offer.tier == 3 else FADED
 		_label("已有", CARD.x - 16, 116, 17, tint, 50, 1.0)
@@ -683,7 +699,7 @@ func _emblem(tier: int, look: Dictionary, p: Vector2, turn: int) -> void:
 
 func _effects(offer: Dictionary) -> void:
 	if not offer.has("text"):
-		offer.text = _compose(offer.lines)
+		offer.text = _compose(offer.lines, offer.get("changes", []))
 	var text: Dictionary = offer.text
 	var y: float = TEXT.position.y + minf(8.0, (TEXT.size.y - text.height) * 0.5)
 	for part: Dictionary in text.parts:
@@ -694,6 +710,9 @@ func _effects(offer: Dictionary) -> void:
 		for row: String in part.rows:
 			_label(row, TEXT.position.x + 30, y + text.px * 0.98, text.px, PAPER if part.good else Color("ffc0a4"), TEXT.size.x - 30)
 			y += text.pitch
+		if part.change:
+			var tone := FADED if not "→" in part.change else GAIN if part.good else LOSS
+			_label(part.change, TEXT.end.x, y - text.pitch + text.px * 0.98, text.px - 3, tone, TEXT.size.x - 30, 1.0)
 		y += 7
 
 

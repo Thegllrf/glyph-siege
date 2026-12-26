@@ -15,6 +15,7 @@ uniform vec3 moon;
 uniform vec3 moon_tint;
 uniform vec2 flash;
 uniform float drift;
+uniform float snow = 0.; // 1: white along the ridges and on the spurs that take light.
 varying vec3 world;
 
 void vertex() {
@@ -36,6 +37,12 @@ void fragment() {
 	float relief = clamp(.5+(body-lee)*5.5,0.,1.);
 	vec3 col = mix(ink*.55,mix(ink*1.35,light_of(mist),.10+.06*layer),relief*smoothstep(.30,.62,brush*.6+body*.4));
 	col = mix(ink*.62,col,smoothstep(.0,2.6,UV.y));
+
+	if (snow > 0.) {
+		float cover = smoothstep(.30,.62,relief*.45+brush*.40+.34*exp(-UV.y*.22));
+		vec3 cold = mix(light_of(mist)*1.15,light_of(ink_far)*1.4,.30+.40*(1.-relief));
+		col = mix(col,cold,snow*cover*smoothstep(26.,5.,UV.y)*.85);
+	}
 
 	// The air burns a little around the sun and the moon.
 	vec3 light = light_of(sun_tint)*exp(-length(at-sun.xy)*5.5)+light_of(moon_tint)*exp(-length(at-moon.xy)*6.);
