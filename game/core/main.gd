@@ -52,6 +52,8 @@ const Rack := preload("res://swap/rack.gd")
 var rack: Rack
 const Growth := preload("res://growth/growth.gd")
 var growth: Growth
+const Arms := preload("res://arms/arms.gd")
+var arms: Arms # The second weapons.
 var tiles: Control
 var _refused := 0 # How often a key for another mech did nothing.
 const Elements := preload("res://phases/elements.gd")
@@ -189,6 +191,10 @@ func start(seconds: int) -> void:
 		rack.add_child(growth)
 		growth.setup(rack,siege.bag)
 		growth.growing.connect(sfx.cue.bind("swap"))
+		arms = Arms.new()
+		arena.add_child(arms)
+		arms.setup(pilot,weapon,siege.bag,rack,forge.touch)
+		arms.cue.connect(sfx.cue)
 		tiles = preload("res://swap/tiles.gd").new()
 		overlay.add_child(tiles)
 		tiles.offset_top = 82 # No weapon panel below them.

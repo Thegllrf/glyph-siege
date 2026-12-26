@@ -39,6 +39,8 @@ func _test() -> void:
 	app.run.hp = 3
 	siege.keep.hp = 20
 	for id: String in Catalog.ITEMS:
+		if Catalog.is_arm(id): # Its own lines compare, and the panel asks for no others.
+			continue
 		for again in 2:
 			if siege.bag.full(id):
 				break
