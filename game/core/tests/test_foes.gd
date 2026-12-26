@@ -135,9 +135,15 @@ func _test() -> void:
 	check(hurt[0] == 0 and siege.keep.hp == core, "A blow into the empty hurts nobody")
 	boss.take_hit(99999)
 	check(not app.run.finished, "His fall is shown first")
-	for i in int(siege.FALL_SECONDS * 60) + 30:
-		app.run.hp = app.run.max_hp
-		await physics_frame
+	# The last shell is still in the air: it must not turn the victory into a defeat.
+	app.run.hp = 1
+	app.run.lives = 0
+	app.run.shields = 0
+	app.run.invulnerable = 0.0
+	await wait(20)
+	app.run.hurt(1)
+	siege.keep.hurt(99999)
+	await wait(int(siege.FALL_SECONDS * 60) + 10)
 	check(app.run.finished and app.run.won, "and wins the siege")
 	print("FOES ", checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)
