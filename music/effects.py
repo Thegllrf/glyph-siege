@@ -591,16 +591,16 @@ def shell():
 # Name -> variants, and how loud its loudest 0.2 s is in the game (as LUFS). From this follows the volume in game/audio/effects/table.gd.
 SOUNDS = {
     # What must be understood at once.
-    core_low: (1, -15.5), gun_whistle: (2, -20.5), ram_charge: (2, -19.0), edict_charge: (1, -19.0), bow_draw: (3, -20.5), core_hit: (3, -20.5), hit: (3, -18.0), core_lost: (1, -15.0),
+    core_low: (1, -16.0), gun_whistle: (2, -20.5), ram_charge: (2, -19.0), edict_charge: (1, -20.0), bow_draw: (3, -22.0), core_hit: (3, -20.5), hit: (3, -18.0), core_lost: (1, -15.0),
     # The largest things on the board.
     edict_strike: (1, -16.5), giant_strike: (3, -17.0), giant_fall: (2, -16.5), giant_step: (3, -23.0), mortar: (2, -19.0),
     # The own weapons, heard three to five times a second.
-    slash: (5, -25.0), thrust: (5, -26.0), pierce: (3, -24.0), cannon: (5, -23.5), burst: (4, -24.0), stamp: (5, -23.0), stamp_hard: (3, -20.5), wing_shot: (4, -38.0),
+    slash: (5, -29.0), thrust: (5, -30.5), pierce: (3, -27.5), cannon: (5, -27.0), burst: (4, -27.5), stamp: (5, -26.5), stamp_hard: (3, -23.5), wing_shot: (4, -42.0),
     # The crowd.
-    iron: (6, -35.0), shatter: (6, -30.0), ram_clang: (3, -29.0), bow_shot: (3, -26.5), gun_shot: (3, -25.5), gun_impact: (3, -23.5),
+    iron: (6, -39.0), shatter: (6, -34.0), ram_clang: (3, -33.0), bow_shot: (3, -29.0), gun_shot: (3, -28.0), gun_impact: (3, -26.0),
     # Changes, rounds and money.
     swap: (2, -23.0), guard: (2, -23.0), evolve: (1, -20.0), level_up: (1, -21.0), round_start: (1, -18.0), round_won: (1, -18.0), end: (1, -18.0),
-    buy: (1, -22.5), refuse: (1, -24.0), coin: (3, -26.0), token: (5, -32.0), start: (2, -27.0),
+    buy: (1, -22.5), refuse: (1, -24.0), coin: (3, -28.0), token: (5, -32.0), start: (2, -27.0),
     # The rare ones.
     boom: (2, -21.5), spark: (2, -26.0), rain: (1, -24.0), jump: (2, -26.0), shell: (2, -22.0),
 }
@@ -614,6 +614,26 @@ def loud(x):
     w = seconds(0.2)
     power = np.cumsum(np.vstack([np.zeros(2), kit._weighted(np.vstack([x, np.zeros((w, 2))])) ** 2]), axis=0)
     return -0.691 + 10 * np.log10(((power[w:] - power[:-w]) / w).sum(axis=1).max() + 1e-12)
+
+
+# What strikes or is struck, again and again: how much of the highs goes, where they end, how much body comes in, and how many
+# seconds the blow takes to rise. The own weapons sound for ten minutes, so none of them may be sharp.
+MELLOW = {
+    slash: (9, 3600, 4, 0.010), thrust: (9, 3200, 4, 0.004), pierce: (8, 3600, 4, 0.006), cannon: (8, 3200, 3, 0.004), burst: (8, 3000, 3, 0.005),
+    stamp: (8, 2800, 3, 0.004), stamp_hard: (7, 3000, 2, 0.005), wing_shot: (9, 3000, 3, 0.003),
+    iron: (9, 3000, 4, 0.003), shatter: (9, 3000, 4, 0.004), ram_clang: (8, 3400, 5, 0.003), bow_shot: (7, 3400, 3, 0.004), hit: (6, 4200, 2, 0.002), giant_strike: (5, 4000, 1, 0.003), gun_shot: (7, 3200, 3, 0.004), gun_impact: (7, 3000, 3, 0.004),
+    # A warning is clear because the rest gives way to it, not because it is shrill.
+    edict_charge: (7, 4600, 3, 0.003), bow_draw: (5, 4600, 2, 0.003), core_low: (4, 5000, 1, 0.003), core_hit: (4, 4200, 1, 0.003),
+    edict_strike: (5, 4600, 2, 0.003), spark: (6, 4200, 2, 0.003), shell: (6, 4200, 2, 0.003), guard: (5, 4600, 2, 0.003), coin: (4, 6500, 0, 0.002),
+}
+
+
+def mellow(x, depth, top, body, rise):
+    """Round instead of sharp: less above 2 kHz, more between 150 and 800 Hz, and no blow that starts at full height."""
+    x = eq(eq(eq(x, "highshelf", 1900, 0.7, -depth), "low", top, order=2), "bell", 340, 0.5, body)
+    start = int(np.argmax(np.abs(x).max(axis=1) > 0.02 * np.abs(x).max()))
+    t = np.maximum(0, np.arange(len(x)) - start) / SR
+    return x * ((0.5 - 0.5 * np.cos(np.pi * np.minimum(1, t / rise))) * (1 - 0.35 * np.exp(-t / 0.012)))[:, None]
 
 
 def soft(x, top):
@@ -636,6 +656,8 @@ def main(folder, only):
         for i in range(count):
             kit.reseed(zlib.crc32(f"{name}{i}".encode()))
             x = make(TOKENS[i]) if make is token else make()
+            if make in MELLOW:
+                x = mellow(x, *MELLOW[make])
             x = kit.width(x, 1.0, 180)
             x[:8] *= np.linspace(0, 1, 8)[:, None]
             takes.append(x)
