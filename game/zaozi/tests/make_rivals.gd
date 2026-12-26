@@ -1,7 +1,7 @@
 extends SceneTree
 ## Makes the boards of zaozi/rivals.gd: bots build them with the money of each round, by the rules of the shop.
 ## 1. Bots shop through all rounds, those from number 100 on without a taste of their own:
-##    godot --headless --path game -s res://zaozi/tests/make_rivals.gd -- shop from=0 count=36     and   shop from=100 count=16
+##    godot --headless --path game -s res://zaozi/tests/make_rivals.gd -- shop from=0 count=36     and   shop from=100 count=40
 ## 2. The boards with a taste fight those without, and boards of chosen strengths are kept, here for rounds 1 to 14:
 ##    -- pick <file with the lines of step 1> 1 14
 
@@ -13,8 +13,8 @@ const Words := preload("res://zaozi/words.gd")
 const KEPT := 5
 const PLAIN := 100
 ## How often the weakest and the strongest kept board beat the plain bot, in the first and in the last round.
-const EASY := [0.10, 0.36]
-const HARD := [0.25, 0.60]
+const EASY := [0.04, 0.30]
+const HARD := [0.30, 0.65]
 
 
 func _initialize() -> void:

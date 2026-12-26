@@ -1,5 +1,5 @@
 extends SceneTree
-## The simple bot plays whole runs. Prints a line per round and per character.
+## The simple bot plays whole runs. Prints how often it won in every round, and with every character.
 ## godot --headless --path game -s res://zaozi/tests/play_runs.gd -- runs=50 from=1
 
 const Run := preload("res://zaozi/run.gd")
@@ -33,7 +33,7 @@ func _initialize() -> void:
 			for unit: Dictionary in result.sides[0].units:
 				if unit.word and not seen.has(unit.word):
 					seen[unit.word] = true
-					var word: Array = words.get_or_add(unit.word, [0, 0])
+					var word: Array = words.get_or_add(unit.word, {}).get_or_add(run.number, [0, 0])
 					word[0] += 1
 					word[1] += won
 			if run.is_over():
@@ -41,6 +41,7 @@ func _initialize() -> void:
 			run.next()
 		finished += int(run.wins >= Run.WINS)
 		ends[run.wins] = ends.get(run.wins, 0) + 1
-	# One line of JSON, so that several processes can be added up.
+	# One line of JSON, so that several processes can be added up. Characters are counted per round, as the later
+	# rounds are harder for all of them.
 	print("RESULT ", JSON.stringify({"runs": options.runs, "finished": finished, "rounds": rounds, "words": words, "ends": ends, "ticks": time, "fights": fights}))
 	quit()
