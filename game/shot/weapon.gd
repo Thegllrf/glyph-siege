@@ -3,17 +3,19 @@ extends Node3D
 
 signal impact(point: Vector3, piercing: bool)
 signal discharged(piercing: bool)
+signal exploded(radius: float)
 signal countered(point: Vector3)
 
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
-const WIDE_BEAM := 0.6
+const WIDE_BEAM := 1.1 # As wide as the sword wave looks.
 const BURST_RADIUS := 2.0
 ## Closer hits do not explode, so the cannon cannot clear a ring of enemies
 ## around a player who stands still.
 const MIN_BLAST := 2.75
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
+const Elements := preload("res://phases/elements.gd")
 const MUZZLE := Vector3.UP * 1.25
 const HIT_HEIGHT := Vector3.UP * 0.8
 
@@ -92,7 +94,7 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 		var point := target.global_position
 		point.y = 0.0
 		var direct_id := target.get_instance_id()
-		_strike(target)
+		_strike(target, volley)
 		volley.hit(point + HIT_HEIGHT)
 		impact.emit(point + HIT_HEIGHT, piercing)
 		if cannon and point.distance_to(origin) >= MIN_BLAST:
@@ -120,24 +122,27 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 		if not is_instance_valid(victim) or victim.is_queued_for_deletion() or not victim.is_in_group(&"mobs"):
 			continue
 		var point := victim.global_position + HIT_HEIGHT
-		_strike(victim)
+		_strike(victim, volley)
 		impact.emit(point, false)
 		volley.hit(point, true)
 		remaining -= 1
 		if remaining == 0:
 			break
 	volley.detonate(center, radius)
+	exploded.emit(radius)
 
 
-func _strike(target: Node3D) -> void:
+func _strike(target: Node3D, volley: Volley) -> void:
 	var kind: Variant = target.get(&"element")
 	var amount := _whole(damage)
 	if crit > 0.0 and randf() < crit:
 		amount *= 2
+		volley.critical(target.global_position + HIT_HEIGHT)
 	var dealt := Wuxing.hit(amount, element, kind) if kind else amount
 	if dealt > amount:
 		dealt = _whole(dealt * (1.0 + counter))
 		countered.emit(target.global_position + HIT_HEIGHT)
+		volley.counter(target.global_position + HIT_HEIGHT, Elements.COLORS[Elements.GLYPHS.find(element)])
 	target.call(&"take_hit", dealt)
 
 
