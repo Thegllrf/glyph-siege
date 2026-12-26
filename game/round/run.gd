@@ -3,8 +3,7 @@ extends CanvasLayer
 signal evolved()
 signal ended(won: bool)
 signal retry()
-signal offer()
-signal picked(kind: String)
+signal round_over(number: int)
 signal menu_requested()
 signal hurt_feedback(blocked: bool)
 
@@ -12,7 +11,8 @@ const MAX_HP := 5
 const FEE := 88
 const EVOLVE_KILLS := 8
 const EVOLVE_SECONDS := 45.0
-const OFFER_SECONDS := 90.0
+const SIEGE := 180 # Three rounds with a core to defend.
+const ROUND_SECONDS := 60.0
 const UPGRADES := ["speed", "power", "shield"]
 const EPSILON := 0.000001
 
@@ -31,8 +31,10 @@ var notice := ""
 var notice_time := 0.0
 var elapsed := 0.0
 var upgraded := false
-var choosing := false
-var chosen := ""
+var held := 0 # Rounds survived.
+var boosts := {"speed": 0, "power": 0}
+var lives := 0
+var core_lost := false
 var shield := false
 var reserve_shield := false
 var finished := false
@@ -59,8 +61,10 @@ func begin(seconds: int) -> void:
 	notice_time = 0.0
 	elapsed = 0.0
 	upgraded = false
-	choosing = false
-	chosen = ""
+	held = 0
+	boosts = {"speed": 0, "power": 0}
+	lives = 0
+	core_lost = false
 	shield = false
 	reserve_shield = false
 	finished = false
@@ -77,7 +81,7 @@ func begin(seconds: int) -> void:
 
 
 func _is_playing() -> bool:
-	return duration > 0 and not finished and not choosing and not get_tree().paused
+	return duration > 0 and not finished and not get_tree().paused
 
 
 func _physics_process(delta: float) -> void:
@@ -91,7 +95,8 @@ func _physics_process(delta: float) -> void:
 	invulnerable = maxf(0.0, invulnerable - delta)
 	feedback_time = maxf(0.0, feedback_time - delta)
 	evolution_time = maxf(0.0, evolution_time - delta)
-	elapsed = minf(duration, elapsed + delta)
+	var limit := (held + 1) * ROUND_SECONDS if duration == SIEGE else float(duration)
+	elapsed = minf(limit, elapsed + delta)
 	if previous != int(elapsed) or animating:
 		$HUD.queue_redraw()
 	if elapsed + EPSILON >= duration:
@@ -102,14 +107,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if elapsed + EPSILON >= EVOLVE_SECONDS:
 		_evolve()
-	if duration == 180 and chosen.is_empty() and elapsed + EPSILON >= OFFER_SECONDS:
-		choosing = true
-		$HUD.refresh_buttons()
-		offer.emit()
+	if duration == SIEGE and elapsed + EPSILON >= limit:
+		held += 1
+		round_over.emit(held)
 
 
 func _resolve_timeout(run_id: int) -> void:
 	if _run_id == run_id and _timeout_pending and not finished:
+		held += int(duration == SIEGE)
 		_finish(duration != 30 and hp > 0)
 
 
@@ -164,20 +169,29 @@ func hurt(amount: int) -> void:
 		hp = maxi(0, hp - amount)
 	$HUD.queue_redraw()
 	hurt_feedback.emit(blocked_hit)
-	if hp == 0:
+	if hp == 0 and lives > 0:
+		lives -= 1
+		hp = MAX_HP
+		invulnerable = 2.0
+		announce("备用机甲已启动")
+	elif hp == 0:
 		_finish(false)
 
 
-func choose(kind: String) -> void:
-	if not choosing or finished or not kind in UPGRADES:
+func upgrade(kind: String) -> void:
+	if finished or not kind in UPGRADES:
 		return
-	chosen = kind
 	if kind == "shield":
 		reserve_shield = shield
 		shield = true
-	choosing = false
-	$HUD.refresh_buttons()
-	picked.emit(kind)
+	else:
+		boosts[kind] += 1
+	$HUD.queue_redraw()
+
+
+func lose_core() -> void:
+	core_lost = not finished
+	_finish(false)
 
 
 func _finish(victory: bool) -> void:
@@ -186,7 +200,6 @@ func _finish(victory: bool) -> void:
 	won = victory
 	finished = true
 	_timeout_pending = false
-	choosing = false
 	$HUD.refresh_buttons()
 	ended.emit(won)
 
@@ -204,9 +217,6 @@ func request_exit(replay: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if choosing and event.keycode in [KEY_1, KEY_2, KEY_3]:
-		get_viewport().set_input_as_handled()
-		choose(UPGRADES[event.keycode - KEY_1])
-	elif finished and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+	if finished and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
 		request_exit(true)

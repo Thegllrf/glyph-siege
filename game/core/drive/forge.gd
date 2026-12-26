@@ -1,4 +1,6 @@
 extends Node
+signal gathered(amount: int)
+signal tuned(index: int)
 ## Owns a single run's inventory. All clocks below use the gameplay clock.
 const ELEMENTS := ["金","木","水","火","土"]
 const HOTKEYS := [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B]
@@ -59,8 +61,10 @@ func on_kill(foe: Node3D) -> void:
 func _collect(index:int, amount:int) -> void:
 	if _run.finished or get_tree().paused or index < 0 or index >= 5 or amount <= 0:
 		return
-	stock[index] += amount * (2 if active == index else 1)
+	var gained := amount * (2 if active == index else 1)
+	stock[index] += gained
 	_refresh()
+	gathered.emit(gained)
 
 func credit(amount:int) -> void:
 	if amount > 0 and not _run.finished:
@@ -73,6 +77,7 @@ func tune(index:int) -> void:
 	active = index
 	_aura.tune(active)
 	_refresh()
+	tuned.emit(active)
 
 func _live(i:int) -> bool:
 	return _until[i] > _run.elapsed
@@ -95,16 +100,16 @@ func cast() -> bool:
 		_run.hp += 1
 	if active == 4:
 		_run.shield = true
-	_apply()
+	apply()
 	_aura.tune(active)
 	_run.announce(SKILLS[active])
 	_refresh()
 	return true
 
-func _apply() -> void:
+func apply() -> void:
 	# Rebuild from base values so expiring buffs never erase upgrades.
-	_weapon.damage = 1 + forged + int(_run.chosen == "power") + int(_live(0))
-	_pilot.fire_interval = _base_period * pow(.90,springs) * (.75 if _run.chosen == "speed" else 1.) * (.5 if _live(3) else 1.)
+	_weapon.damage = 1 + forged + _run.boosts.power + int(_live(0))
+	_pilot.fire_interval = _base_period * pow(.90,springs) * pow(.75,_run.boosts.speed) * (.5 if _live(3) else 1.)
 	_pilot.move_speed = _speed * (1.3 if _live(2) else 1.)
 
 func _physics_process(_delta:float) -> void:
@@ -116,17 +121,18 @@ func _physics_process(_delta:float) -> void:
 	_last_tick = tick
 	var next_stage := int(_run.elapsed/60.)
 	if next_stage != _stage:
-		_stage = next_stage
-		sales.fill(0)
-		if _stage < 3:
-			_run.announce("新一波来袭  ·  工坊收购价已刷新")
+		restock(next_stage)
 	for index in [0,2,3]:
 		if _until[index] > 0.0 and not _live(index):
 			_until[index] = 0.0
-			_apply()
+			apply()
 			_refresh()
 	if tick % 10 == 0:
 		_hint()
+
+func restock(stage:int) -> void:
+	_stage = stage
+	sales.fill(0)
 
 func prices() -> Array:
 	var result := []
@@ -142,7 +148,7 @@ func offers() -> Array:
 		{"title":"补甲","detail":"恢复 1 点耐久","price":30,"enabled":repair,"status":"%d / 5" % _run.hp if repair else "耐久已满"}
 	]
 
-func open_shop(message: String = "每售一枚，同类收购价下调 2 文。下一波重定价。") -> void:
+func open_shop(message: String = "每售一枚，同类收购价下调 2 文。下一回合重新定价。") -> void:
 	belt.hide()
 	_run.balance = wallet
 	panel.present(stock.duplicate(),prices(),wallet,offers(),message)
@@ -174,7 +180,7 @@ func buy(index:int) -> void:
 		0: forged += 1
 		1: springs += 1
 		2: _run.hp += 1
-	_apply()
+	apply()
 	open_shop("「%s」已生效  −%d 文" % [offer.title,offer.price])
 
 func close_shop() -> void:
