@@ -33,7 +33,7 @@ void vertex() {
 		float x = clamp(t, 0.0, 1.0);
 		at += aim * x + vec3(0.0, 4.0 * look.y * x * (1.0 - x), 0.0);
 		aim.y += 4.0 * look.y * (1.0 - 2.0 * x);
-		form.x *= 1.0 - step(0.5, look.z - 1.0) * step(0.2, x) * step(x, 0.8);
+		form.x *= 1.0 - step(0.5, look.z - 1.0) * step(0.2, x) * step(x, 0.92);
 	}
 	if (role < CRITICAL) {
 		vec2 flat_aim = (VIEW_MATRIX * vec4(aim, 0.0)).xy;

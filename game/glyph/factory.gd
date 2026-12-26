@@ -299,7 +299,7 @@ class Rig extends Drive:
 	# The cart.
 	const AXLE := {"車": Vector3(0.861, 0.259, 0.439)} # Of the right wheel.
 	const STEER := 0.16
-	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.24, 0.80)} # The gun looks away, or over the character to the camera.
+	const LIFT := {"馬": Vector2(0.06, 0.60), "炮": Vector2(0.18, 0.80)} # The gun looks away, or over the character to the camera.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
 	var cart: Node3D

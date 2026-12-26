@@ -155,7 +155,7 @@ vec4 smoke(float x, float y) {
 	float t = clamp(since / 0.34, 0.0, 1.0);
 	float puff = noise(vec2(x * 1.5 + info.w * 40.0, y * 1.6 + info.y * 1.8)) * 0.65 + noise(vec2(x * 4.2, y * 4.0 - info.y * 3.0)) * 0.35;
 	float d = abs(y + (puff - 0.5) * 0.55) / (0.34 + 0.46 * t);
-	float shown = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.76, 0.92, u));
+	float shown = 1.0 - info.z * smoothstep(0.10, 0.30, u) * (1.0 - smoothstep(0.92, 1.0, u));
 	float body = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.0, 0.02, since) * smoothstep(0.0, 0.12, u) * shown;
 	float ash = body * smoothstep(t * 1.05 - 0.22, t * 1.05, puff) * 0.46;
 	float heat = exp(-d * d * 7.0) * (1.0 - smoothstep(0.0, 0.10, since)) * smoothstep(0.0, 0.02, since) * shown;
