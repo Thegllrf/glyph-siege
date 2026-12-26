@@ -14,6 +14,7 @@ enum { JADE, GOLD, EMBER } # Colours of sparks
 
 var now := 0.0
 var swings := 0 # Cuts of 車 so far, for the change of sides and the crossed waves.
+var _rush := {}
 var _streaks: Pool
 var _flares: Pool
 var _decals: Pool
@@ -91,13 +92,20 @@ func pulse(at: Vector3, tint: Color, energy: float, reach: float, life: float, d
 	_next_light = (_next_light + 1) % _lights.size()
 
 
+## 1 while a kind of effect is rare, down to 0.4 when it comes many times a second. Shots and marks
+## count for themselves. What repeats fast has to be small, or it hides the mech and the warnings.
+func room(kind: StringName) -> float:
+	var before: Vector2 = _rush.get(kind, Vector2.ZERO) # Number that fades within a second, last time.
+	var count := before.x * exp((before.y - now) * 2.5) + 1.0
+	_rush[kind] = Vector2(count, now)
+	return clampf(2.4 / count, 0.4, 1.0)
+
+
 func visible_pools() -> int:
 	return _pools.reduce(func(sum: int, pool: Pool) -> int: return sum + int(pool.visible), 0)
 
 
 func _process(delta: float) -> void:
-	if get_parent() is Window and get_parent().get_child_count() == 1:
-		queue_free() # Outside an arena nobody else removes it: the last one leaves too.
 	now += delta
 	for pool in _pools:
 		pool.visible = now < pool.until or now < WARM
