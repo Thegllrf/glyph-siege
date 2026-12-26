@@ -218,7 +218,8 @@ func _discharge(piercing: bool) -> void:
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
 		chassis.recoil(direction)
-		weapon.shoot(origin,direction)
+		var side := (1 if chassis.swinging == 1 else -1) if run.chassis == "車" else 0
+		weapon.shoot(origin,direction,chassis.muzzle(chassis.swinging),side)
 
 func _spawn(body: Node3D, glyph: String) -> void:
 	# Wave IDs remain compatible with debug tools using the original roster.
