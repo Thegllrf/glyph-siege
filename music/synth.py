@@ -74,7 +74,7 @@ def chug(notes, open_=False, dirt=16.0, tone=3400.0):
             begin = max(0, seconds(at + abs(kit.rng.normal(0, 0.004))))
             for note in chord:
                 own = kit.hz(note) * 2 ** (kit.rng.normal(0, 3) / 1200)
-                x = strings.string(own, length + 0.12, [(0.0, strings.pick(own, force, 0.9, 0.12))],
+                x = strings.string(own, length + 0.12, [(0.0, strings.pick(own, force, 0.9, 0.12, 7.0))],
                                    t60=0.5 if muted else 6.0, bright=0.10 if muted else 0.9, damp=(length, 0.05))
                 x = x / (np.abs(x).max() + 1e-9) * force
                 m = min(len(x), n - begin)
