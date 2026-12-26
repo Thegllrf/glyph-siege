@@ -7,13 +7,20 @@ signal changed(glyph: String)
 signal cue(id: String)
 
 const Factory := preload("res://glyph/factory.gd")
+const Rig := preload("res://specials/rare_rig.gd")
 const MAX_AGE := 14.0
 const WATER := Color(0.07, 0.72, 1.0)
 const FLAME := Color(1.0, 0.34, 0.045)
 const GOLD := Color(1.0, 0.78, 0.17)
+const ROUGE := Color(1.0, 0.30, 0.56) # Red and orange on the ground mean danger.
 const HP := {"奶奶": 3, "熙": 5, "区": 2, "雨": 4, "鸡": 2}
 const RAIN_RADIUS := 1.05
 const HOP_RADIUS := 1.15
+const DROP_TIME := 0.26 # A drop is seen for so long before it hits the ground.
+
+static var _haze: StandardMaterial3D
+static var _cone_mesh: ArrayMesh
+static var _disc_mesh: ArrayMesh
 
 var alive := false
 var glyph := ""
@@ -35,7 +42,39 @@ var _destination := Vector3.ZERO
 var _step := 0
 var _rings: Array[MeshInstance3D] = []
 var _spark: MeshInstance3D
-var _spot: SpotLight3D
+var _beam: MeshInstance3D
+var _pool: MeshInstance3D
+var _drop: MeshInstance3D
+
+
+static func _static_init() -> void:
+	if DisplayServer.get_name() != "headless":
+		_prepare.call_deferred()
+
+
+# Draws a body and the effects once, too small to see, as soon as there is a camera. Otherwise the shaders would
+# be built when the first rare enemy arrives, and the game would stand still for that long.
+static func _prepare() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	while tree and not tree.root.get_camera_3d():
+		await tree.process_frame
+	var stand := Node3D.new()
+	tree.root.get_camera_3d().add_child(stand)
+	stand.position.z = -6.0
+	var pieces := [Rig.new("鸡")]
+	for paint: StandardMaterial3D in [_flat(GOLD), _faded(_flat(GOLD)), null]:
+		var fx := MeshInstance3D.new()
+		fx.mesh = SphereMesh.new() if paint else _cone()
+		fx.material_override = paint
+		fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pieces.append(fx)
+	for body: Node3D in pieces:
+		stand.add_child(body)
+		body.scale = Vector3.ONE * 0.002
+	for i in 4:
+		await tree.process_frame
+	if is_instance_valid(stand):
+		stand.queue_free()
 
 
 func deploy(text: String, target: Node3D) -> void:
@@ -57,8 +96,10 @@ func _enter_form(text: String) -> void:
 	_step = 0
 	_origin = global_position
 	_protection = 0.0
-	_model = Factory.make(text)
+	_model = Rig.new(text) if text in Rig.NODES else Factory.make(text)
 	add_child(_model)
+	if _target.has_method(&"register_foe"):
+		_target.register_foe(_model) # Only tilts the body with the camera.
 	_model.scale = Vector3.ONE * 0.22
 	_model.create_tween().tween_property(_model, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	match text:
@@ -70,18 +111,14 @@ func _enter_form(text: String) -> void:
 		"熙":
 			_lamps(0)
 			_protection = 2.85
-			for i in 3:
+			for i in 0 if _model is Rig else 3: # Its machine has a fan of blades instead.
 				var rim := _ring(Vector3.UP * 1.30, 1.42 + i * 0.17, FLAME, false)
 				rim.rotation.x = PI * 0.5 - 0.42
 				rim.position.z = -0.42 - i * 0.12
 				_rings.append(rim)
-			_spot = SpotLight3D.new()
-			_spot.light_color = GOLD
-			_spot.light_energy = 8.0
-			_spot.spot_range = 10.0
-			_spot.spot_angle = 14.0
-			_spot.position.y = 4.0
-			add_child(_spot)
+			_beam = _glow(_cone())
+			_pool = _glow(_disc())
+			_show_off()
 		"雨":
 			_lamps(4)
 			_protection = 2.35
@@ -95,6 +132,7 @@ func _enter_form(text: String) -> void:
 
 func _clear_form() -> void:
 	_rings.clear()
+	_drop = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -109,6 +147,9 @@ func retire() -> void:
 
 
 func _finish(killed: bool) -> void:
+	if _model is Rig: # The body stays a second longer than the enemy.
+		_model.reparent(get_parent())
+		_model.leave(killed)
 	retire()
 	if killed:
 		destroyed.emit()
@@ -128,12 +169,17 @@ func take_hit(amount: int) -> void:
 	if glyph == "雨":
 		_lamps(_hp)
 	if _hp > 0:
+		if _model is Rig:
+			_model.hurt()
 		_model.scale = Vector3.ONE * 1.11
 		_model.create_tween().tween_property(_model, "scale", Vector3.ONE, 0.1)
 	elif shell:
 		var hot := glyph == "熙"
+		if _model is Rig: # The armour flies off on its own.
+			_model.reparent(get_parent())
+			_model.burst()
 		_enter_form("区" if hot else "鸡")
-		_burst(FLAME if hot else WATER)
+		_burst(ROUGE if hot else WATER)
 		cue.emit("boom")
 		changed.emit(glyph)
 	else:
@@ -159,6 +205,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var player := _target.global_position
 	player.y = 0
+	if _model is Rig:
+		_model.gaze = player
+		_model.clock = _clock
+		_model.wear = 1.0 - float(_hp) / max_hp
 	match glyph:
 		"奶奶":
 			var away := global_position - player
@@ -189,11 +239,12 @@ func _charge(player: Vector3) -> void:
 		_lamps(mini(4, 1 + int(_clock / 0.42)))
 		for i in _rings.size():
 			_rings[i].scale = Vector3.ONE * clampf(charge * 2.3 - i * 0.32, 0.04, 1.0)
-		_spot.rotation = Vector3(-0.63, _clock * 3.4, 0)
+		_show_off()
 		if _clock < 2.0:
 			return
 		_step = 1
-		_spot.hide()
+		_beam.hide()
+		_pool.hide()
 		for rim in _rings:
 			rim.hide()
 		_destination = global_position + (player - global_position).limit_length(2.7)
@@ -205,6 +256,68 @@ func _charge(player: Vector3) -> void:
 			_step = 2
 			_spark.queue_free()
 			cue.emit("spark")
+
+
+# The spotlight wanders over the board, finds 熙 and stays on it. Not a real lamp: that would make the
+# compatibility renderer build every shader in view a second time.
+func _show_off() -> void:
+	var found := smoothstep(0.0, 1.0, _clock / 1.4)
+	var spot := global_position + Vector3(cos(_clock * 3.4), 0.0, sin(_clock * 3.4)) * 3.4 * (1.0 - found) + Vector3.UP * 0.06
+	var from := global_position + Vector3(0.0, 7.5, -2.0)
+	_pool.global_position = spot
+	_pool.scale = Vector3.ONE * lerpf(1.2, 1.9, found)
+	_beam.global_transform = Transform3D(Basis.looking_at(spot - from), from)
+	_beam.scale = Vector3(_pool.scale.x, _pool.scale.x, from.distance_to(spot))
+
+
+func _glow(mesh: Mesh) -> MeshInstance3D:
+	var fx := MeshInstance3D.new()
+	fx.mesh = mesh
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.top_level = true
+	add_child(fx)
+	return fx
+
+
+# Light that only adds to what is behind it and is strongest where the vertex colour says so.
+static func _light(corners: Array) -> ArrayMesh:
+	if not _haze:
+		_haze = StandardMaterial3D.new()
+		_haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_haze.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_haze.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_haze.vertex_color_use_as_albedo = true
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Array in corners:
+		tool.set_color(Color(GOLD, corner[1]))
+		tool.add_vertex(corner[0])
+	tool.set_material(_haze)
+	return tool.commit()
+
+
+# From the origin along -Z, one long and one wide at its end.
+static func _cone() -> ArrayMesh:
+	if not _cone_mesh:
+		var corners := []
+		for i in 28:
+			for j: int in [i, i + 1]:
+				corners.append([Vector3(cos(TAU * j / 28.0), sin(TAU * j / 28.0), -1.0), 0.0])
+			corners.append([Vector3.ZERO, 0.13])
+		_cone_mesh = _light(corners)
+	return _cone_mesh
+
+
+static func _disc() -> ArrayMesh:
+	if not _disc_mesh:
+		var corners := []
+		for i in 28:
+			var a := Vector3(cos(TAU * i / 28.0), 0.0, sin(TAU * i / 28.0))
+			var b := Vector3(cos(TAU * (i + 1) / 28.0), 0.0, sin(TAU * (i + 1) / 28.0))
+			corners += [[Vector3.ZERO, 0.34], [a * 0.8, 0.26], [b * 0.8, 0.26], [a * 0.8, 0.26], [a, 0.0], [b, 0.0], [a * 0.8, 0.26], [b, 0.0], [b * 0.8, 0.26]]
+		_disc_mesh = _light(corners)
+	return _disc_mesh
 
 
 func _warn_rain() -> void:
@@ -230,23 +343,50 @@ func _rain(player: Vector3) -> void:
 	var rim := _rings[_step]
 	rim.scale.y = 1.0 + 3.0 * clampf(1.0 - left * 3.0, 0, 1)
 	if left > 0.0:
+		_fall_drop(rim.global_position, left / DROP_TIME)
 		return
+	if _drop:
+		_drop.queue_free()
+		_drop = null
 	var point := rim.global_position
 	point.y = 0
 	_step += 1
 	rim.queue_free()
-	var column := CylinderMesh.new()
-	column.top_radius = 0.22
-	column.bottom_radius = 0.75
-	column.height = 5.5
-	var jet := _effect(column, WATER)
-	jet.global_position = point + Vector3.UP * 2.75
-	var splash := jet.create_tween().set_parallel()
-	splash.tween_property(jet, "scale", Vector3(1.22, 0.01, 1.22), 0.23)
-	splash.tween_property(jet, "global_position", point, 0.23)
-	splash.chain().tween_callback(jet.queue_free)
+	_splash(point)
 	if player.distance_to(point) <= RAIN_RADIUS:
 		contact.emit()
+
+
+# `share` runs from 1, high above the mark, to 0 on the ground.
+func _fall_drop(point: Vector3, share: float) -> void:
+	if share > 1.0:
+		return
+	if not _drop:
+		_drop = _effect(Rig.mesh_of("雨", "Drop"), WATER)
+		_drop.scale = Vector3(1.7, 2.3, 1.7)
+		_faded(_drop.material_override)
+	_drop.global_position = Vector3(point.x, 0.4 + 6.0 * share, point.z)
+
+
+# A low crown of water, so that the field stays in view.
+func _splash(point: Vector3) -> void:
+	var crown := _ring(point + Vector3.UP * 0.1, RAIN_RADIUS * 0.45, WATER)
+	_faded(crown.material_override)
+	var wave := crown.create_tween()
+	wave.tween_property(crown, "scale", Vector3(2.2, 0.2, 2.2), 0.24).from(Vector3(0.5, 5.0, 0.5))
+	wave.tween_callback(crown.queue_free)
+	for i in 6:
+		var bead := _orb(WATER, 0.10)
+		_faded(bead.material_override)
+		var a := TAU * i / 6.0 + 0.3
+		var out := Vector3(cos(a), 0.0, sin(a)) * RAIN_RADIUS
+		var arc := func(t: float) -> void:
+			bead.global_position = point + out * (0.25 + 0.75 * t) + Vector3.UP * (0.1 + 2.6 * t * (1.0 - t))
+			bead.scale = Vector3.ONE * (1.0 - 0.8 * t)
+		arc.call(0.0)
+		var flight := bead.create_tween()
+		flight.tween_method(arc, 0.0, 1.0, 0.30)
+		flight.tween_callback(bead.queue_free)
 
 
 func _escape_frame(delta: float) -> void:
@@ -297,17 +437,29 @@ func _hops(player: Vector3) -> void:
 			contact.emit()
 
 
-func _effect(mesh: Mesh, color: Color, world := true) -> MeshInstance3D:
+static func _flat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
 	mat.emission_energy_multiplier = 1.6
+	return mat
+
+
+# Whatever comes close to the camera dissolves instead of covering the picture.
+static func _faded(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 3.0
+	mat.distance_fade_max_distance = 6.5
+	return mat
+
+
+func _effect(mesh: Mesh, color: Color, world := true) -> MeshInstance3D:
 	var fx := MeshInstance3D.new()
 	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fx.mesh = mesh
-	fx.material_override = mat
+	fx.material_override = _flat(color)
 	fx.top_level = world
 	add_child(fx)
 	return fx
