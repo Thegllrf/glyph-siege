@@ -7,13 +7,12 @@ signal round_over(number: int)
 signal menu_requested()
 signal hurt_feedback(blocked: bool)
 
-const MAX_HP := 5
+const Schedule := preload("res://round/schedule.gd")
+const START_HP := 5
 const FEE := 88
 const EVOLVE_KILLS := 8
 const EVOLVE_SECONDS := 45.0
-const SIEGE := 180 # Three rounds with a core to defend.
-const ROUND_SECONDS := 60.0
-const UPGRADES := ["speed", "power", "shield"]
+const SIEGE := 480 # The sum of the schedule, with a core to defend.
 const EPSILON := 0.000001
 
 var chassis := "車"
@@ -23,7 +22,9 @@ var current_glyph: String:
 
 var duration := 0
 var skill_hint := ""
-var hp := MAX_HP
+var hp := START_HP
+var max_hp := START_HP
+var dodge := 0.0 # Chance to avoid a hit.
 var kills := 0
 var coins := 0
 var balance := 0
@@ -32,11 +33,9 @@ var notice_time := 0.0
 var elapsed := 0.0
 var upgraded := false
 var held := 0 # Rounds survived.
-var boosts := {"speed": 0, "power": 0}
 var lives := 0
 var core_lost := false
-var shield := false
-var reserve_shield := false
+var shields := 0
 var finished := false
 var won := false
 var invulnerable := 0.0
@@ -53,7 +52,9 @@ func begin(seconds: int) -> void:
 	_run_id += 1
 	duration = maxi(1, seconds)
 	skill_hint = ""
-	hp = MAX_HP
+	hp = START_HP
+	max_hp = START_HP
+	dodge = 0.0
 	kills = 0
 	coins = 0
 	balance = 0
@@ -62,11 +63,9 @@ func begin(seconds: int) -> void:
 	elapsed = 0.0
 	upgraded = false
 	held = 0
-	boosts = {"speed": 0, "power": 0}
 	lives = 0
 	core_lost = false
-	shield = false
-	reserve_shield = false
+	shields = 0
 	finished = false
 	won = false
 	invulnerable = 0.0
@@ -95,7 +94,7 @@ func _physics_process(delta: float) -> void:
 	invulnerable = maxf(0.0, invulnerable - delta)
 	feedback_time = maxf(0.0, feedback_time - delta)
 	evolution_time = maxf(0.0, evolution_time - delta)
-	var limit := (held + 1) * ROUND_SECONDS if duration == SIEGE else float(duration)
+	var limit := float(Schedule.ends(held + 1) if duration == SIEGE else duration)
 	elapsed = minf(limit, elapsed + delta)
 	if previous != int(elapsed) or animating:
 		$HUD.queue_redraw()
@@ -116,6 +115,13 @@ func _resolve_timeout(run_id: int) -> void:
 	if _run_id == run_id and _timeout_pending and not finished:
 		held += int(duration == SIEGE)
 		_finish(duration != 30 and hp > 0)
+
+
+## The final boss is down, there is nothing left to wait for.
+func win_siege() -> void:
+	if duration == SIEGE and not finished and hp > 0:
+		held = Schedule.count()
+		_finish(true)
 
 
 func finish_drill(cleared: bool) -> void:
@@ -161,32 +167,23 @@ func hurt(amount: int) -> void:
 		return
 	invulnerable = 0.5
 	feedback_time = 0.36
-	blocked_hit = shield
-	if shield:
-		shield = reserve_shield
-		reserve_shield = false
+	var dodged := dodge > 0.0 and randf() < dodge
+	blocked_hit = dodged or shields > 0
+	if dodged:
+		announce("闪避！")
+	elif shields > 0:
+		shields -= 1
 	else:
 		hp = maxi(0, hp - amount)
 	$HUD.queue_redraw()
 	hurt_feedback.emit(blocked_hit)
 	if hp == 0 and lives > 0:
 		lives -= 1
-		hp = MAX_HP
+		hp = max_hp
 		invulnerable = 2.0
 		announce("备用机甲已启动")
 	elif hp == 0:
 		_finish(false)
-
-
-func upgrade(kind: String) -> void:
-	if finished or not kind in UPGRADES:
-		return
-	if kind == "shield":
-		reserve_shield = shield
-		shield = true
-	else:
-		boosts[kind] += 1
-	$HUD.queue_redraw()
 
 
 func lose_core() -> void:

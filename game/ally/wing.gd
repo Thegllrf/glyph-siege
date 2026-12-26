@@ -23,6 +23,7 @@ const STREAK := .14
 
 ## False: near the pilot. True: around the core.
 var guard := false
+var damage := 1
 var _pilot: Node3D
 var _keep: Node3D
 var _velocity := Vector3.ZERO
@@ -180,7 +181,7 @@ func _shoot() -> void:
 	_from = position + MUZZLE
 	_to = _flat(target) + HIT_HEIGHT
 	_glow = STREAK
-	target.take_hit(1) # May free any enemy, so nothing below touches the target.
+	target.take_hit(damage) # May free any enemy, so nothing below touches the target.
 	shot.emit(_from, _to)
 
 

@@ -1,26 +1,30 @@
 extends Node
-## Owns the core, the pause between two rounds and everything that is deployed there.
+## Owns the core, the breaks between the rounds with their shop, and everything that was bought there.
 signal resumed()
-## The caller stops the fight and answers with level_up().
-signal levelled()
 signal cue(id: String)
 
-enum Step { FIGHT, TRADE, UPGRADE, DEPLOY, LEVEL }
+enum Step { FIGHT, LEVEL, SHOP }
 const Elements := preload("res://phases/elements.gd")
 const Wing := preload("res://ally/wing.gd")
-const TRADE_SECONDS := 40.0
-const CARD_SECONDS := 25.0
-const LEVEL_SECONDS := 20.0
-const MAX_LIVES := 1
-const MAX_WINGS := 2
+const Sheet := preload("res://core/drive/sheet.gd")
+const MAX_WINGS := 4
+## These stats are given out once, when they are bought.
+const ONCE: Array[String] = ["heal", "max_hp", "life", "core_max", "core_heal", "edict"]
+## An exploding enemy can set off the next one, a few in each step so that it can be seen.
+const BURSTS := 2
 const Giant := preload("res://giant/giant.gd")
-const GIANT_AT := 130.0 # In round 3.
+const Boss := preload("res://boss/general.gd")
+const GIANT_ROUND := 5
+const BOSS_ROUND := 10
+const GUEST_DELAY := 6.0
+const GIANT_HEALTH := 90
+const BOSS_HEALTH := 260
 const GIANT_STRIKE := 6
 const GIANT_WORTH := 10
 const GIANT_STEP := 0.83
+const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
 
 var step := Step.FIGHT
-var fresh := true # The last break was between two rounds.
 var keep := preload("res://keep/core.gd").new()
 var bar := preload("res://keep/bar.gd").new()
 var edict := preload("res://edict/edict.gd").new()
@@ -29,6 +33,15 @@ var prep := preload("res://prep/panel.gd").new()
 var track := preload("res://level/track.gd").new()
 var meter := preload("res://level/bar.gd").new()
 var wings: Array[Node3D] = []
+var bag := preload("res://items/bag.gd").new()
+var stall := preload("res://items/stall.gd").new()
+var bazaar := preload("res://bazaar/panel.gd").new()
+var escort := preload("res://core/drive/escort.gd").new()
+var _given := {}
+var _message := ""
+var _bursts: Array[Vector3] = []
+var _weapon: Node3D
+var _guest_at := INF
 var _pilot: Node3D
 var _run: CanvasLayer
 var _forge: Node
@@ -44,12 +57,13 @@ var barrage := preload("res://core/drive/barrage.gd").new()
 var _warned := false
 var _chance := RandomNumberGenerator.new()
 
-func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay: CanvasLayer) -> void:
+func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay: CanvasLayer) -> void:
 	_pilot = pilot
+	_weapon = weapon
 	_run = run
 	_forge = forge
 	_waves = waves
-	Giant.Plating.parts() # Builds the shared meshes now and not in the middle of round 3.
+	Giant.Plating.parts() # Builds the shared meshes now and not in the middle of a round.
 	add_child(pops)
 	add_child(barrage)
 	barrage.setup(pilot)
@@ -63,11 +77,24 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	keep.grown.connect(func(level: int) -> void: run.announce("太极核心升至 %d 级" % level))
 	waves.keep = keep
 	waves.keep_hit.connect(keep.hurt)
-	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi"))))
+	forge.gathered.connect(func(amount: int) -> void: keep.feed(amount + int(track.bonus("qi") + bag.stat("qi"))))
 	forge.track = track
+	forge.bag = bag
+	forge.discount = 0.25
+	forge.least = 8
 	_chance.seed = randi()
+	stall.setup(bag, _chance)
+	bag.changed.connect(_equip)
+	waves.spawned.connect(_watch)
+	add_child(escort)
+	escort.setup(pilot, keep, waves)
+	escort.sent.connect(func(body: Node3D) -> void:
+		_watch(body)
+		body.destroyed.connect(forge.on_kill.bind(body), CONNECT_ONE_SHOT))
 	waves.enemy_down.connect(track.gain.bind(1))
-	track.levelled.connect(func(_level: int) -> void: levelled.emit())
+	track.levelled.connect(func(level: int) -> void:
+		run.announce("升到 %d 级，回合结束后选强化" % level)
+		cue.emit("level_up"))
 	forge.tuned.connect(func(index: int) -> void: keep.tint(Elements.COLORS[index]))
 	keep.tint(Elements.COLORS[forge.active])
 	add_child(edict)
@@ -81,13 +108,21 @@ func setup(pilot: Node3D, run: CanvasLayer, forge: Node, waves: Node3D, overlay:
 	overlay.add_child(tile)
 	tile.show_charges(edict.charges)
 	overlay.add_child(prep)
-	prep.chosen.connect(_choose)
-	prep.skipped.connect(advance)
+	prep.chosen.connect(_learn)
+	prep.skipped.connect(_learn.bind(0))
+	overlay.add_child(bazaar)
+	bazaar.sell.connect(_sell)
+	bazaar.buy.connect(_buy)
+	bazaar.lock.connect(_lock)
+	bazaar.reroll.connect(_reroll)
 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
 		return
-	if not giant and _run.elapsed >= GIANT_AT:
+	for i in mini(BURSTS, _bursts.size()):
+		_weapon.burst(_bursts.pop_front())
+	if _run.elapsed >= _guest_at:
+		_guest_at = INF
 		_send_giant()
 	elif is_instance_valid(giant) and giant.alive and _run.elapsed >= _step_at:
 		if not giant.global_position.is_equal_approx(_trail):
@@ -107,15 +142,20 @@ func _shelled(hit: bool) -> void:
 		_waves.player_hit.emit(1)
 
 func _send_giant() -> void:
-	giant = Giant.new()
+	var final: bool = _run.held + 1 == BOSS_ROUND
+	giant = (Boss if final else Giant).new()
+	giant.max_hp = BOSS_HEALTH if final else GIANT_HEALTH
 	add_child(giant)
+	if final:
+		giant.pilot = _pilot
+		giant.summon.connect(escort.summon)
 	# From the side away from the player, but never from behind the low camera.
 	giant.global_position = Vector3(-12.0 if _pilot.global_position.x > 0 else 12.0, 0, -6.0)
 	_pilot.register_foe(giant)
 	giant.contact.connect(_giant_strike)
-	giant.destroyed.connect(_giant_down)
+	giant.destroyed.connect(_giant_down.bind(final))
 	giant.deploy(keep)
-	_run.announce("巨型「死」正走向太极核心！")
+	_run.announce("敌将「將」亲自出战！" if final else "巨型「死」正走向太极核心！")
 	cue.emit("core_low")
 
 func _giant_strike() -> void:
@@ -124,11 +164,15 @@ func _giant_strike() -> void:
 	if giant.strikes(_pilot.global_position):
 		_waves.player_hit.emit(1)
 
-func _giant_down() -> void:
+func _giant_down(final: bool) -> void:
 	cue.emit("giant_fall")
-	_run.announce("巨型「死」已倒下！")
+	_run.announce("敌将已倒下！" if final else "巨型「死」已倒下！")
 	track.gain(GIANT_WORTH)
 	_waves.enemy_down.emit()
+	if final:
+		_waves.halt()
+		escort.stop()
+		get_tree().create_timer(FALL_SECONDS, false, true).timeout.connect(_run.win_siege)
 
 ## Many enemies can hit within one second, which should not become noise.
 func _core_struck(_amount: int, left: int) -> void:
@@ -152,72 +196,148 @@ func release() -> bool:
 		cue.emit("edict_charge")
 	return released
 
-func intermission() -> void:
-	fresh = true
-	step = Step.TRADE
-	_forge.restock(_run.held)
-	_forge.open_shop("第 %d 回合守住了。卖出五行，换取强化。" % _run.held)
-	prep.present_header(_run.held, TRADE_SECONDS)
+## Everything that a round brings: enemies, repairs and the units with a craft of their own.
+func begin() -> void:
+	var number: int = _run.held + 1
+	var seconds: float = _run.Schedule.SECONDS[number - 1]
+	_waves.begin_round(number, seconds)
+	escort.begin(number, seconds)
+	_run.hp = mini(_run.max_hp, _run.hp + int(bag.stat("mend")))
+	_run.shields = maxi(_run.shields, int(bag.stat("shield")))
+	keep.repair(int(bag.stat("core_mend")))
+	_arm(int(bag.stat("edict_round")))
+	_guest_at = _run.elapsed + GUEST_DELAY if number in [GIANT_ROUND, BOSS_ROUND] else INF
 
-func level_up() -> void:
-	fresh = false
-	step = Step.LEVEL
-	_hand = track.deal(_chance, _run.hp < _run.MAX_HP, keep.hp < keep.max_hp)
-	prep.present(prep.LEVEL, track.level - track.pending + 1, _hand, LEVEL_SECONDS)
+func intermission() -> void:
+	escort.stop()
+	if is_instance_valid(giant):
+		giant.retire()
+	giant = null
+	_forge.restock(_run.held)
+	_forge.credit(int(bag.stat("income")))
+	stall.open(_run.held)
+	_message = "第 %d 回合守住了。卖出五行，买下道具。" % _run.held
+	_next()
+
+## First the levels that were reached in the fight, then the shop.
+func _next() -> void:
+	if track.pending > 0:
+		step = Step.LEVEL
+		_hand = track.deal(_chance, _run.hp < _run.max_hp, keep.hp < keep.max_hp)
+		prep.present(prep.LEVEL, track.level - track.pending + 1, _hand, INF)
+		return
+	prep.close()
+	step = Step.SHOP
+	_show()
 
 func _learn(index: int) -> void:
+	if step != Step.LEVEL:
+		return
 	var card: Dictionary = _hand[index]
 	var before := {}
 	for stat: String in ["heal", "core_heal", "edict"]:
 		before[stat] = track.bonus(stat)
 	track.take(card.id)
-	_run.hp = mini(_run.MAX_HP, _run.hp + int(track.bonus("heal") - before.heal))
+	_run.hp = mini(_run.max_hp, _run.hp + int(track.bonus("heal") - before.heal))
 	keep.repair(int(track.bonus("core_heal") - before.core_heal))
-	var orders := int(track.bonus("edict") - before.edict)
-	if orders:
+	_arm(int(track.bonus("edict") - before.edict))
+	_forge.apply()
+	cue.emit("start")
+	_next()
+
+func _arm(orders: int) -> void:
+	if orders > 0:
 		edict.charges += orders
 		tile.show_charges(edict.charges)
+
+## The same page as in the break, but only to look at.
+func look() -> void:
+	_message = "战斗已暂停。回合结束后才能买卖。"
+	_show()
+
+func _show() -> void:
+	_run.balance = _forge.wallet
+	bazaar.present({
+		"round": _run.held + int(step == Step.FIGHT), "rounds": _run.Schedule.count(),
+		"wallet": _forge.wallet, "stock": _forge.stock.duplicate(), "prices": _forge.prices(),
+		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": bag.owned(),
+		"sheet": Sheet.rows(bag, _run, _forge), "message": _message, "shopping": step == Step.SHOP,
+	})
+
+func leave() -> void:
+	bazaar.close()
+	if step == Step.SHOP:
+		step = Step.FIGHT
+		resumed.emit()
+
+func _sell(index: int, all: bool) -> void:
+	if step != Step.SHOP:
+		return
+	var earned: int = _forge.trade(index, all)
+	_message = "卖出「%s」  +%d 文" % [_forge.ELEMENTS[index], earned] if earned else "没有可出售的「%s」" % _forge.ELEMENTS[index]
+	cue.emit("coin" if earned else "hit")
+	_show()
+
+func _buy(index: int) -> void:
+	if step != Step.SHOP or index >= stall.offers.size():
+		return
+	var offer: Dictionary = stall.offers[index].duplicate()
+	var paid: int = stall.buy(index, _forge.wallet)
+	if paid < 0:
+		_message = "已经卖出了" if offer.sold else "还差 %d 文，可以先卖出五行" % (offer.price - _forge.wallet)
+		cue.emit("hit")
+	else:
+		_forge.pay(paid)
+		_message = "「%s」已装上  −%d 文" % [offer.title, paid]
+		cue.emit("evolve")
+	_show()
+
+func _reroll() -> void:
+	if step != Step.SHOP:
+		return
+	var paid: int = stall.reroll(_forge.wallet)
+	if paid < 0:
+		_message = "还差 %d 文才能换货" % (stall.reroll_price() - _forge.wallet)
+		cue.emit("hit")
+	else:
+		_forge.pay(paid)
+		_message = "换了一批新货  −%d 文" % paid
+		cue.emit("coin")
+	_show()
+
+func _lock(index: int) -> void:
+	if step == Step.SHOP:
+		stall.toggle_lock(index)
+		_show()
+
+## Applies what the bag gained since the last time, and everything that is always on.
+func _equip() -> void:
+	var gain := {}
+	for stat: String in ONCE:
+		var total := int(bag.stat(stat))
+		gain[stat] = total - int(_given.get(stat, 0))
+		_given[stat] = total
+	_run.max_hp = maxi(1, _run.START_HP + int(bag.stat("max_hp")))
+	_run.hp = clampi(_run.hp + maxi(0, gain.max_hp) + maxi(0, gain.heal), 1, _run.max_hp)
+	_run.lives += maxi(0, gain.life)
+	_run.dodge = bag.stat("dodge")
+	keep.grow(gain.core_max)
+	keep.repair(gain.core_heal)
+	keep.guard = bag.stat("core_guard")
+	_arm(gain.edict)
+	while wings.size() < mini(MAX_WINGS, int(bag.stat("wing"))):
+		_launch()
+	for wing in wings:
+		wing.damage = maxi(1, 1 + int(bag.stat("wing_damage")))
 	_forge.apply()
-	if track.pending > 0:
-		level_up()
-		return
-	step = Step.FIGHT
-	prep.close()
-	resumed.emit()
 
-## Leaves the current step without a choice.
-func advance() -> void:
-	match step:
-		Step.LEVEL:
-			_learn(0) # A level is never lost, also when the time runs out.
-		Step.TRADE:
-			_forge.close_shop()
-			_forge.belt.hide()
-			step = Step.UPGRADE
-			prep.present(1, _run.held, _upgrades(), CARD_SECONDS)
-		Step.UPGRADE:
-			step = Step.DEPLOY
-			prep.present(2, _run.held, _deployments(), CARD_SECONDS)
-		Step.DEPLOY:
-			step = Step.FIGHT
-			prep.close()
-			resumed.emit()
+func _watch(body: Node3D, _glyph := "") -> void:
+	body.destroyed.connect(_fell.bind(body), CONNECT_ONE_SHOT)
 
-func _choose(index: int) -> void:
-	if step == Step.LEVEL:
-		_learn(index)
-		return
-	if step == Step.UPGRADE:
-		_run.upgrade(_run.UPGRADES[index])
-		_forge.apply()
-	elif step == Step.DEPLOY:
-		match index:
-			0: _run.lives += 1
-			1: _launch()
-			2:
-				edict.charges += 1
-				tile.show_charges(edict.charges)
-	advance()
+func _fell(body: Node3D) -> void:
+	var odds := bag.stat("burst")
+	if odds > 0.0 and _bursts.size() < 24 and randf() < odds:
+		_bursts.append(body.global_position)
 
 func _launch() -> void:
 	var wing := Wing.new()
@@ -226,18 +346,3 @@ func _launch() -> void:
 	wing.shot.connect(func(_from: Vector3, _to: Vector3) -> void: cue.emit("wing_shot"))
 	wing.guard = not wings.is_empty()
 	wings.append(wing)
-
-func _upgrades() -> Array:
-	var status := func(count: int) -> String: return "已强化 %d 次" % count if count else "未强化"
-	return [
-		{"glyph": "速", "title": "高速装填", "detail": "射击间隔缩短 25%", "status": status.call(_run.boosts.speed), "enabled": true},
-		{"glyph": "攻", "title": "破甲弹头", "detail": "每次命中伤害 +1", "status": status.call(_run.boosts.power), "enabled": true},
-		{"glyph": "防", "title": "应急护盾", "detail": "抵消下一次伤害", "status": "已有双盾" if _run.reserve_shield else ("已有护盾" if _run.shield else "未持有"), "enabled": not _run.reserve_shield},
-	]
-
-func _deployments() -> Array:
-	return [
-		{"glyph": "命", "title": "备用机甲", "detail": "机体损毁后原地复活一次", "status": "已持有" if _run.lives else "未持有", "enabled": _run.lives < MAX_LIVES},
-		{"glyph": "援", "title": "僚机「卒」", "detail": "第一台跟随机甲，第二台驻守核心", "status": "%d / %d" % [wings.size(), MAX_WINGS], "enabled": wings.size() < MAX_WINGS},
-		{"glyph": "令", "title": "天令「滅」", "detail": "按 G 重创周围的敌人", "status": "储备 %d" % edict.charges, "enabled": true},
-	]

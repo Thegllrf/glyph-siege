@@ -115,7 +115,7 @@ func _draw() -> void:
 		var pen := panel(1,true)
 		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
 		label("守核挑战",141,559,36,pen,true)
-		label("3 回合",330,557,24,pen)
+		label("10 回合",330,557,24,pen)
 		label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i

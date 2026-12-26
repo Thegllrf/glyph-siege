@@ -8,6 +8,7 @@ signal countered(point: Vector3)
 const RANGE := 16.0
 const HALF_WIDTH := 0.55
 const WIDE_BEAM := 0.6
+const BURST_RADIUS := 2.0
 ## Closer hits do not explode, so the cannon cannot clear a ring of enemies
 ## around a player who stands still.
 const MIN_BLAST := 2.75
@@ -16,7 +17,12 @@ const Wuxing := preload("res://wuxing/wuxing.gd")
 const MUZZLE := Vector3.UP * 1.25
 const HIT_HEIGHT := Vector3.UP * 0.8
 
-@export var damage := 1
+## A share of a point is the chance of a whole one: 2.35 is 2, and 3 in 35% of the hits.
+@export var damage := 1.0
+var crit := 0.0 # Chance of double damage.
+var pierce := 0 # More targets for each shot.
+var blast := 0.0 # Added share of the explosion's radius.
+var counter := 0.0 # Added share of damage with the countering element.
 var element := "" # The tuned one of the 五行.
 var _glyph := "馬"
 var _upgraded := false
@@ -58,6 +64,8 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 	if laser:
 		hits_left = 4 if powered else 2
 		half_width = WIDE_BEAM if powered else HALF_WIDTH
+	if not cannon:
+		hits_left += pierce
 	var targets: Array[Node3D] = []
 	var side := aim.cross(Vector3.UP)
 	origin.y = 0.0
@@ -94,8 +102,8 @@ func shoot(origin: Vector3, direction: Vector3) -> void:
 
 
 func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> void:
-	var radius := 3.25 if powered else 2.25
-	var remaining := 7 if powered else 4
+	var radius := (3.25 if powered else 2.25) * (1.0 + blast)
+	var remaining := (7 if powered else 4) + pierce
 	var nearby: Array[Node3D] = []
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.get_instance_id() == direct_id or not mob.has_method(&"take_hit"):
@@ -120,10 +128,29 @@ func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> v
 
 func _strike(target: Node3D) -> void:
 	var kind: Variant = target.get(&"element")
-	var dealt := Wuxing.hit(damage, element, kind) if kind else damage
-	if dealt > damage:
+	var amount := _whole(damage)
+	if crit > 0.0 and randf() < crit:
+		amount *= 2
+	var dealt := Wuxing.hit(amount, element, kind) if kind else amount
+	if dealt > amount:
+		dealt = _whole(dealt * (1.0 + counter))
 		countered.emit(target.global_position + HIT_HEIGHT)
 	target.call(&"take_hit", dealt)
+
+
+func _whole(amount: float) -> int:
+	var least := floori(amount + 0.0001)
+	return least + int(amount - least > 0.001 and randf() < amount - least)
+
+
+## A destroyed enemy that explodes.
+func burst(center: Vector3) -> void:
+	var volley := Volley.new("炮", false, false)
+	add_child(volley)
+	for mob in get_tree().get_nodes_in_group(&"mobs"):
+		if mob is Node3D and mob.has_method(&"take_hit") and _distance_sq(center, mob) <= BURST_RADIUS * BURST_RADIUS:
+			mob.call(&"take_hit", 1)
+	volley.detonate(center, BURST_RADIUS)
 
 
 ## Half width of a body that is too large to be hit only at its centre.
