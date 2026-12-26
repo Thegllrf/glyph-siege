@@ -290,7 +290,7 @@ class Rig extends Drive:
 	var jets: Array[MeshInstance3D] = []
 	var spikes: Array[Vector3] = [] ## The way of each flame.
 	var tips: Array # For each weapon: its tip, its tip when open, the direction of its width.
-	var folding := false ## The swap moves the strokes.
+	var packed := false ## The weapon is folded up for a change. Shots leave from the middle.
 	var flow := Vector2.ZERO
 	var turning := 0.0
 	var stride := 0.0
@@ -431,6 +431,9 @@ class Rig extends Drive:
 		return [tip, open, wide.normalized()]
 
 	func muzzle(side: int) -> Vector3:
+		if packed:
+			var mount := hull.get_parent_node_3d()
+			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * mount.position.y + direction * 0.4
 		var i: int = WEAPON.get(model, active if side < 0 else side)
 		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
 
@@ -486,7 +489,7 @@ class Rig extends Drive:
 				_opened[plate] = amount
 				plate.set_blend_shape_value(0, amount)
 		var burn := 0.07 * sin(age * 31.0) + 0.55 * flow.length() + 0.5 * kick + 0.25 * open - 0.25
-		for i in 0 if folding else jets.size():
+		for i in jets.size():
 			var way := spikes[i]
 			jets[i].basis = Basis(Vector3.RIGHT + way * way.x * burn, Vector3.UP + way * way.y * burn,
 				Vector3.BACK + way * way.z * burn)
@@ -529,7 +532,7 @@ class Rig extends Drive:
 				fins[i].rotation.z = side * (0.02 * sway + 0.05 * turning) - 0.10 * flow.x
 			_turn("Arm" + suffix, Vector3(0.16 * flow.y + 0.03 * sway, 0.0, -0.14 * flow.x))
 			_turn("Fore" + suffix, Vector3(0.10 * flow.y, 0.0, 0.05 * side * sway))
-		if model == "馬" and not folding:
+		if model == "馬":
 			# The four dots gallop, one after the other.
 			for i in 4:
 				var step := sin(stride + i * 1.7) * speed
@@ -604,8 +607,6 @@ class Rig extends Drive:
 		if turret and direction:
 			stand = Basis(direction.cross(Vector3.UP), 0.02 * force) * stand
 		cart.quaternion = ((frame * leaning).inverse() * stand).get_rotation_quaternion()
-		if folding:
-			return
 		for stroke: MeshInstance3D in places:
 			var name_ := String(stroke.name)
 			var swing := (0.36 if name_ in ["Stroke_7", "Stroke_8"] else 0.06) * minf(1.0, flow.length()) * sin(stride + GALLOP[name_])
