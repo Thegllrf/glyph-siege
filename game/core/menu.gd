@@ -54,7 +54,7 @@ func _ready() -> void:
 	_button("setup",Rect2())
 	Options.load_once()
 	Options.apply(get_viewport())
-	if Options.values.full:
+	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
 		Options.apply_window()
 	add_child(tiers)
 	tiers.chosen.connect(queue_redraw)
