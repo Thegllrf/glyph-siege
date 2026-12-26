@@ -497,7 +497,8 @@ class Rig extends Drive:
 		var bend := Vector3(side * 0.35, -0.25, 0.1)
 		var upper := arm.quaternion
 		var lower := upper * fore.quaternion
-		var blade := Quaternion(Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed())
+		var turned := Basis(edge, way, edge.cross(way)) * Basis(flat, axis, flat.cross(axis)).transposed()
+		var blade := turned.get_rotation_quaternion()
 		blade = lower.slerp(blade, stroke.x)
 		lower = lower.slerp(Quaternion(rails[i].position.normalized(), (way + 0.3 * bend).normalized()), stroke.x)
 		upper = upper.slerp(Quaternion(fore.position.normalized(), (way + bend).normalized()), stroke.x)
