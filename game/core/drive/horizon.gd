@@ -17,7 +17,10 @@ var evening: Node
 var _skins: Array[ShaderMaterial] = []
 
 ## The arena holds the evening, which colours all of it and lets it change with the rounds.
-func open(_world: Environment) -> void:
+func open(world: Environment) -> void:
+	# The dome covers the picture in every direction, so nothing has to be drawn before it. A plain colour
+	# would cost a whole extra pass over the screen, only for the fog in front of it.
+	world.background_mode = Environment.BG_KEEP
 	evening = get_parent().evening
 	if _cast.is_empty():
 		_cast = {towers=_towers(),mountains=_mountains(),dome=_dome(),motes=_motes()}
@@ -26,8 +29,8 @@ func open(_world: Environment) -> void:
 	for upper in [false,true]:
 		var sheet := PlaneMesh.new()
 		sheet.size = Vector2(300,210)
-		sheet.subdivide_width = 150
-		sheet.subdivide_depth = 105
+		sheet.subdivide_width = 75
+		sheet.subdivide_depth = 53
 		var sea := _show(sheet,"res://scene/sea.gdshader")
 		sea.position = Vector3(0,-9.0 if upper else -14.0,-58)
 		sea.sorting_offset = 0.0 if upper else -400.0
@@ -53,6 +56,7 @@ func _towers() -> Mesh:
 			_bridge(spans[i-1],p)
 	Relics.new().carve(surface)
 	surface.generate_normals()
+	surface.index() # Shared corners are worked out once: a third fewer.
 	return surface.commit()
 
 func _show(mesh: Mesh, path: String) -> MeshInstance3D:
@@ -99,17 +103,19 @@ func _mountains() -> Mesh:
 					tool.set_uv(Vector2(corner[1],ridge-corner[0].y))
 					tool.add_vertex(corner[0])
 			last = next
+	tool.index()
 	return tool.commit()
 
 func _dome() -> Mesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 24:
-		for row in 8:
+	for k in 48:
+		for row in 18:
 			for corner: Vector2 in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
-				var angle := (k+corner.x)/24.0*3.0-1.5
-				var up := (row+corner.y)/8.0*1.0-.22
+				var angle := (k+corner.x)/48.0*TAU
+				var up := ((row+corner.y)/18.0-.5)*PI
 				tool.add_vertex(Vector3(sin(angle)*cos(up),sin(up),-cos(angle)*cos(up))*160.0)
+	tool.index()
 	return tool.commit()
 
 func _motes() -> Mesh:
