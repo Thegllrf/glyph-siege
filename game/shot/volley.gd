@@ -65,8 +65,7 @@ func detonate(center: Vector3, radius: float) -> void:
 ## The foot of 象 comes down. Every enemy inside the ring is hit at once.
 func stamp(center: Vector3, radius: float) -> void:
 	var stage := _stage()
-	stage.decal(Stage.RING, center, radius * 1.111, 0.42, float(_boost))
-	stage.decal(Stage.SCORCH, center, radius * 0.45, 0.9, float(_boost))
+	stage.decal(Stage.QUAKE, center, radius * 1.111, 0.50, float(_boost))
 	for i in 3 if _boost else 2:
 		stage.spray(Stage.GOLD if i == 1 else Stage.JADE, center + Vector3.UP * 0.2, 6.0 + radius * 2.0, 0.40, 12, Vector3.UP * 0.5)
 	stage.pulse(center + Vector3.UP * 0.8, TINT[_type], 4.0 if _boost else 2.8, radius * 1.6, 0.20)

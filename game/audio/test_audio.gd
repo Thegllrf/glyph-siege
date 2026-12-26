@@ -9,7 +9,7 @@ const EXPECTED_LEGACY := [
 	"boom", "rain", "hit", "evolve", "start", "end",
 ]
 const EXPECTED_NEW := [
-	"shell", "flash", "laser", "gallop", "mortar", "element", "award",
+	"shell", "flash", "laser", "gallop", "mortar", "stamp", "element", "award",
 ]
 const EXPECTED_SIEGE := [
 	"core_hit", "core_low", "core_lost", "level_up", "round_start", "round_won",
@@ -39,7 +39,7 @@ func _check(ok: bool, description: String) -> void:
 func _test() -> void:
 	# 1. Cue registry completeness (12 legacy + 8 new + 13 siege + 9 of the enemies and the spear = 42)
 	var ids := Synth.cue_ids()
-	_check(ids.size() == 42, "cue_ids returns all 42 cues")
+	_check(ids.size() == 43, "cue_ids returns all 43 cues")
 	for id in EXPECTED_LEGACY:
 		_check(ids.has(id), "legacy cue listed: " + id)
 	for id in EXPECTED_NEW:

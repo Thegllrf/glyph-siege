@@ -231,7 +231,7 @@ func _collect() -> void:
 		sfx.cue("coin")
 
 func _discharge(piercing: bool) -> void:
-	sfx.cue({"炮": "cannon", "車": "slash", "象": "mortar"}.get(run.chassis, "pierce" if piercing else "thrust"))
+	sfx.cue({"炮": "cannon", "車": "slash", "象": "stamp"}.get(run.chassis, "pierce" if piercing else "thrust"))
 
 func _fire(origin: Vector3, direction: Vector3) -> void:
 	if mode == Mode.RUNNING:
