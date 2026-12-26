@@ -9,7 +9,7 @@ logs=$(mktemp -d)
 "$godot" --headless --path game --import > "$logs/import.log" 2>&1 || { cat "$logs/import.log"; exit 1; }
 run() {
   name=$1; shift
-  if "$godot" --headless --fixed-fps 60 --path game "$@" > "$logs/$name.log" 2>&1 && ! grep -q 'SCRIPT ERROR' "$logs/$name.log"; then
+  if "$godot" --headless --fixed-fps 60 --path game "$@" > "$logs/$name.log" 2>&1 && ! grep -Eq 'SCRIPT ERROR|^ERROR:|ObjectDB instances leaked' "$logs/$name.log"; then
     echo "ok    $name"
   else
     echo "FAIL  $name  ($logs/$name.log)"; touch "$logs/failed"
