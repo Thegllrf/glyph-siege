@@ -6,12 +6,25 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec4 waves[3]; // Colour and age of the pulses.
 uniform float clock;
 uniform float drift;
+uniform float lamp;
+uniform vec3 mist : source_color;
+uniform vec3 sun;
+uniform vec3 sun_tint;
+uniform vec3 moon;
+uniform vec3 moon_tint;
 varying vec2 pos;
 
-const vec3 GOLD = vec3(.584,.361,.069);
+const vec3 GOLD = vec3(.640,.345,.075);
 const vec3 JADE = vec3(.047,.913,.686);
 // One key of the fret along the border, a row per number.
 const int FRET[7] = {127, 1, 125, 69, 93, 65, 127};
+
+// The compatibility renderer tone-maps every light on its own, which swallows dark colours.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float LIFT = 3.8;
+#else
+const float LIFT = 1.;
+#endif
 
 void vertex() {
 	pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
@@ -26,6 +39,22 @@ float hash(vec2 p) {
 float stripe(float d, float r) {
 	float aa = max(.001,fwidth(d)*.7);
 	return 1.-smoothstep(r-aa,r+aa,abs(d));
+}
+
+// What stands on the rim comes back in the polish: lanterns, the dark rail, the sun or the moon.
+// It needs a flat view, so the high camera sees a calm board.
+vec3 mirror(vec3 at, vec3 bounce) {
+	float wall = min((sign(bounce.x)*15.36-at.x)/bounce.x,(-15.36-at.z)/min(bounce.z,-.0001));
+	vec3 hit = at+bounce*wall;
+	float along = abs(hit.x) > 15.3 ? hit.z : hit.x;
+	float side = (fract(along/4.8+.5)-.5)*4.8;
+	float high = hit.y-.86;
+	vec3 seen = vec3(1.,.43,.12)*lamp*(exp(-side*side*9.-high*high*2.2)*.9+exp(-side*side*1.3-high*high*.5)*.10);
+	vec2 far = vec2(atan(bounce.x,-bounce.z),bounce.y);
+	vec3 orbs = sun_tint*exp(-length((far-sun.xy)*vec2(1.,.55))*9.)*step(-.02,sun.y)
+		+moon_tint*exp(-length((far-moon.xy)*vec2(1.,.55))*10.)*step(-.02,moon.y);
+	float open = smoothstep(.45,.95,hit.y);
+	return seen+(orbs*.75+mist*.10)*open;
 }
 
 void fragment() {
@@ -101,6 +130,7 @@ void fragment() {
 	float bevel = (1.-smoothstep(.075,.135,cut))*smoothstep(.040,.075,cut)*inside;
 	NORMAL = normalize(NORMAL-vec3(normalize(slope+vec2(.00001))*vec2(1.,-1.)*bevel*.42,0.)
 		+vec3(fine.g-.5,fine.r-.5,0.)*.035);
+	ALBEDO *= mix(LIFT,1.+.08*LIFT,brass);
 	METALLIC = brass*.72;
 	ROUGHNESS = mix(.27+.20*fine.g+.16*roll,.38+.25*tarnish,brass);
 	SPECULAR = .36;
@@ -108,7 +138,7 @@ void fragment() {
 	// Light in the grooves: a slow breath near the core and the pulses that leave it.
 	float channel = max(max(1.-smoothstep(.016,.060,cut),palace),frame*.6)*(1.-inlay*.35);
 	channel = max(channel,(stripe(r-3.05,.03)+stripe(knot,.10)*gate*inside));
-	vec3 glow = JADE*channel*(.020+.075*exp(-max(0.,r-2.6)*.42)*(.75+.25*sin(clock*1.3-r*.9)));
+	vec3 glow = JADE*channel*(.005+.080*exp(-max(0.,r-2.6)*.42)*(.75+.25*sin(clock*1.3-r*.9)));
 	for (int i = 0; i < 3; i++) {
 		if (waves[i].w < 3.) {
 			float behind = waves[i].w*11.-r;
@@ -117,7 +147,12 @@ void fragment() {
 			glow += waves[i].rgb*body*fade*(channel*1.9+.035);
 		}
 	}
-	EMISSION = glow+GOLD*brass*.11*(1.-.55*tarnish);
+	vec3 at = vec3(p.x,0.,p.y);
+	vec3 eye = normalize(at-CAMERA_POSITION_WORLD);
+	vec3 bounce = normalize(reflect(eye,normalize(vec3((fine.g-.5)*.05,1.,(fine.r-.5)*.07))));
+	float graze = pow(1.-max(0.,-eye.y),4.);
+	glow += mirror(at,bounce)*graze*(.55-.25*fine.g)*(1.-.6*brass)*(1.-.35*roll);
+	EMISSION = glow+GOLD*brass*.11*(.9+.1*LIFT)*(1.-.55*tarnish);
 }
 
 // The rim light belongs to the units. The stone only keeps a trace of it, so that they stand out.

@@ -6,6 +6,13 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform float clock;
 uniform float drift;
 
+// The compatibility renderer tone-maps every light on its own, which swallows dark colours.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float LIFT = 4.;
+#else
+const float LIFT = 1.;
+#endif
+
 void vertex() {
 	float free = UV.y*UV.y;
 	float t = drift*2.3+UV2.x*17.;
@@ -32,6 +39,6 @@ void fragment() {
 	float gold = max(max(hem,sign_mark),bars*(1.-step(abs(q.x-.5),.04)));
 	vec3 silk = mix(vec3(.004,.028,.025),vec3(.007,.052,.045),weave);
 	if (UV.y > .90 && abs(UV.x-.5) < (UV.y-.90)*5.) discard;
-	ALBEDO = mix(silk,vec3(.46,.29,.075),gold)*(FRONT_FACING ? 1. : .7);
+	ALBEDO = mix(silk*LIFT,vec3(.46,.29,.075),gold)*(FRONT_FACING ? 1. : .7);
 	ROUGHNESS = .8;
 }
