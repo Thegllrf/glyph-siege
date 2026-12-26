@@ -111,10 +111,11 @@ void vertex() {
 }
 
 void fragment() {
-	Iron m = iron(spot, COLOR.rgb, vec2(min(UV.x, .7), UV.y), dot(NORMAL, VIEW));
+	Iron m;
 	vec3 grid = fwidth(spot);
+	if (UV.x > 1.5) m = element(spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
+	else m = iron(spot, COLOR.rgb, vec2(min(UV.x, .7), UV.y), dot(NORMAL, VIEW));
 	if (UV.x > .3 && UV.x < 1.5 && UV.y < .5) m = plated(m, spot, COLOR.rgb, margin, max(grid.x, max(grid.y, grid.z)), UV.x);
-	else if (UV.x > 1.5) m = element(m, spot, COLOR.rgb, UV, TIME, dot(NORMAL, VIEW));
 	ALBEDO = mix(m.albedo, vec3(dot(m.albedo, vec3(.33))) * .5 + .02, ash) * dim;
 	METALLIC = m.metallic;
 	ROUGHNESS = m.roughness;

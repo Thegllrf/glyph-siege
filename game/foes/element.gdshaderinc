@@ -11,8 +11,10 @@ vec3 drift(vec3 at, float time, float loose, float pace, float heading) {
 	return sway * loose - vec3(sin(heading), 0., cos(heading)) * loose * pace * 1.2;
 }
 
-Iron element(Iron m, vec3 at, vec3 color, vec2 finish, float time, float facing) {
+Iron element(vec3 at, vec3 color, vec2 finish, float time, float facing) {
+	Iron m;
 	float glow = step(.5, finish.y);
+	m.lamp = glow;
 	if (finish.x > FLAME - .5) {
 		// Hotter tongues climb through it.
 		float lick = grain(at * vec3(5., 3.5, 5.) - vec3(0., time * 3.2, 0.));

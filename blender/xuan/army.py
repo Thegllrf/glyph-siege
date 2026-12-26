@@ -742,7 +742,8 @@ def branch(m, points, radii, leaves, paint=TIMBER, size=.30):
     p = np.array(points, float)
     for i in range(1, len(p) - 1):
         w = unit(p[i + 1] - p[i - 1])
-        tube(m, [p[i] - w*.05, p[i] + w*.05], [radii[i]*1.35]*2, ARMOUR, 6, (0, 0, 1), w)
+        with m.fine():
+            tube(m, [p[i] - w*.05, p[i] + w*.05], [radii[i]*1.35]*2, ARMOUR, 6, (0, 0, 1), w)
     s = np.linspace(0, 1, len(p))
     for t, angle, k in leaves:
         at = np.array([np.interp(t, s, p[:, j]) for j in range(3)])
@@ -767,10 +768,12 @@ def roots(m, name, phase, points, thick, paint=TIMBER):
         tube(m, p, thick, paint, 5, (0, 0, 1), metal=BARK)
         for i in range(1, len(p) - 1):
             w = unit(p[i + 1] - p[i - 1])
-            tube(m, [p[i] - w*.06, p[i] + w*.06], [thick[i]*1.3]*2, ARMOUR, 6, (0, 0, 1), w)
+            with m.fine():
+                tube(m, [p[i] - w*.06, p[i] + w*.06], [thick[i]*1.3]*2, ARMOUR, 6, (0, 0, 1), w)
         side = unit(np.cross(p[-1] - p[-2], (0, 1, 0)))
         for e in (-1, 1):
-            m.limb(p[-2]*.35 + p[-1]*.65, p[-1] + side*e*.16 + (0, .02, 0), (thick[-2]*.5, .03, .006), (thick[-2]*.5, .03, .006), paint, metal=BARK)
+            with m.fine():
+                m.limb(p[-2]*.35 + p[-1]*.65, p[-1] + side*e*.16 + (0, .02, 0), (thick[-2]*.5, .03, .006), (thick[-2]*.5, .03, .006), paint, metal=BARK)
 
 
 def wood():
@@ -827,11 +830,13 @@ def water():
     for e in (-1, 1):
         # Tanks, banded, water moving inside.
         tube(m, [(e*.40, .94, -.52), (e*.40, .94, -.44), (e*.40, .94, .14), (e*.40, .94, .22)], [.10, .20, .20, .10], GLASS, 8, (0, 1, 0), metal=WATER, glow=.35)
-        for z in (-.44, -.16, .12):
-            tube(m, [(e*.40, .94, z - .025), (e*.40, .94, z + .025)], [.225, .225], ARMOUR, 8, (0, 1, 0))
-        tube(m, [(e*.40, .94, .20), (e*.42, .90, .40), (e*.30, .74, .54)], [.045, .045, .045], ARMOUR, 6, (0, 1, 0))
+        with m.fine():
+            for z in (-.44, -.16, .12):
+                tube(m, [(e*.40, .94, z - .025), (e*.40, .94, z + .025)], [.225, .225], ARMOUR, 8, (0, 1, 0))
+            tube(m, [(e*.40, .94, .20), (e*.42, .90, .40), (e*.30, .74, .54)], [.045, .045, .045], ARMOUR, 6, (0, 1, 0))
         for z, x in ((.36, .58), (-.40, .60)):
-            nozzle(m, (e*x, .46, z), (e*.35, -1, 0), .13)
+            with m.fine():
+                nozzle(m, (e*x, .46, z), (e*.35, -1, 0), .13)
             m.reach = lambda q: -max(0., min(1., (.36 - m.ground - q[1])/.36))
             tube(m, [(e*(x + .03), .36, z), (e*(x + .05), .20, z), (e*(x + .07), .01, z)], [.085, .055, .012], '4FA8FF', 6, (0, 0, 1), caps=(False, False), metal=WATER, glow=.6)
             m.reach = None
