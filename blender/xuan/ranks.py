@@ -423,7 +423,7 @@ def tortoise():
     return m
 
 
-GOLD, WOOD, WATER, FIRE, EARTH = 'FFB400', '10E040', '1080FF', 'FF3C08', 'B06428'
+GOLD, WOOD, WATER, FIRE, EARTH = 'FFE448', '10E040', '1080FF', 'FF1218', 'C4842E'
 
 
 def metal():
