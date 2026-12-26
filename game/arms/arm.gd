@@ -4,8 +4,15 @@ extends Node3D
 
 const Roster := preload("res://arms/roster.gd")
 const Stage := preload("res://fx/stage.gd")
-const SPOT := Vector3(1.2, 4.15, 0.0) # Free on all four mechs, see growth/spots.gd.
-const HEAD := 0.8 # Farther out on the side of the head of 馬.
+## Where the module stands, in the axes of the chassis that leans towards the camera, and how high the shoulder
+## below it is: for the left and the right side. 馬 has its head on the right, 炮 its turret in the middle.
+const SPOTS := {
+	"車": [Vector3(-1.35, 2.05, -0.35), 1.15, Vector3(1.35, 2.05, -0.35), 1.15],
+	"馬": [Vector3(-1.30, 2.15, -0.20), 1.20, Vector3(1.75, 1.95, -0.10), 1.05],
+	"炮": [Vector3(-1.75, 1.85, 0.10), 0.75, Vector3(1.75, 1.85, 0.10), 0.75],
+	"象": [Vector3(-1.40, 2.55, -0.25), 1.65, Vector3(1.40, 2.55, -0.25), 1.65],
+}
+const FOOT := 0.52 # From the middle of the module down to its dish.
 
 var id := ""
 var level := 0
@@ -13,6 +20,7 @@ var arms: Node3D
 var stats := {} # Those of the level.
 var kick := 0.0 # 1 when it has just fired.
 var _module: MeshInstance3D
+var _bracket: MeshInstance3D
 var _side := 1.0
 var _grown := 1.0 # Seconds since the last level.
 var _age := 0.0
@@ -25,6 +33,8 @@ func setup(owner_node: Node3D, name_: String, side: float) -> void:
 	_age = side
 	_module = arms.piece(_label(1))
 	arms.pilot.add_child(_module)
+	_bracket = arms.piece("bracket")
+	arms.pilot.add_child(_bracket)
 	_prepare()
 
 
@@ -68,8 +78,9 @@ func _refit() -> void:
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(_module):
-		_module.queue_free()
+	for part in [_module, _bracket]:
+		if is_instance_valid(part):
+			part.queue_free()
 
 
 func _process(delta: float) -> void:
@@ -77,11 +88,16 @@ func _process(delta: float) -> void:
 	_grown += delta
 	kick = move_toward(kick, 0.0, delta * 3.0)
 	_module.visible = not arms.hidden()
-	# Comes out with a jump, hangs in the air, sinks when it fires.
-	var size := 1.0 if _grown > 0.5 else 1.0 - pow(1.0 - _grown * 2.0, 2.0) * cos(_grown * 11.0)
-	_module.scale = Vector3.ONE * maxf(0.05, size)
-	var out := HEAD if _side > 0.0 and arms.glyph() == "馬" else 0.0
-	_module.position = (SPOT + Vector3(out, 0, 0)) * Vector3(_side, 1, 1) + Vector3.UP * (0.07 * sin(_age * 2.3) - 0.22 * kick * kick)
+	_bracket.visible = _module.visible
+	# Comes out with a jump, sways a little, sinks when it fires.
+	var size := 1.0 if _grown > 0.5 else maxf(0.05, 1.0 - pow(1.0 - _grown * 2.0, 2.0) * cos(_grown * 11.0))
+	var spots: Array = SPOTS[arms.glyph()]
+	var first := 0 if _side < 0.0 else 2
+	var spot: Vector3 = spots[first] + Vector3.UP * (0.02 * sin(_age * 2.3) - 0.16 * kick * kick)
+	var body: Transform3D = arms.body()
+	_module.transform = body * Transform3D(Basis.from_scale(Vector3.ONE * size), spot)
+	var high: float = spot.y - FOOT - spots[first + 1]
+	_bracket.transform = body * Transform3D(Basis(Vector3.UP, PI if _side < 0.0 else 0.0) * Basis.from_scale(Vector3(1, high, 1)), spot - Vector3.UP * FOOT)
 	_module.set_instance_shader_parameter(&"heat", maxf(kick, 1.0 - _grown * 2.0))
 	_pose(delta)
 

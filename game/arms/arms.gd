@@ -81,7 +81,19 @@ func hidden() -> bool:
 
 
 func glyph() -> String:
-	return _rack.glyph if is_instance_valid(_rack) else ""
+	return _rack.glyph if is_instance_valid(_rack) else "車"
+
+
+## The chassis in the axes of the pilot: it leans towards the camera.
+func body() -> Transform3D:
+	if is_instance_valid(_rack) and is_instance_valid(_rack.chassis):
+		return _rack.chassis.transform * _rack.chassis.get_node("Chassis").transform
+	return Transform3D(Basis.IDENTITY, Vector3.UP * 1.7)
+
+
+## Effects beside the mech are smaller, so that its character stays the brightest thing there.
+func room(at: Vector3) -> float:
+	return clampf(at.distance_to(pilot.global_position) / 5.0, 0.45, 1.0)
 
 
 ## A mesh of blender/xuan/arms.py with the paint that all modules share.

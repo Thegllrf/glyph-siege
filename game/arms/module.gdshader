@@ -13,5 +13,5 @@ void fragment() {
 	ALBEDO = shown(COLOR.rgb * mix(1.15, .3, lamp) + rim * .4);
 	METALLIC = UV.x * (1. - lamp);
 	ROUGHNESS = .34;
-	EMISSION = shown(COLOR.rgb * (UV.y * (1. + lamp * (.7 + 2.2 * heat)) + .06) + rim * (.6 + heat));
+	EMISSION = shown(COLOR.rgb * (UV.y * (1. + lamp * (.15 + 1.6 * heat)) + .06) + rim * (.6 + heat));
 }

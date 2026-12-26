@@ -96,7 +96,7 @@ func _land(arrow: Dictionary) -> void:
 		var near: Array[Node3D] = arms.foes(arrow.to, 1.4)
 		target = near[0] if near else null
 	stage.dye = arrow.tint
-	stage.flare(Stage.STAR, arrow.to, 0.75, 0.18, arrow.to - arrow.from)
+	stage.flare(Stage.STAR, arrow.to, 0.7 * arms.room(arrow.to), 0.14, arrow.to - arrow.from)
 	stage.spray(Stage.GOLD, arrow.to, 6.0, 0.25, 4, Vector3.UP)
 	stage.dye = 0
 	if target:

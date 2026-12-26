@@ -45,13 +45,13 @@ void fragment() {
 	float again = step(.30, t);
 	float seed = floor(info.w * 97.) + again * 11.;
 	float x = path.x;
-	float pinned = smoothstep(0., .8, info.z - x) * mix(1., smoothstep(0., .8, x), info.x) * wide / 1.5;
+	float pinned = smoothstep(0., .8, info.z - x) * mix(1., smoothstep(0., .8, x), info.x) * min(1., wide);
 	float middle = course(x, seed) * pinned;
 	float d = abs(path.y - middle);
-	float light = again > .5 ? .75 * (1. - smoothstep(.45, 1., t)) : 1. - .6 * smoothstep(.05, .28, t);
-	float drawn = step(x, info.z * clamp(t * 14. + .2, 0., 1.));
+	float light = again > .5 ? .7 * (1. - smoothstep(.5, 1., t)) : 1. - .5 * smoothstep(.1, .28, t);
+	float drawn = step(x, info.z * clamp(t * 8. + .3, 0., 1.));
 	float thin = mix(1., .7, info.x);
-	vec3 c = PALE * 1.7 * (1. - smoothstep(.030, .085, d / thin)) + JADE * 1.3 * exp(-d * 9. / thin) + JADE * .16 * exp(-d * 2.6);
+	vec3 c = PALE * 1.2 * (1. - smoothstep(.012, .042, d / thin)) + JADE * .9 * exp(-d * 15. / thin);
 	// Two twigs that leave the stem on the way down and die out.
 	for (int k = 0; k < 2; k++) {
 		float from = info.z * (.28 + .30 * float(k) + .1 * hash(vec2(seed, float(k))));
@@ -60,7 +60,7 @@ void fragment() {
 		float twig = course(from, seed) * pinned + side * run * .42 + jag(run * 3.1, seed + 20. + float(k)) * .3 * step(0., run);
 		float left = step(0., run) * (1. - smoothstep(.4, 2.1, run)) * (1. - info.x);
 		float e = abs(path.y - twig);
-		c += (PALE * (1. - smoothstep(.012, .045, e)) + JADE * .7 * exp(-e * 14.)) * left;
+		c += (PALE * .7 * (1. - smoothstep(.006, .024, e)) + JADE * .5 * exp(-e * 22.)) * left;
 	}
 	vec4 g = glow(c * (1. - smoothstep(.75, 1., abs(path.y) / wide)), light * drawn);
 	ALBEDO = dye(g.rgb, hue);

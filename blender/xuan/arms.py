@@ -26,10 +26,26 @@ def ring(r, y, n=8, off=.5):
 
 
 def hover(m, y, r=.20):
-    """The foot of every module: a dish with a flame of light below, on which it hangs in the air."""
+    """The foot of every module: a dish that sits on the bracket."""
     m.loft([ring(r*.55, y - .10), ring(r, y - .02), ring(r, y + .03), ring(r*.7, y + .07)], SHELL)
     m.loft([ring(r*1.10, y - .012), ring(r*1.10, y + .022)], TRIM)
-    m.loft([ring(.01, y - .34, 6), ring(r*.42, y - .13, 6), ring(r*.30, y - .10, 6)], INK, metal=0., glow=1.)
+
+
+def bracket():
+    """From the shoulder up to the dish of a module, for the right side: a clamp, a forearm, a joint, a post.
+    One metre from the clamp to the dish, the game stretches it to what the mech needs."""
+    m = Machine('bracket', FAR, INK)
+    top, elbow, root = (0, .02, 0), (.05, -.34, 0), (-.30, -1.0, -.02)
+    m.limb(elbow, top, (.075, .10, .085), (.075, .10, .085), PLATE, (0, 0, 1))
+    m.limb(root, elbow, (.15, .17, .09), (.13, .15, .09), SHELL, (0, 0, 1))
+    m.limb((-.25, -.86, .10), (.02, -.40, .09), (.045, .06, .035), (.05, .06, .04), PLATE, (0, 0, 1))
+    m.bar([(-.20, -.78), (0, -.44)], [.016, .012], .12, .165, .004, INK, INK, INK, 0., 1.)
+    tube(m, [(.05, -.34, -.13), (.05, -.34, .13)], [.105, .105], TRIM, 8, (0, 1, 0))
+    tube(m, [(.05, -.34, -.16), (.05, -.34, .16)], [.055, .055], SHELL, 8, (0, 1, 0))
+    # The clamp on the shoulder.
+    m.limb((-.56, -1.02, 0), (-.04, -1.02, 0), (.20, .23, .18), (.09, .11, .09), SHELL, (0, 1, 0))
+    m.limb((-.50, -.95, .0), (-.10, -.95, .0), (.12, .15, .10), (.05, .06, .05), TRIM, (0, 1, 0))
+    return m
 
 
 def disc(m, y, r, high=.05, light=True):
@@ -83,7 +99,7 @@ def crescent(m, r, wide, thick, lay, sweep=2.5, back=GOLD, n=9):
         o, p, i, j, s, q = outer[k], outer[k+1], inner[k], inner[k+1], rim[k], rim[k+1]
         for f, sgn in ((1, 1), (-1, -1)):
             z = thick*f
-            m.face([(*o, 0), (*s, z), (*q, z), (*p, 0)][::sgn], MINT if f else PALE, 0., 1.)
+            m.face([(*o, 0), (*s, z), (*q, z), (*p, 0)][::sgn], '6FD9BF', 0., 1.)
             m.face([(*s, z), (*i, z*.7), (*j, z*.7), (*q, z)][::sgn], (SHINE, JADE), .7, 0.)
         m.face([(*i, thick*.7), (*i, -thick*.7), (*j, -thick*.7), (*j, thick*.7)], TRIM, .8, 0.)
     m.frame = kept
@@ -164,4 +180,4 @@ def box(level):
 
 
 if __name__ == '__main__':
-    forge([lambda k=k, f=f: f(k) for f in (rod, moon, box) for k in (1, 2, 3)] + [blade, arrow], 'game/arms/arms.glb')
+    forge([lambda k=k, f=f: f(k) for f in (rod, moon, box) for k in (1, 2, 3)] + [blade, arrow, bracket], 'game/arms/arms.glb')

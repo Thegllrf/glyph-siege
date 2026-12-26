@@ -83,13 +83,13 @@ func _strike(at: Vector3) -> void:
 	var stage: Stage = arms.stage
 	var tint: int = arms.dye()
 	var sky := at + Vector3(randf_range(-1.6, 1.6), SKY, randf_range(-2.0, 0.0))
-	arms.strike(0, sky, at + Vector3.UP * 0.1, 1.5, 0.34, tint)
+	# The ground flashes, not the picture: the stroke itself is thin and gone at once.
+	arms.strike(0, sky, at + Vector3.UP * 0.1, 1.0, 0.16, tint)
 	stage.dye = tint
 	stage.decal(Stage.QUAKE, at, stats.radius * 1.111, 0.45)
-	stage.spray(Stage.JADE, at + Vector3.UP * 0.3, 9.0, 0.35, 12, Vector3.UP)
-	stage.flare(Stage.STAR, at + Vector3.UP * 0.6, 1.5, 0.2, Vector3.UP)
+	stage.spray(Stage.JADE, at + Vector3.UP * 0.2, 7.0, 0.3, 8, Vector3.UP * 0.5)
 	stage.dye = 0
-	stage.pulse(at + Vector3.UP * 2.0, Color("a8ffe6"), 3.5, stats.radius * 3.0, 0.2)
+	stage.pulse(at + Vector3.UP * 0.5, Color("66f2cd"), 5.0, stats.radius * 2.4, 0.22)
 	var struck: Array[Node3D] = arms.foes(at, stats.radius)
 	for mob in struck:
 		if arms.standing(mob):
@@ -112,7 +112,6 @@ func _jump(from: Vector3, struck: Array[Node3D], tint: int) -> void:
 			return
 		struck.append(next)
 		var to := next.global_position * Vector3(1, 0, 1)
-		arms.strike(1, from + Vector3.UP * 0.8, to + Vector3.UP * 0.8, 0.75, 0.3, tint)
-		arms.stage.flare(Stage.STAR, to + Vector3.UP * 0.8, 0.8, 0.2, Vector3.UP)
+		arms.strike(1, from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, 0.6 * arms.room(to), 0.16, tint)
 		arms.hit(next, stats.share * AFTER)
 		from = to
