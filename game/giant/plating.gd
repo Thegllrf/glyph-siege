@@ -13,12 +13,19 @@ static func parts(lord := "giant") -> Array[Dictionary]:
 	if _parts.is_empty():
 		for forged: PackedScene in FORGED:
 			_unpack(forged.instantiate())
+		_parts.erase("giant")
+		_unpack(preload("res://art2/giant.glb").instantiate(), true)
 	return _parts[lord]
 
 
-static func _unpack(crate: Node) -> void:
+## `standing`: made upright. It is laid down here, as the others are.
+static func _unpack(crate: Node, standing := false) -> void:
 	for piece: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
 		var notes: Dictionary = piece.get_meta(&"extras")
+		if standing:
+			var tool := SurfaceTool.new()
+			tool.append_from(piece.mesh, 0, Transform3D(UPRIGHT.inverse(), Vector3.ZERO))
+			piece.mesh = tool.commit()
 		var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
 		if notes.has("pivot"):
 			part.pivot = _spot(notes.pivot)

@@ -49,6 +49,7 @@ static func _all() -> Dictionary:
 			made.custom_aabb = made.get_aabb().grow(ROOM)
 			_meshes[String(part.name)] = made
 		crate.free()
+		_lacquer()
 	return _meshes
 
 
@@ -100,3 +101,19 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 	if Crowd.alone:
 		skin.set_shader_parameter(&"crowd", Crowd.sheet())
 	return skin
+
+
+## The machines of 字骨變形 take the place of the old ones, one after the other.
+static func _lacquer() -> void:
+	var crate := preload("res://art2/corpse.glb").instantiate()
+	for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
+		var skin: ShaderMaterial = preload("res://art2/paint.gd").skin("cinnabar")
+		skin.set_shader_parameter(&"legs", 1.0)
+		skin.set_shader_parameter(&"reach", 1.1)
+		var made: ArrayMesh = part.mesh
+		made.surface_set_material(0, skin)
+		made.set_meta(&"character", Vector2(1.4, 1.4))
+		made.set_meta(&"ground", 0.0)
+		made.custom_aabb = made.get_aabb().grow(ROOM)
+		_meshes[String(part.name)] = made
+	crate.free()

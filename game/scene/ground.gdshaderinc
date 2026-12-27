@@ -105,7 +105,7 @@ void fragment() {
 	stone += vec3(.016,.017,.019)*smoothstep(.975,1.,vein)*smoothstep(.45,.7,fine.g);
 	stone = mix(stone,vec3(.021,.0145,.0105),.55*smoothstep(.52,.70,fine.r*.6+broad.g*.4)*smoothstep(.75,.15,cut)); // Old rust at the seams.
 #else
-	vec3 stone = mix(vec3(.0085,.0170,.0260),vec3(.0165,.0390,.0560),smoke)*mix(.68,1.30,roll);
+	vec3 stone = mix(vec3(.0230,.0360,.0450),vec3(.0400,.0700,.0860),smoke)*mix(.76,1.24,roll); // Slate, light enough for a dark machine to stand out.
 	stone += vec3(.014,.046,.058)*smoothstep(.970,1.,vein)*smoke;
 #endif
 	stone *= mix(.55,1.,smoothstep(.06,.62,cut)); // Dark towards the grooves.
