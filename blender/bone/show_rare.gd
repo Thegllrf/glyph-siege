@@ -6,7 +6,7 @@ const Guest := preload("res://bone/guest_paint.gd")
 var text := ""
 var ruin := 0.0
 var file := "guests"
-var tilt := 0.0
+var lean := 0.0
 
 func _initialize() -> void:
 	var words := OS.get_cmdline_user_args()
@@ -39,8 +39,8 @@ func _add(at: Vector3, turn := 0.0, only := 0) -> Node3D:
 	form.position = Vector3.ZERO
 	crate.free()
 	var pivot := float(form.get_meta("extras").pivot)
-	form.position = Vector3.UP * pivot - Basis(Vector3.RIGHT, deg_to_rad(tilt)) * Vector3.UP * pivot
-	form.rotation.x = deg_to_rad(tilt)
+	form.position = Vector3.UP * pivot - Basis(Vector3.RIGHT, deg_to_rad(lean)) * Vector3.UP * pivot
+	form.rotation.x = deg_to_rad(lean)
 	var skin := Guest.skin(text)
 	skin.set_shader_parameter("only", only)
 	for part: MeshInstance3D in form.find_children("*", "MeshInstance3D", true, false):
@@ -73,11 +73,11 @@ func face() -> void:
 	await _shot("face")
 
 func high() -> void:
-	tilt = -32.0
+	lean = -32.0
 	await super()
-	tilt = 0.0
+	lean = 0.0
 
 func low() -> void:
-	tilt = -9.0
+	lean = -9.0
 	await super()
-	tilt = 0.0
+	lean = 0.0
