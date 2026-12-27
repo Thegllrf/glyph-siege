@@ -88,6 +88,7 @@ func _distance() -> void:
 			gun.free()
 	# It leaves a player who comes close, but not fast enough to get away.
 	var gun := _gun(Vector3(0, 0, -5))
+	_check(gun.get_node("Chassis")._unit == gun, "the model does what the gun does")
 	var hunter := [HERE]
 	_run([gun], hunter, 3.0)
 	hunter[0] = gun.position + Vector3(0, 0, 4)
