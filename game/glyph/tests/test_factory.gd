@@ -233,6 +233,60 @@ func _check_clear(unit: Node3D, drive: Factory.Rig) -> void:
 	drive._process(3.0)
 
 
+## What the strokes of a machine cover in the picture of a camera: the depth of the nearest one in each cell.
+func _cover(unit: Node3D, camera: Transform3D, cell: float) -> Dictionary:
+	var found := {}
+	for part: MeshInstance3D in unit.find_children("Stroke_*", "MeshInstance3D", true, false):
+		var to_view := camera.affine_inverse() * part.global_transform
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, corners.size(), 3):
+			var flat: Array[Vector2] = []
+			var depth := 0.0
+			for k in 3:
+				var at: Vector3 = to_view * (arrays[Mesh.ARRAY_VERTEX][corners[i + k]] as Vector3)
+				flat.append(Vector2(at.x, at.y) / -at.z / cell)
+				depth -= at.z / 3.0
+			var box := Rect2(flat[0], Vector2.ZERO).expand(flat[1]).expand(flat[2])
+			for x in range(floori(box.position.x), ceili(box.end.x) + 1):
+				for y in range(floori(box.position.y), ceili(box.end.y) + 1):
+					if Geometry2D.point_is_inside_triangle(Vector2(x, y), flat[0], flat[1], flat[2]):
+						found[Vector2i(x, y)] = minf(depth, found.get(Vector2i(x, y), INF))
+	return found
+
+
+## The swords of 車 cut to every side and hardly ever pass before its character: beside it, or over it.
+func _check_swords(unit: Node3D, drive: Factory.Rig) -> void:
+	const CELL := 0.004
+	var mount := unit.get_node("Chassis") as Node3D
+	var tilt := mount.rotation.x
+	for view: Array in [[-9.0, -11.0, Pilot.NEAR], [-32.0, -44.0, Pilot.OVERHEAD]]:
+		mount.rotation.x = deg_to_rad(view[0])
+		var camera := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(view[1])), view[2])
+		for i in 3:
+			drive._process(3.0)
+		var strokes := _cover(unit, camera, CELL)
+		for fast: bool in [false, true]:
+			for turn in 8:
+				var crossed := 0
+				var all := 0
+				for shot in 12:
+					unit.recoil(Vector3.BACK.rotated(Vector3.UP, turn * TAU / 8.0))
+					for tick in 5 if fast else 24:
+						drive._process(1.0 / 60.0)
+						for i in 2 if shot > 3 else 0: # Until then the pace is not reached.
+							for k in 10:
+								var at: Vector3 = camera.affine_inverse() * (drive.rails[i].global_transform * (drive.tips[i][0] * (k + 1) / 10.0))
+								var place := Vector2i((Vector2(at.x, at.y) / -at.z / CELL).round())
+								crossed += int(-at.z < strokes.get(place, 0.0))
+								all += 1
+				_check(crossed < 0.15 * all, "%d of %d points of the swords before the character, side %d, camera %d, fast %s" % [crossed, all, turn, view[1], fast])
+			drive._process(3.0)
+	mount.rotation.x = tilt
+	drive._process(3.0)
+	drive._process(3.0)
+
+
 ## 象 stands on four feet. With an enemy in reach it draws up a forefoot and the trunk, the feet
 ## come down in turn, and the other one is up before the next stamp. The feet that stand stay in place.
 func _check_feet(unit: Node3D, drive: Factory.Rig) -> void:
@@ -403,6 +457,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 		_check_feet(unit, drive)
 	elif text == "炮":
 		_check_clear(unit, drive)
+	if text == "車":
+		_check_swords(unit, drive)
 	# To the right: the machine leans into the movement and the legs stay behind.
 	for i in 40:
 		unit.position.x += Factory.Rig.TOP_SPEED / 60.0

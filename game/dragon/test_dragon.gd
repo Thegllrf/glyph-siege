@@ -152,7 +152,7 @@ func _shape() -> void:
 				volume[0] += absf(own[0])
 				volume[1] += absf(own[1])
 				strokes += int(not part.stage and absf(own[0]) > 0.01)
-	# 月 has its corner in two pieces, the long 乚 has three.
+	# 月 has its corner in two pieces, the long hook has three.
 	_check(strokes == 20, "the strokes are complete: %d pieces" % strokes)
 	_check(volume[0] > 0.7 * (volume[0] + volume[1]), "%.0f%% of the body are strokes" % (100.0 * volume[0] / (volume[0] + volume[1])))
 	_check(faces <= 45000, "%d triangles" % faces)

@@ -146,7 +146,8 @@ func _test() -> void:
 		var share := _bones(own)
 		for part: MeshInstance3D in own._parts.values():
 			if part.visible and part.is_visible_in_tree():
-				low = minf(low, (own.global_transform.affine_inverse() * part.global_transform * part.get_aabb()).position.y)
+				for corner in own.global_transform.affine_inverse() * part.global_transform * part.mesh.get_faces():
+					low = minf(low, corner.y)
 			_check(part.material_override != null and part.material_override == own._part(part.name).material_override, "lacquer of %s" % part.name)
 		_check(share.y < 0.30 * (share.x + share.y), "%s: %.0f%% are not strokes" % [text, 100.0 * share.y / (share.x + share.y)])
 		_check(low > -0.35 and low < 0.35, "%s stands on the board: %.2f" % [text, low])

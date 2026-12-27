@@ -8,7 +8,7 @@ const Stage := preload("res://fx/stage.gd")
 ## right side. Outside of the character, and under the barrel of 炮.
 const SPOTS := {
 	"車": [Vector3(-1.75, 2.95, -0.60), 1.95, Vector3(1.75, 2.95, -0.60), 1.95],
-	"馬": [Vector3(-1.30, 2.35, -0.35), 1.10, Vector3(1.75, 2.30, -0.90), 1.10],
+	"馬": [Vector3(-1.55, 2.40, -0.45), 1.10, Vector3(1.75, 2.30, -0.90), 1.10],
 	"炮": [Vector3(-2.15, 1.85, 0.10), 0.80, Vector3(2.15, 2.20, -0.30), 1.00],
 	"象": [Vector3(-1.80, 2.75, -0.60), 1.70, Vector3(1.80, 2.75, -0.60), 1.70],
 }
