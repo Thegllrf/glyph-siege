@@ -89,6 +89,7 @@ func _trade() -> void:
 	_drag(goal)
 	await _wait(2)
 	_check(shop.held == "木" and shop._hints.has(10), "the piece is in the hand and the cell shows what it makes")
+	_check(shop.target() == shop.cell_box(shop.corner, shop.side, 10), "the cell below the finger is marked")
 	_finger(goal, false)
 	await _wait(2)
 	_check(run.board.cells[10] == "木" and shop._units[0].word == "呆", "dragged and joined")
