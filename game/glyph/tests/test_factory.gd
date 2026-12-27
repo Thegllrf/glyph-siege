@@ -302,7 +302,7 @@ func _check_elephant(unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) 
 	var drive := unit.drive as Factory.Rig
 	var idle := copy.get_node("Drive") as Factory.Rig
 	var triangles := 0
-	var volume := [0.0, 0.0] # Of the strokes, and of all the rest: joints, bones, the core.
+	var volume := [0.0, 0.0] # Of the strokes with the folded body behind them, and of the rest: joints, bones, the core.
 	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
 		_check(part.mesh.get_surface_count() == 1, "One surface for %s of 象" % part.name)
 		var arrays := part.mesh.surface_get_arrays(0)
@@ -315,7 +315,7 @@ func _check_elephant(unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) 
 		volume = [volume[0] + absf(own[0]), volume[1] + absf(own[1])]
 		triangles += order.size() / 3
 	_check(triangles <= 45000, "%d triangles in 象" % triangles)
-	_check(volume[1] < 0.3 * (volume[0] + volume[1]), "Only %.0f%% of 象 are strokes" % (100.0 * volume[0] / (volume[0] + volume[1])))
+	_check(volume[1] < 0.3 * (volume[0] + volume[1]), "%.0f%% of 象 are neither strokes nor folded body" % (100.0 * volume[1] / (volume[0] + volume[1])))
 	_check(Strokes.own(armor).size() == 12, "象 has %d strokes" % Strokes.own(armor).size())
 	_check(drive.paints.size() == 2 and drive.paints[0] != idle.paints[0], "The lacquer is shared")
 	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
