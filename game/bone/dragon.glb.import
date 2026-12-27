@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bdm22ym5sj1h3"
-path="res://.godot/imported/chariot.glb-64ddd3987699b00f4bca56903d980fa5.scn"
+uid="uid://cqbg1j552aq51"
+path="res://.godot/imported/dragon.glb-9c906154b5ef53f82626c80fd1209df8.scn"
 
 [deps]
 
-source_file="res://glyph/models/chariot.glb"
-dest_files=["res://.godot/imported/chariot.glb-64ddd3987699b00f4bca56903d980fa5.scn"]
+source_file="res://bone/dragon.glb"
+dest_files=["res://.godot/imported/dragon.glb-9c906154b5ef53f82626c80fd1209df8.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=1
