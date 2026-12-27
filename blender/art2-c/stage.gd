@@ -47,8 +47,8 @@ func _tidy() -> void:
 			thing.visible = false
 
 func _shot(label: String) -> void:
-	_tidy()
-	for i in 3:
+	for i in 12:
+		_tidy()
 		await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(folder.path_join(label + ".png"))
 	print(label)
