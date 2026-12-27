@@ -13,9 +13,10 @@ SQUARE = np.array([(-1, 0), (0, 1), (1, 0), (0, -1)])
 
 
 def eaves(w, d, slope=.25):
-    """Across a bar: the broad face leans up by `slope` to the light and the high camera, the ridge lies low."""
+    """Across a bar: the broad face leans up by `slope` to the light and the high camera, the ridge lies low. The top
+    falls off to the back, so that it is no white patch under the lamp of the studio."""
     top = .46 - 1.2*w*slope/d
-    pts = [(.45, .46, LACQUER), (.76, .22, CUT), (.92, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (-.60, -.62, LIGHT), (-.84, -.50, LACQUER), (-.92, top - .18, CUT), (-.76, top, LACQUER)]
+    pts = [(.45, .46, LACQUER), (.76, .22, CUT), (.92, -.04, FLANK), (.84, -.50, LIGHT), (.60, -.62, STEEL), (.05, -.62, LIGHT), (-.12, -.50, SECOND), (-.92, top - .18, CUT), (-.76, top, LACQUER)]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
 
 
@@ -51,12 +52,12 @@ class Body:
 
     def plate(self, joint, path, w, d, keys, thick=None, **more):
         """Folded steel for the crowd: rings only where it is folded."""
-        more = {'section': lean_tier(), 'phase': self.stroke + more.pop('kind', 0.), 'sink': 0, 'stations': 2, 'fine': 1, 'tips': (0, .2), 'caps': (FLANK, FLANK), 'bevel': .016, 'front': self.face, **more}
+        more = {'section': lean_tier(), 'phase': self.stroke + more.pop('kind', 0.), 'sink': 0, 'stations': 2, 'fine': 1, 'tips': (0, .2), 'caps': (STEEL, STEEL), 'bevel': .016, 'front': self.face, **more}
         self.add(joint, plate([self(*p) for p in path], w, d, keys=keys, thick=thick or ((0, .7), (keys[1][0], 1.), (1, .7)), **more))
 
-    def bar(self, joint, path, w, d, keys, thick=None, **more):
+    def bar(self, joint, path, w, d, keys, thick=None, slope=.25, **more):
         """A plate that lies across: its broad face looks up to the light."""
-        self.plate(joint, path, w, d, keys, thick, **{'section': eaves(w, d), 'kind': .25, 'tips': (0, 0), **more})
+        self.plate(joint, path, w, d, keys, thick, **{'section': eaves(w, d, slope), 'kind': .25, 'tips': (0, 0), **more})
 
     def tooth(self, joint, path, w, mat=CUT):
         rows = [(*self(*p), w*k, w*k) for p, k in zip(path, (1., .72, .04))]
@@ -128,11 +129,11 @@ def blade():
     b.eye('body', (.31, 1.17), (.48, 1.32), .042)
     # The corner is the shoulder, a horn grows out of it.
     b.plate('body', [(.62, 1.50, -.04), (.67, 1.14, .18), (.62, .82, .18)], .22, .66, ((0, .56), (.35, 1.08), (1, .74)), skew=(-.9, .5))
-    b.plate('body', [(.70, 1.30, .0), (.86, 1.36, -.12), (1.04, 1.50, -.38)], .11, .20, ((0, .9), (.4, 1.), (1, .02)), ((0, 1.), (.4, 1.), (1, .05)), skew=(0, 0), tips=(0, 0), phase=PART)
+    b.plate('body', [(.70, 1.30, .0), (.87, 1.36, -.05), (1.10, 1.45, -.20)], .11, .20, ((0, .9), (.4, 1.), (1, .02)), ((0, 1.), (.4, 1.), (1, .05)), skew=(0, 0), tips=(0, 0), phase=PART)
     # Thigh, shin, and the hook as a claw.
     b.plate('leg1', [(.62, .85, .12), (.64, .62, .26), (.52, .40, .24)], .18, .52, ((0, .74), (.45, 1.08), (1, .80)), skew=(-.4, .5))
     b.plate('leg1', [(.54, .44, .20), (.47, .22, .12), (.36, .03, .16)], .155, .42, ((0, .72), (.35, 1.05), (1, .80)), skew=(-.4, .6))
-    b.plate('leg1', [(.46, .07, .16), (.12, .10, .38), (-.18, .36, .58)], .13, .34, ((0, .80), (.40, 1.), (1, .02)), ((0, .9), (.40, 1.), (1, .05)), skew=(.5, 0), tips=(0, 0))
+    b.plate('leg1', [(.46, .11, .16), (.12, .15, .38), (-.18, .42, .58)], .14, .22, ((0, .80), (.40, 1.), (1, .02)), ((0, .9), (.40, 1.), (1, .05)), skew=(.5, 0), tips=(0, 0), front=b.face + (.5, .8, 0))
     b.core('leg1', b(.60, .92, .02), b(.58, .44, .10), .07)
     b.core('leg1', b(.56, .48, .08), b(.42, .10, .06), .06)
     # 丿: an arm, and the sword that is longer than the demon.
@@ -157,7 +158,7 @@ def maw():
         b.joint('claw' + name, b(.45*e, .30, .06), hip=.42)
         b.joint('hind' + name, (.54*e, .60, -.24), phase=pi, hip=.62)
         b.stroke = 1 if e < 0 else 2
-        b.plate('body', [(.63*e, 1.28, -.04), (.62*e, .80, .14), (.51*e, .24, .06)], .165, .72, ((0, .62), (.35, 1.08), (1, .78)), skew=(-.9*e, .5*e))
+        b.plate('body', [(.63*e, 1.28, -.04), (.62*e, .80, .14), (.51*e, .24, .06)], .165, .72, ((0, .62), (.35, 1.08), (1, .78)), skew=(-.9*e, .5*e), caps=(SECOND, FLANK))
         b.ember('body', (.45*e, .40, -.06), (.49*e, 1.0, -.06), .07, .06, (-e, 0, 0))
         # Short claws, tucked under the jaws, and two that push from behind.
         b.tooth('claw' + name, [(.45*e, .24, .10), (.52*e, .10, .24), (.46*e, -.06, .42)], .115, LACQUER)
@@ -186,23 +187,23 @@ def tortoise():
     dome = lambda u, v: .50 - .62*u*u - .55*(v - 1.26)**2
     at = lambda u, v, lift=0.: (u, v, dome(u, v) + lift)
     b.joint('horn', b(*at(0, .90, -.05)), cos=((3, 0, 0), (0, 0, 0)), warn=((8, 0, 0), (0, -.02, .04)), strike=((-30, 0, 0), (0, .04, .10)), hit=((8, 7, 0), (0, 0, 0)))
-    box = dict(skew=(0, 0))
+    box = dict(skew=(0, 0), slope=.5)
     for e, name in ((-1, 'left'), (1, 'right')):
         b.stroke = 1 if e < 0 else 2
-        b.plate('body', [at(.62*e, 1.80, -.06), at(.72*e, 1.34, .02), at(.62*e, .80, .02)], .16, .78, ((0, .50), (.42, 1.08), (1, .70)), skew=(-1.1*e, .8*e))
+        b.plate('body', [at(.62*e, 1.80, -.06), at(.72*e, 1.34, .02), at(.62*e, .80, .02)], .16, .78, ((0, .50), (.42, 1.08), (1, .70)), skew=(-1.1*e, .8*e), caps=(SECOND, FLANK))
         b.joint('leg' + name, (.54*e, .62, .22), phase=pi if e < 0 else 0., hip=.66)
         b.joint('hind' + name, (.52*e, .80, -.26), phase=0. if e < 0 else pi, hip=.84)
         b.limb('leg' + name, [(.54*e, .62, .22, .13, .15), (.86*e, .60, .34, .17, .19), (.98*e, .28, .48, .11, .12), (.92*e, .0, .74, .012, .02)], (0, .8, .6))
         b.limb('hind' + name, [(.52*e, .80, -.26, .14, .16), (.90*e, .74, -.48, .17, .19), (.98*e, .32, -.64, .11, .12), (.92*e, .0, -.38, .012, .02)], (0, .8, .6))
-    b.bar('body', [at(-.56, 1.66), at(0, 1.70, -.10), at(.56, 1.66)], .125, .60, ((0, .9), (.5, 1.), (1, .9)), **box)
+    b.bar('body', [at(-.56, 1.66), at(0, 1.70, -.10), at(.56, 1.66)], .140, .60, ((0, .9), (.5, 1.), (1, .9)), **box)
     b.stroke = 3
-    b.bar('body', [at(-.62, 1.28, -.04), at(0, 1.28, -.12), at(.62, 1.28, -.04)], .095, .46, ((0, 1.), (.5, .9), (1, 1.)), **box)
+    b.bar('body', [at(-.62, 1.28, -.04), at(0, 1.28, -.12), at(.62, 1.28, -.04)], .112, .46, ((0, 1.), (.5, .9), (1, 1.)), **box)
     b.stroke = 4
-    b.bar('body', [at(-.56, .90), at(0, .88, -.08), at(.56, .90)], .120, .60, ((0, .95), (.5, 1.), (1, .95)), **box)
+    b.bar('body', [at(-.56, .90), at(0, .88, -.08), at(.56, .90)], .138, .60, ((0, .95), (.5, 1.), (1, .95)), **box)
     # The spine: three plates from the neck to the horn.
     b.stroke = 5
-    b.plate('body', [at(0, 1.90, -.10), at(0, 1.60, .10), at(0, 1.32, .10)], .155, .58, ((0, .46), (.45, 1.04), (1, .84)), skew=(0, .4))
-    b.plate('body', [at(0, 1.30, .08), at(0, 1.08, .13), at(0, .84, .13)], .150, .58, ((0, .78), (.45, 1.04), (1, .92)), skew=(-.4, .4))
+    b.plate('body', [at(0, 1.90, -.10), at(0, 1.60, .10), at(0, 1.32, .10)], .172, .58, ((0, .46), (.45, 1.04), (1, .84)), skew=(0, .4))
+    b.plate('body', [at(0, 1.30, .08), at(0, 1.08, .13), at(0, .84, .13)], .165, .58, ((0, .78), (.45, 1.04), (1, .92)), skew=(-.4, .4))
     b.plate('horn', [at(0, .90, .13), (0, .56, .56), (0, -.10, 1.10)], .23, .56, ((0, .62), (.32, 1.05), (1, .02)), ((0, .9), (.32, 1.), (1, .05)), skew=(-.4, 0), tips=(0, 0))
     for e in (-1, 1):
         b.eye('horn', (.04*e, .56), (.145*e, .73), .046)
@@ -225,7 +226,7 @@ def reaper():
     b.bar('brow', [(-.44, 1.68, .24), (0, 1.66, .34), (.44, 1.68, .24)], .19, .74, ((0, .80), (.3, 1.), (.7, 1.), (1, .80)), ((0, .8), (.3, 1.), (.7, 1.), (1, .8)), skew=(0, 0))
     for e in (-1, 1):
         b.plate('brow', [(.30*e, 1.78, .24), (.76*e, 1.80, .14), (1.12*e, 1.62, -.14)], .225, .78, ((0, .76), (.40, 1.05), (1, .04)), ((0, .8), (.40, 1.), (1, .08)), skew=(-.2*e, 0), tips=(0, 0), section=flip(eaves(.225, .78), e))
-        b.plate('brow', [(.66*e, 1.86, .06), (.86*e, 1.94, -.04), (1.16*e, 1.98, -.26)], .110, .22, ((0, .9), (.4, 1.), (1, .02)), ((0, 1.), (.4, 1.), (1, .05)), skew=(0, 0), tips=(0, 0), phase=PART)
+        b.plate('brow', [(.66*e, 1.86, .10), (.92*e, 1.92, .04), (1.32*e, 1.92, -.12)], .105, .22, ((0, .9), (.4, 1.), (1, .02)), ((0, 1.), (.4, 1.), (1, .05)), skew=(0, 0), tips=(0, 0), phase=PART)
         b.eye('brow', (.05*e, 1.61), (.31*e, 1.78), .048)
     # The short 丿: a forearm like a sickle.
     b.stroke = 2
@@ -247,7 +248,7 @@ def reaper():
     b.stroke = 6
     b.plate('leg1', [(.44, 1.56, .10), (.44, 1.20, .22), (.43, .86, .30)], .145, .50, ((0, .70), (.35, 1.05), (1, .76)), skew=(-.5, .5))
     b.plate('leg1', [(.43, .84, .30), (.44, .56, .22), (.48, .28, .06)], .175, .48, ((0, .66), (.30, 1.10), (1, .64)), skew=(-.5, .5))
-    b.plate('leg1', [(.38, .20, .08), (.68, .11, .28), (1.0, .12, .46)], .135, .40, ((0, .74), (.4, 1.04), (1, .72)), skew=(.8, -.5))
+    b.plate('leg1', [(.38, .20, .08), (.68, .11, .28), (1.0, .12, .46)], .135, .40, ((0, .74), (.4, 1.04), (1, .72)), skew=(.8, -.5), front=b.face - (0, .35, 0))
     b.plate('leg1', [(.96, .10, .48), (1.08, .36, .52), (1.14, .84, .40)], .13, .32, ((0, .74), (.3, 1.06), (1, .02)), ((0, 1.), (.3, .95), (1, .05)), skew=(.6, 0), tips=(0, 0))
     for stroke, joint, from_, to, wide in ((2, 'sickle', (-.39, 1.56, .10), (-.54, 1.14, .26), .065), (3, 'leg0', (.0, 1.30, .0), (-.13, .76, .18), .075), (3, 'leg0', (-.12, .84, .18), (-.46, .32, .06), .075),
                                            (5, 'cleaver', (.42, .90, .10), (.76, 1.10, .32), .06), (6, 'leg1', (.44, 1.5, .0), (.43, .80, .16), .075), (6, 'leg1', (.43, .88, .16), (.48, .20, .0), .075)):
