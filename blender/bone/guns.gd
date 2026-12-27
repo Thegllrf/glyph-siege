@@ -107,9 +107,11 @@ func _run() -> void:
 	for foe in foes:
 		foe.take_hit(2)
 	await _pass(3)
+	print(foes.map(func(foe: Node3D) -> Array: return [foe.alive, foe.figure, foe._hp]))
 	await _shot("a_hurt")
 	for foe in foes:
 		foe.take_hit(99)
 	await _pass(12)
+	print(foes.map(func(foe: Node3D) -> Array: return [foe.alive, foe.figure, foe._hp]))
 	await _shot("b_fall")
 	quit()

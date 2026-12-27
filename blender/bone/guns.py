@@ -87,7 +87,7 @@ class Beast(Trooper):
 
 def ram(base):
     """冲: 中 is the skull of a bull and the beam that runs through it, 冫 are two engines that throw it forward."""
-    m = Beast('冲', (2.2, 1.7), 24, .55, base, tempo=6., stride=.22, step=.13, flutter=.16, glance=.6)
+    m = Beast('冲', (2.2, 1.7), 24, .55, base, tempo=6., stride=.22, step=.13, flutter=.16, glance=.38)
     m.joint('body', (0, .5, -.6), None, bob=((1.5, 0, 0), (0, .03, 0)), sin=((0, 0, 2.5), (0, 0, 0)), warn=((-13, 0, 0), (0, -.02, -.30)), strike=((9, 0, 0), (0, .02, .22)),
             hit=((-4, 0, 3), (0, 0, -.06)), fall=((14, 0, 38), (0, -.30, 0)))
     # 冫: from the front two strokes, from the side two long tubes with fire behind.
@@ -132,7 +132,7 @@ def ram(base):
 
 def crossbow(base):
     """弩: 弓 is the bow, three limbs in one, with steel horns and a string. 奴 crouches on the stock and draws."""
-    m = Beast('弩', (1.8, 1.72), 24, .42, base, tempo=7., stride=.18, step=.13, glance=.6)
+    m = Beast('弩', (1.8, 1.72), 24, .42, base, tempo=7., stride=.18, step=.13, glance=.38)
     m.joint('body', (0, .4, -.2), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 2), (0, 0, 0)), warn=((-4, 0, 0), (0, -.03, -.06)), strike=((-10, 0, 0), (0, .03, -.20)),
             hit=((-6, 0, 3), (0, 0, -.05)), fall=((24, 0, 30), (0, -.30, 0)))
     # The bolt flies just above the middle of the bow.
@@ -159,7 +159,7 @@ def crossbow(base):
             m.bar([(.16, 1.68, .08), (.48, 1.34, .26), (.96, 1.04, .10)], .118, .56, ((0, .30), (.6, 1.), (1, .05)))
         # The yoke between the stock and the crossings of the claws.
         for e in (-1, 1):
-            m.rod((.05*e, y + .02, z - .34), m.q(.43*e, 1.36, -.12), .10, SHELL, .08)
+            m.rod((.05*e, y + .02, z - .34), m.q(.43*e, 1.36, -.12), .10, FLANK, .08)
     # 弓: every limb is bent, its middle to the front.
     half = lambda p: 'body' if abs(p[0]) < .10 else 'bow_left' if p[0] < 0 else 'bow_right'
     bow = lambda l, r, v, b: [(l, v + .02, -.20 + b), (l*.55, v, .06 + b), (0, v - .01, .17 + b), (r*.55, v, .06 + b), (r, v + .02, -.18 + b)]
@@ -181,7 +181,7 @@ def crossbow(base):
     # The stock with the groove of the bolt.
     m.put(sweep([(0, y - .13, z - 1.12, .11, .10), (0, y - .12, z - .55, .13, .11), (0, y - .10, z - .04, .08, .06)], (np.array([(-1, -.6), (-.6, 1), (.6, 1), (1, -.6)]), [FLANK, SHELL, FLANK, STEEL], [True]*4), (0, 1, 0), 3, caps=(CUT, FLANK), phase=PART))
     with m.on('nock'):
-        m.rod(nock + (-.10, 0, 0), nock + (.10, 0, 0), .05, CUT)
+        m.rod(nock + (-.10, 0, 0), nock + (.10, 0, 0), .05, SECOND)
     for e, name in ((-1, 'left'), (1, 'right')):
         m.joint(name, (.30*e, .66, -.2), 'body', pi*(e > 0))
         with m.on(name, foot=m.stance(.7)):

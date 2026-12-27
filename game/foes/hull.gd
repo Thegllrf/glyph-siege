@@ -46,6 +46,16 @@ static func piece(id: StringName, material: StringName, host: Node3D) -> MeshIns
 	return view
 
 
+## Tells the mount whose machine it carries. It looks for its unit two steps up, where the crowd has it, but 弩, 冲 and
+## 砲 hold their mount themselves. Without this they only walk on the spot: no birth, no strike, no fall.
+static func board(mount: Army.Trooper, unit: Node3D) -> void:
+	mount._unit = unit
+	mount._born = 0.0
+	mount.act.w = -1.0
+	mount.gait.y = unit.heading
+	mount._tell()
+
+
 ## Where a machine looks that heads there: it only glances, because its character has to stay readable.
 static func glance(text: String, heading: float) -> float:
 	return Army.mesh(text).surface_get_material(0).get_shader_parameter(&"glance") * sin(heading)
