@@ -328,7 +328,7 @@ class Rig extends Drive:
 	const ACROSS := Vector3(0.305, 0.0, 0.952) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
 	# The four dots are its legs, in the order in which the feet strike: hind, hind, fore, fore. When it is due in a leap, how
 	# far the leg is from upright where it stands, how far it swings, how far the knee folds: forward under the belly, or back.
-	const GALLOP := {"10": [0.0, -0.30, 0.56, -1.0], "9": [0.75, -0.30, 0.56, -1.0], "8": [2.9, -0.30, 0.64, 1.45], "7": [3.65, -0.30, 0.66, 1.45]}
+	const GALLOP := {"10": [0.0, 0.20, 0.58, -1.0], "9": [0.75, 0.12, 0.58, -1.0], "8": [2.9, -0.32, 0.64, 1.45], "7": [3.65, -0.52, 0.70, 1.45]}
 	const ROCK := 0.085 # How far the body pitches in every leap.
 	# 象 walks on four legs, in the order in which the feet leave the ground. The forelegs are strokes.
 	const LEGS := [["LegL", "ShinL", "FootL"], ["Stroke_10", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["Stroke_12", "ForeR", "RailR"]]
