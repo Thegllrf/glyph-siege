@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of every page as a phone shows it. Needs a window:
-## godot --path game --resolution 1688x780 -s res://touch/preview_touch.gd -- <folder>
+## godot --path game --resolution 1688x780 -s res://touch/preview_touch.gd -- <folder> [notch]
 
 const Touch := preload("res://touch/touch.gd")
 var app: Node
@@ -12,6 +12,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	seed(5)
+	if "notch" in OS.get_cmdline_user_args():
+		Touch.notch = Vector4(136, 0, 136, 48)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
@@ -38,15 +40,35 @@ func _run() -> void:
 	await _shot("6-levels", 40)
 	while app.siege.step == app.siege.Step.LEVEL:
 		app.siege._learn(0)
-	for i in 2:
-		app.siege._buy(i)
+	app.forge.credit(2000)
+	app.siege.stall.offers[2] = app.siege.stall._offer("bolt")
+	app.siege._buy(0)
+	app.siege._lock(1)
 	await _shot("7-shop")
+	layer().pages[0]._act("five")
+	await _shot("7-shop-five", 5)
+	for id: String in app.siege.Catalog.ITEMS.keys().slice(0, 34):
+		app.siege.bag.add(id)
+	app.siege._show()
+	layer().pages[0]._act("gear")
+	layer().pages[0]._act("item3")
+	await _shot("7-shop-gear", 5)
 	app._close_shop()
 	await _shot("8-round", 100)
-	app.run.hp = 0
-	app.run._finish(false)
-	await _shot("9-result", 260)
+	app._open_shop()
+	layer().pages[0]._act("five")
+	await _shot("8-items-five", 5)
+	layer().pages[0]._act("brief")
+	await _shot("8-items-brief", 5)
+	app._close_shop()
+	app.arrival.beaten = {"死": 2, "將": 1}
+	app.run.win_siege()
+	await _shot("9-result", 400)
 	quit()
+
+
+func layer() -> Node:
+	return app.get_children().filter(func(node: Node) -> bool: return node is Touch)[0]
 
 
 func _shot(label: String, frames := 20) -> void:

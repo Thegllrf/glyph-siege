@@ -13,6 +13,7 @@ const REPLACED := [preload("res://core/menu.gd"), preload("res://prep/panel.gd")
 	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd")]
 
 static var on := false # Tests switch it.
+static var notch := Vector4.ZERO # Tests put one here.
 static var _page: JavaScriptObject
 var sides := preload("res://touch/sides.gd").new()
 var pad: Control
@@ -32,7 +33,7 @@ static func ask(page: JavaScriptObject) -> void:
 ## What notch and home bar take, in the units of the picture: left, top, right, bottom.
 static func edges() -> Vector4:
 	if _page == null:
-		return Vector4.ZERO
+		return notch
 	var part: PackedFloat64Array = str(_page.edges).split_floats(" ")
 	return Vector4(part[0], part[1], part[2], part[3]) * FRAME.y if part.size() == 4 else Vector4.ZERO
 
