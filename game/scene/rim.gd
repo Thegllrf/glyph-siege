@@ -14,11 +14,29 @@ const DEEP := 8
 const PALE := 9
 const SPAN := 2.4
 
+static var _stone: ArrayMesh # Made once. The title is built again after every game.
+static var _cloth: ArrayMesh
 var work := Mason.new()
 var _dice := RandomNumberGenerator.new()
 
 
 func build(court: Node3D, evening: Node) -> void:
+	if _stone == null:
+		_assemble()
+	hang(court, evening)
+	_put(court, "Rim", _stone, evening.dress(skin("res://scene/stone.gdshader")))
+
+
+func _put(court: Node3D, title: String, mesh: ArrayMesh, coat: Material) -> void:
+	var piece := MeshInstance3D.new()
+	piece.name = title
+	piece.mesh = mesh
+	piece.material_override = coat
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	court.add_child(piece)
+
+
+func _assemble() -> void:
 	_dice.seed = 32
 	_base()
 	for side in 4:
@@ -42,8 +60,8 @@ func build(court: Node3D, evening: Node) -> void:
 			[Vector3(24.4, -3.7, 4.8), 2.0], [Vector3(19.7, -1.4, 10.6), 1.3], [Vector3(-9.5, -3.2, -21), 1.5],
 			[Vector3(10.6, -2.4, -20.4), 1.8], [Vector3(2.4, -4.2, -23.5), 1.2]]:
 		_slab(place[0], place[1])
-	hang(court, evening) # First, it adds the poles.
-	work.finish(court, evening.dress(skin("res://scene/stone.gdshader"))).name = "Rim"
+	_cloth = _banners().cast() # First, it adds the poles.
+	_stone = work.cast()
 
 
 static func skin(path: String) -> ShaderMaterial:
@@ -54,7 +72,9 @@ static func skin(path: String) -> ShaderMaterial:
 
 ## The banners alone. Their poles belong to the stone.
 func hang(court: Node3D, evening: Node) -> void:
-	_banners().finish(court, evening.dress(skin("res://scene/cloth.gdshader"))).name = "Banners"
+	if _cloth == null:
+		_cloth = _banners().cast()
+	_put(court, "Banners", _cloth, evening.dress(skin("res://scene/cloth.gdshader")))
 
 
 func _base() -> void:
