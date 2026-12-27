@@ -4,6 +4,7 @@ extends Control
 signal changed(what: String)
 
 const Options := preload("res://setup/options.gd")
+const Touch := preload("res://touch/touch.gd")
 const FRAME := Vector2(1600, 900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -19,14 +20,17 @@ const ROWS := [
 	{"id": "full", "name": "全屏", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "shake", "name": "镜头震动", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "numbers", "name": "伤害数字", "values": [0, 1], "names": ["关", "开"]},
+	{"id": "aim", "name": "瞄准", "values": [0, 1], "names": ["自动", "手动"]},
 ]
 const NOTES := {
 	"music": "战斗和商店的配乐。", "sound": "开火、爆炸和提示音。",
 	"quality": "自动：帧数跟不上时降低 3D 清晰度，文字始终清晰。", "full": "窗口和全屏之间切换。",
 	"shake": "爆炸、受击和巨型敌人倒下时的震动。", "numbers": "打中敌人、机甲和核心受伤时跳出的数字。",
+	"aim": "手动：鼠标指哪打哪，按住左键开火。战斗中按 T 随时切换。",
 }
-const FIRST := 256.0 # The middle of the first row.
-const PITCH := 72.0
+const THUMB := "手动：右手拖动瞄准，推得远一点就开火。" # The note for "aim" on a phone.
+const FIRST := 246.0 # The middle of the first row.
+const PITCH := 60.0
 const VALUES := Rect2(700, 0, 500, 52) # x and width of every control, and its height.
 const TRACK := Rect2(712, 0, 400, 8)
 const RESET := Rect2(400, 720, 220, 56)
@@ -187,7 +191,8 @@ func _draw() -> void:
 	draw_line(Vector2(400, 214), Vector2(1200, 214), HAIR, 1.5)
 	for i in ROWS.size():
 		_line(i)
-	_label(NOTES[ROWS[_row].id], 400, 680, 21, FADED)
+	var key: String = ROWS[_row].id
+	_label(THUMB if key == "aim" and Touch.on else NOTES[key], 400, 680, 21, FADED)
 	draw_line(Vector2(400, 700), Vector2(1200, 700), HAIR, 1.5)
 	_action(RESET, "恢复默认", "", _under == "reset", false)
 	_action(DONE, "完成", "Esc", _under == "done", true)
