@@ -37,6 +37,21 @@ func _tick(unit: Rare, seconds: float) -> void:
 		var p := unit.global_position
 		_check(absf(p.x) <= 14.0 and absf(p.z) <= 14.0 and is_zero_approx(p.y), "inside arena")
 
+# The volume of the strokes and of all the rest, and the number of triangles.
+func _bones(body: Node3D) -> Vector3:
+	var sum := Vector3.ZERO
+	for part: MeshInstance3D in body._parts.values():
+		var data := part.mesh.surface_get_arrays(0)
+		var corners: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var kinds: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		var order: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		var volumes := Vector2.ZERO
+		for i in range(0, order.size(), 3):
+			volumes[int(kinds[order[i]].y >= 9.5)] += corners[order[i]].dot(corners[order[i + 1]].cross(corners[order[i + 2]])) / 6.0
+		sum += Vector3(absf(volumes.x), absf(volumes.y), order.size() / 3.0)
+	return sum
+
+
 func _test() -> void:
 	root.add_child(player)
 	var granny := _unit("奶奶", Vector3(-13.5, 0, 8))
@@ -107,15 +122,36 @@ func _test() -> void:
 	var body: Node3D = singer._model
 	for lamps in [4, 3, 2, 1]:
 		_check(singer.current_hp == lamps, "one hit, one lamp")
-		for i in 24:
+		for i in 60:
 			body._process(1.0 / 60.0)
-		var faces := body.find_children("Face*", "MeshInstance3D", true, false).filter(func(face: Node3D) -> bool: return face.visible)
-		_check(faces.size() == 1 and faces[0].name == "Face%d" % lamps, "make-up of stage %d" % lamps)
-		_check(body._part("Torn").visible == (lamps == 1) and body._part("Umbrella").visible == (lamps > 1), "umbrella of stage %d" % lamps)
+		_check(absf(body.ruin - (4 - lamps)) < 0.1, "make-up of stage %d" % lamps)
+		_check(body._part("Face").visible == (lamps > 1), "her face of stage %d" % lamps)
+		for id: String in ["Fury", "Jaw", "Fangs"]:
+			_check(body._part(id).visible == (lamps == 1), "the broken mask of stage %d" % lamps)
+		_check((body._part("BrimR").rotation.z < -0.5) == (lamps == 1), "the hat of stage %d" % lamps)
+		for i in 4:
+			var heat: float = body._part("Dot%d" % i).material_override.get_shader_parameter("heat")
+			_check((heat > 0.9) == (i < lamps), "drop %d of stage %d" % [i, lamps])
 		if lamps > 1:
 			singer.take_hit(1)
 	singer.retire()
 	singer.queue_free()
+
+	# 字骨: what stands on the board are the strokes themselves. docs/BONE.md
+	for text: String in {"雨": 0, "熙": 0, "奶奶": 0, "区": 0}:
+		var own: Node3D = Rig.new(text)
+		root.add_child(own)
+		own._process(0.0)
+		var low := INF
+		var share := _bones(own)
+		for part: MeshInstance3D in own._parts.values():
+			if part.visible and part.is_visible_in_tree():
+				low = minf(low, (own.global_transform.affine_inverse() * part.global_transform * part.get_aabb()).position.y)
+			_check(part.material_override != null and part.material_override == own._part(part.name).material_override, "lacquer of %s" % part.name)
+		_check(share.y < 0.30 * (share.x + share.y), "%s: %.0f%% are not strokes" % [text, 100.0 * share.y / (share.x + share.y)])
+		_check(low > -0.35 and low < 0.35, "%s stands on the board: %.2f" % [text, low])
+		_check(share.z <= 24000, "%s has %d triangles" % [text, share.z])
+		own.free()
 
 	var pending := _unit("雨")
 	pending.retire()

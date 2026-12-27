@@ -253,9 +253,10 @@ func _charge(player: Vector3) -> void:
 			rim.hide()
 		_destination = global_position + (player - global_position).limit_length(2.7)
 		_spark = _orb(FLAME, 0.085)
+		_origin = _model.muzzle() if _model is Rig else global_position + Vector3.UP * 1.3
 	if _step == 1:
 		var t := clampf((_clock - 2.0) / 0.8, 0.0, 1.0)
-		_spark.global_position = global_position.lerp(_destination, t) + Vector3.UP * (1.3 * (1 - t) + 0.42 * sin(PI * t))
+		_spark.global_position = _origin.lerp(_destination, t) + Vector3.UP * 0.42 * sin(PI * t)
 		if t >= 1.0:
 			_step = 2
 			_spark.queue_free()
