@@ -1,5 +1,5 @@
 extends RefCounted
-## Meshes around the 砲: its shell and the splinters from blender/xuan/foes.py, and the ground under its mark.
+## Meshes around the 砲: its shell and the splinters from blender/bone/guns.py, and the ground under its mark.
 
 const Hull := preload("res://foes/hull.gd")
 static var _ground: PlaneMesh
