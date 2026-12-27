@@ -22,13 +22,18 @@ const GOLD := Color(1.0, 0.51, 0.065)
 
 @export var fire_interval := 0.36
 @export var move_speed := 7.2
+## By hand it fires so much faster: no hand finds the next enemy as quickly as the automatic.
+static var quick := 1.25
 var gait := 1.0 # 象 is slower than the others.
 ## How far away the nearest enemy may be for the next shot.
 var reach := func() -> float: return TARGET_RANGE
+## Where a shot aimed by hand really goes: from the place, and the direction the player points in.
+var guide := func(_origin: Vector3, way: Vector3) -> Vector3: return way
 
 @onready var _camera: Camera3D = $Camera
 var _cooldown := 0.0
-var _way := Vector3.FORWARD # Aimed by hand.
+var _hand := Vector3.FORWARD # Where the player points, and where the shot goes.
+var _way := Vector3.FORWARD
 var tint := CYAN # Of the mech.
 var _aim := Node3D.new()
 var _lights := StandardMaterial3D.new()
@@ -148,7 +153,8 @@ func _target_and_fire(delta: float) -> void:
 ## Aiming by hand: the player gives the direction and holds the trigger, whether an enemy is there or not.
 func _by_hand() -> void:
 	if Aim.hand:
-		_way = Vector3(Aim.hand.x, 0.0, Aim.hand.y).normalized()
+		_hand = Vector3(Aim.hand.x, 0.0, Aim.hand.y).normalized()
+	_way = guide.call(global_position, _hand)
 	if is_instance_valid(_rig) and _rig.has_method(&"track"):
 		_rig.track(_way * (1.0 if Aim.trigger else 9.0), true) # 象 lifts its foot for what is close.
 	_aim.visible = true
@@ -156,11 +162,11 @@ func _by_hand() -> void:
 	if not Aim.trigger:
 		_cooldown = maxf(0.0, _cooldown)
 	elif _cooldown <= 0.0:
-		_cooldown = maxf(0.0, _cooldown + fire_interval)
+		_cooldown = maxf(0.0, _cooldown + fire_interval / quick)
 		fire.emit(global_position, _way)
 
 
-## Where the player aims by hand.
+## Where the shot aimed by hand goes.
 func aimed() -> Vector3:
 	return _way
 

@@ -1,21 +1,23 @@
 extends "res://checks/play_round.gd"
-## The bots of checks/play_round.gd with a hand on the mouse. They walk and shop as always.
+## The bots of checks/play_round.gd with a hand on the mouse. They walk and shop as always, and move a real
+## pointer over the screen, so that everything between the pointer and the shot is the game's own (mouse.gd).
 ## --aim=auto     automatic aiming, the same game as play_round.gd
 ## --aim=near     points at the nearest enemy, as the automatic does, but like a human: late and roughly
-## --aim=dense    looks for the place where a shot hits most, also like a human
+## --aim=dense    looks for the enemy with which a shot hits most, also like a human
 ## --aim=perfect  the same without delay and error, the most that aiming can give
 ## godot --headless --fixed-fps 60 --path game -s res://aim/play_by_hand.gd -- --aim=dense --duration=480 --bot=guard --seed=1
 
 const Aim := preload("res://aim/aim.gd")
 const REACTION := Vector2(0.18, 0.32) # Seconds between two decisions.
-const ERROR := 0.45 # Metres, how far beside its goal the hand points.
-const SPEED := 28.0 # Metres a second, how fast the pointer crosses the board.
+const ERROR := 18.0 # Pixels of 1600 x 900, how far beside the middle of an enemy the hand points.
+const SPEED := 1800.0 # Pixels a second.
+const CHEST := Vector3(0, 0.9, 0)
 
 var aiming := "auto"
 var dice := RandomNumberGenerator.new() # Its own, so that the feet do what they always do.
 var goal: Node3D
-var slip := Vector3.ZERO
-var pointer := Vector3.ZERO
+var slip := Vector2.ZERO
+var pointer := Vector2(800, 450)
 var wait := 0.0
 
 
@@ -42,18 +44,22 @@ func _point(delta: float) -> void:
 	var here := pilot.global_position * Vector3(1, 0, 1)
 	var sharp := aiming == "perfect"
 	wait -= delta
-	if wait <= 0.0 or not is_instance_valid(goal) or not goal.is_in_group("mobs"):
-		if wait <= 0.0 or sharp:
-			wait = 0.0 if sharp else dice.randf_range(REACTION.x, REACTION.y)
-			goal = _best(here)
-			slip = Vector3.ZERO if sharp else Vector3(dice.randfn(0.0, ERROR), 0, dice.randfn(0.0, ERROR))
+	if wait <= 0.0:
+		wait = 0.0 if sharp else dice.randf_range(REACTION.x, REACTION.y)
+		goal = _best(here)
+		slip = Vector2.ZERO if sharp else Vector2(dice.randfn(0.0, ERROR), dice.randfn(0.0, ERROR))
 	if is_instance_valid(goal) and goal.is_in_group("mobs"):
-		var to := goal.global_position * Vector3(1, 0, 1) + slip
+		var to: Vector2 = pilot.get_node("Camera").unproject_position(goal.global_position + CHEST) + slip
 		pointer = to if sharp else pointer.move_toward(to, SPEED * delta)
-	var way := pointer - here
-	Aim.hand = Vector2(way.x, way.z)
-	Aim.far = maxf(0.01, way.length())
-	Aim.trigger = goal != null
+	var move := InputEventMouseMotion.new()
+	move.position = pointer
+	root.push_input(move, true)
+	if current_scene.sight._held != (goal != null):
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.position = pointer
+		press.pressed = goal != null
+		root.push_input(press, true)
 
 
 func _best(here: Vector3) -> Node3D:
@@ -68,11 +74,11 @@ func _best(here: Vector3) -> Node3D:
 		return foes[0]
 	var best := foes[0]
 	var most := -1.0
+	var far := Aim.far
 	for foe in foes.slice(0, 24):
 		var way := _flat(foe, here).normalized()
-		var mark: Dictionary = {}
 		Aim.far = _flat(foe, here).length()
-		mark = weapon.mark(here, way)
+		var mark: Dictionary = weapon.mark(here, way)
 		var limit: int = {"車": 4 if weapon._upgraded else 2, "馬": 2, "炮": 8 if weapon._upgraded else 5}.get(run.chassis, 99)
 		if run.chassis != "象":
 			limit += weapon.pierce
@@ -94,6 +100,7 @@ func _best(here: Vector3) -> Node3D:
 		if worth > most:
 			most = worth
 			best = foe
+	Aim.far = far
 	return best
 
 

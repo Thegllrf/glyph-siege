@@ -107,9 +107,11 @@ func _shells() -> void:
 	check(_hits(foes) == [0, 1, 1, 0], "the shell flies over the first and bursts where the pointer is")
 	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(9, 0, 0) and weapon.mark(Vector3.ZERO, Vector3.RIGHT).radius == 2.25, "and that is what the board shows")
 	Aim.far = 99.0
-	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(16, 0, 0), "not beyond its range")
+	check(weapon.mark(Vector3.ZERO, Vector3.LEFT).center == Vector3(-16, 0, 0), "not beyond its range")
 	Aim.far = 0.5
 	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(2.75, 0, 0), "not closer than it can explode")
+	Aim.far = 16.0
+	check(weapon.mark(Vector3.ZERO, Vector3.RIGHT).center == Vector3(13, 0, 0), "a shell that would hit nobody comes down on the enemy beside")
 	Aim.far = 0.0
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	check(_hits(foes) == [1, 1, 1, 0], "without a distance it bursts at the first, as on a stick")
@@ -129,6 +131,10 @@ func _shells() -> void:
 		weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 		check(_hits(lane) == ([1, 1, 0] if glyph == "車" else [1, 0, 0]), glyph + " hits along the lane")
 		check(is_equal_approx(weapon.mark(Vector3.ZERO, Vector3.RIGHT).wide, 0.55), glyph + " shows its lane")
+		var slip := func(degrees: float) -> Vector3: return Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(degrees))
+		check(weapon.guide(Vector3.ZERO, slip.call(2.0)) == slip.call(2.0), glyph + ": who hits is not helped")
+		check(weapon.guide(Vector3.ZERO, slip.call(8.0)).is_equal_approx(Vector3.RIGHT), glyph + ": a near miss turns to the enemy")
+		check(weapon.guide(Vector3.ZERO, slip.call(80.0)) == slip.call(80.0), glyph + ": into the air")
 		for foe: Node in lane:
 			foe.free()
 	weapon.configure("象")
