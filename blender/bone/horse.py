@@ -14,12 +14,12 @@ from machines import *
 
 # The character stands on a plane that runs back to the right, where the horse comes from, and leans back a little for
 # the camera above. u and v are the character, lift goes out of the plane to the player.
-RUN = np.array((1., -.12, -.46))
+RUN = np.array((1., -.13, -.41))
 RISE = np.array((0, 1., -.17))
 OUT = unit(np.cross(RUN, RISE))
 UP = unit((.22, .52, 1.))           # what the bars look at: between the two cameras
-AHEAD = unit((-1, 0, .46))          # the way of the horse
-ACROSS = unit((.46, 0, 1.))         # its left side, turned to the player
+AHEAD = unit((-1, 0, .41))          # the way of the horse
+ACROSS = unit((.41, 0, 1.))         # its left side, turned to the player
 FLOOR = -2.85
 HINGE = (.20, -.52, -.40)           # about it the body rocks, with the four hips around
 
@@ -114,7 +114,7 @@ def horse():
         h.merge(lamp(at(.10, .26, .20*e), at(.42, .13, .29*e), .075, .05, cheek))
         h.merge(plate([at(.06, .33, .17*e), at(.24, .27, .25*e), at(.47, .15, .28*e)], .055, .07, cheek, ((0, .4), (.5, 1.1), (1, .1)), section=lean_tier(), phase=.25, skew=(0, 0), sink=0))     # the brow over the eye
         ear = m.node('Fin' + ('R' if e < 0 else 'L'), at(.05, .06, .15*e), 'Head')      # the ears turn
-        ear.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .125, .16, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
+        ear.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .13, .24, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
         dark = (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [SHELL]*4, [True]*4)
         h.merge(sweep([(*at(.72, -.12, .185*e), .012, .02), (*at(.86, -.09, .195*e), .024, .02), (*at(1.02, -.03, .15*e), .024, .02)], dark, ACROSS*e, 6))
         h.merge(sweep([(*at(.86, .13, .165*e), .01, .02), (*at(.91, .09, .18*e), .035, .02), (*at(.96, .04, .17*e), .01, .02)], dark, ACROSS*e, 6))
@@ -131,7 +131,7 @@ def horse():
     # 2 to 4, bridle and mane.
     for name, v, start, end, w in (('Stroke_2', 1.96, -.96, 2.15, .22), ('Stroke_3', 1.14, -1.24, 1.78, .20), ('Stroke_4', .36, -1.16, 1.42, .18)):
         s = m.node(name, on(.1, v), 'Armor')
-        s.merge(plate(path((start, v - .02, .0), (.0, v, .06)), w*.95, .30, UP, ((0, .9), (.5, .85), (1, 1)), section=low_tier(-1), skew=(0, 0), phase=.25, tips=(-.5, 0)))
+        s.merge(plate(path((start, v - .02, .0), (.0, v, .06)), w*1.05, .32, UP, ((0, .9), (.5, .85), (1, 1)), section=low_tier(-1), skew=(0, 0), phase=.25, tips=(-.5, 0)))
         x = lambda t: .12 + (end - .12)*t
         s.merge(plate(path((x(0), v - .02, .10), (x(.30), v + .03, .10), (x(.68), v + .02, -.02), (x(1), v + .22, -.30)), w*1.15, .26, UP, ((0, .72), (.28, 1.08), (.66, .90), (1, .02)), ((0, 1), (.6, .8), (1, .1)), section=lock_(), skew=(0, 0), phase=.0, crisp=False, stations=14, tips=(0, 0)))
 
@@ -145,11 +145,10 @@ def horse():
     s.merge(plate(path((2.10, -.34, -.30), (2.68, -.86, -.34), (2.80, -1.60, -.24), (2.66, -2.44, -.10)), .22, .28, UP, ((0, .5), (.3, 1.0), (.7, .8), (1, .02)), ((0, .7), (.3, 1), (1, .1)), stations=16, **tail))
 
     # 7 to 10, the legs: hip, knee, ankle, toe. The left ones are near to the player, and the first one strikes out.
-    L, R = .32, -.36
-    legs = ((on(-1.34, -1.02, L), on(-1.98, -1.52, L + .1), foot(-2.22, L + .1, .80), foot(-2.40, L + .1, .42)),
-            (on(-.62, -1.04, R), on(-.60, -1.82, R), foot(-.46, R, .38), foot(-.60, R)),
-            (on(.36, -1.04, R), on(.62, -1.80, R), foot(.60, R, .40), foot(.46, R)),
-            (on(1.06, -1.00, L), on(1.46, -1.74, L), foot(1.44, L, .40), foot(1.30, L)))
+    legs = ((on(-1.34, -1.02, .26), on(-1.98, -1.52, .28), foot(-2.22, .28, .80), foot(-2.40, .28, .42)),
+            (on(-.62, -1.04, -.28), on(-.60, -1.82, -.28), foot(-.46, -.28, .38), foot(-.60, -.28)),
+            (on(.36, -1.04, -.28), on(.62, -1.80, -.28), foot(.60, -.28, .40), foot(.46, -.28)),
+            (on(1.06, -1.00, .36), on(1.46, -1.74, .36), foot(1.44, .36, .40), foot(1.30, .36)))
     for i, (hip, knee, ankle, toe) in enumerate(legs):
         s = m.node('Stroke_%d' % (7 + i), hip, 'Armor')
         hind = i > 1
