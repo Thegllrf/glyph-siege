@@ -5,6 +5,7 @@ extends SceneTree
 # A model foe_... belongs to the crowd and is shown walking. It has one more shot, `acts`: walk, warn, strike, hit, birth, fall.
 # `hours`: from the front and from behind at every hour. `looks` shows it in every lacquer of bone/paint.gd, at night (looks) and in the evening (looks_low), with 車 among them.
 # `grown`: one of our four with the parts of growth/ on it, and in the colour of each element.
+# `tilt`: `high` as a boss stands in it. `band`: all small enemies of out/ side by side.
 # `stages`: a boss with all its covers, after the first damage and after the second.
 var folder: String
 var model: String
@@ -138,6 +139,16 @@ func high() -> void:
 	camera.fov = 40
 	await _shot("high")
 
+## `high` with the tilt of 32 degrees that a boss has in this view.
+func tilt() -> void:
+	evening.set_hour(4, 0.0)
+	var made := _add(Vector3(0, 0, 1))
+	made.rotation.x = deg_to_rad(-32)
+	camera.position = Vector3(0, 12.6, 13.6)
+	camera.rotation = Vector3(deg_to_rad(-44), 0, 0)
+	camera.fov = 40
+	await _shot("tilt")
+
 func low() -> void:
 	_add(Vector3(0, 0, 4))
 	camera.position = Vector3(0, 4.2, 13.5)
@@ -209,6 +220,24 @@ func grown() -> void:
 		unit.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(case[2])), Vector3(0, 0, 8))
 		_look(Vector3(0, tall * .9, 8 + tall * 2.9), Vector3(0, tall * .55, 8), 36)
 		await _shot("grown%d_%s_%d" % [case[0], "".join(case[1].map(func(n: int) -> String: return str(int(n > 0)))), case[2]])
+
+## All small enemies that there are, each in its own lacquer, from above at night and from below in the evening.
+func band() -> void:
+	var mine := [model, look, tall]
+	var own := {"foe_metal": "metal", "foe_wood": "wood", "foe_forest": "wood", "foe_water": "water", "foe_fire": "fire", "foe_blaze": "fire", "foe_earth": "earth"}
+	var all := Array(DirAccess.get_files_at(ProjectSettings.globalize_path("res://").path_join("../blender/bone/out"))).filter(func(name: String) -> bool: return name.begins_with("foe_") and name.ends_with(".glb"))
+	for night in [true, false]:
+		evening.set_hour(4 if night else 2, 0.0)
+		for i in 24:
+			model = String(all[i % all.size()]).get_basename()
+			look = own.get(model, "cinnabar")
+			_add(Vector3(-7.0 + (i % 8) * 2.0, 0, -3.0 + 2.9 * (i / 8) + .3 * sin(i * 2.0)))
+		camera.position = Vector3(0, 12.6, 13.6) if night else Vector3(0, 4.2, 14.5)
+		camera.rotation = Vector3(deg_to_rad(-44 if night else -11), 0, 0)
+		camera.fov = 40 if night else 48
+		model = mine[0]
+		await _shot("band" if night else "band_low")
+	look = mine[1]
 
 func looks() -> void:
 	var mine := [model, look, tall]
