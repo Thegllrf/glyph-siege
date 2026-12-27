@@ -67,6 +67,9 @@ func _review() -> void:
 	await process_frame
 	_drag(goal)
 	await _shot("3-drag")
+	_drag(app.shop.cell_box(app.shop.corner, app.shop.side, 14).get_center())
+	await _shot("3-drag-empty")
+	_drag(goal)
 	_finger(goal, false)
 	await _shot("4-joined", 60)
 	app.shop._refuse("钱不够，这件要 8 文")
