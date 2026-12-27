@@ -13,8 +13,9 @@ const BOLT_SPEED := 8.0
 const BOLT_REACH := 0.62
 const REACH := 0.87
 const CORE_RADIUS := 1.7
-const REST := Transform3D(Basis(Vector3.RIGHT, 0.157), Vector3(0, 2.76, 0.12))  # Of the bolt, on the rail above the machine.
-const DRAWN := Vector3(0, -0.02, -0.56)  # Where the string takes it from there.
+const REST := Vector3(0, 0.97, 0.26)  # Of the bolt, on the stock above the bow. blender/bone/guns.py prints it.
+const DRAWN := Vector3(0, -0.03, -0.46)  # Where the string takes it from there.
+const RESTING := 0.72  # The size of the bolt there: it must not hide the character.
 const START := 0.30  # The bolt sets out this far in front.
 const LOW := 0.56  # The bolt comes down to this height on its way.
 const DIVE := 5.0
@@ -40,7 +41,7 @@ func _init() -> void:
 	_side = 1.0 if randf() < 0.5 else -1.0
 	_remain = randf_range(0.5, 1.5)
 	_bolt = Hull.piece(&"bolt", &"hull", _rig)
-	_bolt.transform = REST
+	_bolt.position = REST
 	_line = Hull.piece(&"line", &"line", self)
 	_line.top_level = true
 	_line.hide()
@@ -140,7 +141,7 @@ func _shoot() -> void:
 	_line.hide()
 	_flying = true
 	_bolt.top_level = true
-	_bolt.global_transform = Transform3D(Basis(Vector3.UP, atan2(_aim.x, _aim.z)), global_position + _aim * START + Vector3.UP * REST.origin.y)
+	_bolt.global_transform = Transform3D(Basis(Vector3.UP, atan2(_aim.x, _aim.z)), global_position + _aim * START + Vector3.UP * REST.y)
 
 
 func _fly(delta: float, player: Vector3) -> void:
@@ -161,7 +162,7 @@ func _land() -> void:
 	_flying = false
 	_bolt.hide()
 	_bolt.top_level = false
-	_bolt.transform = REST
+	_nock(REST)
 
 
 func _pose(delta: float) -> void:
@@ -175,7 +176,12 @@ func _pose(delta: float) -> void:
 		return
 	if not _bolt.visible and _remain < 0.7:
 		_bolt.show()
-	_bolt.position = REST.origin + DRAWN * figure.x
+	_nock(REST + DRAWN * figure.x)
+
+
+## The bolt lies on the machine, which does not turn as far as the aim.
+func _nock(at: Vector3) -> void:
+	_bolt.transform = Transform3D(Basis(Vector3.UP, Hull.glance("弩", heading) - _rig.rotation.y)) * Transform3D(Basis.from_scale(Vector3.ONE * RESTING), at)
 
 
 ## Puts the line on the ground, from the crossbow to the place where the bolt will end.
