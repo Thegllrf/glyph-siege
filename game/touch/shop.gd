@@ -53,7 +53,7 @@ func _paint() -> void:
 	var room := go.position.x - _left - 24
 	if _leaf == "cards":
 		var usable: bool = _yard._rollable()
-		_button("reroll", Rect2(go.position.x - 344, y, 320, 124), "换一批  %d 文" % _state.reroll_price, false, usable and _state.wallet >= _state.reroll_price, 40)
+		_button("reroll", Rect2(go.position.x - 344, y, 320, 124), "换一批  %d 文" % _state.reroll_price if _state.reroll_price else "免费换一批", false, usable and _state.wallet >= _state.reroll_price, 40)
 		room -= 344
 	var words: String = _state.message.replace("\n", " ").strip_edges() if shopping else "回合结束后才能买卖"
 	if _leaf == "gear" and _item >= 0 and _item < _state.owned.size():

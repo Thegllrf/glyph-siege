@@ -1,5 +1,5 @@
 extends "res://touch/page.gd"
-## Three cards after a level. See prep/panel.gd.
+## Three cards after a level, and at the start of a game with the whole 永. See prep/panel.gd.
 
 
 func _open() -> bool:
@@ -9,9 +9,10 @@ func _open() -> bool:
 func _paint() -> void:
 	_veil()
 	var prep: Control = _app.siege.prep
-	_text("强化", _left, 84, 68, PAPER, 0.0, true)
+	var gift: bool = prep._step == prep.GIFT # For the whole 永, before the first round.
+	_text(prep.STEPS[prep._step], _left, 84, 68, PAPER, 0.0, true)
 	_stamp("三选", Vector2(_left + 156, 20))
-	_text("升到 %d 级" % prep._round, _left + 226, 74, 40, BRASS)
+	_text("永字八法  ·  八笔齐全" if gift else "升到 %d 级" % prep._round, _left + 226, 74, 40, BRASS)
 	_text("选一项，立即生效", _right, 74, 34, FADED, 1.0)
 	var wide := (_right - _left - 48) / 3.0
 	for i: int in prep._cards.size():
@@ -34,7 +35,10 @@ func _card(i: int, card: Dictionary, box: Rect2) -> void:
 	var below := _lines(card.detail, x, y + 420, 34, FADED, room, 0.5)
 	if card.change:
 		_text(card.change, x, below + 14, 40, GAIN if "→" in card.change else FADED, 0.5, false, room)
-	_text(card.status, x, box.end.y - 148, SMALL, BRASS if live else LOSS, 0.5, false, room)
+	if _app.siege.prep._step == _app.siege.prep.GIFT: # Its second effect.
+		_text(card.status, x, below + 6, 34, FADED, 0.5, false, room)
+	else:
+		_text(card.status, x, box.end.y - 148, SMALL, BRASS if live else LOSS, 0.5, false, room)
 	var plate := Rect2(box.position.x + 24, box.end.y - 128, box.size.x - 48, KEY)
 	_plate(plate, BRASS if live else Color("162021"), BRASS if live else HAIR)
 	_text("选择" if live else "不可选", x, plate.get_center().y + 15, 42, INK if live else FADED, 0.5)

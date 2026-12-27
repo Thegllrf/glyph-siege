@@ -31,6 +31,8 @@ func _run() -> void:
 	await _shot("2-strokes")
 	app.menu.strokes.page.close()
 	app.start(480)
+	await _shot("3-gift", 60)
+	layer().pages[1]._act("1")
 	await _shot("3-fight", 300)
 	app.siege.bag.add("type")
 	app._action("pause")
