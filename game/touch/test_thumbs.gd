@@ -52,6 +52,8 @@ func _run() -> void:
 				_check(not boxes[i].intersects(boxes[j]), "buttons %d and %d on %d" % [i, j, wide])
 	root.size = Vector2i(1688, 780)
 	await _wait(2)
+	var often: int = await _painted(pad)
+	_check(often > 0 and often < 8, "the plates of the fight are painted %d times in 30 pictures" % often)
 	await _steer(pad)
 	await _strike(pad)
 	await _aim(pad)
@@ -89,6 +91,16 @@ func _roomy(what: String) -> void:
 				_check(not box.intersects(page._boxes[keys[j]]), "%s: %s and %s" % [what, keys[i], keys[j]])
 	Touch.notch = Vector4.ZERO
 	await _wait(2)
+
+
+## Every plate takes new memory on the graphics card, so a page that rests is painted seldom and one that moves always.
+func _painted(view: Control) -> int:
+	var count := [0]
+	var add := func() -> void: count[0] += 1
+	view.draw.connect(add)
+	await _wait(30)
+	view.draw.disconnect(add)
+	return count[0]
 
 
 func _press(key: String) -> void:
@@ -175,6 +187,12 @@ func _between() -> void:
 		await _wait(20)
 	_check(siege.step == siege.Step.SHOP and _page() == layer.pages[0], "then the shop")
 	await _roomy("shop")
+	await _wait(60)
+	var often: int = await _painted(_page())
+	_check(often > 0 and often < 5, "a shop that rests is painted %d times in 30 pictures" % often)
+	siege.bazaar._beats["poor"] = [0.4, 0.4]
+	often = await _painted(_page())
+	_check(often > 20, "a shop that says no is painted %d times in 30 pictures" % often)
 	var money: int = app.forge.wallet
 	await _press("buy0")
 	_check(siege.stall.offers[0].sold and app.forge.wallet < money, "something is bought")
@@ -203,7 +221,14 @@ func _between() -> void:
 
 func _end() -> void:
 	app.run.win_siege()
-	await _wait(500)
+	var report: Control = layer.pages[2]
+	var steps := {}
+	for i in 500:
+		await _wait(1)
+		if report.visible:
+			_check(report.modulate == app.run.get_node("HUD").modulate, "the report comes in smoothly")
+			steps[report.modulate.a] = true
+	_check(steps.size() > 10, "it comes in with %d steps" % steps.size())
 	_check(_page() == layer.pages[2], "the report")
 	await _roomy("report")
 	await _press("strokes")
