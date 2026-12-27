@@ -1,11 +1,21 @@
 extends RefCounted
-## The two armies of 字骨變形: one shader, one set of colours for each family.
+## The two armies of 字骨變形: one shader, one set of colours for each family. docs/BONE.md.
 
 const STROKE := preload("res://bone/stroke.gdshader")
 const PART := preload("res://bone/part.gdshader")
 const LOOKS := {
+	# Ours: 車 馬 炮 象, and the plainer ally 卒.
 	"jade": {"face": Color("5cc9a6"), "candy": Color("2a9f84"), "second": Color("3fcbab"), "flank": Color("148f78"), "cut": Color("f0c878"), "light": Color("38ffd6"), "heart": Color("d8fff4"), "power": 1.6, "wear": 0.0, "scuff": 0.3, "trim": 0.62, "dusk": 0.22},
-	"cinnabar": {"face": Color("a3100a"), "candy": Color("2c0304"), "second": Color("6a0a0a"), "flank": Color("1d0405"), "cut": Color("d9764a"), "light": Color("ff5a14"), "heart": Color("ffa83c"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"ally": {"face": Color("7fcfb2"), "candy": Color("3a9c86"), "second": Color("58b89c"), "flank": Color("1f7a69"), "cut": Color("c9d8c0"), "light": Color("38ffd6"), "heart": Color("d8fff4"), "power": 1.3, "wear": 0.0, "scuff": 0.2, "trim": 0.45, "dusk": 0.22},
+	# The enemy. Every element has its own lacquer, and the cinnabar of the family behind the seam of each plate.
+	"cinnabar": {"face": Color("a3100a"), "candy": Color("2c0304"), "second": Color("6a0a0a"), "flank": Color("3c0a08"), "cut": Color("d9764a"), "light": Color("ff5a14"), "heart": Color("ffa83c"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"metal": {"face": Color("c98f1c"), "candy": Color("4a2402"), "second": Color("8c140a"), "flank": Color("3c1408"), "cut": Color("ffe9a8"), "light": Color("ffdc4a"), "heart": Color("fff2c0"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"wood": {"face": Color("66801a"), "candy": Color("1c2604"), "second": Color("8c140a"), "flank": Color("2c1408"), "cut": Color("c8a050"), "light": Color("c8ff3a"), "heart": Color("f0ffb0"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"water": {"face": Color("1c4cbc"), "candy": Color("060f3a"), "second": Color("8c140a"), "flank": Color("1c1030"), "cut": Color("9cc4f0"), "light": Color("4fb4ff"), "heart": Color("d0f0ff"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"fire": {"face": Color("e2560c"), "candy": Color("5a1002"), "second": Color("8c140a"), "flank": Color("420c04"), "cut": Color("ffc060"), "light": Color("ffb020"), "heart": Color("fff0b0"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	"earth": {"face": Color("80695a"), "candy": Color("1e130d"), "second": Color("8c140a"), "flank": Color("34160e"), "cut": Color("e0b890"), "light": Color("ffa050"), "heart": Color("ffd8a0"), "power": 2.0, "wear": 0.45, "seam": 1.0, "fill": 0.54, "scuff": 0.3, "trim": 1.0},
+	# A rare guest: white porcelain and gold, a thing of neither side.
+	"rare": {"face": Color("f0e6d0"), "candy": Color("a8885c"), "second": Color("d8b878"), "flank": Color("5a4020"), "cut": Color("ffd670"), "light": Color("ffcf5a"), "heart": Color("fff4d0"), "power": 1.8, "wear": 0.0, "seam": 1.0, "fill": 0.2, "scuff": 0.2, "trim": 0.8, "dusk": 0.3},
 }
 
 
