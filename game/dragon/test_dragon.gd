@@ -113,6 +113,7 @@ func _parts(dragon: Dragon) -> Array[Transform3D]:
 
 func _test() -> void:
 	root.add_child(core)
+	_shape()
 	_place()
 	_stages()
 	_warnings()
@@ -130,6 +131,51 @@ func _test() -> void:
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0, "no orphan nodes")
 	print("Dragon checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## The strokes are the body: all of them are there, little else is, and the character keeps its shape while it moves.
+func _shape() -> void:
+	var strokes := 0
+	var volume := [0.0, 0.0]
+	var faces := 0
+	for kind: String in ["dragon", "link", "scale", "haunch", "tail"]:
+		for part in Dragon.Figure.Plating.parts(kind):
+			var arrays: Array = part.mesh.surface_get_arrays(0)
+			var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var paint: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			faces += order.size() / 3
+			var own := [0.0, 0.0]
+			for i in range(0, order.size(), 3):
+				own[int(paint[order[i]].y >= 9.5)] += spots[order[i]].dot(spots[order[i + 1]].cross(spots[order[i + 2]])) / 6.0
+			if kind == "dragon":
+				volume[0] += absf(own[0])
+				volume[1] += absf(own[1])
+				strokes += int(not part.stage and absf(own[0]) > 0.01)
+	# 月 has its corner in two pieces, the long 乚 has three.
+	_check(strokes == 20, "the strokes are complete: %d pieces" % strokes)
+	_check(volume[0] > 0.7 * (volume[0] + volume[1]), "%.0f%% of the body are strokes" % (100.0 * volume[0] / (volume[0] + volume[1])))
+	_check(faces <= 45000, "%d triangles" % faces)
+	var pilot := _pilot(Vector3(12, 0, 4))
+	var dragon := _dragon(Vector3(3, 0, -3), pilot)
+	var home := {}
+	for i in Dragon.Figure.Plating.parts("dragon").size():
+		var part: Dictionary = Dragon.Figure.Plating.parts("dragon")[i]
+		home[dragon._figure._body.get_child(i)] = part.at
+	var far := 0.0
+	var low := 9.0
+	for i in 60 * 40:
+		dragon._physics_process(TICK)
+		for piece: MeshInstance3D in home:
+			# As the camera sees it: across and up, not towards it.
+			far = maxf(far, Vector2(piece.position.x - home[piece].x, piece.position.y - home[piece].y).length())
+			if i % 12 == 0 and dragon._phase != Dragon.Phase.ENTER and (piece.global_transform * piece.get_aabb()).position.y < low:
+				for spot: Vector3 in piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					low = minf(low, (piece.global_transform * spot).y)
+	_check(far > 0.1 and far < 0.75, "the strokes stay in their places: %.2f m" % far)
+	_check(low > -0.3, "and above the board: %.2f" % low)
+	dragon.free()
+	pilot.free()
 
 
 ## On the board, never faster than its dive, and its body in one piece above the board.
