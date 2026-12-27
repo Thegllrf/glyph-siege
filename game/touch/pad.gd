@@ -238,9 +238,10 @@ func _draw() -> void:
 	_buttons()
 	_rare()
 	if _run.notice:
-		var wide := clampf(get_theme_default_font().get_string_size(_run.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 76, 340, 1000)
+		var words := Page.plain(_run.notice)
+		var wide := clampf(get_theme_default_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 76, 340, 1000)
 		_plate(Rect2(size.x * 0.5 - wide * 0.5, 118, wide, 62), INK, GOLD)
-		_text(_run.notice, size.x * 0.5, 161, 34, GOLD, 0.5)
+		_text(words, size.x * 0.5, 161, 34, GOLD, 0.5)
 
 
 ## Mech and core in one plate.
