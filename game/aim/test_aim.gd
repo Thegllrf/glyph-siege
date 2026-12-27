@@ -140,11 +140,11 @@ func _shells() -> void:
 		for foe: Node in lane:
 			foe.free()
 	weapon.configure("象")
-	var ring := [_target(Vector3(4.3, 0, 0)), _target(Vector3(-1.9, 0, 0)), _target(Vector3(-2.1, 0, 0)), _target(Vector3(0.6, 0, 0))]
+	var ring := [_target(Vector3(3.7, 0, 0)), _target(Vector3(-2.5, 0, 0)), _target(Vector3(-2.7, 0, 0)), _target(Vector3(0.3, 0, 0))]
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	check(_hits(ring) == [1, 1, 0, 1], "象 stamps in front of itself")
 	weapon._physics_process(1.0)
-	check(ring[3].position.x > 0.6 and ring[1].position.x < -1.9, "and pushes nobody towards itself")
+	check(ring[3].position.x > 0.3 and ring[1].position.x < -2.5, "and pushes nobody towards itself")
 	Aim.manual = false
 	weapon.shoot(Vector3.ZERO, Vector3.RIGHT)
 	check(_hits(ring) == [1, 2, 1, 2], "automatic: around itself")
