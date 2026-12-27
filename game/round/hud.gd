@@ -167,8 +167,13 @@ func _playing() -> void:
 		_text("护盾" if run.shields == 1 else "护盾×%d" % run.shields,178,58,19,CYAN)
 	_panel(Rect2(658,23,284,68), INK, EDGE, 16.)
 	_text(stage(),732,65,(17 if run.held >= rounds else 19) if siege else 21,GOLD,true)
-	_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
-	draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
+	var extra: int = floori(run.extra())
+	if run.bound and remaining <= 0:
+		_text("加时",824,67,22,RED,true)
+		_text("+%d" % extra,892,70,31,RED,true)
+	else:
+		_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
+		draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
 	_panel(Rect2(1360,28,205,67),INK,EDGE)
 	_text("击破",1385,69,21,MUTED)
 	_text("%03d" % run.kills,1499,75,38,WHITE,true)
