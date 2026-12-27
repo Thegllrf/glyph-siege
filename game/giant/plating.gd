@@ -29,6 +29,8 @@ static func _unpack(crate: Node, standing := false) -> void:
 		var part := {"mesh": piece.mesh, "at": _spot(notes.at), "stage": int(notes.stage), "role": notes.get("role", ""), "side": float(notes.get("side", 0))}
 		if notes.has("pivot"):
 			part.pivot = _spot(notes.pivot)
+		if notes.has("knee"): # Where the piece bends itself, in its own lying space.
+			part.knee = UPRIGHT.inverse() * (_spot(notes.knee) - part.at)
 		var owned: Array[Dictionary] = []
 		_parts.get_or_add(String(piece.name).get_slice("_", 0), owned).append(part)
 	crate.free()
@@ -44,6 +46,12 @@ static func bend(piece: MeshInstance3D, part: Dictionary, angle: float, shift :=
 	piece.transform = Transform3D(turn * UPRIGHT, part.pivot + turn * (part.at - part.pivot) + shift)
 
 
+## The shader turns all below the knee or the elbow. Above zero it goes back.
+static func fold(piece: MeshInstance3D, part: Dictionary, angle: float) -> void:
+	if part.has("knee"):
+		piece.set_instance_shader_parameter(&"own_knee", Vector4(part.knee.y, part.knee.z, angle, 0))
+
+
 ## Arms and legs of a walk: a foot is lifted while the body rocks to the other side. `raise` is the angle of the arms,
 ## `chop` that of an arm with a weapon, above zero it comes down in front. `gate` moves both sides apart.
 static func march(limbs: Dictionary, stride: float, gait: float, raise: float, chop := 0.0, gate := 0.0) -> void:
@@ -53,8 +61,10 @@ static func march(limbs: Dictionary, stride: float, gait: float, raise: float, c
 		var shift: Vector3 = Vector3.RIGHT * part.side * gate
 		match part.role:
 			"leg":
+				fold(piece, part, (0.06 + 0.28 * maxf(0.0, sin(stride) * part.side)) * gait)
 				bend(piece, part, 0.26 * way, shift + Vector3.UP * 0.22 * maxf(0.0, sin(stride) * part.side) * gait)
 			"arm":
+				fold(piece, part, -0.22 + 0.25 * way + 0.35 * raise)
 				bend(piece, part, raise - 0.20 * way, shift)
 			"blade":
 				bend(piece, part, chop - 0.08 * way, shift)

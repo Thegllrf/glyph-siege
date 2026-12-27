@@ -110,6 +110,7 @@ static func _lacquer() -> void:
 		var skin: ShaderMaterial = preload("res://art2/paint.gd").skin("cinnabar")
 		skin.set_shader_parameter(&"legs", 1.0)
 		skin.set_shader_parameter(&"reach", 1.1)
+		skin.set_shader_parameter(&"scuff", 0.0)
 		var made: ArrayMesh = part.mesh
 		made.surface_set_material(0, skin)
 		made.set_meta(&"character", Vector2(1.4, 1.4))
