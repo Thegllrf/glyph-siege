@@ -45,20 +45,20 @@ def folded(rows):
 
 def shank():
     """A limb that can be seen from all sides: two faces to the player, two saturated flanks, a dark back with a lit slot."""
-    half = [(.84, .28, CUT), (1., .12, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.12, -1., LIGHT)]
-    return folded([(.10, .62, LACQUER)] + half + [(-.12, -1., FLANK), (-.76, -.68, CUT), (-.88, -.55, SECOND), (-1., .12, CUT), (-.84, .28, LACQUER)])
+    half = [(.84, .28, CUT), (1., .12, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.045, -1., LIGHT)]
+    return folded([(.10, .62, LACQUER)] + half + [(-.045, -1., FLANK), (-.76, -.68, CUT), (-.88, -.55, SECOND), (-1., .12, CUT), (-.84, .28, LACQUER)])
 
 
 def armour():
     """Two layers like tier(), but with the flanks and the back of a limb."""
-    half = [(.62, .42, CUT), (.67, .34, FLANK), (.68, .14, LIGHT), (.74, .18, SECOND), (.95, .06, CUT), (1., -.04, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.12, -1., LIGHT)]
+    half = [(.62, .42, CUT), (.67, .34, FLANK), (.68, .14, LIGHT), (.74, .18, SECOND), (.95, .06, CUT), (1., -.04, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.045, -1., LIGHT)]
     mirrored = [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER) for i in range(len(half) - 1, -1, -1)]
     return folded([(.08, .66, LACQUER)] + half + mirrored)
 
 
 def barrel():
     """The trunk: three facets to the player, a back that looks to the sky."""
-    return folded([(-.30, .64, LACQUER), (.40, .56, LACQUER), (.86, .20, CUT), (.98, .02, FLANK), (.80, -.50, LIGHT), (.70, -.60, STEEL), (-.62, -.80, FLANK), (-.86, -.56, SECOND), (-1., .02, CUT), (-.88, .20, LACQUER)])
+    return folded([(-.30, .64, LACQUER), (.40, .56, LACQUER), (.86, .20, CUT), (.98, .02, FLANK), (.80, -.50, CUT), (.70, -.60, STEEL), (-.62, -.80, FLANK), (-.86, -.56, SECOND), (-1., .02, CUT), (-.88, .20, LACQUER)])
 
 
 def skull():
