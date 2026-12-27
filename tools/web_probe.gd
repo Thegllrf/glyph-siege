@@ -99,8 +99,6 @@ func _play() -> void:
 	options.tier = int(opt.tier)
 	options.values.aim = int(opt.aim)
 	options.apply(root)
-	if opt.tour == "3":
-		_tell(0)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
@@ -206,6 +204,9 @@ func _switch(part: String) -> Array[Callable]:
 	return undo
 
 
+const ZAOZI := 99 # Stands for a round in the list, see game/web/bridge.gd.
+
+
 ## The recorder in the page notes in which round a shader is needed for the first time.
 func _tell(number: int) -> void:
 	if OS.has_feature("web"):
@@ -217,6 +218,10 @@ func _title() -> void:
 	for glyph: String in ["車", "馬", "炮", "象", opt.mech]:
 		app._select_chassis(glyph)
 		await _wait(0.6)
+	for page: Control in [app.menu.setup, app.menu.strokes.page]:
+		page.open()
+		await _wait(0.8)
+		page.hide()
 
 
 ## tour=3: the rounds as a player sees them, with everything that the shop offers. For the list of phones.
@@ -226,7 +231,7 @@ func _plain() -> void:
 	var relief: GDScript = load("res://core/drive/relief.gd")
 	for number in range(1, int(opt.to) + 1):
 		var count := 0
-		while app.siege.step == app.siege.Step.FIGHT:
+		while app.siege.step == app.siege.Step.FIGHT and not app.run.finished:
 			if count % 4 == 0:
 				relief.step = relief.best + count / 4 % (4 - relief.best) # Another inner resolution can mean other shaders.
 				relief.apply(root)
@@ -238,6 +243,9 @@ func _plain() -> void:
 			await _drive(1.0)
 			count += 1
 		print("tour: round %d, %d s" % [number, count])
+		if app.run.finished:
+			await _wait(5.0) # The report.
+			break
 		await _wait(0.5)
 		while app.siege.step == app.siege.Step.LEVEL:
 			app.siege._learn(randi() % 3)
@@ -324,6 +332,7 @@ func _zaozi() -> void:
 	const Words := preload("res://zaozi/words.gd")
 	const Fight := preload("res://zaozi/fight.gd")
 	watch = true
+	_tell(ZAOZI)
 	app._open_zaozi()
 	for i in 3:
 		await process_frame

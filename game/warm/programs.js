@@ -3,6 +3,9 @@
 // side before the game starts, in the context the game will draw with. The engine then gets the finished ones.
 // The list is recorded by tools/web_probe.mjs --record. What is missing there is compiled as before.
 //
+// The engine compiles more than twice as many programs as it ever uses. So it does not get one when it compiles,
+// but only an answer from the list to what it asks then, and the program itself when it uses it the first time.
+//
 // A computer takes all of them. A phone has too little memory for that: `upTo` is the last round of plain play
 // that is prepared, and warmPrograms.more(round) prepares further ones while the game runs, in the shop.
 window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) {
@@ -32,8 +35,9 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 		real.linkProgram(program);
 		return shaders;
 	};
-	// The texts are long. A number stands for each, so that they need not be kept.
-	const key = (vertex, fragment, varyings) => `${digest(vertex)} ${digest(fragment)} ${varyings ?? ''}`;
+	const known = new Map(list.programs.map((one) => [one.key, one]));
+	const text = (rows) => Array.from(rows, (row) => list.lines[row]).join('\n');
+	for (const one of list.programs) for (const part of ['vertex', 'fragment', 'uniforms', 'blocks']) one[part] = Uint16Array.from(one[part]); // It stays.
 	const ready = new Map(); // Key -> finished programs that the engine does not have yet.
 	const keep = (key, program) => ready.set(key, [...ready.get(key) ?? [], program]);
 	const pause = () => new Promise((done) => setTimeout(done, 15));
@@ -41,10 +45,9 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 
 	const warm = async (upTo, group) => {
 		const all = upTo === Infinity;
-		const text = (rows) => rows.map((row) => list.lines[row]).join('\n');
 		const todo = [];
 		for (const one of list.programs) {
-			// `times`: how many copies there ever are at once. `rounds`: when plain play needs the first, the second and so on.
+			// `times`: how many copies are ever used at once, often none. `rounds`: when plain play needs the first, the second and so on.
 			const copies = all ? one.times : (one.rounds ?? []).filter((round) => round <= upTo).length;
 			for (one.built ??= 0; one.built < copies; one.built++) todo.push(one);
 		}
@@ -57,9 +60,9 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 			let since = performance.now();
 			const done = [], waiting = [];
 			for (const one of todo.splice(0, group)) {
-				const { varyings, mode } = one;
-				const program = gl.createProgram(), vertex = text(one.vertex), fragment = text(one.fragment);
-				waiting.push({ program, varyings, mode, draws: looks(one), key: key(vertex, fragment, varyings), shaders: build(program, vertex, fragment, varyings, mode) });
+				const { key, varyings, mode } = one;
+				const program = gl.createProgram();
+				waiting.push({ program, varyings, mode, draws: looks(one), key, shaders: build(program, text(one.vertex), text(one.fragment), varyings, mode) });
 				if (waiting.length % 20 === 0) await new Promise(requestAnimationFrame);
 			}
 			const finish = (one) => {
@@ -95,10 +98,8 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 			}
 			spent[1] += Math.round(performance.now() - since);
 		}
-		stage?.close?.();
-		if (all) list.programs = list.lines = []; // Nothing more to come.
+		if (stage) stage.close();
 	};
-	if (upTo !== Infinity) list.programs = list.programs.filter((one) => one.rounds);
 	await warm(upTo, upTo === Infinity ? Infinity : 24);
 
 	// From here on the engine talks to these.
@@ -109,24 +110,75 @@ window.warmPrograms = async function (canvas, url, onProgress, upTo = Infinity) 
 	gl.attachShader = (program, shader) => { (program.parts ??= {})[shader.kind] = shader; };
 	gl.detachShader = () => {};
 	gl.transformFeedbackVaryings = (program, varyings, mode) => { program.varyings = varyings; program.mode = mode; };
+	const miss = () => { window.warmPrograms.missed = (window.warmPrograms.missed ?? 0) + 1; };
 	gl.linkProgram = (program) => {
 		const shaders = [program.parts[gl.VERTEX_SHADER], program.parts[gl.FRAGMENT_SHADER]];
 		const parts = [...shaders.map((shader) => shader.source), program.varyings];
-		program.key = key(...parts);
-		program.twin = ready.get(program.key)?.pop();
-		if (!program.twin) {
-			window.warmPrograms.missed = (window.warmPrograms.missed ?? 0) + 1;
+		// The texts are long. A number stands for each, so that they need not be kept.
+		program.key = `${digest(parts[0])} ${digest(parts[1])} ${program.varyings ?? ''}`;
+		const one = known.get(program.key);
+		if (one) {
+			program.sleeping = { one, uses: 0, units: new Map(), blocks: new Map(), names: null };
+		} else {
+			miss();
 			build(program, ...parts, program.mode);
 		}
 		program.parts = null;
 		for (const shader of shaders) shader.source = ''; // The engine keeps its shaders, but links them only once.
 	};
-	for (const name of calls.slice(calls.indexOf('useProgram'))) gl[name] = (program, ...rest) => real[name](program?.twin ?? program, ...rest);
+	/** Now the engine draws with it. */
+	const wake = (program) => {
+		const { one, units, blocks } = program.sleeping;
+		program.sleeping = null;
+		let twin = ready.get(program.key)?.pop();
+		if (!twin) {
+			miss();
+			build(twin = gl.createProgram(), text(one.vertex), text(one.fragment), one.varyings, one.mode);
+		}
+		program.twin = twin;
+		real.useProgram(twin);
+		for (const [name, [set, ...unit]] of units) real[set](real.getUniformLocation(twin, name), ...unit);
+		for (const [name, place] of blocks) real.uniformBlockBinding(twin, real.getUniformBlockIndex(twin, name), place);
+		const places = program.uniformLocsById; // Emscripten keeps them here.
+		for (const id in places) if (places[id]?.sleeping) places[id] = real.getUniformLocation(twin, places[id].sleeping);
+	};
+	const plain = (name) => name.replace(/\[.*/, '');
+	const row = (rows, i) => list.lines[rows[i]].split(' ');
+	const names = (sleeping) => sleeping.names ??= new Set(Array.from(sleeping.one.uniforms, (_, i) => plain(row(sleeping.one.uniforms, i)[0])));
+	// What the engine asks right after linking. It uses the program then too, but only to number the pictures.
+	const answers = {
+		useProgram: (program) => (program.sleeping.uses++ ? wake(program) : real.useProgram(null)),
+		getProgramParameter: ({ sleeping }, what) => (what === gl.LINK_STATUS ? true : what === gl.ACTIVE_UNIFORMS ? sleeping.one.uniforms.length : 0),
+		getProgramInfoLog: () => '',
+		getActiveUniform: ({ sleeping }, i) => {
+			const [name, type, size] = row(sleeping.one.uniforms, i);
+			return { name, type: Number(type), size: Number(size) };
+		},
+		getUniformLocation: (program, name) => (names(program.sleeping).has(plain(name)) ? { sleeping: name, program } : null),
+		getUniformBlockIndex: ({ sleeping }, name) => {
+			const i = Array.from(sleeping.one.blocks, (row) => list.lines[row]).indexOf(name);
+			return i < 0 ? gl.INVALID_INDEX : i;
+		},
+		uniformBlockBinding: ({ sleeping }, i, place) => sleeping.blocks.set(list.lines[sleeping.one.blocks[i]], place),
+	};
+	for (const name of calls.slice(calls.indexOf('useProgram'))) gl[name] = (program, ...rest) => {
+		if (program?.sleeping) {
+			if (answers[name]) return answers[name](program, ...rest);
+			const current = gl.getParameter(gl.CURRENT_PROGRAM);
+			wake(program);
+			real.useProgram(current);
+		}
+		return real[name](program?.twin ?? program, ...rest);
+	};
+	real.uniform1i = gl.uniform1i.bind(gl);
+	real.uniform1iv = gl.uniform1iv.bind(gl);
+	gl.uniform1i = (place, unit) => (place?.sleeping ? place.program.sleeping.units.set(place.sleeping, ['uniform1i', unit]) : real.uniform1i(place, unit));
+	gl.uniform1iv = (place, units, from, count) => (place?.sleeping ? place.program.sleeping.units.set(place.sleeping, ['uniform1iv', units.slice(from, from + count)]) : real.uniform1iv(place, units, from, count));
 	// A shader that is freed and loaded again would be compiled again: keep it.
 	gl.deleteProgram = (program) => {
 		if (!program?.key) return;
-		keep(program.key, program.twin ?? program);
-		program.key = null;
+		if (!program.sleeping) keep(program.key, program.twin ?? program);
+		program.key = program.sleeping = null;
 	};
 	window.answerStates(gl);
 
