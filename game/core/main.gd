@@ -10,6 +10,7 @@ const Names := preload("res://core/names.gd")
 const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const Web := preload("res://web/bridge.gd")
+const Packs := preload("res://packs/packs.gd")
 const PILOT := "res://pilot/pilot.tscn"
 const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
@@ -39,6 +40,7 @@ var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 var peck: Node3D # 鸡 changes the camera.
+var packs: Packs # Only in the browser.
 const Forge := preload("res://core/drive/forge.gd")
 const Purse := preload("res://five/purse.gd")
 var forge: Forge
@@ -82,6 +84,9 @@ func _ready() -> void:
 	overlay.add_child(scanner)
 	overlay.add_child(menu)
 	menu.select.connect(_action)
+	if Packs.open():
+		packs = Packs.new()
+		add_child(packs)
 	Options.route(sfx)
 	menu.setup.changed.connect(_tuned)
 	menu.muted = muted
@@ -99,6 +104,11 @@ func _ready() -> void:
 func _select_chassis(glyph: String) -> void:
 	if mode != Mode.TITLE or not glyph in Menu.GLYPHS:
 		return
+	if not Packs.has(glyph):
+		Packs.want(glyph)
+		return
+	if packs:
+		packs.release()
 	selected = glyph
 	menu.selected = Menu.GLYPHS.find(glyph)
 	menu.queue_redraw()
@@ -111,6 +121,8 @@ func start(seconds: int) -> void:
 		if not ResourceLoader.exists(path):
 			OS.alert("尚未合入战斗模块，缺少文件 " + path,Names.FULL)
 			return
+	if packs and packs.hold(Packs.for_start(seconds,selected),start.bind(seconds)):
+		return
 	duration = seconds
 	mode = Mode.RUNNING
 	menu.hide()
@@ -196,7 +208,8 @@ func start(seconds: int) -> void:
 		rack.changed.connect(_swapped)
 		growth = Growth.new()
 		rack.add_child(growth)
-		growth.setup(rack,siege.bag)
+		if Packs.has("gear"):
+			growth.setup(rack,siege.bag)
 		growth.growing.connect(sfx.cue.bind("swap"))
 		arms = Arms.new()
 		arena.add_child(arms)
@@ -319,7 +332,9 @@ func _toughen(glyph: String) -> void:
 
 ## The other mechs need an item from the shop.
 func _change(glyph: String) -> void:
-	if siege.bag.count("type"):
+	if siege.bag.count("type") and not Packs.has(glyph):
+		run.announce("「%s」%s" % [glyph,Packs.words(glyph)])
+	elif siege.bag.count("type"):
 		rack.swap(glyph)
 	elif glyph != rack.glyph and _refused < 2:
 		_refused += 1
@@ -391,6 +406,8 @@ func _intermission(_number: int) -> void:
 	sfx.music(0)
 
 func _next_round() -> void:
+	if packs and packs.hold(Packs.for_round(run.held+1),_next_round):
+		return
 	get_tree().paused = false
 	run.show()
 	_flight_ui(true)
@@ -450,7 +467,7 @@ func _action(action: String) -> void:
 		"drill": start(30)
 		"zaozi": _open_zaozi()
 		"pause":
-			if mode in [Mode.RUNNING,Mode.PREP]:
+			if mode in [Mode.RUNNING,Mode.PREP] and not (packs and packs.holding()):
 				if mode == Mode.PREP:
 					siege.cover(true)
 				mode = Mode.PAUSED
