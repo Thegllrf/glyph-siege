@@ -84,6 +84,8 @@ static func make(text: String) -> Node3D:
 	mount.altitude = 1.25 if player else (1.06 if text == "甲" else 0.80)
 	if RARE_COLORS.has(text) or ELEMENT_COLORS.has(text) or text in ["尸", "死"]:
 		mount.altitude = HEIGHT[text] * 0.5 + 0.18
+	if ranked and Ranks.mesh(text).has_meta(&"ground"):
+		mount.altitude = Ranks.mesh(text).get_meta(&"ground")
 	mount.phase = 0.0 if player else randf_range(0.0, TAU)
 	mount.position.y = mount.altitude
 	mount.rotation.x = deg_to_rad(-27.0)
