@@ -19,7 +19,7 @@ FINE = 2 # Pixels for one unit while drawing. The finished pictures have one.
 ROOM = 14 # Units around a stroke, for the soft edge.
 PAPER = 512
 # How far the hairs of the brush run dry towards the end.
-DRY = {"点": 0.1, "横": 0.25, "竖": 0.3, "钩": 0.35, "提": 0.3, "长撇": 0.75, "短撇": 0.6, "捺": 0.55}
+DRY = {"点": 0.1, "横": 0.25, "竖": 0.0, "钩": 0.35, "提": 0.3, "长撇": 0.75, "短撇": 0.6, "捺": 0.55}
 
 # Outline, with the corners marked by a third value, and the way of the brush from the first touch to the end.
 STROKES = {
@@ -85,12 +85,17 @@ def noise(shape, scale, dice):
     return np.clip(soft / (soft.std() * 2.5), -1, 1)
 
 
-def ink(name, outline, way, dice):
-    """The opacity of one stroke written with full ink."""
-    shape = mask(outline)
+def crop(picture, box):
+    (x0, y0), (x1, y1) = box
+    return np.pad(picture, FINE * 60)[(y0 + 60) * FINE:(y1 + 60) * FINE, (x0 + 60) * FINE:(x1 + 60) * FINE]
+
+
+def ink(name, outline, way, whole, written, dice):
+    """The opacity of one stroke written with full ink. `whole` is the character, whose inner edges stay
+    without a rim, and `written` what lies there already: the ink of two strokes must not add up in the joints."""
     box = (np.floor(outline.min(0)).astype(int) - ROOM, np.ceil(outline.max(0)).astype(int) + ROOM)
     (x0, y0), (x1, y1) = box
-    shape = np.pad(shape, FINE * 60)[(y0 + 60) * FINE:(y1 + 60) * FINE, (x0 + 60) * FINE:(x1 + 60) * FINE]
+    shape = crop(mask(outline), box)
     rows, columns = np.indices(shape.shape) / FINE + np.array([y0, x0])[:, None, None]
     # Where each pixel lies along the way of the brush and beside it.
     path = smooth(way, False, 60)
@@ -111,12 +116,16 @@ def ink(name, outline, way, dice):
     thirst = DRY[name] * np.clip((share - 0.42) / 0.58, 0, 1) ** 1.4
     gap = np.clip((line * 0.8 + grain * 0.2 - (0.98 - thirst * 1.2)) * 5, 0, 1) * np.clip(inside / 5, 0, 1)
     # Thin ink pools at the edge and lies in clouds within.
-    rim = np.exp(-np.clip(inside - 2, 0, None) / 3.5)
+    rim = np.exp(-np.clip(ndimage.distance_transform_edt(crop(whole, box) > 0.5) / FINE - 2, 0, None) / 3.5)
     body = 0.80 + 0.07 * cloud + 0.05 * line + 0.18 * rim
     # The edge is a little rough, more where the brush is dry.
     ragged = ndimage.gaussian_filter(shape, 1.0 * FINE) + 0.22 * noise(shape.shape, 2.2 * FINE, dice) * (0.5 + thirst)
     edge = np.clip((ragged - 0.5) * 3.2 + 0.5, 0, 1) * (ndimage.gaussian_filter(shape, 2.0 * FINE) > 0.12)
-    result = np.clip(body, 0, 1) * edge * (1 - 0.92 * gap)
+    result = np.clip(body, 0, 1) * edge * (1 - 0.92 * gap) * (1 - 0.65 * crop(written, box))
+    full = np.pad(written, FINE * 60)
+    part = full[(y0 + 60) * FINE:(y1 + 60) * FINE, (x0 + 60) * FINE:(x1 + 60) * FINE]
+    part[:] = np.maximum(part, edge)
+    written[:] = full[FINE * 60:-FINE * 60, FINE * 60:-FINE * 60]
     small = result.reshape(result.shape[0] // FINE, FINE, result.shape[1] // FINE, FINE).mean((1, 3))
     return small, (int(x0), int(y0))
 
@@ -153,9 +162,11 @@ def main():
     text = ['extends RefCounted', '## Drawn by tools/brush.py, do not edit. A square of 1000 x 1000 with 永 on it, y down.',
             '## `edge` is the outline and `way` the path of the brush, as x and y in turn. `at` is the place of the picture.', '', 'const SIZE := 1000.0', 'const LIST := {']
     pictures = {}
+    whole = np.max([mask(smooth(outline, True)) for outline, _ in STROKES.values()], 0)
+    written = np.zeros_like(whole)
     for number, (name, (outline, way)) in enumerate(STROKES.items(), 1):
         curve = smooth(outline, True)
-        alpha, at = ink(name, curve, way, dice)
+        alpha, at = ink(name, curve, way, whole, written, dice)
         pictures[name] = alpha, at
         picture = np.stack([np.full(alpha.shape, 255), alpha * 255], -1).astype("uint8")
         Image.fromarray(picture, "LA").save(folder / f"{number}.png", optimize=True)
