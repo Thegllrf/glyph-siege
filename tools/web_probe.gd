@@ -130,6 +130,7 @@ func _play() -> void:
 		if int(number) > 1:
 			_reach(int(number))
 			await _drive(float(opt.lead))
+		print("MARK profile ", number) # web_probe.mjs --mark starts its profile here.
 		await _measure("round " + number, float(opt.play))
 	for part: String in opt.off.split(",", false):
 		var hidden := _switch(part)
