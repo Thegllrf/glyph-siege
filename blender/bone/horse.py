@@ -1,0 +1,164 @@
+"""字骨變形 馬: a war horse in full gallop to the left, seen by the player from its side. The character is the horse.
+
+1 is the long face and under it the breast, 5 the neck, 2 to 4 the bridle that crosses the neck and blows back as the
+mane, 6 the trunk, the croup and the tail with its hook, 7 to 10 the four legs. The gun stands on the croup.
+
+    $S/blender-slots.sh blender/bone/build.sh horse.py [馬] [draft]
+"""
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machines import *
+
+# The character stands on a plane that runs back to the right, where the horse comes from, and leans back a little for
+# the camera above. u and v are the character, lift goes out of the plane to the player.
+RUN = np.array((1., -.12, -.46))
+RISE = np.array((0, 1., -.17))
+OUT = unit(np.cross(RUN, RISE))
+UP = unit((.22, .52, 1.))           # what the bars look at: between the two cameras
+AHEAD = unit((-1, 0, .46))          # the way of the horse
+ACROSS = unit((.46, 0, 1.))         # its left side, turned to the player
+FLOOR = -2.85
+
+
+def on(u, v, lift=0.):
+    return RUN*u + RISE*v + np.array((0, 0, lift))
+
+
+def foot(u, near, high=0.):
+    """A place on the ground."""
+    v = FLOOR + high - RUN[1]*u
+    return on(u, v, near + .17*(v + 1.))
+
+
+def path(*points):
+    return [tuple(on(*p)) for p in points]
+
+
+def folded(rows):
+    """A closed section from the ridge once around: (across, out, paint)."""
+    return np.array([r[:2] for r in rows]), [r[2] for r in rows], [True]*len(rows), [i for i, r in enumerate(rows) if r[1] > .2]
+
+
+def shank():
+    """A limb that can be seen from all sides: two faces to the player, two saturated flanks, a dark back with a lit slot."""
+    half = [(.84, .28, CUT), (1., .12, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.12, -1., LIGHT)]
+    return folded([(.10, .62, LACQUER)] + half + [(-.12, -1., FLANK), (-.76, -.68, CUT), (-.88, -.55, SECOND), (-1., .12, CUT), (-.84, .28, LACQUER)])
+
+
+def barrel():
+    """The trunk: three facets to the player, a back that looks to the sky."""
+    return folded([(-.30, .64, LACQUER), (.40, .56, LACQUER), (.86, .20, CUT), (.98, .02, FLANK), (.80, -.50, LIGHT), (.70, -.60, STEEL), (-.62, -.80, FLANK), (-.86, -.56, SECOND), (-1., .02, CUT), (-.88, .20, LACQUER)])
+
+
+def skull():
+    """A horse's head across: a narrow forehead, long cheeks, a slim jaw."""
+    half = [(.30, 1., CUT), (.42, .90, LACQUER), (1., .10, CUT), (.98, -.02, LACQUER), (.60, -.86, FLANK)]
+    return folded(half + [(.36, -1., STEEL), (-.36, -1., FLANK), (-.60, -.86, LACQUER), (-.98, -.02, CUT), (-1., .10, LACQUER), (-.42, .90, CUT), (-.30, 1., SECOND)])
+
+
+def lock_():
+    """A lock of the mane: two faces and a thin polished edge below."""
+    return folded([(-.20, .62, LACQUER), (.88, .14, CUT), (1., -.06, FLANK), (.60, -.46, FLANK), (-.70, -.46, CUT), (-.92, -.02, CUT), (-.84, .16, LACQUER)])
+
+
+def gatling(m, pivot, way):
+    """Four barrels in a jacket of lacquer, a blade below them."""
+    side = unit(np.cross((0, 1, 0), way))
+    up = np.cross(way, side)
+    frame = place(pivot, x=side, y=up, z=way)
+    r = m.node('RailL', pivot, 'ForeL')
+    r.merge(turn([(.02, -.62), (.16, -.62), (.24, -.50), (.27, -.10), (.27, .40), (.22, .46), (.22, .52), (.25, .56), (.25, .66), (.16, .70), (.02, .70)],
+                 [STEEL, CUT, STEEL, STEEL, CUT, LIGHT, CUT, STEEL, CUT, STEEL, STEEL], [True]*11, 16, PART), frame)
+    for e in (-1, 1):
+        for f in (-1, 1):
+            r.merge(turn([(.02, .60), (.066, .60), (.066, 1.50), (.050, 1.54), (.050, 2.00), (.085, 2.04), (.085, 2.26), (.040, 2.26), (.035, 2.10), (.02, 2.10)],
+                         [STEEL, STEEL, CUT, STEEL, CUT, STEEL, CUT, LIGHT, LIGHT, LIGHT], [True]*10, 10, PART), frame @ place((.115*e, .115*f, 0)))
+    r.merge(turn([(.10, 1.44), (.24, 1.44), (.24, 1.58), (.10, 1.58)], [CUT, STEEL, CUT, STEEL], [True]*4, 16, PART), frame)
+    q = lambda x, y, z: pivot + side*x + up*y + way*z
+    r.merge(plate([q(0, .24, -.66), q(0, .30, -.10), q(0, .22, 1.30)], .21, .20, up, ((0, .5), (.35, 1.1), (1, .30)), ((0, .7), (.35, 1), (1, .4)), section=shank(), phase=20.25, skew=(0, 0)))
+    r.merge(edge_blade(q(0, -.22, .10), q(0, -.30, 1.86), side, .40, .07, phase=20.25, sweep_=-.04, count=12))
+
+
+def horse():
+    m = Machine()
+    m.node('Armor')
+    a = m.soups['Armor']
+    heart = on(-.52, -.04, -.22)
+    m.node('Iris', heart, 'Armor')
+    m.soups['Iris'].merge(ball(heart, .33, CORE, 12, 28))
+    m.node('Cart', on(.2, -.5, -.3), 'Armor')
+
+    # 1, the breast, and on it the head with the chin drawn in.
+    s = m.node('Stroke_1', on(-1.2, .1), 'Armor')
+    s.merge(plate(path((-1.33, .66, .12), (-1.27, .12, .28), (-1.20, -.40, .24)), .27, .60, unit((-.15, .4, 1)), ((0, .30), (.45, 1.05), (1, .85)), ((0, .4), (.5, 1), (1, .9)), skew=(.9, -.3), section=shank()))
+    poll, nose = on(-.92, 2.22, .02), on(-1.47, .86, .32)
+    way = unit(nose - poll)
+    brow = unit(AHEAD - way*np.dot(AHEAD, way))
+    at = lambda t, f=0., e=0.: poll + (nose - poll)*t + brow*f + ACROSS*e
+    h = m.node('Head', on(-.8, 1.95), 'Stroke_1')
+    h.merge(plate([at(-.04, -.02), at(.30, .02), at(.72, .03), at(1.0, .02)], .27, .34, brow, ((0, .62), (.26, 1.10), (.62, .66), (.88, .74), (1, .55)), ((0, .72), (.26, 1.16), (.62, .74), (.88, .72), (1, .42)), (0, 0), section=skull(), phase=.25, tips=(0, .1), stations=14))
+    for e in (-1, 1):
+        h.merge(lamp(at(.12, .27, .20*e), at(.36, .16, .285*e), .05, .05, ACROSS*e + brow*.6))
+        h.merge(plate([at(.05, .06, .15*e), at(-.14, .0, .21*e), at(-.46, -.20, .20*e)], .125, .16, unit(ACROSS*e + brow*.8), ((0, .6), (.4, 1.1), (1, .02)), ((0, .9), (1, .05)), sink=0, section=lean_tier(), phase=.25))
+        h.merge(lamp(at(.85, .16, .15*e), at(.95, .06, .17*e), .03, .03, ACROSS*e))
+        h.merge(sweep([(*at(.74, -.13, .175*e), .016, .03), (*at(.88, -.10, .19*e), .02, .03), (*at(1.01, -.04, .14*e), .016, .03)], (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [LIGHT]*4, [True]*4), ACROSS*e, 6))
+
+    # 5, the neck: three plates, broad at the withers, bent to the head.
+    s = m.node('Stroke_5', on(.1, .5), 'Armor')
+    for p, q, w, d in (((.34, -.36, .16), (.20, .56, .30), .42, .80), ((.20, .50, .36), (.03, 1.36, .30), .35, .70), ((.03, 1.30, .36), (-.26, 2.20, .16), .30, .58)):
+        s.merge(plate(path(p, q), w, d, UP, ((0, .88), (.3, 1.05), (1, .72)), skew=(-.4, .4), section=shank()))
+
+    # 2 to 4, bridle and mane.
+    for name, v, end, w in (('Stroke_2', 1.96, 2.15, .22), ('Stroke_3', 1.14, 1.78, .20), ('Stroke_4', .36, 1.42, .18)):
+        s = m.node(name, on(.1, v), 'Armor')
+        s.merge(plate(path((-.98, v - .02, .0), (.0, v, .06)), w*.95, .30, UP, ((0, .9), (.5, .85), (1, 1)), section=low_tier(-1), skew=(0, 0), phase=.25))
+        x = lambda t: .12 + (end - .12)*t
+        s.merge(plate(path((x(0), v - .02, .10), (x(.30), v + .03, .10), (x(.68), v + .02, -.02), (x(1), v + .22, -.30)), w*1.15, .26, UP, ((0, .72), (.28, 1.08), (.66, .90), (1, .02)), ((0, 1), (.6, .8), (1, .1)), section=lock_(), skew=(0, 0), phase=.0, crisp=False, stations=14, tips=(0, 0)))
+
+    # 6, trunk, croup, tail and hook.
+    s = m.node('Stroke_6', on(.2, -.5), 'Armor')
+    s.merge(plate(path((-1.86, -.34, .10), (-1.20, -.52, .26), (-.45, -.60, .18)), .43, 1.0, UP, ((0, .16), (.45, 1.05), (1, .80)), ((0, .3), (.4, 1), (1, .9)), skew=(.5, .4), section=barrel()))
+    s.merge(plate(path((-.52, -.58, .06), (.1, -.58, .06), (.80, -.54, .06)), .34, .90, UP, ((0, 1.), (.5, .96), (1, .84)), skew=(.4, .4), phase=.5, section=barrel()))
+    s.merge(plate(path((.66, -.54, .14), (1.40, -.44, .26), (2.16, -.58, .0)), .45, 1.0, UP, ((0, .70), (.5, 1.08), (1, .50)), ((0, .8), (.5, 1), (1, .5)), skew=(.4, -.5), section=barrel()))
+    s.merge(plate(path((2.02, -.44, -.14), (2.42, -.94, -.12), (2.42, -1.56, -.05)), .29, .38, UP, ((0, .6), (.35, 1.05), (1, .86)), skew=(-.6, .4), section=shank()))
+    s.merge(plate(path((2.42, -1.50, -.02), (2.34, -2.0, .06), (2.12, -2.46, .10)), .27, .34, UP, ((0, .86), (.35, 1.05), (1, .7)), skew=(-.4, .4), section=shank()))
+    s.merge(edge_blade(on(2.26, -2.44, .10), on(1.42, -2.04, .10), UP, .44, .10, phase=.25, sweep_=.1, count=12))
+
+    # 7 to 10, the legs: hip, knee, ankle, toe. The left ones are near to the player, and the first one strikes out.
+    L, R = .32, -.36
+    legs = ((on(-1.34, -1.02, L), on(-1.98, -1.52, L + .1), foot(-2.22, L + .1, .80), foot(-2.40, L + .1, .42)),
+            (on(-.62, -1.04, R), on(-.60, -1.82, R), foot(-.46, R, .38), foot(-.60, R)),
+            (on(.36, -1.04, R), on(.62, -1.80, R), foot(.60, R, .40), foot(.46, R)),
+            (on(1.06, -1.00, L), on(1.46, -1.74, L), foot(1.44, L, .40), foot(1.30, L)))
+    for i, (hip, knee, ankle, toe) in enumerate(legs):
+        s = m.node('Stroke_%d' % (7 + i), hip, 'Armor')
+        hind = i > 1
+        belly = hip*.62 + knee*.38 + (AHEAD*.08 if hind else -AHEAD*.03)
+        s.merge(plate([hip, belly, knee], .37 if hind else .34, .52, OUT, ((0, .62), (.36, 1.08), (1, .46)), ((0, .7), (.36, 1), (1, .55)), skew=(-.4, .3), section=shank()))
+        s.merge(joint(hip + (0, .12, 0), ACROSS, .19, .60, 20))
+        s.merge(joint(knee, ACROSS, .15, .46, 20))
+        g = m.node('Shin_%d' % (7 + i), knee, 'Stroke_%d' % (7 + i))
+        g.merge(plate([knee*.94 + ankle*.06, ankle], .17, .30, OUT, ((0, .95), (.2, 1.05), (.75, .74), (1, .95)), skew=(-.3, .3), phase=.25, section=shank()))
+        g.merge(joint(ankle, ACROSS, .10, .30, 16))
+        g.merge(plate([ankle + (toe - ankle)*.12, toe], .215, .32, OUT, ((0, .50), (.55, .92), (1, 1.10)), ((0, .6), (1, 1.)), skew=(0, 0), section=shank(), phase=.25, sink=.04))
+
+    # The gun on the croup.
+    base, pivot = on(1.72, -.12, -.42), on(1.80, .42, -.50)
+    way = unit((.70, .05, .72))
+    m.node('ArmL', base, 'Cart').merge(joint(base, (0, 1, 0), .32, .34, 24))
+    m.node('ForeL', pivot, 'ArmL').merge(joint(pivot, np.cross((0, 1, 0), way), .20, .74, 24))
+    m.soups['ForeL'].merge(turn([(.10, -.44), (.22, -.44), (.22, -.30), (.16, -.12), (.10, -.12)], [STEEL, CUT, STEEL, STEEL, STEEL], [True]*5, 16, PART), place(pivot, x=(1, 0, 0), y=(0, 0, -1), z=(0, 1, 0)))
+    gatling(m, pivot, way)
+    return m
+
+
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--') + 1:]
+    machine = horse()
+    build(machine, 0 if 'draft' in args else 64, 1.2)
+    whole, loose = share(machine)
+    print('GLB of the volume of horse %.0f%% are strokes' % (100*whole/(whole + loose)))
+    save(machine, str(Path(args[0])/'horse.glb'), 'Chassis', 60000)
