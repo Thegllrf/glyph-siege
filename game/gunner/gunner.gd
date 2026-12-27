@@ -12,7 +12,7 @@ const Mold := preload("res://gunner/mold.gd")
 const Factory := preload("res://glyph/factory.gd")
 const Army := preload("res://foes/army.gd")
 const EDGE := 14.0
-const MUZZLE := Vector3(0.42, 1.64, 0.12)  # Of the raised barrel. blender/bone/guns.py prints it.
+const MUZZLE := Vector3(0.44, 1.64, 0.13)  # Of the raised barrel. blender/bone/guns.py prints it.
 const MARGIN := 1.0  # Where it digs in, the whole glyph stands on the board.
 const CORE_ROOM := 2.6  # The core stands at the origin.
 ## Distance to the prey: where it wants to stand, and how far that may drift before it moves again.
