@@ -112,7 +112,7 @@ let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1,
-	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, move: null, land: null, fail: null}
+	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, move: null, land: null, fail: null}
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
@@ -297,7 +297,7 @@ async function load() {
 	progress()
 	try {
 		if (!window.Engine) await script(EXECUTABLE + '.js')
-		if (FILES.warm && !battle.lean) warming ??= warm()
+		if (FILES.warm) warming ??= warm()
 		// The engine is set up once. A second try only fetches what is missing.
 		if (!engine) program = file(FILES.wasm, 'application/wasm')
 		const pack = file(FILES.pack, 'application/octet-stream')
@@ -342,17 +342,25 @@ let warming = null
 let showing = false // The bar shows this and no longer the download.
 async function warm() {
 	try {
-		const list = await file(FILES.warm, 'application/json')
 		await script(`${FILES.folder}/programs.js`)
-		await window.warmPrograms(canvas, URL.createObjectURL(await list.blob()), (count, total) => {
+		const list = await file(FILES.warm, 'application/json')
+		const address = URL.createObjectURL(await list.blob())
+		// A phone prepares the first round now and the others in the shop, see soon().
+		await window.warmPrograms(canvas, address, (count, total) => {
 			if (!showing) return
-			const share = total ? count / total : 1
-			find('fill').style.width = share * 100 + '%'
-			find('percent').textContent = Math.floor(share * 100) + '%'
-		})
+			find('fill').style.width = count / total * 100 + '%'
+			find('percent').textContent = Math.floor(count / total * 100) + '%'
+			find('amount').textContent = `${count} / ${total}`
+		}, touch ? 1 : undefined)
+		URL.revokeObjectURL(address)
 	} catch (error) {
 		console.warn('warm:', error)
 	}
+}
+
+/** The game is in the break before this round. */
+function soon(round) {
+	window.warmPrograms?.more?.(round)
 }
 
 /** The game starts behind the cover, while the bar is still there. A click then only has to lift the cover. */
@@ -364,6 +372,7 @@ async function launch() {
 	await new Promise((next) => { requestAnimationFrame(() => requestAnimationFrame(next)); setTimeout(next, 300) })
 	const shown = new Promise((next) => { window.battle.shown = next })
 	await engine.start({args: ['--main-pack', 'index.pck']})
+	window.answerStates?.(canvas.getContext('webgl2'))
 	await shown
 }
 
@@ -417,7 +426,7 @@ window.addEventListener('keydown', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('webglcontextlost', () => {
 	if (touch && !document.hidden) keep(FELL, 1)
-	notice('画面中断了，进度已经保存到上一回合。', '重新加载', () => location.reload())
+	notice('画面中断了，这一局没有保存。难度、纪录和墨都还在。', '重新加载', () => location.reload())
 })
 
 /* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */

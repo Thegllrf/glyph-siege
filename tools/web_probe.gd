@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10", "aim": "0", "still": "0"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -50,7 +50,7 @@ func _drive(seconds: float) -> void:
 		_keep_alive()
 		var turn := Time.get_ticks_msec() / 1500.0
 		for move: Array in [["move_left", -cos(turn)], ["move_right", cos(turn)], ["move_up", -sin(turn)], ["move_down", sin(turn)]]:
-			if move[1] > 0.35:
+			if move[1] > 0.35 and opt.still == "0":
 				Input.action_press(move[0])
 			else:
 				Input.action_release(move[0])
@@ -97,6 +97,8 @@ func _play() -> void:
 	var options: GDScript = load("res://setup/options.gd")
 	options.load_once()
 	options.tier = int(opt.tier)
+	options.values.aim = int(opt.aim)
+	options.apply(root)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
@@ -111,7 +113,12 @@ func _play() -> void:
 	app.selected = opt.mech
 	watch = true
 	spent.clear()
+	if opt.tour == "3":
+		await _title()
+		_tell(1)
 	app.start(app.SIEGE)
+	while not app.run: # A part of the game is still on its way.
+		await process_frame
 	print("at %.1f s: start" % (Time.get_ticks_msec() / 1000.0))
 	if opt.relief == "1":
 		app.add_child(load("res://core/drive/relief.gd").new())
@@ -123,7 +130,7 @@ func _play() -> void:
 	if opt.msaa != "":
 		root.msaa_3d = int(opt.msaa) as Viewport.MSAA
 	if opt.tour:
-		await _tour()
+		await call(["_tour", "_tour", "_plain"][int(opt.tour) - 1])
 		print("DONE")
 		return
 	for number in opt.round.split(","):
@@ -197,6 +204,58 @@ func _switch(part: String) -> Array[Callable]:
 	return undo
 
 
+## The recorder in the page notes in which round a shader is needed for the first time.
+func _tell(number: int) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("shaders.round = %d" % number)
+
+
+## Every page that the title leads to.
+func _title() -> void:
+	for glyph: String in ["車", "馬", "炮", "象", opt.mech]:
+		app._select_chassis(glyph)
+		await _wait(0.6)
+	for page: Control in [app.menu.setup, app.menu.strokes.page]:
+		page.open()
+		await _wait(0.8)
+		page.hide()
+
+
+## tour=3: the rounds as a player sees them, with everything that the shop offers. For the list of phones.
+func _plain() -> void:
+	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 180
+	var relief: GDScript = load("res://core/drive/relief.gd")
+	for number in range(1, int(opt.to) + 1):
+		var count := 0
+		while app.siege.step == app.siege.Step.FIGHT and not app.run.finished:
+			if count % 4 == 0:
+				relief.step = relief.best + count / 4 % (4 - relief.best) # Another inner resolution can mean other shaders.
+				relief.apply(root)
+			if count == 5:
+				app.siege.edict.charges += 1
+				app._action("edict")
+			elif count == 9:
+				app.pilot.switch_view()
+			await _drive(1.0)
+			count += 1
+		print("tour: round %d, %d s" % [number, count])
+		if app.run.finished:
+			await _wait(5.0) # The report.
+			break
+		await _wait(0.5)
+		while app.siege.step == app.siege.Step.LEVEL:
+			app.siege._learn(randi() % 3)
+			await _wait(0.3)
+		app.siege._forge.wallet += 80
+		for i in app.siege.stall.offers.size():
+			app.siege._buy(i)
+			await _wait(0.2)
+		_tell(number + 1)
+		app.siege.leave()
+	Engine.time_scale = 1.0
+
+
 ## Everything the game can show, so that --record sees all shaders. tour=1: everything, tour=2: only the mech and three rounds.
 func _tour() -> void:
 	Engine.time_scale = 2.0
@@ -266,10 +325,10 @@ func _everyone() -> void:
 ## 造字: every page, and fights in which all characters take part. play: seconds of each fight.
 func _zaozi() -> void:
 	const Board := preload("res://zaozi/board.gd")
-	const Shop := preload("res://zaozi/shop.gd")
 	const Words := preload("res://zaozi/words.gd")
 	const Fight := preload("res://zaozi/fight.gd")
 	watch = true
+	_tell(1) # A phone prepares it together with the first round.
 	app._open_zaozi()
 	for i in 3:
 		await process_frame
@@ -279,8 +338,8 @@ func _zaozi() -> void:
 	for i in 2:
 		app.game.offers[i].piece = ["木", "口"][i]
 	for i in 2: # Drags 木 on the board and then 口 below it: 杏.
-		var goal: Vector2 = Shop.cell_box(Shop.CORNER, Shop.SIDE, 7 + 5 * i).get_center()
-		_mouse(Shop.card_box(i).position + Vector2(12, 60), 1)
+		var goal: Vector2 = app.shop.cell_box(app.shop.corner, app.shop.side, 7 + 5 * i).get_center()
+		_mouse(app.shop.card_box(i).position + Vector2(12, 60), 1)
 		await _wait(0.3)
 		_mouse(goal)
 		await _wait(0.5)

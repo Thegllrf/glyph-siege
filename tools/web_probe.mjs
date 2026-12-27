@@ -1,5 +1,6 @@
 // Plays an export for the browser in Chrome and prints what the game measures.
-// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--mark] [--shot=file.png] [--script=file.gd] [--looks] [--gpu] [words for web_probe.gd]
+// node tools/web_probe.mjs <folder made by tools/web.py> [--size=1600x900] [--uncapped] [--profile=file] [--mark] [--shot=file.png] [--script=file.gd] [--looks] [--gpu]
+//   [--hidden: without a window, also while the screen sleeps; use it with --uncapped] [--phone: touch, small, as an iPhone] [words for web_probe.gd]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,7 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 function watch(cold) {
-	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null };
+	const count = { links: 0, blocked: 0, programs: new Map(), attributes: null, round: window.probeRound };
 	window.shaders = count;
 	if (window.probeGpu) {
 		// Milliseconds of the graphics card for each picture, printed after every TIME line of the game.
@@ -75,15 +76,26 @@ function watch(cold) {
 	gl.linkProgram = function (program) {
 		count.links++;
 		const key = JSON.stringify([...program.texts, program.feedback ?? null, program.feedbackMode ?? null]);
-		if (!count.programs.has(key)) count.programs.set(key, { times: 0, draws: new Set() });
+		if (!count.programs.has(key)) count.programs.set(key, { alive: 0, times: 0, rounds: [], draws: new Map() });
 		program.entry = count.programs.get(key);
-		program.entry.alive = (program.entry.alive ?? 0) + 1;
-		program.entry.times = Math.max(program.entry.times, program.entry.alive);
-		return real.link.call(this, program);
+		program.uses = 0;
+		real.link.call(this, program);
+		if (!window.probeRecords || program.entry.uniforms) return;
+		const each = (what, call) => Array.from({ length: this.getProgramParameter(program, what) }, (_, i) => call(i));
+		program.entry.uniforms = each(this.ACTIVE_UNIFORMS, (i) => this.getActiveUniform(program, i)).map(({ name, type, size }) => `${name} ${type} ${size}`);
+		program.entry.blocks = each(this.ACTIVE_UNIFORM_BLOCKS, (i) => this.getActiveUniformBlockName(program, i));
+	};
+	// The engine uses a program once when it links it. Whether it ever draws with it shows the second time.
+	const use = (program) => {
+		if (!program?.entry || ++program.uses !== 2) return;
+		const { entry } = program;
+		entry.times = Math.max(entry.times, ++entry.alive);
+		// tour=3 of web_probe.gd says which round it plays.
+		if (count.round !== undefined && entry.alive > entry.rounds.length) entry.rounds.push(count.round);
 	};
 	const drop = gl.deleteProgram;
 	gl.deleteProgram = function (program) {
-		if (program?.entry) program.entry.alive--;
+		if (program?.uses > 1) program.entry.alive--;
 		return drop.call(this, program);
 	};
 	// The driver finishes a program when it is first drawn with a new vertex layout, blending or kind of target.
@@ -99,7 +111,8 @@ function watch(cold) {
 		};
 	};
 	if (window.probeRecords || window.probeLooks) {
-		after('useProgram', (program) => { now.program = program; });
+		after('useProgram', (program) => { now.program = program; use(program); });
+		after('getAttribLocation', (program) => { program.uses = 1; use(program); }); // One of Emscripten's own.
 		after('bindVertexArray', (layout) => { now.layout = layout; });
 		after('bindFramebuffer', (target, buffer) => { if (target !== 36008) now.target = buffer; });
 		after('enable', (what) => { if (what === 3042) now.blend = true; });
@@ -133,8 +146,9 @@ function watch(cold) {
 				const get = (what) => this.getVertexAttrib(i, what);
 				if (get(34338)) layout.push([i, get(34339), get(34341), get(34922), get(35069), get(34340), get(35070)]);
 			}
-			now.program.entry.draws.add(JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
-				depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null }));
+			const draw = JSON.stringify({ mode, layout, blend: now.blend ? [...now.func, ...now.sum] : null, mask: now.mask, colors,
+				depth: now.target ? part(36096) : null, stencil: now.target ? part(36128) : null });
+			if (!now.program.entry.draws.has(draw)) now.program.entry.draws.set(draw, count.round);
 		};
 		if (window.probeLooks) for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
 			const plain = gl[name];
@@ -159,33 +173,44 @@ function watch(cold) {
 		last = count.links;
 		console.log(`programs ${count.links}, ${count.programs.size} different, blocked ${(count.blocked / 1000).toFixed(1)} s, not warm ${window.warmPrograms?.missed ?? 0}`);
 	}, 1000);
-	// The list for game/warm/programs.js. Shaders share most of their lines.
+	// The list for game/warm/programs.js. Shaders share most of their pieces between two empty lines.
 	count.list = () => {
-		const lines = new Map();
-		const rows = (text) => text.split('\n').map((line) => lines.get(line) ?? (lines.set(line, lines.size), lines.size - 1));
-		const programs = [...count.programs].map(([key, { times, draws }]) => {
+		const pieces = new Map();
+		const rows = (text) => text.split('\n\n').map((piece) => pieces.get(piece) ?? (pieces.set(piece, pieces.size), pieces.size - 1));
+		const programs = [...count.programs].map(([key, { times, rounds, uniforms, blocks, draws }]) => {
 			const [vertex, fragment, varyings, mode] = JSON.parse(key);
-			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, draws: [...draws].map((draw) => JSON.parse(draw)) };
+			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, rounds: rounds.length ? rounds : undefined, uniforms: uniforms.flatMap(rows), blocks: blocks.flatMap(rows), draws: [...draws].map(([draw, round]) => ({ ...JSON.parse(draw), round })) };
 		});
-		return JSON.stringify({ attributes: count.attributes, lines: [...lines.keys()], programs });
+		return JSON.stringify({ attributes: count.attributes, pieces: [...pieces.keys()], programs });
 	};
 }
 
 // Adds what this run has seen to the list for game/warm/programs.js.
 function record(file, seen) {
-	const lines = new Map();
+	const digest = new Function('window', fs.readFileSync(path.join(here, '../game/warm/programs.js'), 'utf8') + '\nreturn digest;')({});
+	const pieces = new Map();
 	const all = new Map();
 	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
-		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
-		for (const { vertex, fragment, varyings, mode, times, draws } of list.programs) {
-			const program = { vertex: rows(vertex), fragment: rows(fragment), varyings, mode };
-			const key = JSON.stringify(program);
-			const looks = new Set([...(all.get(key)?.draws ?? []), ...(draws ?? [])].map((draw) => JSON.stringify(draw)));
-			all.set(key, { ...program, times: Math.max(times, all.get(key)?.times ?? 0), draws: [...looks].map((draw) => JSON.parse(draw)) });
+		const rows = (old) => old.map((row) => pieces.get(list.pieces[row]) ?? (pieces.set(list.pieces[row], pieces.size), pieces.size - 1));
+		for (const { vertex, fragment, varyings, mode, times, rounds, uniforms, blocks, draws } of list.programs) {
+			const text = (all) => all.map((row) => list.pieces[row]).join('\n\n');
+			const key = `${digest(text(vertex))} ${digest(text(fragment))} ${varyings ?? ''}`;
+			const program = { key, vertex: rows(vertex), fragment: rows(fragment), varyings, mode, uniforms: rows(uniforms), blocks: rows(blocks) };
+			const old = all.get(key);
+			const looks = new Map();
+			for (const { round, ...draw } of [...(old?.draws ?? []), ...(draws ?? [])]) {
+				const look = JSON.stringify(draw);
+				looks.set(look, Math.min(looks.get(look) ?? Infinity, round ?? Infinity));
+			}
+			const early = Array.from({ length: Math.max(rounds?.length ?? 0, old?.rounds?.length ?? 0) }, (_, i) => Math.min(rounds?.[i] ?? Infinity, old?.rounds?.[i] ?? Infinity));
+			all.set(key, { ...program, times: Math.max(times, old?.times ?? 0), rounds: early.length ? early : undefined,
+				draws: [...looks].map(([look, round]) => ({ ...JSON.parse(look), round: round === Infinity ? undefined : round })) });
 		}
 	}
-	const text = JSON.stringify({ attributes: seen.attributes, lines: [...lines.keys()], programs: [...all.values()] });
+	const text = JSON.stringify({ attributes: seen.attributes, pieces: [...pieces.keys()], programs: [...all.values()] });
 	fs.writeFileSync(file, text);
+	const upTo = [0, 1, 2, 3, 5, 10].map((last) => `${last}: ${[...all.values()].reduce((sum, one) => sum + (one.rounds ?? []).filter((round) => round <= last).length, 0)}`);
+	console.log(`plain play up to round ${upTo.join(', ')}`);
 	console.log(`${all.size} programs, ${[...all.values()].reduce((sum, one) => sum + one.draws.length, 0)} looks, ${(text.length / 1048576).toFixed(1)} MB in ${file}`);
 }
 
@@ -193,7 +218,8 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const [folder, ...rest] = process.argv.slice(2);
 const flag = (name, other) => (rest.find((w) => w.startsWith(`--${name}`)) ?? `=${other}`).split('=')[1] ?? true;
 const words = rest.filter((w) => !w.startsWith('--'));
-const [wide, high] = String(flag('size', '1600x900')).split('x').map(Number);
+const phone = rest.includes('--phone');
+const [wide, high] = String(flag('size', phone ? '844x390' : '1600x900')).split('x').map(Number);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' };
 
 const server = http.createServer((ask, answer) => {
@@ -218,9 +244,11 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'web-probe-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
 	`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
 	'--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--force-device-scale-factor=1',
+	...(rest.includes('--hidden') ? ['--headless=new', '--use-angle=metal', '--enable-gpu'] : []),
 	...(rest.includes('--uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
 	`--window-size=${wide},${high + 87}`, '--window-position=20,40', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 process.on('exit', () => chrome.kill());
+process.on('SIGTERM', () => process.exit(1));
 const address = await new Promise((done, fail) => {
 	let text = '';
 	chrome.stderr.on('data', (part) => {
@@ -262,13 +290,17 @@ socket.onmessage = ({ data }) => {
 };
 await send('Runtime.enable');
 await send('Page.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: wide, height: high, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: wide, height: high, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
+if (phone) {
+	await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+	await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+}
 if (flag('slow', '')) await send('Emulation.setCPUThrottlingRate', { rate: Number(flag('slow', 1)) });
 await send('Profiler.enable');
 await send('Profiler.setSamplingInterval', { interval: 500 });
 // Counts the shader programs and the time they block. --cold makes every shader new to the caches of the
 // browser and of the system, as on the machine of somebody who opens the page for the first time.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.probeRecords = ${Boolean(flag('record', ''))}; window.probeRound = ${words.includes('tour=3') ? 0 : undefined}; window.probeLooks = ${rest.includes('--looks')}; window.probeGpu = ${rest.includes('--gpu')};(${watch})(${rest.includes('--cold') ? 1000 + (Date.now() % 9e6) : 0})` });
 await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/probe.html` });
 const limit = Number(flag('limit', 150)) * 1000;
 if (flag('profile', '') && !rest.includes('--mark')) {
