@@ -60,6 +60,7 @@ func _drive(seconds: float) -> void:
 func _reach(number: int) -> void:
 	app.run.endless = number > 10
 	while app.run.held < number - 1:
+		app.run.bound = false # A great enemy holds the round until it falls, here for ever.
 		app.run._physics_process(99)
 		while app.siege.step == app.siege.Step.LEVEL:
 			app.siege._learn(0)
@@ -239,6 +240,9 @@ func _plain() -> void:
 				app.pilot.switch_view()
 			await _drive(1.0)
 			count += 1
+			var giant: Node3D = app.siege.giant
+			if count > 14 and is_instance_valid(giant) and giant.alive:
+				giant.take_hit(ceili(giant.max_hp / 4.0)) # Who walks in circles never fells it, and the round waits for that.
 		print("tour: round %d, %d s" % [number, count])
 		if app.run.finished:
 			await _wait(5.0) # The report.

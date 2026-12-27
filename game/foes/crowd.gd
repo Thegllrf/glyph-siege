@@ -30,7 +30,7 @@ static func sheet() -> ImageTexture:
 	if not _sheet:
 		_table = Image.create_empty(2, ROWS, false, Image.FORMAT_RGBAF)
 		_table.fill_rect(Rect2i(0, 0, 1, ROWS), Color(0, 0, 0, 0))
-		_table.fill_rect(Rect2i(1, 0, 1, ROWS), Color(1, 0, 0))
+		_table.fill_rect(Rect2i(1, 0, 1, ROWS), Color(1, 0, 0, 0))
 		_sheet = ImageTexture.create_from_image(_table)
 		RenderingServer.frame_pre_draw.connect(_publish)
 	return _sheet

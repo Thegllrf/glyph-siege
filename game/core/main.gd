@@ -336,8 +336,7 @@ func _spawn(body: Node3D, glyph: String) -> void:
 ## A destroyed enemy breaks into the strokes of its character.
 func _shatter(at: Vector3, glyph: String, strength: float) -> void:
 	sfx.cue("shatter")
-	var kind := Elements.GLYPHS.find({"炎": "火", "森": "木"}.get(glyph, glyph))
-	shatter.burst(at, glyph, BLOOD if kind < 0 else Elements.COLORS[kind], strength)
+	shatter.burst(at, glyph, strength)
 	if strength > 2.0:
 		shake.kick(1.0)
 

@@ -30,7 +30,7 @@ var _rig := Node3D.new()  # Carries what is not part of the machine, turned towa
 
 func _build(text: String, shadow: float) -> void:
 	_mount = Army.figure(text)
-	_mount.turn = INF
+	_mount.turn = 60.0 # At once. Not INF: that times a delta of 0 is no number.
 	add_child(_mount)
 	add_child(_rig)
 	var skirt := Factory._make_shadow()

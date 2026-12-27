@@ -11,6 +11,7 @@ const REACH := 16.0
 const FADE := 0.13 # As in flare.gdshader.
 const WIDTH := Vector2(0.55, 1.1) # Half width of the wave: what the shot hits, plain and empowered.
 const SHOULDER := 0.95 # The blade is this far beside the middle of the mech.
+const CUT := Vector2(0.83, -0.56) # Outwards and up: how a cut to the front goes, as in glyph/factory.gd.
 const DART_SPEED := 95.0 # Metres a second, as in flare.gdshader.
 const CLEAR := 1.6 # Metres in front of the middle of the mech.
 const BEATS := [0.0, 0.04, 0.115, 0.155] # Two and two, like hooves.
@@ -134,21 +135,37 @@ func _slash(stage: Stage, origin: Vector3, end: Vector3, axis: Vector3, tip: Vec
 		start.y = tip.y
 		arc.y = lerpf(origin.y, tip.y, 0.6)
 		radius = clampf(Vector2(reach.x, reach.z).length(), radius, 2.6)
+	# The light follows the blade: its hand, its length and the plane of its cut.
+	var look := axis
+	var roll := (right * side * CUT.x + Vector3.UP * CUT.y).normalized()
+	if tip != Vector3.INF and is_instance_valid(stage.gunner) and stage.gunner.has_method(&"swing"):
+		var swing: Array[Vector3] = stage.gunner.swing()
+		if swing:
+			arc = swing[0]
+			look = swing[1]
+			roll = swing[2]
+			radius = arc.distance_to(tip)
 	var flight := lerpf(FLIGHT.x, FLIGHT.y, minf(1.0, start.distance_to(end) / REACH))
 	var half := WIDTH.y if _boost else WIDTH.x
 	var crossed := _boost and stage.swings % 3 == 0
-	var cut := side * (2.0 if _boost else 1.0) # As flare.gdshader reads it: the side and the power.
-	stage.streak(Stage.SWING, arc, arc + axis, radius, 0.22, cut)
-	stage.streak(Stage.WAVE, start, end, half, flight + FADE, cut, 0.0, lane)
-	if crossed:
-		stage.streak(Stage.SWING, arc, arc + axis, radius, 0.22, -cut)
-		stage.streak(Stage.WAVE, start, end, half, flight + FADE, -cut, 0.0, -lane)
+	stage.streak(Stage.SWING, arc, arc + look, radius, 0.22, _leaning(look, roll))
+	stage.streak(Stage.WAVE, start, end, half, flight + FADE, _leaning(axis, roll), 0.0, lane)
+	if crossed: # The same from the other side.
+		var other := origin + (arc - origin).bounce(right)
+		stage.streak(Stage.SWING, other, other + look.bounce(right), radius, 0.22, _leaning(look.bounce(right), roll.bounce(right)))
+		stage.streak(Stage.WAVE, start, end, half, flight + FADE, _leaning(axis, roll.bounce(right)), 0.0, -lane)
 	for point in _hits:
 		var delay := flight * clampf((point - start).dot(axis) / maxf(start.distance_to(end), 0.1), 0.0, 1.0)
 		stage.flare(Stage.SLASH, point, 1.25 if _boost else 1.0, 0.28, axis, float(_boost) + float(crossed), delay, side)
 		stage.spray(Stage.JADE, point, 10.0, 0.30, 8 if _boost else 5, axis + right * side * 1.2, delay)
 	if crossed and _hits:
 		stage.pulse(_hits[0], _tint(_type), 2.0, 3.0, 0.16, flight * 0.5)
+
+
+## As flare.gdshader reads it: how far the cut is turned about the shot, from level to the right, and 10 more with power.
+func _leaning(axis: Vector3, cut: Vector3) -> float:
+	var right := axis.cross(Vector3.UP).normalized()
+	return atan2(cut.dot(right.cross(axis)), cut.dot(right)) + 4.0 + (10.0 if _boost else 0.0)
 
 
 ## Towards the camera the way down from the lance would lead across the character. The darts are first seen

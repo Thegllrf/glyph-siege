@@ -2,6 +2,7 @@ extends Node
 ## Small answers to what the player does: it hangs in core/main.tscn, waits for a game to begin and joins
 ## its parts to it, so the other scripts do not have to call it.
 
+const Coat := preload("res://feel/coat.gd")
 const Change := preload("res://feel/change.gd")
 const Numbers := preload("res://feel/numbers.gd")
 const Rise := preload("res://feel/rise.gd")
@@ -15,6 +16,7 @@ var _app: Node
 var _joined := false
 var _numbers: Node3D
 var _edge: Control
+var _coat := Coat.new()
 var _hp := 0
 
 
@@ -28,6 +30,8 @@ func _process(delta: float) -> void:
 		_joined = true
 		_join()
 	if _joined:
+		if _app.run.hp > _hp and _hp > 0:
+			_coat.mend()
 		_hp = _app.run.hp
 		_watch(delta)
 
@@ -39,6 +43,8 @@ func _watch(delta: float) -> void:
 	if on and _app.siege:
 		core = float(_app.siege.keep.hp) / _app.siege.keep.max_hp
 	_edge.follow(float(_hp) / _app.run.max_hp if on else 1.0, core, delta)
+	if not get_tree().paused:
+		_coat.follow(_app.chassis, float(_hp) / _app.run.max_hp, delta)
 
 
 func _join() -> void:
@@ -53,7 +59,8 @@ func _join() -> void:
 	_numbers.hero = _app.pilot
 	_tuned()
 	_app.menu.setup.changed.connect(_tuned.unbind(1))
-	_app.run.hurt_feedback.connect(func(_blocked: bool) -> void:
+	_app.run.hurt_feedback.connect(func(blocked: bool) -> void:
+		_coat.hit(blocked)
 		Numbers.tell(_app.pilot, _hp - _app.run.hp, Numbers.MECH))
 	if _app.siege:
 		_app.siege.keep.struck.connect(func(amount: int, _left: int) -> void:

@@ -7,9 +7,12 @@ const Spots := preload("res://growth/spots.gd")
 const Factory := preload("res://glyph/factory.gd")
 const Wheel := preload("res://five/wheel.gd")
 const Body := preload("res://swap/body.gd")
-const GEAR := preload("res://growth/gear.glb")
+const GEAR := preload("res://bone/gear.glb")
 const SPROUTS := ["metal", "wood", "water", "fire", "earth"]
 const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
+const RING := [0, 2, 1, 3, 4] # 金 feeds 水 feeds 木 feeds 火 feeds 土 feeds 金.
+const Paint := preload("res://bone/paint.gd")
+const OURS := ["second", "flank", "wear", "trim", "scuff", "dusk"] # A growth is lacquered as its element, the rest of it as our machines.
 const FLIGHT := 0.26 # Seconds of a part from the hatch to its place.
 const SPREAD := 0.42 # Between the first and the last one.
 const JOLT := 0.1
@@ -22,7 +25,7 @@ var steps := Looks.steps([])
 var fate := NONE
 
 var _shapes := {} # Meshes by name.
-var _steel: StandardMaterial3D # Of all parts.
+var _skins := {} # The lacquer of the parts: jade, and one for each element.
 var _mechs := {}
 var _rack: Node
 var _bag: RefCounted
@@ -54,8 +57,7 @@ class Mech:
 	var worn := {} # The parts by their place in the lists.
 	var homes := {} # The transform of each part.
 	var folded := false
-	var plain := {} # The materials of the body without an element.
-	var skins: Array[ShaderMaterial] = []
+	var paints: Array[ShaderMaterial] = [] # Of all but the strokes, then of the strokes.
 
 
 func _init() -> void:
@@ -68,15 +70,22 @@ func setup(rack: Node, bag: RefCounted) -> void:
 	var gear := GEAR.instantiate()
 	for part: MeshInstance3D in gear.find_children("*", "MeshInstance3D", true, false):
 		_shapes[String(part.name)] = part.mesh
-		_steel = part.mesh.surface_get_material(0)
 	gear.free()
-	_steel = _steel.duplicate()
-	_steel.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM # As in arena.gd: the strokes do not shine through it.
-	_steel.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-	_steel.stencil_reference = 2
+	_skins["jade"] = Looks.lacquer()
+	var halo := ArrayMesh.new() # Five blades, each in its own colour.
+	for i in 5:
+		var name: String = SPROUTS[RING[i]]
+		_skins[name] = Paint.skin(name)
+		for key: String in OURS:
+			_skins[name].set_shader_parameter(key, Paint.LOOKS.jade[key])
+		_skins[name].set_shader_parameter(&"fill", 0.25)
+		halo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _shapes["halo_" + name].surface_get_arrays(0))
+		halo.surface_set_material(i, _skins[name])
+	_shapes["halo"] = halo
 	var bodies: Dictionary = rack.bodies()
 	for glyph: String in bodies:
 		_mechs[glyph] = _survey(glyph, bodies[glyph])
+		_tint(_mechs[glyph])
 	bag.changed.connect(func() -> void: _due = true)
 	rack.changed.connect(func(_glyph: String) -> void: _settle())
 	rack.joined.connect(_join)
@@ -89,16 +98,14 @@ func _join(glyph: String) -> void:
 	_dress(_mechs[glyph])
 
 
-# Everything is drawn once below the ground, so that the first change does not wait for the graphics card.
+# A part is drawn once below the ground, so that the first change does not wait for the graphics card.
 func _rehearse() -> void:
-	var mech: Mech = _mechs[_rack.glyph]
-	for skin: Material in [_steel, mech.skins[0], mech.skins[1]]:
-		var sample := MeshInstance3D.new()
-		sample.mesh = _shapes.plate
-		sample.material_override = skin
-		sample.position.y = -2.0
-		mech.unit.add_child(sample)
-		_samples.append(sample)
+	var sample := MeshInstance3D.new()
+	sample.mesh = _shapes.plate
+	sample.material_override = _skins.jade
+	sample.position.y = -2.0
+	_mechs[_rack.glyph].unit.add_child(sample)
+	_samples.append(sample)
 
 
 func _survey(glyph: String, body: Body) -> Mech:
@@ -116,8 +123,7 @@ func _survey(glyph: String, body: Body) -> Mech:
 		var above := part.get_parent_node_3d()
 		mech.feet[String(part.name)] = part.position + (mech.feet.get(String(above.name), Vector3.ZERO) if above else Vector3.ZERO)
 	model.free()
-	unit.drive.emitters.append(_steel)
-	_prepare(mech)
+	mech.paints.assign(unit.drive.paints)
 	return mech
 
 
@@ -130,7 +136,7 @@ func wear(items: Dictionary, element: Dictionary) -> void:
 
 
 func _dress(mech: Mech) -> void:
-	_paint(mech)
+	_tint(mech)
 	var wanted := {}
 	for group: String in steps:
 		for step in int(steps[group]):
@@ -198,7 +204,8 @@ func _put(mech: Mech, spot: Array) -> MeshInstance3D:
 	place.origin -= mech.feet[spot[1]]
 	var part := MeshInstance3D.new()
 	part.mesh = _shapes[spot[0]]
-	part.material_override = _steel
+	if spot[0] != "halo":
+		part.material_override = _skins.get(String(spot[0]).get_slice("_", 0), _skins.jade)
 	part.transform = place
 	var above: Node3D = mech.nodes[spot[1]]
 	part.layers = mech.nodes["Armor"].layers
@@ -215,43 +222,23 @@ func _fold(mech: Mech) -> void:
 		part.transform = mech.homes[part].scaled_local(Vector3.ONE * maxf(0.001, size))
 
 
-func _paint(mech: Mech) -> void:
-	if fate.kind == Wheel.NONE:
-		for part: MeshInstance3D in mech.plain:
-			part.set_surface_override_material(0, mech.plain[part])
-		return
-	for part: MeshInstance3D in mech.plain:
-		part.set_surface_override_material(0, mech.skins[int(part.name.begins_with("Stroke"))])
-	var from: int = fate.lead
-	var to: int = fate.second
-	if fate.kind == Wheel.FLOW and Wheel.FEEDS[from] != to:
-		from = fate.second
-		to = fate.lead
-	for skin in mech.skins:
-		skin.set_shader_parameter(&"kind", fate.kind)
-		skin.set_shader_parameter(&"lead", maxi(0, from))
-		skin.set_shader_parameter(&"second", maxi(0, to))
-		skin.set_shader_parameter(&"depth", 1.0 if fate.strong else 0.6)
-
-
-func _prepare(mech: Mech) -> void:
-	for path in ["res://growth/skin.gdshader", "res://growth/stroke.gdshader"]:
-		var skin := ShaderMaterial.new()
-		skin.shader = load(path)
-		mech.skins.append(skin)
-	for name: String in mech.nodes:
-		var part := mech.nodes[name] as MeshInstance3D
-		if not part or part.get_surface_override_material_count() != 1:
-			continue
-		var old := part.get_active_material(0) as StandardMaterial3D
-		if not old:
-			continue
-		mech.plain[part] = part.get_surface_override_material(0)
-		var skin := mech.skins[int(part.name.begins_with("Stroke"))]
-		skin.set_shader_parameter(&"paint", old.albedo_texture)
-		skin.set_shader_parameter(&"relief", old.normal_texture)
-		skin.set_shader_parameter(&"surface", old.roughness_texture)
-		skin.set_shader_parameter(&"lamps", old.emission_texture)
+## The machine keeps its lacquer, its gold and its light change. Two elements: one is in the strokes, the other in all
+## the rest. 混元 runs through all five.
+func _tint(mech: Mech) -> void:
+	var paints := mech.paints.duplicate()
+	paints.append(_skins.jade)
+	for i in paints.size():
+		var at := Vector2i(fate.lead, fate.lead)
+		var blend := 0.0
+		if fate.kind == Wheel.FLOW or fate.kind == Wheel.CLASH:
+			at = Vector2i.ONE * int(fate.second if i == 1 else fate.lead)
+		elif fate.kind == Wheel.WHOLE:
+			var turn := fposmod(Time.get_ticks_msec() * 0.0001 + i * 0.4, 1.0) * 5.0
+			at = Vector2i(RING[int(turn)], RING[(int(turn) + 1) % 5])
+			blend = smoothstep(0.55, 1.0, fmod(turn, 1.0))
+		var amount := 0.0 if fate.kind == Wheel.NONE else clampf(_front * 0.5, 0.0, 1.0) * (1.0 if fate.strong else 0.75)
+		Paint.tint(paints[i], "jade", SPROUTS[maxi(0, at.x)], SPROUTS[maxi(0, at.y)], blend, amount)
+	_skins.jade.set_shader_parameter(&"cut", _skins.jade.get_shader_parameter(&"cut").darkened(Looks.DULL))
 
 
 func _process(delta: float) -> void:
@@ -271,12 +258,17 @@ func _process(delta: float) -> void:
 		for sample in _samples:
 			sample.queue_free()
 		_samples.clear()
+	if _mechs.is_empty(): # The models have not come yet, see packs/packs.gd.
+		return
+	var current: Mech = _mechs[_rack.glyph]
+	for key: StringName in [&"heat", &"strike"]: # The parts breathe and flash with the machine.
+		for skin: ShaderMaterial in _skins.values():
+			skin.set_shader_parameter(key, current.paints[0].get_shader_parameter(key))
 	if fate.kind != Wheel.NONE:
+		var rising := _front < 2.5
 		_front = minf(9.0, _front + CLIMB * delta)
-		var mech: Mech = _mechs[_rack.glyph]
-		for skin in mech.skins:
-			skin.set_shader_parameter(&"power", _steel.emission_energy_multiplier)
-			skin.set_shader_parameter(&"front", _front)
+		if rising or fate.kind == Wheel.WHOLE:
+			_tint(current)
 
 
 # The same with the machine in use as a show: the new parts come out of the ground and lock one by one.
@@ -345,10 +337,9 @@ func _settle() -> void:
 		loose.part.transform = loose.home
 		loose.part.show()
 	_loose.clear()
+	_front = 9.0
+	for mech: Mech in _mechs.values(): # Only the one in use has followed the light.
+		_tint(mech)
 	for mech in _bare:
 		_dress(mech)
 	_bare.clear()
-	_front = 9.0
-	for mech: Mech in _mechs.values():
-		for skin in mech.skins:
-			skin.set_shader_parameter(&"front", _front)

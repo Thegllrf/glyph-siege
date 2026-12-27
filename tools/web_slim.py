@@ -9,9 +9,9 @@ import shutil
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-MODELS = ["glyph/models/chariot", "glyph/models/horse", "glyph/models/cannon", "glyph/models/elephant", "growth/gear"]
+MODELS = ["bone/chariot", "bone/horse", "bone/cannon", "bone/elephant", "bone/gear"]
 # Not part of the game that is played.
-UNUSED = ["showcase", "bench", "checks", "growth/gear_Obsidian_*"]
+UNUSED = ["showcase", "bench", "checks"]
 BARE = {"meshes/generate_lods": "false", "meshes/create_shadow_meshes": "false"}
 PICTURES = {"import_script/path": '"res://web/slim.gd"', "gltf/embedded_image_handling": "3"}  # As they are. The script makes them small.
 SOUNDS = pathlib.Path(__file__).resolve().parent.parent / "music/web"
@@ -69,7 +69,8 @@ def slim(source: pathlib.Path, copy: pathlib.Path, godot) -> None:
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for name in MODELS:
         change(copy / f"{name}.glb.import", BARE | PICTURES)
-    change(copy / "specials/rare.glb.import", BARE)
+    for name in ["specials/rare", "bone/guests"]:
+        change(copy / f"{name}.glb.import", BARE)
     quieten(copy / "audio")
     kept = characters(copy)
     for name in FONTS:
