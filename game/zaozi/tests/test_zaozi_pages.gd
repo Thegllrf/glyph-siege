@@ -69,15 +69,15 @@ func press(page: Control, id: String) -> void:
 
 
 func offer(i: int) -> Vector2:
-	return Shop.card_box(i).position + Vector2(12, 60)
+	return current_scene.shop.card_box(i).position + Vector2(12, 60)
 
 
 func seat(i: int) -> Vector2:
-	return Shop.seat_box(i).position + Vector2(10, 10)
+	return current_scene.shop.seat_box(i).position + Vector2(10, 10)
 
 
 func cell(i: int, corner := true) -> Vector2:
-	var box := Shop.cell_box(Shop.CORNER, Shop.SIDE, i)
+	var box := Shop.cell_box(current_scene.shop.corner, current_scene.shop.side, i)
 	return box.position + Vector2(10, 10) if corner else box.get_center()
 
 
@@ -154,11 +154,11 @@ func _shopping(app: Node) -> void:
 	check(game.bench[0] == "人" and game.coins == 6, "The other button sends to the bench")
 	button(cell(2), true, MOUSE_BUTTON_RIGHT)
 	check(game.bench[1] == "口" and game.board.cells[2] == "", "Also from the board")
-	drag(seat(1), Shop.TILL.get_center())
+	drag(seat(1), app.shop.till.get_center())
 	check(game.bench[1] == "" and game.coins == 7, "Sold")
 	drag(offer(2), Vector2(1200, 560))
 	check(game.offers[2].piece == "木" and game.coins == 7, "Dropped beside everything: nothing is bought")
-	click(Shop.card_box(2).end - Vector2(60, 10))
+	click(app.shop.card_box(2).end - Vector2(60, 10))
 	check(game.offers[2].locked and shop.held == "", "Locked")
 	press(shop, "roll")
 	check(game.coins == 6 and game.offers[2].piece == "木", "New goods, the locked one stays")
