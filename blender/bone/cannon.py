@@ -77,10 +77,18 @@ def at(v, lift):
     return p[2], p[1]
 
 
+def housing(s, x, w, e, outline, line, wide):
+    """What runs back behind a stroke: a flat box with an armour plate on its outer side."""
+    s.merge(web(x, w, outline))
+    line = [np.array(p) + (e*w*.95, 0, 0) for p in line]
+    s.merge(plate(line, wide, .24, (e, 0, 0), ((0, .5), (.3, 1.), (.75, .95), (1, .50)), skew=(-.5*e, .7*e), phase=.75, stations=10))
+
+
 def fire(m):
     """火: two dots on the recoil cylinders, the spine with the left trail, the right trail."""
     s = m.node('Stroke_1', on(-2.4, 3.4), 'Armor')
-    s.merge(plate([on(-2.42, 4.22, .08), on(-2.56, 3.56, .24), on(-2.82, 2.72, .08)], .42, 1.45, lying, ((0, .16), (.40, 1.), (.72, 1.06), (1, .50)), ((0, .3), (.4, 1), (.8, .95), (1, .5)), (.2, .9)))
+    s.merge(plate([on(-2.42, 4.22, .08), on(-2.56, 3.56, .24), on(-2.82, 2.72, .08)], .42, .95, lying, ((0, .16), (.40, 1.), (.72, 1.06), (1, .50)), ((0, .3), (.4, 1), (.8, .95), (1, .5)), (.2, .9)))
+    housing(s, -2.60, .26, -1, [at(3.90, -.05), at(2.86, -.05), at(2.62, -.50), (-1.75, 1.66), (-2.20, 1.92), (-1.98, 2.24), (-1.00, 2.92)], [(-2.60, 2.36, .05), (-2.62, 2.42, -.70), (-2.60, 2.18, -1.85)], .36)
     s = m.node('Stroke_2', on(-.8, 3.5), 'Armor')
     s.merge(plate([on(-.40, 4.42, .08), on(-.64, 3.72, .24), on(-1.02, 2.92, .08)], .38, 1.40, lying, ((0, .52), (.30, 1.06), (.62, .92), (1, .10)), ((0, .5), (.35, 1), (.8, .8), (1, .3)), (-.7, -.2)))
     s = m.node('Stroke_3', on(SPINE, 3.), 'Armor')
@@ -104,7 +112,8 @@ def wrap(m):
     s.merge(plate([on(.60, 4.40, .06), on(1.4, 4.46, .16), on(2.36, 4.50, .10)], .36, 1.35, out(4.4), ((0, .7), (.5, .94), (1, 1.)), skew=(.5, -.2), phase=.5))
     # The corner: a heavier plate laps over it, cut off on a slant.
     s.merge(plate([on(1.66, 4.58, .26), on(2.24, 4.64, .34), on(2.92, 4.70, .02, .35)], .47, 1.10, out(4.4), ((0, .72), (.45, 1.04), (1, .70)), ((0, .7), (.4, 1), (1, .4)), (.6, -.9), stations=8))
-    s.merge(plate([on(2.46, 4.42, .10), on(2.48, 3.3, .26), on(2.36, 1.98, .18)], .44, 2.3, lying, ((0, .66), (.16, 1.04), (.74, .92), (1, .62)), ((0, .55), (.2, 1.), (.6, .85), (1, .45)), (-.5, .7), phase=.75, rake=-.45))
+    s.merge(plate([on(2.46, 4.42, .10), on(2.48, 3.3, .26), on(2.36, 1.98, .18)], .44, 1.35, lying, ((0, .66), (.16, 1.04), (.74, .92), (1, .62)), ((0, .55), (.2, 1.), (.6, .85), (1, .45)), (-.5, .7), phase=.75))
+    housing(s, 2.46, .30, 1, [at(4.45, -.10), at(2.30, -.10), at(1.95, -.60), (-1.10, 1.62), (-2.55, 1.70), (-2.95, 2.02), (-2.70, 2.40), (-1.45, 3.42)], [(2.46, 2.10, .20), (2.48, 2.46, -.85), (2.46, 2.12, -2.55)], .50)
     s.merge(plate([on(2.44, 1.94, .24), on(2.04, 2.0, .26), on(1.62, 2.36, .14)], .32, .65, out(2.), ((0, .84), (.4, 1.), (1, .02)), ((0, 1.), (1, .1)), (.6, 0), phase=.25))
     s = m.node('Stroke_7', on(.9, 3.2), 'Armor')
     s.merge(plate([on(.14, 3.44, -.16), on(.8, 3.46, -.12), on(1.54, 3.48, -.14)], .26, .85, out(3.4), FULL, skew=(.4, -.5), phase=.25))
@@ -133,9 +142,9 @@ def gun(m):
         s.merge(joint(GUN + side*e*.78, side, .27, .20, 24))
     s = m.node('RailR', GUN, 'Head')
     # One turned tube, open at the mouth: breech, hoops, chase and brake.
-    line = [(.44, -1.16, STEEL), (.62, -1.02, CUT), (.69, -.88, LACQUER), (.71, -.24, CUT), (.63, -.18, LIGHT), (.63, -.08, CUT), (.71, -.02, LACQUER), (.68, .92, CUT), (.60, .98, LIGHT), (.60, 1.08, CUT), (.67, 1.14, LACQUER),
-            (.61, 2.06, CUT), (.57, 2.16, STEEL), (.47, 2.18, STEEL), (.47, 2.42, CUT), (.54, 2.46, CUT), (.54, 2.62, CUT), (.47, 2.66, LACQUER), (.45, 3.70, CUT), (.52, 3.74, CUT), (.52, 3.90, CUT), (.45, 3.94, LACQUER), (.44, 4.56, CUT),
-            (.62, 4.64, CUT), (.70, 4.76, LACQUER), (.70, 5.06, CUT), (.62, 5.12, STEEL), (.47, 5.14, LIGHT), (.47, 5.26, STEEL), (.62, 5.28, CUT), (.69, 5.34, LACQUER), (.64, 5.76, CUT), (.58, 5.84, STEEL),
+    line = [(.44, -1.16, STEEL), (.62, -1.02, CUT), (.69, -.88, SECOND), (.71, -.24, CUT), (.63, -.18, LIGHT), (.63, -.08, CUT), (.71, -.02, SECOND), (.68, .92, CUT), (.60, .98, LIGHT), (.60, 1.08, CUT), (.67, 1.14, SECOND),
+            (.61, 2.06, CUT), (.57, 2.16, STEEL), (.47, 2.18, STEEL), (.47, 2.42, CUT), (.54, 2.46, CUT), (.54, 2.62, CUT), (.47, 2.66, SECOND), (.45, 3.70, CUT), (.52, 3.74, CUT), (.52, 3.90, CUT), (.45, 3.94, SECOND), (.44, 4.56, CUT),
+            (.62, 4.64, CUT), (.70, 4.76, SECOND), (.70, 5.06, CUT), (.62, 5.12, STEEL), (.47, 5.14, LIGHT), (.47, 5.26, STEEL), (.62, 5.28, CUT), (.69, 5.34, LACQUER), (.64, 5.76, CUT), (.58, 5.84, STEEL),
             (.40, 5.84, STEEL), (.37, 5.6, STEEL), (.37, 3.6, LIGHT), (.37, 3.3, STEEL), (.37, -.7, STEEL), (.02, -.75, STEEL), (.02, -1.10, STEEL), (.24, -1.10, LIGHT), (.30, -1.14, STEEL)]
     s.merge(turn([p[:2] for p in line], [p[2] for p in line], [True]*len(line), 28, PART), turned(0))
     up = turned(0)[:3, 1]
@@ -181,7 +190,7 @@ def tracks(m, moved=0.):
         for i, (z, y, r) in enumerate(WHEELS):
             wheel = turn([(r, -.26), (r, .28), (r*.88, .34), (r*.80, .24), (r*.70, .20), (r*.56, .22), (r*.36, .26), (r*.30, .38), (.02, .40), (.02, .10), (r*.84, .10), (r*.84, -.26)],
                          [STEEL, CUT, STEEL, LIGHT, STEEL, SECOND, CUT, STEEL, STEEL, STEEL, STEEL, STEEL], [True]*12, 20, PART)
-            w = m.node('Wheel%d%s' % (i, side), (e*TRACK, y, z), 'Cart')
+            w = m.node('Wheel%d%s' % (i, side), (e*TRACK, y, z), 'Track' + side)
             w.merge(wheel, place((e*TRACK, y, z), (0, 0, -e), (0, 1, 0), (e, 0, 0)))
 
 
@@ -194,24 +203,53 @@ def cannon():
     gun(m)
     tracks(m)
     # The axle through both tracks, and what holds the two halves of the character together.
-    c = m.soups['Cart']
-    c.merge(joint((0, .92, -.50), (1, 0, 0), .16, 2*(TRACK - .36), 20))
+    c = m.soups['Armor']
+    m.soups['Cart'].merge(joint((0, .92, -.50), (1, 0, 0), .16, 2*(TRACK - .36), 20))
     c.merge(joint(on(-1.62, 3.42, -.72), (1, 0, 0), .16, 1.9, 20))
     c.merge(joint(on(-.60, 2.32, -.80), (1, 0, 0), .16, 1.9, 20))
     # The next shell in the chamber of 巳.
     core = on(.84, 2.86, -.62)
     s = m.node('Iris', core, 'Armor')
-    face = out(2.86)
-    frame = place(core, x=(1, 0, 0), y=np.cross(face, (1, 0, 0)), z=face)
-    s.merge(turn([(.02, .20), (.09, .18), (.12, .10), (.20, .08), (.25, .0), (.25, -.60), (.02, -.60)], [CORE, CUT, SECOND, CUT, STEEL, STEEL, STEEL], [True]*7, 24, PART), frame)
-    # Two more rounds on the back of the shield.
-    s = m.node('RailL', on(1.75, 2.9, -1.6), 'Cart')
+    s.merge(turn([(.02, .20), (.09, .18), (.12, .10), (.20, .08), (.25, .0), (.25, -.60), (.02, -.60)], [CORE, CUT, SECOND, CUT, STEEL, STEEL, STEEL], [True]*7, 24, PART), place(core))
+    # Two more rounds wait on the cheek of the gun.
+    side = np.cross((0, 1, 0), FLAT)
+    rack = TURN + side*.98 + (0, .16, 0) - FLAT*.72
+    s = m.node('RailL', rack, 'Head')
     for i in range(2):
-        s.merge(turn([(.02, 0), (.20, 0), (.20, .08), (.17, .12), (.17, .80), (.19, .84), (.19, .92), (.14, 1.12), (.02, 1.34)], [CUT, CUT, STEEL, SECOND, CUT, CUT, LIGHT, LIGHT, LIGHT], [True]*9, 14, PART), place(on(2.40, 2.05, -1.50 - .46*i), (1, 0, 0), (0, 0, -1), (0, 1, 0)))
+        s.merge(turn([(.02, 0), (.18, 0), (.18, .08), (.15, .12), (.15, .84), (.17, .88), (.17, .96), (.12, 1.16), (.02, 1.36)], [CUT, CUT, STEEL, SECOND, CUT, CUT, LIGHT, LIGHT, LIGHT], [True]*9, 14, PART),
+                place(rack + (0, .38*i, 0) + side*(.10 - .10*i), side, np.cross(FLAT, side), FLAT))
     # The claws under both trails.
     for e, side, foot in ((-1, 'L', np.array((-2.52, .30, 2.02))), (1, 'R', np.array((-.40, .26, 1.86)))):
         m.node('Fin' + side, foot, 'Cart').merge(joint(foot, (.8, 0, .6*e), .20, .8, 20))
     return m
+
+
+def finish(machine, path):
+    """As ink.save, but the tracks carry a blend shape: every link in the place of the next one."""
+    moved = Machine()
+    tracks(moved, 1.)
+    top = bpy.data.objects.new('Chassis', None)
+    bpy.context.scene.collection.objects.link(top)
+    bpy.data.objects['Armor'].parent = top
+    for thing in [o for o in bpy.data.objects if o.type == 'MESH']:
+        bpy.context.view_layer.objects.active = thing
+        for change in list(thing.modifiers):
+            bpy.ops.object.modifier_apply(modifier=change.name)
+    for side in 'LR':
+        thing = bpy.data.objects['Track' + side]
+        thing.shape_key_add(name='Basis')
+        key = thing.shape_key_add(name='Moved')
+        spots = np.array(moved.soups['Track' + side].v, 'f') - np.array(machine.at['Track' + side], 'f')
+        assert len(spots) == len(key.data)
+        key.data.foreach_set('co', spots.ravel())
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_yup=False, export_normals=True, export_tangents=False, export_apply=False, export_morph=True, export_morph_normal=False,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_extras=True, export_materials='EXPORT', export_animations=False)
+    raw = open(path, 'rb').read()
+    doc = json.loads(raw[20:20 + struct.unpack('<I', raw[12:16])[0]])
+    total = sum(doc['accessors'][q['indices']]['count']//3 for one in doc['meshes'] for q in one['primitives'])
+    print('GLB', path, total, 'triangles', '%.2f MB' % (len(raw)/1e6))
+    if total > 45000:
+        raise ValueError('Too many triangles')
 
 
 if __name__ == '__main__':
@@ -225,4 +263,4 @@ if __name__ == '__main__':
             one.soups[name] = soup
             print('GLB', name, '%.2f %.2f' % tuple(v/6 for v in share(one)))
     print('GLB of the volume of cannon %.0f%% are strokes' % (100*whole/(whole + loose)))
-    save(machine, str(Path(args[0])/'cannon.glb'), 'Chassis', 45000)
+    finish(machine, str(Path(args[0])/'cannon.glb'))
