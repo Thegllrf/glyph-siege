@@ -6,11 +6,11 @@ extends Node3D
 const Plating := preload("res://giant/plating.gd")
 const COUNT := 14
 const PITCH := 1.24
-const ROOT := Vector3(2.9, 0.80, -0.5)
+const ROOT := Vector3(2.75, 0.66, -0.05)
 const HOVER := 3.2
 ## The way it lies at rest, seen from the front: to the right, and to the left behind the feet. See trail() in dragon.py.
-const RIGHT := [ROOT, Vector3(3.6, 0.70, -1.5), Vector3(5.0, 0.85, -2.2), Vector3(6.4, 2.0, -2.2), Vector3(6.7, 3.8, -1.9), Vector3(5.8, 5.3, -1.8), Vector3(6.1, 6.9, -2.2), Vector3(7.8, 7.6, -3.0), Vector3(12, 8, -5)]
-const LEFT := [ROOT, Vector3(2.0, 0.60, -1.7), Vector3(-0.4, 0.45, -2.2), Vector3(-3.2, 0.50, -2.4), Vector3(-5.4, 1.3, -2.3), Vector3(-6.2, 3.1, -2.0), Vector3(-5.5, 4.8, -1.8), Vector3(-6.4, 6.4, -2.4), Vector3(-11, 8, -5)]
+const RIGHT := [ROOT, Vector3(3.75, 0.62, -1.05), Vector3(5.1, 0.85, -1.95), Vector3(6.5, 2.0, -2.1), Vector3(6.8, 3.8, -1.9), Vector3(5.8, 5.3, -1.8), Vector3(6.1, 6.9, -2.2), Vector3(7.8, 7.6, -3.0), Vector3(12, 8, -5)]
+const LEFT := [ROOT, Vector3(2.3, 0.55, -1.6), Vector3(-0.4, 0.45, -2.2), Vector3(-3.2, 0.50, -2.4), Vector3(-5.4, 1.3, -2.3), Vector3(-6.2, 3.1, -2.0), Vector3(-5.5, 4.8, -1.8), Vector3(-6.4, 6.4, -2.4), Vector3(-11, 8, -5)]
 ## The ring round the core.
 const RADIUS := 2.8
 const LOW := 1.6 # Over the heads of the crowd.
@@ -26,6 +26,8 @@ var marked := PackedFloat32Array()
 var center := Vector3.ZERO
 var skin: ShaderMaterial = preload("res://bone/paint.gd").skin("cinnabar")
 var _ups: Array[Vector3] = []
+## Links and scales with the usual glow in one draw each, and those that glow or flash by themselves.
+var _rows: Array[MultiMesh] = []
 var _links: Array[MeshInstance3D] = []
 var _scales: Array[MeshInstance3D] = []
 var _shades: MultiMesh
@@ -49,7 +51,9 @@ func _init() -> void:
 	spots.resize(COUNT + 1)
 	_ups.resize(COUNT + 1)
 	_ups.fill(Vector3.UP)
-	# Meshes of their own, not a MultiMesh: each has its own fire, and bone/part.gdshader takes that from the instance.
+	for kind: String in ["link", "scale"]:
+		_rows.append(_row(Plating.parts(kind)[0].mesh, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+	# bone/part.gdshader takes a glow of its own from the instance, which a MultiMesh does not have.
 	for i in COUNT:
 		_links.append(_piece("link"))
 		_scales.append(_piece("scale"))
@@ -62,16 +66,25 @@ func _init() -> void:
 	barrel.bottom_radius = 0.42
 	barrel.radial_segments = 8
 	barrel.rings = 0
-	_shades = MultiMesh.new()
-	_shades.transform_format = MultiMesh.TRANSFORM_3D
-	_shades.mesh = barrel
-	_shades.instance_count = COUNT
-	_shades.custom_aabb = AABB(Vector3(-40, -2, -60), Vector3(80, 40, 100))
+	_shades = _row(barrel, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+func _row(mesh: Mesh, shadow: GeometryInstance3D.ShadowCastingSetting) -> MultiMesh:
+	var row := MultiMesh.new()
+	row.transform_format = MultiMesh.TRANSFORM_3D
+	row.use_colors = true # Without them the compatibility renderer multiplies the paint by zero.
+	row.mesh = mesh
+	row.instance_count = COUNT
+	for i in COUNT:
+		row.set_instance_color(i, Color.WHITE)
+	row.custom_aabb = AABB(Vector3(-40, -2, -60), Vector3(80, 40, 100))
 	var view := MultiMeshInstance3D.new()
-	view.multimesh = _shades
+	view.multimesh = row
+	view.material_override = skin
 	view.layers = 2
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	view.cast_shadow = shadow
 	add_child(view)
+	return row
 
 
 func _piece(kind: String) -> MeshInstance3D:
@@ -92,8 +105,9 @@ static func _bed(spots_: Array) -> Curve3D:
 	return bed
 
 
+## As thick as the last long stroke for the first third, then it tapers.
 static func bulk(i: int) -> float:
-	return 1.24 - 0.72 * pow(maxf(0.0, (i - 3.0) / (COUNT - 3.0)), 1.15) - 0.26 * maxf(0.0, (3.0 - i) / 3.0)
+	return 1.24 - 0.76 * pow(maxf(0.0, (i - 4.0) / (COUNT - 4.0)), 1.05)
 
 
 func lay(neck: Vector3, way: Vector3) -> void:
@@ -153,7 +167,6 @@ func pose_of(i: int, wound := 0.0) -> Transform3D:
 ## Takes the armour off a link and hands it over.
 func strip(i: int) -> MeshInstance3D:
 	_bare[i] = true
-	_scales[i].hide()
 	return _loose(Plating.parts("scale")[0].mesh, pose_of(i, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO))
 
 
@@ -176,8 +189,6 @@ func cut(gone: int) -> Array[MeshInstance3D]:
 	var pieces: Array[MeshInstance3D] = []
 	while _left > COUNT - gone:
 		_left -= 1
-		_links[_left].hide()
-		_scales[_left].hide()
 		pieces.append(_loose(_links[_left].mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
 	_shades.visible_instance_count = _left
 	_tail.hide()
@@ -207,10 +218,16 @@ func _draw(wound: float) -> void:
 	var beat := 0.5 + 0.5 * sin(_clock * 9.0)
 	for i in COUNT:
 		var pose := pose_of(i, wound)
-		var own := Vector4(heat[i] - 1.0 + marked[i] * (0.6 + 1.4 * beat), 0, flash[i] * 0.6 + marked[i] * 0.45 * beat, 0)
-		for piece in [_links[i], _scales[i]]:
-			piece.global_transform = pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO)
-			piece.set_instance_shader_parameter(&"own_act", own)
+		var own := Vector4(heat[i] - 1.0 + marked[i] * (0.6 + 1.4 * beat), 0, flash[i] * 0.6 + marked[i] * (0.08 + 0.37 * beat), 0)
+		var there := pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO)
+		for k in 2:
+			var piece: MeshInstance3D = _links[i] if k == 0 else _scales[i]
+			var left := i < _left and not (k == 1 and _bare.has(i))
+			piece.visible = left and own != Vector4.ZERO
+			if piece.visible:
+				piece.global_transform = there
+				piece.set_instance_shader_parameter(&"own_act", own)
+			_rows[k].set_instance_transform(i, there if left and not piece.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), there.origin))
 		_shades.set_instance_transform(i, pose * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
 		if i == HIPS:
 			_haunch.global_transform = pose * Transform3D(Basis(Vector3.RIGHT, 0.22 * sin(_clock * 2.4)) * Plating.UPRIGHT, Vector3.ZERO)

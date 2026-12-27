@@ -15,8 +15,8 @@ const ABOVE := 0.9
 const TURN := 0.22
 ## The fire of the breath leaves between the two bars of 月.
 const MOUTH := Vector3(-1.48, 1.9, 1.5)
-## More gold and more fire than the small ones have.
-const DRESS := {&"cut": Color("f2a440"), &"second": Color("7d1408"), &"heart": Color("ff8a2c"), &"power": 2.2, &"coat": 0.7, &"reach": 5.5}
+## More gold and more fire than the small ones have, and more light on top, or it is lost on the dark board.
+const DRESS := {&"face": Color("b4170c"), &"candy": Color("680d08"), &"fill": 0.64, &"cut": Color("f2a440"), &"second": Color("7d1408"), &"heart": Color("ff8a2c"), &"power": 2.2, &"coat": 0.7, &"reach": 3.0}
 const PILLAR := 12.0
 ## The first part of the fall, in which the links blow up one by one.
 const WRITHE := 1.6
@@ -74,7 +74,7 @@ func _init() -> void:
 	for skin: ShaderMaterial in [_skin, chain.skin]:
 		for key: StringName in DRESS:
 			skin.set_shader_parameter(key, DRESS[key])
-	chain.skin.set_shader_parameter(&"reach", 3.0) # It hangs lower.
+	chain.skin.set_shader_parameter(&"reach", 1.4) # It hangs lower.
 	_age()
 	_light.light_cull_mask = 1
 	_light.omni_range = 6.5

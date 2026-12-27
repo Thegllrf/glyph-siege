@@ -113,7 +113,7 @@ def dragon(m):
     s = piece('foot', (1.8, .6, .5))
     s.merge(slab([(X - .22, .74, .36), (X + .6, .54, .70), (X + 1.46, .50, .84)], .37, .95, ((0, .60), (.4, 1.04), (1, .84)), skew=(.9, .2), phase=.75, **full))
     s.merge(slab([(X + 1.12, .52, .74), (X + 1.8, .52, .80), (X + 2.54, .72, .54)], .41, .95, ((0, .72), (.4, 1.06), (1, .66)), skew=(.2, -.7), phase=0., **full))
-    s.merge(joint((X + 2.20, .74, -.14), (0, .2, 1), .34, .9, 20))
+    s.merge(joint((X + 2.16, .78, -.14), (.35, 0, -.94), .35, .9, 20))
     s = piece('hook', (3.2, 1.2, .4), role='hook', side=1., pivot=[X + 2.3, .7, .3])
     s.merge(slab([(X + 2.32, .60, .62), (X + 2.52, 1.04, .58), (X + 2.60, 1.60, .28)], .36, .60, ((0, .7), (.4, 1.04), (1, .62)), EVEN, skew=(.7, -.3), phase=0., **full))
     s.merge(talon([(X + 2.59, 1.36, .38), (X + 2.62, 1.95, .10), (X + 2.42, 2.66, -.60)], .30, .44))
@@ -139,39 +139,43 @@ def dragon(m):
 UP = (0, 1, 0)
 
 
+SCALE = ((0, .62), (.42, 1.06), (.72, .92), (1, .44))      # the same as those of the spine
+
+
 def link(s, o):
-    """A vertebra: an arrow of folded steel over a burning core."""
+    """A piece of the body, as thick as the last long stroke: dark scales over a burning core."""
     o = np.array(o)
-    s.merge(core([o + (0, -.04, -.62), o + (0, -.02, 0), o + (0, -.04, .66)], .20, .24, UP))
-    s.merge(plate([o + (0, .02, .60), o + (0, .06, .05), o + (0, .0, -.66)], .37, .44, UP, ((0, .62), (.32, 1.), (1, .56)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.25, tips=(-.35, .70), swap={LACQUER: SECOND}))
-    s.merge(plate([o + (0, -.16, .46), o + (0, -.20, .0), o + (0, -.16, -.50)], .25, .30, (0, -1, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25, tips=(-.3, .5), swap={LACQUER: FLANK}))
-    for e in (-1, 1):       # low fins
-        s.merge(claw([o + (e*.29, -.02, .16), o + (e*.52, -.10, -.18), o + (e*.70, -.06, -.70)], .11, .05, UP))
+    s.merge(core([o + (0, -.10, -.62), o + (0, -.08, 0), o + (0, -.10, .66)], .22, .34, UP))
+    for z in (.30, -.32):
+        s.merge(plate([o + (0, -.02, z + .42), o + (0, .02, z + .06), o + (0, -.02, z - .44)], .36, .62, UP, SCALE, EVEN, (0, 0), section=lean_tier(), stations=4, fine=1, phase=20.25, tips=(0, .5), swap={LACQUER: SECOND}))
+    s.merge(plate([o + (0, -.30, .52), o + (0, -.34, .0), o + (0, -.30, -.56)], .27, .30, (0, -1, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, fine=1, phase=20.25, tips=(-.3, .5), swap={LACQUER: FLANK}))
 
 
 def scale(s, o):
-    """The armour over it, with the dorsal fin."""
+    """The armour over it: two scales like those of the spine, and the dorsal fin."""
     o = np.array(o)
-    s.merge(plate([o + (0, .26, .56), o + (0, .32, .06), o + (0, .24, -.62)], .33, .28, UP, ((0, .55), (.34, 1.), (1, .50)), EVEN, (0, 0), section=roof(), stations=5, phase=20., tips=(-.3, .8)))
-    s.merge(sweep([(*(o + (0, .36, .16)), .26, .06), (*(o + (0, .72, -.14)), .19, .05), (*(o + (0, 1.08, -.80)), .006, .006)], (np.array([(-1, 0), (-.2, 1), (1, 0), (-.2, -1)]), [LACQUER, CUT, CUT, LACQUER], [True]*4), (1, 0, 0), 6, phase=20.25))
+    for z, k in ((.32, 20.25), (-.30, 20.)):
+        s.merge(plate([o + (0, .13, z + .44), o + (0, .25, z + .08), o + (0, .19, z - .50)], .385, .46, UP, SCALE, EVEN, (0, 0), section=roof(), stations=4, fine=1, phase=k, tips=(0, .7)))
+    s.merge(sweep([(*(o + (0, .40, .10)), .25, .06), (*(o + (0, .72, -.18)), .18, .05), (*(o + (0, 1.02, -.80)), .006, .006)], (np.array([(-1, 0), (-.2, 1), (1, 0), (-.2, -1)]), [LACQUER, CUT, CUT, LACQUER], [True]*4), (1, 0, 0), 6, phase=20.25))
+    for e in (-1, 1):       # low fins
+        s.merge(claw([o + (e*.33, .0, .10), o + (e*.52, -.06, -.22), o + (e*.62, -.04, -.74)], .11, .05, UP))
 
 
 def haunch(s, o):
-    """Both hind legs, thrown back, with three talons each. The joint is in the origin."""
+    """Both hind legs, folded back along the body, with three talons each. The joint is in the origin."""
     o = np.array(o)
     for e in (-1, 1):
-        hip, knee, heel = (o + np.array(v)*(e, 1, 1) for v in ((.30, -.02, .16), (1.00, .06, .42), (1.22, -.52, -.52)))
-        s.merge(plate([hip, (hip + knee)/2 + (0, .06, .04), knee], .30, .40, UP, EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25))
-        s.merge(plate([knee + (0, .06, .06), (knee + heel)/2 + (0, .12, -.04), heel], .31, .40, (0, .7, -.5), ((0, .7), (.3, 1.06), (1, .5)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.))
-        s.merge(joint(knee, (1, 0, 0), .19, .46, 14))
-        for a in (-.34, 0, .34):
-            s.merge(claw([heel + (a*.4, .04, .12), heel + (a, -.14, -.34), heel + (a*1.4, -.52, -.62)], .12, .10, UP))
+        hip, knee, heel = (o + np.array(v)*(e, 1, 1) for v in ((.30, -.14, -.20), (.62, -.02, .46), (.66, -.16, -.62)))
+        s.merge(plate([hip, (hip + knee)/2 + (e*.05, .04, 0), knee], .23, .34, (e*.7, .7, 0), EVEN, EVEN, (0, 0), section=lean_tier(), stations=4, phase=20.25))
+        s.merge(plate([knee + (0, .02, .12), (knee + heel)/2 + (e*.08, .06, .10), heel], .27, .36, (e*.6, .8, 0), ((0, .6), (.3, 1.06), (1, .5)), EVEN, (0, 0), section=lean_tier(), stations=5, phase=20.))
+        for a in (-.16, 0, .16):
+            s.merge(claw([heel + (a*.5, .02, .10), heel + (a, .0, -.26), heel + (a*1.6, -.16, -.62)], .10, .09, UP))
 
 
 def tail(s, o):
     """The last link: it narrows into three blades around a flame."""
     o = np.array(o)
-    s.merge(plate([o + (0, .0, .62), o + (0, .04, .0), o + (0, .0, -.86)], .34, .42, UP, ((0, .66), (.3, 1.), (1, .28)), ((0, .8), (.3, 1.), (1, .4)), (0, 0), section=tier(), stations=6, phase=20., tips=(-.3, .4)))
+    s.merge(plate([o + (0, .0, .62), o + (0, .04, .0), o + (0, .0, -.86)], .36, .56, UP, ((0, .66), (.3, 1.), (1, .28)), ((0, .8), (.3, 1.), (1, .4)), (0, 0), section=tier(), stations=6, phase=20., tips=(-.3, .4)))
     s.merge(core([o + (0, -.04, .7), o + (0, -.02, 0), o + (0, 0, -.7)], .18, .22, UP))
     s.merge(edge_blade(o + (0, .10, -.30), o + (0, 1.15, -2.6), (1, 0, 0), .40, .08, phase=20., count=14))
     for e in (-1, 1):
@@ -193,8 +197,8 @@ def chain(m):
 
 def trail(m):
     """The chain as it hangs behind the dragon, for the pictures. The same numbers as in chain.gd."""
-    bulk = lambda i: 1.24 - .72*max(0., (i - 3)/11)**1.15 - .26*max(0., (3 - i)/3)
-    line = curve([(2.9, .80, -.50), (3.6, .70, -1.5), (5.0, .85, -2.2), (6.4, 2.0, -2.2), (6.7, 3.8, -1.9), (5.8, 5.3, -1.8), (6.1, 6.9, -2.2), (7.8, 7.6, -3.0)], 400)
+    bulk = lambda i: 1.24 - .76*max(0., (i - 4)/10)**1.05
+    line = curve([(2.75, .66, -.05), (3.75, .62, -1.05), (5.1, .85, -1.95), (6.5, 2.0, -2.1), (6.8, 3.8, -1.9), (5.8, 5.3, -1.8), (6.1, 6.9, -2.2), (7.8, 7.6, -3.0)], 400)
     way = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))))
     on_ = lambda t: np.array([np.interp(t, way, line[:, c]) for c in range(3)])
     s, at = m.node('Tail', (0, 0, 0)), 0.
