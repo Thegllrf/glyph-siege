@@ -29,6 +29,7 @@ var reach := func() -> float: return TARGET_RANGE
 @onready var _camera: Camera3D = $Camera
 var _cooldown := 0.0
 var _way := Vector3.FORWARD # Aimed by hand.
+var tint := CYAN # Of the mech.
 var _aim := Node3D.new()
 var _lights := StandardMaterial3D.new()
 var _exhaust: Array[GPUParticles3D] = []
@@ -45,7 +46,7 @@ func _ready() -> void:
 func configure_view(glyph: String, rig: Node3D, drill: bool) -> void:
 	_rig = rig
 	_mount = rig.get_node("Chassis")
-	var tint: Color = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
+	tint = {"車": Color("50deff"), "馬": Color("ffc366"), "炮": Color("ff7141"), "象": Color("7ed957")}[glyph]
 	gait = 0.9 if glyph == "象" else 1.0
 	_lights.albedo_color = tint
 	_lights.emission = tint
@@ -149,7 +150,7 @@ func _by_hand() -> void:
 	if Aim.hand:
 		_way = Vector3(Aim.hand.x, 0.0, Aim.hand.y).normalized()
 	if is_instance_valid(_rig) and _rig.has_method(&"track"):
-		_rig.track(_way)
+		_rig.track(_way * (1.0 if Aim.trigger else 9.0), true) # 象 lifts its foot for what is close.
 	_aim.visible = true
 	_aim.rotation.y = atan2(-_way.x, -_way.z)
 	if not Aim.trigger:
@@ -157,6 +158,11 @@ func _by_hand() -> void:
 	elif _cooldown <= 0.0:
 		_cooldown = maxf(0.0, _cooldown + fire_interval)
 		fire.emit(global_position, _way)
+
+
+## Where the player aims by hand.
+func aimed() -> Vector3:
+	return _way
 
 
 func set_evolved() -> void:

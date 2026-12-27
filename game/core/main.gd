@@ -40,6 +40,7 @@ var scanner := RarePanel.new()
 var radar := preload("res://core/drive/radar.gd").new()
 var receipt: Node3D
 var peck: Node3D # 鸡 changes the camera.
+var sight: Control # Aiming by hand.
 var packs: Packs # Only in the browser.
 const Forge := preload("res://core/drive/forge.gd")
 const Purse := preload("res://five/purse.gd")
@@ -226,6 +227,8 @@ func start(seconds: int) -> void:
 	peck = preload("res://specials/peck.gd").new()
 	arena.add_child(peck)
 	peck.setup(pilot,run,waves,sfx)
+	sight = preload("res://aim/mouse.gd").new(self)
+	overlay.add_child(sight)
 	waves.start(pilot,seconds)
 	if siege:
 		arrival = preload("res://finale/arrival.gd").new()

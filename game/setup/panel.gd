@@ -19,14 +19,16 @@ const ROWS := [
 	{"id": "full", "name": "全屏", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "shake", "name": "镜头震动", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "numbers", "name": "伤害数字", "values": [0, 1], "names": ["关", "开"]},
+	{"id": "aim", "name": "瞄准", "values": [0, 1], "names": ["自动", "手动"]},
 ]
 const NOTES := {
 	"music": "战斗和商店的配乐。", "sound": "开火、爆炸和提示音。",
 	"quality": "自动：帧数跟不上时降低 3D 清晰度，文字始终清晰。", "full": "窗口和全屏之间切换。",
 	"shake": "爆炸、受击和巨型敌人倒下时的震动。", "numbers": "打中敌人、机甲和核心受伤时跳出的数字。",
+	"aim": "手动：鼠标指哪打哪，按住左键开火。战斗中按 T 随时切换。",
 }
-const FIRST := 256.0 # The middle of the first row.
-const PITCH := 72.0
+const FIRST := 246.0 # The middle of the first row.
+const PITCH := 60.0
 const VALUES := Rect2(700, 0, 500, 52) # x and width of every control, and its height.
 const TRACK := Rect2(712, 0, 400, 8)
 const RESET := Rect2(400, 720, 220, 56)

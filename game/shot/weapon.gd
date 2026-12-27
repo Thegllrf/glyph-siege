@@ -20,6 +20,8 @@ const HARD_STAMP := 4.2
 const THROW := 1.5 # Metres that every third empowered stamp throws the survivors back.
 const PUSH := 0.6 # The other stamps.
 const THROW_TIME := 0.16
+const LEAN := 1.2 # Aimed by hand, 象 stamps so far in front of itself, in metres.
+const Aim := preload("res://aim/aim.gd")
 const Volley := preload("res://shot/volley.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const Elements := preload("res://phases/elements.gd")
@@ -68,6 +70,23 @@ func reach() -> float:
 	return (HARD_STAMP if _upgraded else STAMP) * (1.0 + blast + 0.05 * pierce)
 
 
+## What a shot aimed by hand hits, for aim/reach.gd: a lane of this length and half width, or a ring.
+func mark(origin: Vector3, way: Vector3) -> Dictionary:
+	match _glyph:
+		"象": return {"length": 0.0, "wide": 0.0, "radius": reach(), "center": origin + way * LEAN}
+		"炮" when Aim.far > 0.0: return {"length": _throw(), "wide": 0.0, "radius": _burst_radius(_upgraded), "center": origin + way * _throw()}
+	return {"length": RANGE, "wide": WIDE_BEAM if _upgraded and _glyph == "車" else HALF_WIDTH, "radius": 0.0, "center": origin}
+
+
+## How far the shell of 炮 flies by hand. It cannot come down closer than it can explode.
+func _throw() -> float:
+	return clampf(Aim.far, MIN_BLAST, RANGE)
+
+
+func _burst_radius(powered: bool) -> float:
+	return (3.25 if powered else 2.25) * (1.0 + blast)
+
+
 ## muzzle: the tip of the blade or barrel, only for the picture. blade: the one that swings, -1 left, 1 right.
 func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 0) -> void:
 	var aim := Vector3(direction.x, 0.0, direction.z).normalized()
@@ -78,7 +97,10 @@ func shoot(origin: Vector3, direction: Vector3, muzzle := Vector3.INF, blade := 
 	# with the loadout that fired it.
 	var powered := _upgraded
 	if _glyph == "象":
-		_stamp(origin, powered and _shots % 3 == 0)
+		_stamp(origin, powered and _shots % 3 == 0, aim * LEAN if Aim.manual else Vector3.ZERO)
+		return
+	if _glyph == "炮" and Aim.manual and Aim.far > 0.0:
+		_lob(origin, aim, powered, muzzle, blade)
 		return
 	var laser := _glyph == "車"
 	var cannon := _glyph == "炮"
@@ -134,8 +156,21 @@ func braces() -> bool:
 	return _glyph == "象" and _upgraded and _shots % 3 == 2
 
 
-func _stamp(center: Vector3, throws: bool) -> void:
+## The shell of 炮 aimed by hand flies over everybody and bursts at the place that is meant. It hits as many as
+## the one that bursts at the first enemy.
+func _lob(origin: Vector3, aim: Vector3, powered: bool, muzzle: Vector3, blade: int) -> void:
+	var volley := _volley(_glyph, powered, false)
+	discharged.emit(false)
+	origin.y = 0.0
+	var place := origin + aim * _throw()
+	_blast(place, 0, powered, volley, 1)
+	volley.fire(origin + MUZZLE, place + HIT_HEIGHT, muzzle, blade)
+
+
+func _stamp(center: Vector3, throws: bool, lean: Vector3) -> void:
 	center.y = 0.0
+	var body := center
+	center += lean
 	var radius := reach()
 	var volley := _volley(_glyph, _upgraded, throws)
 	discharged.emit(throws)
@@ -150,7 +185,7 @@ func _stamp(center: Vector3, throws: bool) -> void:
 		volley.hit(point + HIT_HEIGHT)
 		impact.emit(point + HIT_HEIGHT, throws)
 		if mob.is_in_group(&"mobs") and not &"GIRTH" in mob:
-			var away := (point - center) * Vector3(1, 0, 1)
+			var away := (point - body) * Vector3(1, 0, 1) # Never towards the mech.
 			_thrown.append([mob, (away.normalized() if away else Vector3.RIGHT) * (THROW if throws else PUSH) / THROW_TIME, THROW_TIME])
 	volley.stamp(center, radius)
 	exploded.emit(radius)
@@ -166,9 +201,9 @@ func _physics_process(delta: float) -> void:
 	_thrown = _thrown.filter(func(flight: Array) -> bool: return flight[2] > 0.0)
 
 
-func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley) -> void:
-	var radius := (3.25 if powered else 2.25) * (1.0 + blast)
-	var remaining := (7 if powered else 4) + pierce
+func _blast(center: Vector3, direct_id: int, powered: bool, volley: Volley, more := 0) -> void:
+	var radius := _burst_radius(powered)
+	var remaining := (7 if powered else 4) + pierce + more
 	var nearby: Array[Node3D] = []
 	for mob in get_tree().get_nodes_in_group(&"mobs"):
 		if not mob is Node3D or mob.get_instance_id() == direct_id or not mob.has_method(&"take_hit"):
