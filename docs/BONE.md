@@ -38,6 +38,10 @@
 - 放进游戏：`$S/blender-slots.sh blender/bone/all.sh horse.py`，会生成、复制到 `game/bone/` 并导入。
 - UV2.y 小于 10 算笔画，10 以上算其余零件：`phase=PART`。
 
+`show.gd` 其余的镜头：`front` 正面近看，`tilt` 是头目在俯视里后仰 32 度的样子，`stages` 是头目掉甲前后，`hours` 是六个时辰的正反两面，`acts` 是小兵的全部动作，`band` 是 `out/` 里全部小兵的群像，`looks` 是全部漆色，`grown` 是我方机体的加装件和五行命格。都用两种渲染器各看一次（`--rendering-method gl_compatibility`）。
+
+命格不改漆色，只改金线和光：`paint.gd` 的 `tint()`。眼和心的亮度有上限，保住色相；朝天的面高光压得更低。改了着色器要重录 `game/warm/index.programs.json`，见 HANDOFF.md。
+
 ## 五、小兵：关节和步态
 
 例子是 `machines.py` 的 `corpse()`，着色器是 `game/bone/army.gdshader`，动作的含义同 `blender/xuan/army.py`。
@@ -48,7 +52,13 @@
 4. 笔画的 `phase` 写成 `笔画序号 + 0 / .25 / .5 / .75`（序号 0 到 9，超过就从 0 再数）：出场时一笔一笔飞进来，倒下时一笔一笔散开，都不用另做。非笔画用 `PART`。
 5. `build`、`share`、`save` 照旧，文件自动叫 `foe_<名>.glb`；`all.sh` 放进 `game/bone/` 以后，`foes/army.gd` 按模型里的字自动换掉旧机体，颜色由那里的 `LOOKS` 按五行决定。看动作：`show.gd` 的模型名写 `foe_<名>`，多一个镜头 `acts`（走、侧走、背走、蓄力、出手、受伤、出场、倒下）。
 
-## 六、每组交付前自查
+## 六、头目：护板、掉甲、残骸
+
+- 笔画本身用 `ink.groove()`：中间一道烧红的槽。护板用 `ink.raised()` 抬高后盖在上面，沿着笔画走，算笔画的体积。
+- 节点的 `notes` 里写 `stage`：0 一直留着，1 在血量三分之二时掉，2 在三分之一时掉。盖在肢体上的护板抄那条肢体的 `role`、`side`、`pivot`、`knee`，就会跟着动。
+- `ink.build` 烘焙笔画时先藏起护板，掉甲后露出的地方不会发黑。它还写下 `rest`（最扁的方向）和 `hull`（能着地的点），残骸据此平躺在棋盘上。
+
+## 七、每组交付前自查
 
 1. `check` 图：只留笔画站得住、认得出；只留其余，没有任何像机体的东西。
 2. `high` 图缩到四分之一，仍认得出字。
