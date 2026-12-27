@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays the browser version by itself and prints where the time goes. tools/web_probe.mjs puts this file next to
 ## an export, nothing of it is in the published build. Words: play=<seconds> round=<n> view=low|high off=<parts>
 const PARTS := ["foes", "scene", "shadows", "hud", "fx"]
-var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "lead": "0", "from": "1", "to": "10"}
+var opt := {"play": "20", "round": "1", "view": "high", "off": "", "scale": "1", "msaa": "", "seed": "411", "mech": "馬", "warm": "2", "relief": "1", "tour": "", "tier": "0", "mode": "", "lead": "0", "from": "1", "to": "10"}
 var app: Node
 var last := 0
 var spent := PackedFloat32Array()
@@ -33,6 +33,8 @@ func _wait(seconds: float) -> void:
 
 
 func _keep_alive() -> void:
+	if opt.mode == "zaozi":
+		return
 	if app and app.run and app.mode != app.Mode.TITLE:
 		if app.mode == app.Mode.PAUSED:
 			app._action("resume")
@@ -102,6 +104,10 @@ func _play() -> void:
 	await process_frame
 	print("at %.1f s: title" % (Time.get_ticks_msec() / 1000.0))
 	await _wait(float(opt.warm))
+	if opt.mode == "zaozi":
+		await _zaozi()
+		print("DONE")
+		return
 	app.selected = opt.mech
 	watch = true
 	spent.clear()
@@ -254,3 +260,69 @@ func _everyone() -> void:
 		app.waves.add_foe(foe)
 		app.pilot.register_foe(foe)
 		foe.deploy(1.2, 9)
+
+
+## 造字: every page, and fights in which all characters take part. play: seconds of each fight.
+func _zaozi() -> void:
+	const Board := preload("res://zaozi/board.gd")
+	const Shop := preload("res://zaozi/shop.gd")
+	const Words := preload("res://zaozi/words.gd")
+	const Fight := preload("res://zaozi/fight.gd")
+	watch = true
+	app._open_zaozi()
+	for i in 3:
+		await process_frame
+	app = current_scene
+	app.begin(11)
+	await _measure("shop", 2.0)
+	for i in 2:
+		app.game.offers[i].piece = ["木", "口"][i]
+	for i in 2: # Drags 木 on the board and then 口 below it: 杏.
+		var goal: Vector2 = Shop.cell_box(Shop.CORNER, Shop.SIDE, 7 + 5 * i).get_center()
+		_mouse(Shop.card_box(i).position + Vector2(12, 60), 1)
+		await _wait(0.3)
+		_mouse(goal)
+		await _wait(0.5)
+		_mouse(goal, -1)
+		await _wait(0.8)
+	app.shop.press("book")
+	_mouse(app.codex.card(10).get_center())
+	await _wait(0.8)
+	app.codex.press("close")
+	await _measure("fusion and dictionary", 0.5)
+	var words: Array = Words.WORDS.keys()
+	for first in range(0, words.size(), 8):
+		var sides: Array = [Board.new(), Board.new()]
+		for i in 8:
+			var kind: Dictionary = Words.WORDS[words[(first + i) % words.size()]]
+			var corner: int = [0, 3, 10, 13][i % 4]
+			var rows: Array = kind.get("rows", [])
+			if kind.has("frame"):
+				sides[i / 4].cells[corner] = kind.frame
+			for y in rows.size():
+				for x: int in rows[y].length():
+					sides[i / 4].cells[corner + y * Board.WIDTH + x] = rows[y][x]
+		var result := Fight.fight(sides[0], sides[1], 9, 5)
+		print("characters: ", " ".join((result.sides[0].units + result.sides[1].units).map(func(unit: Dictionary) -> String: return unit.word if unit.word else "(" + unit.piece + ")")))
+		app._show(app.duel)
+		app.duel.open(result, "测试", "")
+		app._play("fight", "battle")
+		await _measure("fight %d" % (first / 8 + 1), float(opt.play))
+		app.duel.press("skip")
+		await _measure("report", 1.0)
+	app.game.number = 12
+	app.game.wins = 10
+	app._after()
+	await _measure("end", 2.0)
+
+
+func _mouse(at: Vector2, press := 0) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	root.push_input(move, true)
+	if press:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = press > 0
+		root.push_input(event, true)
