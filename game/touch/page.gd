@@ -18,6 +18,12 @@ const SMALL := 30
 const KEY := 108.0
 const LETTER := 110 # Every size of the large font keeps 2 MB for good, so all between these two share one.
 const SHARED := Vector2i(49, 150)
+## What the game says for a keyboard, and what for a finger. test_thumbs.gd finds new ones.
+const FINGER := {
+	"按 1 到 4 换机甲": "点右下的字换机甲",
+	"按 F 切回": "点「视角」切回",
+	"按空格放「滅」": "点「滅」",
+}
 const AWAKE := 0.6 # Seconds after a touch in which it is painted in every picture, because something may move.
 const NAP := 0.25 # Otherwise from time to time: every plate takes new memory on the graphics card.
 const GUARD := 300 # Milliseconds in which a finger that is still busy with the last page does nothing.
@@ -134,8 +140,15 @@ static func span(font: Font, words: String, px: int) -> float:
 	return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, real).x * px / real
 
 
+static func plain(words: String) -> String:
+	for key: String in FINGER:
+		words = words.replace(key, FINGER[key])
+	return words
+
+
 ## One line. It gets smaller, at most down to `SMALL`, when it is longer than `room`.
 func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0, seal := false, room := INF) -> void:
+	words = plain(words)
 	var wide := _wide(words, px, seal)
 	if wide > room:
 		px = maxi(mini(px, SMALL - 2), floori(px * room / wide))
@@ -158,7 +171,7 @@ static func brush(view: CanvasItem, font: Font, at: Vector2, words: String, px: 
 ## As many lines as it needs. Returns the height below the last one.
 func _lines(words: String, x: float, y: float, px: int, tint: Color, room: float, align := 0.0) -> float:
 	var row := ""
-	for word in _words(words):
+	for word in _words(plain(words)):
 		if row and _wide(row + word, px) > room:
 			_text(row.strip_edges(), x, y, px, tint, align)
 			y += px * 1.3
