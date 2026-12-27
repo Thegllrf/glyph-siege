@@ -1,6 +1,6 @@
 extends SceneTree
 # Our four machines with what grows on them, side by side on the real board, with the parts of blender/bone/out/gear.glb:
-# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/gear_show.gd -- <folder> <case> ... [near=車] [parts]
+# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/gear_show.gd -- <folder> <case> ... [near=車] [parts] [arms]
 # A case is <steps 0-3><element 0-5, 6 for all of them>, as 30 or 04. Pictures: <case>_high, <case>_low, and with near= that machine alone.
 const Paint := preload("res://bone/paint.gd")
 const LINE := ["車", "馬", "炮", "象"]
@@ -60,6 +60,8 @@ func _run() -> void:
 	_forge()
 	if "parts" in words:
 		await _parts()
+	if "arms" in words:
+		await _arms()
 	for glyph: String in LINE:
 		units[glyph] = app.growth._mechs[glyph].unit
 		units[glyph].reparent(root, false)
@@ -146,5 +148,23 @@ func _parts() -> void:
 		for part in row:
 			part.rotation = Vector3(0.15, deg_to_rad(turn), 0)
 		await _save("parts%d" % absi(turn))
+	for part in row:
+		part.queue_free()
+
+# The second weapons as they are in the game, in all three levels.
+func _arms() -> void:
+	var names := ["rod_1", "rod_2", "rod_3", "moon_1", "moon_2", "moon_3", "box_1", "box_2", "box_3", "blade", "arrow", "bracket"]
+	var row: Array[Node3D] = []
+	for i in names.size():
+		var part: MeshInstance3D = app.arms.piece(names[i])
+		part.position = Vector3(-3.6 + 1.45 * (i % 6), 4.4 - 1.8 * (i / 6), 6)
+		part.rotation = Vector3(0.9 if names[i] == "blade" else 0.1, deg_to_rad(-60 if names[i] == "arrow" else -14), 0)
+		root.add_child(part)
+		row.append(part)
+	evening.set_hour(2, 0.0)
+	camera.position = Vector3(0, 4.0, 15)
+	camera.fov = 28
+	camera.look_at(Vector3(0, 3.6, 6))
+	await _save("arms")
 	for part in row:
 		part.queue_free()

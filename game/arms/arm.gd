@@ -3,15 +3,14 @@ extends Node3D
 ## say what it does.
 
 const Roster := preload("res://arms/roster.gd")
-const Crowd := preload("res://foes/crowd.gd")
 const Stage := preload("res://fx/stage.gd")
-## Where the module stands, in the axes of the chassis that leans towards the camera, and how high the shoulder
-## below it is: for the left and the right side. 馬 has its head on the right, 炮 its turret in the middle.
+## Where the module stands, in metres beside the machine, and how high the shoulder below it is: for the left and the
+## right side. Outside of the character, and under the barrel of 炮.
 const SPOTS := {
-	"車": [Vector3(-1.35, 2.05, -0.35), 1.15, Vector3(1.35, 2.05, -0.35), 1.15],
-	"馬": [Vector3(-1.30, 2.15, -0.20), 1.20, Vector3(1.75, 1.95, -0.10), 1.05],
-	"炮": [Vector3(-1.75, 1.85, 0.10), 0.75, Vector3(1.75, 1.85, 0.10), 0.75],
-	"象": [Vector3(-1.40, 2.55, -0.25), 1.65, Vector3(1.40, 2.55, -0.25), 1.65],
+	"車": [Vector3(-1.75, 2.95, -0.60), 1.95, Vector3(1.75, 2.95, -0.60), 1.95],
+	"馬": [Vector3(-1.30, 2.35, -0.35), 1.10, Vector3(1.75, 2.30, -0.90), 1.10],
+	"炮": [Vector3(-2.15, 1.85, 0.10), 0.80, Vector3(2.15, 2.20, -0.30), 1.00],
+	"象": [Vector3(-1.80, 2.75, -0.60), 1.70, Vector3(1.80, 2.75, -0.60), 1.70],
 }
 const FOOT := 0.52 # From the middle of the module down to its dish.
 
@@ -33,7 +32,7 @@ func setup(owner_node: Node3D, name_: String, side: float) -> void:
 	_side = side
 	_age = side
 	_module = arms.piece(_label(1))
-	Crowd.set_apart(_module)
+	_module.material_override = _module.material_override.duplicate() # Its light is its own.
 	arms.pilot.add_child(_module)
 	_bracket = arms.piece("bracket")
 	arms.pilot.add_child(_bracket)
@@ -100,7 +99,7 @@ func _process(delta: float) -> void:
 	_module.transform = body * Transform3D(Basis.from_scale(Vector3.ONE * size), spot)
 	var high: float = spot.y - FOOT - spots[first + 1]
 	_bracket.transform = body * Transform3D(Basis(Vector3.UP, PI if _side < 0.0 else 0.0) * Basis.from_scale(Vector3(1, high, 1)), spot - Vector3.UP * FOOT)
-	Crowd.tell(_module, &"heat", maxf(kick, 1.0 - _grown * 2.0))
+	_module.material_override.set_shader_parameter(&"strike", clampf(maxf(kick, 1.0 - _grown * 2.0), 0.0, 1.0))
 	_pose(delta)
 
 
