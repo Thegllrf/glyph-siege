@@ -5,13 +5,14 @@ signal cue(id: String)
 ## A unit of its own craft, or a giant when it lies on the board.
 signal felled(at: Vector3, glyph: String, strength: float)
 
-enum Step { FIGHT, LEVEL, SHOP }
+enum Step { FIGHT, LEVEL, SHOP, GIFT }
 const Elements := preload("res://phases/elements.gd")
 const Wing := preload("res://ally/wing.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Sheet := preload("res://core/drive/sheet.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Options := preload("res://setup/options.gd")
+const Book := preload("res://strokes/book.gd")
 const MAX_WINGS := 4
 const MOST_STRIKES := 3 # Of the breath. Items can bring more.
 ## These stats are given out once, when they are bought.
@@ -150,6 +151,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	bazaar.reroll.connect(_reroll)
 	bazaar.turn.connect(_turn)
 	bazaar.call_in.connect(_call)
+	bag.lasting = Book.gifts()
 
 func _physics_process(_delta: float) -> void:
 	if not _run or _run.finished:
@@ -274,6 +276,15 @@ func begin() -> void:
 	_arm(int(bag.stat("edict_round")))
 	_guest_at = _run.elapsed + GUEST_DELAY if number % GIANT_ROUND == 0 else INF
 
+## Who has practised every stroke of 永 begins with one item out of three. False without that.
+func welcome() -> bool:
+	if Book.plain or not Book.is_whole():
+		return false
+	step = Step.GIFT
+	_hand = Book.Strokes.hand(bag, _chance)
+	prep.present(prep.GIFT, 1, _hand, INF)
+	return true
+
 func intermission() -> void:
 	escort.stop()
 	barrage.reset()
@@ -302,6 +313,13 @@ func _next() -> void:
 	_show()
 
 func _learn(index: int) -> void:
+	if step == Step.GIFT:
+		bag.add(_hand[index].id)
+		prep.close()
+		step = Step.FIGHT
+		cue.emit("evolve")
+		resumed.emit()
+		return
 	if step != Step.LEVEL:
 		return
 	var card: Dictionary = _hand[index]
@@ -323,7 +341,7 @@ func _arm(orders: int) -> void:
 
 ## The pause menu covers the pages of the break and gives them back.
 func cover(hidden: bool) -> void:
-	if step == Step.LEVEL:
+	if step in [Step.LEVEL, Step.GIFT]:
 		prep.visible = not hidden
 	elif step == Step.SHOP:
 		bazaar.visible = not hidden
@@ -410,7 +428,7 @@ func _reroll() -> void:
 		cue.emit("hit")
 	else:
 		_forge.pay(paid)
-		_message = "换了一批新货  −%d 文" % paid
+		_message = "换了一批新货  −%d 文" % paid if paid else "换了一批新货，这次免费"
 		cue.emit("coin")
 	_show()
 
