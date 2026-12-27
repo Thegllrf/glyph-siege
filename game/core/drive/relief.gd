@@ -67,7 +67,7 @@ func _go(way: int) -> bool:
 
 
 static func apply(view: Viewport) -> void:
-	var now := fixed if fixed >= 0 else step
+	var now := maxi(best, fixed if fixed >= 0 else step)
 	view.scaling_3d_scale = SCALES[now]
 	# Half the smoothing on the first step, none below.
 	if OS.has_feature("web"): # There another smoothing means that every shader is compiled again, in the fight.
