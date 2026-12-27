@@ -44,7 +44,10 @@ func _run() -> void:
 		else:
 			_check((armor.transform * armor.mesh.get_aabb().get_center()).is_zero_approx(), "Uncentered visual")
 			_check(absf(size.y * armor.scale.y - Factory.HEIGHT[text]) < 0.001, "Incorrect silhouette height")
-		_check(armor.global_position.y > 0.6, "Incorrect ground offset")
+		if ranked and armor.mesh.get_meta(&"ground") == 0.0:
+			_check_bone(text, armor)
+		else:
+			_check(armor.global_position.y > 0.6, "Incorrect ground offset")
 		_check(unit.has_node("Skirt") == (text not in ["車", "馬", "炮", "象", "弓", "引", "光"]), "Wrong unit class for " + text)
 		_check(unit.name == "Glyph_" + text, "Unexpected fallback for " + text)
 		if text in ["車", "馬", "炮", "象"]:
@@ -93,6 +96,30 @@ func _run() -> void:
 		_check_cart(text)
 	print("Glyph factory test failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## The crowd in lacquer, docs/BONE.md: every stroke is there, at most 30 % of the volume is anything else,
+## and it stands on the board.
+func _check_bone(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"尸": 3, "刀": 2, "口": 3, "甲": 5, "死": 6}
+	var arrays := armor.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var strokes := {}
+	var volume := [0.0, 0.0]
+	for i in range(0, corners.size(), 3):
+		var mark := marks[corners[i]].y
+		if mark < 9.5:
+			strokes[floori(mark + 0.1)] = true
+		volume[int(mark >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+	var rest: float = absf(volume[1]) / (absf(volume[0]) + absf(volume[1]))
+	print(text, " | strokes ", strokes.size(), " | not a stroke %.0f %%" % (rest * 100.0), " | triangles ", corners.size() / 3)
+	if STROKES.has(text):
+		_check(strokes.size() == STROKES[text], "%s has %d strokes" % [text, strokes.size()])
+	_check(rest <= 0.30, "Too much of %s is not a stroke: %.2f" % [text, rest])
+	_check(corners.size() / 3 <= (3200 if text in Factory.LARGE else 2200), "Too many triangles in " + text)
+	_check(absf(armor.global_position.y + armor.mesh.get_aabb().position.y) < 0.06, "%s does not stand on the board" % text)
 
 
 func _check_element(text: String, size: Vector2, armor: MeshInstance3D) -> void:
