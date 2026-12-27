@@ -270,7 +270,7 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 	var part: Dictionary = piece.get_meta(&"part")
 	piece.top_level = true
 	_limbs.erase(piece)
-	piece.set_instance_shader_parameter(&"own_knee", Vector4.ZERO)
+	Plating.fold(piece, part, 0.0)
 	# It comes to lie on its flattest side, whatever its shape: no rubble hides the small enemies.
 	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Quaternion(part.rest, Vector3.UP))
 	if _dice.randf() < 0.35:
