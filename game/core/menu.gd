@@ -29,6 +29,7 @@ const HINTS := ["擅长打纵队：一道剑气斩穿两台，升级后斩穿四
 const CARD := Vector2(284,54)
 const DRILL := 11
 const SETUP := 12
+const ZAOZI := 13
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -52,6 +53,7 @@ func _ready() -> void:
 		_button(GLYPHS[i],Rect2(Vector2(111+i%2*292,315+i/2*62),CARD))
 	_button("drill",Rect2(414,616,273,73))
 	_button("setup",Rect2())
+	_button("zaozi",Rect2(111,701,576,46))
 	Options.load_once()
 	Options.apply(get_viewport())
 	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
@@ -159,6 +161,13 @@ func _draw() -> void:
 			label(["60 秒","30 秒"][i],x+138,661,21,DIM)
 			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
 			label(str(1+i*2),x+228,660,21,GOLD,true)
+		var ink := panel(ZAOZI)
+		label("造字",130,733,25,ink,true)
+		draw_rect(Rect2(196,711,52,26),Color("a73a25"))
+		label("试玩",203,731,18,Color("fff4d2"),true)
+		label("拼偏旁成字，摆阵自动对战",264,732,20,DIM)
+		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
+		label("4",642,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
 		label("WASD  移动      F  切换视角      Tab  工坊或道具",113,807,21,DIM)
 		label("空格  大招      ESC  暂停      60 秒模式另有  Z X C V B  切换五行",113,852,21,DIM)
