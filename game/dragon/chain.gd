@@ -1,15 +1,16 @@
 extends Node3D
-## The body of the dragon. In flight its links follow each other like a rope, so it goes where the front has gone.
-## At rest it winds round the character like the dragon on a medallion, and `hug` lays it round the core.
+## The tail of the dragon, it grows out of the foot of the last long stroke. In flight its links follow each other
+## like a rope, so it goes where the front has gone. At rest it swings out beside the character and rises there, so
+## that nothing stands behind the gaps. `hug` lays it round the core.
 
 const Plating := preload("res://giant/plating.gd")
 const COUNT := 14
 const PITCH := 1.24
-const NECK := Vector3(0, 5.75, -1.1)
+const ROOT := Vector3(2.75, 0.66, -0.05)
 const HOVER := 3.2
-## Its wreath, in the plane of the front.
-const WREATH := Vector2(3.1, 2.6)
-const MIDDLE := Vector3(0, 2.95, -0.85)
+## The way it lies at rest, seen from the front: to the right, and to the left behind the feet. See trail() in dragon.py.
+const RIGHT := [ROOT, Vector3(3.75, 0.62, -1.05), Vector3(5.1, 0.85, -1.95), Vector3(6.5, 2.0, -2.1), Vector3(6.8, 3.8, -1.9), Vector3(5.8, 5.3, -1.8), Vector3(6.1, 6.9, -2.2), Vector3(7.8, 7.6, -3.0), Vector3(12, 8, -5)]
+const LEFT := [ROOT, Vector3(2.3, 0.55, -1.6), Vector3(-0.4, 0.45, -2.2), Vector3(-3.2, 0.50, -2.4), Vector3(-5.4, 1.3, -2.3), Vector3(-6.2, 3.1, -2.0), Vector3(-5.5, 4.8, -1.8), Vector3(-6.4, 6.4, -2.4), Vector3(-11, 8, -5)]
 ## The ring round the core.
 const RADIUS := 2.8
 const LOW := 1.6 # Over the heads of the crowd.
@@ -23,16 +24,18 @@ var heat := PackedFloat32Array()
 var flash := PackedFloat32Array()
 var marked := PackedFloat32Array()
 var center := Vector3.ZERO
-var skin := ShaderMaterial.new()
+var skin: ShaderMaterial = preload("res://bone/paint.gd").skin("cinnabar")
 var _ups: Array[Vector3] = []
-var _links: MultiMesh
-var _scales: MultiMesh
+## Links and scales with the usual glow in one draw each, and those that glow or flash by themselves.
+var _rows: Array[MultiMesh] = []
+var _links: Array[MeshInstance3D] = []
+var _scales: Array[MeshInstance3D] = []
 var _shades: MultiMesh
-var _haunch := MeshInstance3D.new()
-var _tail := MeshInstance3D.new()
+var _haunch: MeshInstance3D
+var _tail: MeshInstance3D
+var _beds := {1.0: _bed(RIGHT), -1.0: _bed(LEFT)}
 var _clock := 0.0
 var _facing := Vector3.BACK
-var _scale_at: Vector3
 var _bare := {} # Links that have lost their armour.
 var _left := COUNT
 var _thin := 1.0
@@ -48,24 +51,27 @@ func _init() -> void:
 	spots.resize(COUNT + 1)
 	_ups.resize(COUNT + 1)
 	_ups.fill(Vector3.UP)
-	skin.shader = preload("res://dragon/link.gdshader")
-	_links = _row(Plating.parts("link")[0].mesh)
-	_scales = _row(Plating.parts("scale")[0].mesh)
+	for kind: String in ["link", "scale"]:
+		_rows.append(_row(Plating.parts(kind)[0].mesh, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+	# bone/part.gdshader takes a glow of its own from the instance, which a MultiMesh does not have.
+	for i in COUNT:
+		_links.append(_piece("link"))
+		_scales.append(_piece("scale"))
+	_haunch = _piece("haunch")
+	_tail = _piece("tail")
 	# Plain barrels throw the shadow: thousands of small faces would cost twice as much there as in the picture.
 	var barrel := CylinderMesh.new()
 	barrel.height = PITCH
-	barrel.top_radius = 0.62
-	barrel.bottom_radius = 0.62
+	barrel.top_radius = 0.42
+	barrel.bottom_radius = 0.42
 	barrel.radial_segments = 8
 	barrel.rings = 0
 	_shades = _row(barrel, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	_scale_at = Plating.parts("scale")[0].at
 
 
-func _row(mesh: Mesh, shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> MultiMesh:
+func _row(mesh: Mesh, shadow: GeometryInstance3D.ShadowCastingSetting) -> MultiMesh:
 	var row := MultiMesh.new()
 	row.transform_format = MultiMesh.TRANSFORM_3D
-	row.use_custom_data = true
 	row.use_colors = true # Without them the compatibility renderer multiplies the paint by zero.
 	row.mesh = mesh
 	row.instance_count = COUNT
@@ -81,18 +87,27 @@ func _row(mesh: Mesh, shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -
 	return row
 
 
-## Haunches and tail have the paint of the front.
-func dress(paint: ShaderMaterial) -> void:
-	_haunch.mesh = Plating.parts("haunch")[0].mesh
-	_tail.mesh = Plating.parts("tail")[0].mesh
-	for piece: MeshInstance3D in [_haunch, _tail]:
-		piece.material_override = paint
-		piece.layers = 2
-		add_child(piece)
+func _piece(kind: String) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = Plating.parts(kind)[0].mesh
+	piece.material_override = skin
+	piece.layers = 2
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(piece)
+	return piece
 
 
+static func _bed(spots_: Array) -> Curve3D:
+	var bed := Curve3D.new()
+	for i in spots_.size():
+		var way: Vector3 = (spots_[mini(i + 1, spots_.size() - 1)] - spots_[maxi(i - 1, 0)]) / 6.0
+		bed.add_point(spots_[i], -way, way)
+	return bed
+
+
+## As thick as the last long stroke for the first third, then it tapers.
 static func bulk(i: int) -> float:
-	return 1.24 - 0.72 * pow(maxf(0.0, (i - 3.0) / (COUNT - 3.0)), 1.15) - 0.26 * maxf(0.0, (3.0 - i) / 3.0)
+	return 1.24 - 0.76 * pow(maxf(0.0, (i - 4.0) / (COUNT - 4.0)), 1.05)
 
 
 func lay(neck: Vector3, way: Vector3) -> void:
@@ -101,13 +116,13 @@ func lay(neck: Vector3, way: Vector3) -> void:
 		spots[i + 1] = spots[i] + way * PITCH * bulk(i)
 
 
-## `front` is the place of the breastplate. wound: 1 when it lies round the character, 0 when it flies.
-## hug: 1 when it lies round the core, from the angle `first`. side: 1 clockwise, -1 the other way.
+## `front` is the place of the character. wound: 1 when it lies beside the character, 0 when it flies.
+## hug: 1 when it lies round the core, from the angle `first`. side: 1 to the right and clockwise, -1 the other way.
 func advance(delta: float, front: Transform3D, side: float, wound: float, hug := 0.0, first := 0.0) -> void:
 	_clock += delta
-	spots[0] = front * NECK
+	spots[0] = front * ROOT
 	_facing = front.basis.z.normalized()
-	var turn := -0.18
+	var gone := 0.0
 	var around := first
 	for i in COUNT:
 		var size := bulk(i)
@@ -116,9 +131,9 @@ func advance(delta: float, front: Transform3D, side: float, wound: float, hug :=
 		way.y += (clampf((HOVER - spots[i].y) * 0.4, -0.5, 0.5) + 0.25 * cos(i * 0.8 - _clock * 3.0)) * delta * 2.0
 		var there := spots[i] + way.normalized() * far
 		if wound > 0.0:
-			var wide := 1.0 + 0.030 * sin(i * 0.9 - _clock * 2.2) + 0.45 * pow(maxf(0.0, i - 9.5) / 4.0, 2.0)
-			turn += far / (WREATH.x * 0.94 * front.basis.y.length())
-			var bed := MIDDLE + Vector3(side * sin(turn) * WREATH.x * wide, cos(turn) * WREATH.y * wide, 0.16 * sin(i * 0.7 - _clock * 1.7))
+			gone += far / front.basis.y.length()
+			var free := smoothstep(1.0, 9.0, i)
+			var bed: Vector3 = _beds[side].sample_baked(gone) + free * Vector3(0.40 * sin(i * 0.6 - _clock * 1.9), 0.12 * cos(i * 0.7 - _clock * 1.9), 0.30 * sin(i * 0.5 - _clock * 1.5))
 			there = there.lerp(front * bed, wound)
 		if hug > 0.0:
 			around += side * far / RADIUS
@@ -139,11 +154,11 @@ func at(i: int) -> Vector3:
 	return (spots[i] + spots[i + 1]) * 0.5
 
 
-## Its back with the fire looks up, and to the camera when it is wound.
+## Its back looks up. When it is wound the fins stand along the outside.
 func pose_of(i: int, wound := 0.0) -> Transform3D:
 	var forward := (spots[i] - spots[i + 1]).normalized()
 	var outward := (at(i) - spots[0] + Vector3.UP * 2.7).normalized()
-	var up := _ups[i].lerp((Vector3.UP + _facing * 0.5).lerp(_facing + outward * 0.45, wound), 0.2)
+	var up := _ups[i].lerp((Vector3.UP + _facing * 0.5).lerp(_facing * 0.5 + outward, wound), 0.2)
 	up = (up - forward * up.dot(forward)).normalized()
 	_ups[i] = up
 	return Transform3D(Basis(up.cross(forward), up, forward).scaled(Vector3.ONE * bulk(i) * _thin), at(i))
@@ -152,7 +167,7 @@ func pose_of(i: int, wound := 0.0) -> Transform3D:
 ## Takes the armour off a link and hands it over.
 func strip(i: int) -> MeshInstance3D:
 	_bare[i] = true
-	return _loose(Plating.parts("scale")[0].mesh, pose_of(i, _wound) * Transform3D(Plating.UPRIGHT, _scale_at))
+	return _loose(Plating.parts("scale")[0].mesh, pose_of(i, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO))
 
 
 ## A link that can be broken glows and beats. Broken it goes out until the coil is over.
@@ -174,9 +189,7 @@ func cut(gone: int) -> Array[MeshInstance3D]:
 	var pieces: Array[MeshInstance3D] = []
 	while _left > COUNT - gone:
 		_left -= 1
-		pieces.append(_loose(_links.mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
-	_links.visible_instance_count = _left
-	_scales.visible_instance_count = _left
+		pieces.append(_loose(_links[_left].mesh, pose_of(_left, _wound) * Transform3D(Plating.UPRIGHT, Vector3.ZERO)))
 	_shades.visible_instance_count = _left
 	_tail.hide()
 	_haunch.visible = _left > HIPS
@@ -186,7 +199,7 @@ func cut(gone: int) -> Array[MeshInstance3D]:
 func _loose(mesh: Mesh, there: Transform3D) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
 	piece.mesh = mesh
-	piece.material_override = _tail.material_override
+	piece.material_override = skin
 	piece.layers = 2
 	add_child(piece)
 	piece.top_level = true
@@ -202,15 +215,20 @@ func wither(thin: float) -> void:
 
 func _draw(wound: float) -> void:
 	_wound = wound
-	skin.set_shader_parameter("clock", _clock)
+	var beat := 0.5 + 0.5 * sin(_clock * 9.0)
 	for i in COUNT:
 		var pose := pose_of(i, wound)
-		var own := Color(heat[i], flash[i], i * 0.8, marked[i])
-		_links.set_instance_transform(i, pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO))
-		_links.set_instance_custom_data(i, own)
+		var own := Vector4(heat[i] - 1.0 + marked[i] * (0.6 + 1.4 * beat), 0, flash[i] * 0.6 + marked[i] * (0.08 + 0.37 * beat), 0)
+		var there := pose * Transform3D(Plating.UPRIGHT, Vector3.ZERO)
+		for k in 2:
+			var piece: MeshInstance3D = _links[i] if k == 0 else _scales[i]
+			var left := i < _left and not (k == 1 and _bare.has(i))
+			piece.visible = left and own != Vector4.ZERO
+			if piece.visible:
+				piece.global_transform = there
+				piece.set_instance_shader_parameter(&"own_act", own)
+			_rows[k].set_instance_transform(i, there if left and not piece.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), there.origin))
 		_shades.set_instance_transform(i, pose * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
-		_scales.set_instance_transform(i, pose * Transform3D(Plating.UPRIGHT if not _bare.has(i) else Basis.from_scale(Vector3.ONE * 0.0001), _scale_at))
-		_scales.set_instance_custom_data(i, own)
 		if i == HIPS:
 			_haunch.global_transform = pose * Transform3D(Basis(Vector3.RIGHT, 0.22 * sin(_clock * 2.4)) * Plating.UPRIGHT, Vector3.ZERO)
 	var end := pose_of(COUNT - 1, wound)

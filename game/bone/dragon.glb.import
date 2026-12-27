@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cj860j35hm1d6"
-path="res://.godot/imported/dragon.glb-f674e94994dceee673b55c7abd06499e.scn"
+uid="uid://cqbg1j552aq51"
+path="res://.godot/imported/dragon.glb-9c906154b5ef53f82626c80fd1209df8.scn"
 
 [deps]
 
-source_file="res://dragon/dragon.glb"
-dest_files=["res://.godot/imported/dragon.glb-f674e94994dceee673b55c7abd06499e.scn"]
+source_file="res://bone/dragon.glb"
+dest_files=["res://.godot/imported/dragon.glb-9c906154b5ef53f82626c80fd1209df8.scn"]
 
 [params]
 
