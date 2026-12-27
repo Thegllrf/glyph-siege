@@ -32,6 +32,13 @@ round 480 idle 1 &
 if grep -q '_select_chassis' game/core/main.gd; then
   for glyph in 馬 炮; do round 480 guard 2 $glyph & round 60 idle 1 $glyph & done
 fi
+# A siege that goes on in a new process after every break stays the same one.
+later() {
+  name=later_$1; shift
+  if python3 -I tools/play_on.py "$godot" "$@" > "$logs/$name.log" 2>&1; then echo "ok    $name"; else echo "FAIL  $name  ($logs/$name.log)"; touch "$logs/failed"; fi
+}
+later 馬 --chassis=馬 --seed=2 --rounds=4 &
+later 象_wild --chassis=象 --seed=3 --tier=2 --wild --rounds=4 &
 wait
 grep -h '^bot=' "$logs"/round*.log
 test ! -e "$logs/failed"

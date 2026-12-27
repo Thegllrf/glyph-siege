@@ -39,6 +39,7 @@ static func pack(app: Node) -> Dictionary:
 	var state := {"held": app.run.held, "tier": app.siege.tier, "mech": app.rack.glyph, "began": app.selected, "rest": app.rack.cooldown,
 		"beaten": app.arrival.beaten.duplicate(), "main": _some(app, MAIN), "values": {}, "tokens": [], "ticket": {},
 		"record": [Options._glyph, Options._before, Options._reached]}
+	var siege: Node = app.siege
 	var all := owners(app)
 	for name: String in all:
 		state.values[name] = _values(all[name], LEFT_OUT.get(name, []))
@@ -46,6 +47,8 @@ static func pack(app: Node) -> Dictionary:
 	for token: Node3D in drops._active:
 		state.tokens.append([token.element, token.amount, token.global_position, _some(token, TOKEN)])
 	state.serial = drops._serial
+	# Who was there first moves first: a drone from this break comes after the great enemy that is ready already.
+	state.before = siege.wings.filter(func(wing: Node) -> bool: return not siege._guest or wing.get_index() < siege._guest.get_index()).size()
 	if is_instance_valid(app.receipt) and not app.receipt.is_queued_for_deletion():
 		state.ticket = _some(app.receipt, TICKET)
 		state.ticket.at = app.receipt.global_position
@@ -57,7 +60,7 @@ static func pack(app: Node) -> Dictionary:
 
 ## Whether this version of the game knows everything in it.
 static func fits(state: Variant) -> bool:
-	if not state is Dictionary or not state.has_all(["held", "tier", "mech", "began", "rest", "beaten", "main", "values", "tokens", "ticket", "record", "serial", "luck"]):
+	if not state is Dictionary or not state.has_all(["held", "tier", "mech", "began", "rest", "beaten", "main", "values", "tokens", "ticket", "record", "serial", "before", "luck"]):
 		return false
 	if not state.mech in Rack.GLYPHS or not state.began in Rack.GLYPHS or not state.tier in range(Tiers.LEVELS.size()) or state.held < 1:
 		return false
@@ -95,6 +98,8 @@ static func unpack(app: Node, state: Dictionary) -> void:
 	_lay(app, state)
 	if (app.run.held + 1) % siege.GIANT_ROUND == 0:
 		siege._raise_guest()
+		if state.before < siege.wings.size():
+			siege.move_child(siege._guest, siege.wings[state.before].get_index())
 	app.pilot._place_camera()
 	app.forge.apply()
 	app.forge._refresh()
