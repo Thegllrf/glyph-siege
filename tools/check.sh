@@ -5,6 +5,9 @@ set -u
 godot=${1:-${GODOT:-godot}}
 command -v "$godot" > /dev/null || { echo "Godot not found: $godot" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# Two tests of one name would write the same log, and one could hide the other.
+twins=$(find game -name 'test_*.gd' | sed 's|.*/||' | sort | uniq -d)
+test -z "$twins" || { echo "Two tests have the name: $twins" >&2; exit 1; }
 logs=$(mktemp -d)
 "$godot" --headless --path game --import > "$logs/import.log" 2>&1 || { cat "$logs/import.log"; exit 1; }
 run() {
