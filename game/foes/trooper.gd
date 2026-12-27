@@ -56,6 +56,8 @@ static func fell(unit: Node3D, rest := 0.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if altitude == 0.0:
+		rotation.x = 0.0 # It leans by itself and stands on the board.
 	if _unit:
 		act = _unit.figure
 		if _born < 1.0:
