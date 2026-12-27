@@ -207,11 +207,11 @@ def sweep(keys, section, front=(0, 0, 1), count=24, skew=(0, 0), cuts=(), caps=(
     return soup
 
 
-def joint(centre, axis, radius, length, sides=36):
+def joint(centre, axis, radius, length, sides=36, steel=STEEL):
     """A steel drum with polished rims and a ring of light in the middle."""
     h, r = length/2, radius
     s = turn([(.02, h*1.0), (r*.30, h*1.0), (r*.36, h*.70), (r*.52, h*.70), (r*.58, h*1.02), (r*.9, h*1.02), (r, h*.8), (r, h*.14), (r*.90, h*.12), (r*.90, -h*.12), (r, -h*.14), (r, -h*.8), (r*.9, -h*1.02), (r*.58, -h*1.02), (r*.52, -h*.70), (r*.36, -h*.70), (r*.30, -h), (.02, -h)],
-             [STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, STEEL], [True]*18, sides, 10.)
+             [STEEL, STEEL, LIGHT, STEEL, STEEL, CUT, steel, steel, LIGHT, steel, steel, CUT, STEEL, STEEL, LIGHT, STEEL, STEEL, STEEL], [True]*18, sides, 10.)
     z = unit(axis)
     x = unit(np.cross((0, 1, 0) if abs(z[1]) < .9 else (0, 0, 1), z))
     return Soup().merge(s, place(centre, x=x, y=np.cross(z, x), z=z))
@@ -328,6 +328,18 @@ class Trooper(Machine):
             self.node(self.name, character=self.character, ground=0., far=far, joints=json.dumps(self.joints), **self.gait).merge(self.whole).merge(self.minor)
 
 
+def heap(points):
+    """How a piece lies when it has come off: the direction that points up then, across its flattest side, and the few points it can rest on."""
+    ways = [unit(w) for w in np.array(np.meshgrid((-1, 0, 1), (-1, 0, 1), (-1, 0, 1))).reshape(3, -1).T if any(w)]
+    golden = np.arange(400) + .5
+    high, turn_ = 1 - golden/400, golden*pi*(1 + 5**.5)     # half a sphere
+    some = np.stack((np.sin(np.arccos(high))*np.cos(turn_), np.sin(np.arccos(high))*np.sin(turn_), high), 1)
+    along = points @ some.T
+    up = some[np.argmin(along.max(0) - along.min(0))]
+    picks = {int(np.argmax(points @ w)) for w in ways + [up, -up]}
+    return dict(rest=[float(x) for x in up], hull=[float(x) for i in sorted(picks) for x in points[i]])
+
+
 def build(machine, samples=48, reach=1.6, dim=True):
     """Blender objects with weighted normals and occlusion in the vertex colours."""
     crowd = isinstance(machine, Trooper)
@@ -355,7 +367,8 @@ def build(machine, samples=48, reach=1.6, dim=True):
         mesh.materials.append(skin)
         thing = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(thing)
-        for k, v in machine.notes[name].items():
+        notes = machine.notes[name]
+        for k, v in (notes | heap(np.array(soup.v) - origin) if 'stage' in notes and soup.v else notes).items():
             thing[k] = v
         made[name] = thing
         if soup.v:
@@ -374,8 +387,11 @@ def build(machine, samples=48, reach=1.6, dim=True):
         scene.world = bpy.data.worlds.new('World')
         scene.world.light_settings.distance = reach
         scene.render.bake.target = 'VERTEX_COLORS'
+        covers = [thing for name, thing in made.items() if machine.notes[name].get('stage')]
         for thing in made.values():
             if len(thing.data.vertices):
+                for cover in covers:        # They come off: what lies under them must not be black.
+                    cover.hide_render = thing not in covers
                 thing.data.color_attributes.active_color = thing.data.color_attributes['Shade']
                 bpy.ops.object.select_all(action='DESELECT')
                 thing.select_set(True)
@@ -452,6 +468,18 @@ def low_tier(side=1):
         paints = [p[2] for p in pts]
         return np.array([flipped[i] for i in order]), [paints[(i - 1) % len(pts)] for i in order], [True]*len(pts), [0, 1, 8]
     return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [0, 1, 8]
+
+
+def groove():
+    """The bare limb of a boss: a burning seam runs along its middle. Its covers hide it until they are shot off."""
+    half = [(.08, .14, FLANK), (.15, .44, CUT), (.23, .44, LACQUER), (.86, .22, CUT), (1., -.05, FLANK), (.90, -.44, LIGHT), (.76, -.58, FLANK), (.36, -1., FLANK)]
+    pts = half + [(-half[i][0], half[i][1], half[i - 1][2] if i else LIGHT) for i in range(len(half) - 1, -1, -1)]
+    return np.array([p[:2] for p in pts]), [p[2] for p in pts], [True]*len(pts), [i for i, p in enumerate(pts) if p[1] > .2]
+
+
+def raised(path, h, front=(0, 0, 1)):
+    """The line of a cover that lies `h` in front of a limb."""
+    return [tuple(np.array(p, float) + unit(front)*h) for p in path]
 
 
 def refine(section, w, d, fine=2, bow=.02):

@@ -116,6 +116,10 @@ func _review() -> void:
 	await _shot("3-check-a")
 	_step(general, 0.2)
 	await _shot("3-check-b")
+	_until(general, General.Pose.ORDER, 0.55)
+	await _shot("3-order-a")
+	_step(general, 0.45)
+	await _shot("3-order-b")
 	_step(general, 1.6)
 	general.take_hit(999)
 	for part: Array in [["a", 0.7], ["b", 0.3], ["c", 0.35], ["d", 0.5], ["e", 0.6]]:
