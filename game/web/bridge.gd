@@ -3,7 +3,6 @@ extends Node
 ## main.gd adds this node only in the browser, and everything here that depends on the page then asks `on`.
 
 const Touch := preload("res://touch/touch.gd")
-const ZAOZI := 99 # Stands for a round, see soon().
 
 static var on := OS.has_feature("web") # Tests switch it.
 static var _page: JavaScriptObject # None on a page of another kind, such as Godot's own.
@@ -36,15 +35,12 @@ func _process(_delta: float) -> void:
 	elif Engine.get_process_frames() % 30 == 0:
 		if _page.info: # The line that the page shows when its address ends in ?info.
 			_page.scale = get_viewport().scaling_3d_scale
-		soon(coming())
-
-
-## A phone has only prepared the shaders of the first round. In a break the page also takes those up to this
-## round, a few at a time. See game/warm.
-static func soon(round: int) -> void:
-	if _page != null and Touch.on and round > _round:
-		_round = round
-		_page.soon(round)
+		# A phone has only prepared the shaders of 造字 and of the first round. In a break the page also takes
+		# those of the next one, a few at a time. See game/warm.
+		var next := coming()
+		if Touch.on and next > _round:
+			_round = next
+			_page.soon(next)
 
 
 ## In the break the number of the next round, otherwise 0.

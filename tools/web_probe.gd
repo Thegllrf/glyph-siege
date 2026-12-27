@@ -204,9 +204,6 @@ func _switch(part: String) -> Array[Callable]:
 	return undo
 
 
-const ZAOZI := 99 # Stands for a round in the list, see game/web/bridge.gd.
-
-
 ## The recorder in the page notes in which round a shader is needed for the first time.
 func _tell(number: int) -> void:
 	if OS.has_feature("web"):
@@ -328,11 +325,10 @@ func _everyone() -> void:
 ## 造字: every page, and fights in which all characters take part. play: seconds of each fight.
 func _zaozi() -> void:
 	const Board := preload("res://zaozi/board.gd")
-	const Shop := preload("res://zaozi/shop.gd")
 	const Words := preload("res://zaozi/words.gd")
 	const Fight := preload("res://zaozi/fight.gd")
 	watch = true
-	_tell(ZAOZI)
+	_tell(1) # A phone prepares it together with the first round.
 	app._open_zaozi()
 	for i in 3:
 		await process_frame
@@ -342,8 +338,8 @@ func _zaozi() -> void:
 	for i in 2:
 		app.game.offers[i].piece = ["木", "口"][i]
 	for i in 2: # Drags 木 on the board and then 口 below it: 杏.
-		var goal: Vector2 = Shop.cell_box(Shop.CORNER, Shop.SIDE, 7 + 5 * i).get_center()
-		_mouse(Shop.card_box(i).position + Vector2(12, 60), 1)
+		var goal: Vector2 = app.shop.cell_box(app.shop.corner, app.shop.side, 7 + 5 * i).get_center()
+		_mouse(app.shop.card_box(i).position + Vector2(12, 60), 1)
 		await _wait(0.3)
 		_mouse(goal)
 		await _wait(0.5)
