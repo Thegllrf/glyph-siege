@@ -48,6 +48,13 @@ def shank():
     return folded([(.10, .62, LACQUER)] + half + [(-.12, -1., FLANK), (-.76, -.68, CUT), (-.88, -.55, SECOND), (-1., .12, CUT), (-.84, .28, LACQUER)])
 
 
+def armour():
+    """Two layers like tier(), but with the flanks and the back of a limb."""
+    half = [(.62, .42, CUT), (.67, .34, FLANK), (.68, .14, LIGHT), (.74, .18, SECOND), (.95, .06, CUT), (1., -.04, SECOND), (.88, -.55, CUT), (.76, -.68, FLANK), (.12, -1., LIGHT)]
+    mirrored = [(-half[i][0], half[i][1], half[i - 1][2] if i else LACQUER) for i in range(len(half) - 1, -1, -1)]
+    return folded([(.08, .66, LACQUER)] + half + mirrored)
+
+
 def barrel():
     """The trunk: three facets to the player, a back that looks to the sky."""
     return folded([(-.30, .64, LACQUER), (.40, .56, LACQUER), (.86, .20, CUT), (.98, .02, FLANK), (.80, -.50, LIGHT), (.70, -.60, STEEL), (-.62, -.80, FLANK), (-.86, -.56, SECOND), (-1., .02, CUT), (-.88, .20, LACQUER)])
@@ -108,24 +115,24 @@ def horse():
 
     # 5, the neck: three plates, broad at the withers, bent to the head.
     s = m.node('Stroke_5', on(.1, .5), 'Armor')
-    for p, q, w, d in (((.34, -.36, .16), (.20, .56, .30), .42, .80), ((.20, .50, .36), (.03, 1.36, .30), .35, .70), ((.03, 1.30, .36), (-.26, 2.20, .16), .30, .58)):
-        s.merge(plate(path(p, q), w, d, UP, ((0, .88), (.3, 1.05), (1, .72)), skew=(-.4, .4), section=shank()))
+    for p, q, w, d, ends in (((.36, -.36, .16), (.20, .56, .30), .46, .84, .74), ((.20, .50, .38), (.02, 1.36, .32), .38, .74, .74), ((.03, 1.30, .38), (-.36, 2.26, .12), .33, .62, .42)):
+        s.merge(plate(path(p, q), w, d, UP, ((0, .86), (.3, 1.05), (1, ends)), skew=(-.4, .4), section=armour()))
 
     # 2 to 4, bridle and mane.
-    for name, v, end, w in (('Stroke_2', 1.96, 2.15, .22), ('Stroke_3', 1.14, 1.78, .20), ('Stroke_4', .36, 1.42, .18)):
+    for name, v, start, end, w in (('Stroke_2', 1.96, -.96, 2.15, .22), ('Stroke_3', 1.14, -1.24, 1.78, .20), ('Stroke_4', .36, -1.16, 1.42, .18)):
         s = m.node(name, on(.1, v), 'Armor')
-        s.merge(plate(path((-.98, v - .02, .0), (.0, v, .06)), w*.95, .30, UP, ((0, .9), (.5, .85), (1, 1)), section=low_tier(-1), skew=(0, 0), phase=.25))
+        s.merge(plate(path((start, v - .02, .0), (.0, v, .06)), w*.95, .30, UP, ((0, .9), (.5, .85), (1, 1)), section=low_tier(-1), skew=(0, 0), phase=.25, tips=(-.5, 0)))
         x = lambda t: .12 + (end - .12)*t
         s.merge(plate(path((x(0), v - .02, .10), (x(.30), v + .03, .10), (x(.68), v + .02, -.02), (x(1), v + .22, -.30)), w*1.15, .26, UP, ((0, .72), (.28, 1.08), (.66, .90), (1, .02)), ((0, 1), (.6, .8), (1, .1)), section=lock_(), skew=(0, 0), phase=.0, crisp=False, stations=14, tips=(0, 0)))
 
     # 6, trunk, croup, tail and hook.
     s = m.node('Stroke_6', on(.2, -.5), 'Armor')
-    s.merge(plate(path((-1.86, -.34, .10), (-1.20, -.52, .26), (-.45, -.60, .18)), .43, 1.0, UP, ((0, .16), (.45, 1.05), (1, .80)), ((0, .3), (.4, 1), (1, .9)), skew=(.5, .4), section=barrel()))
-    s.merge(plate(path((-.52, -.58, .06), (.1, -.58, .06), (.80, -.54, .06)), .34, .90, UP, ((0, 1.), (.5, .96), (1, .84)), skew=(.4, .4), phase=.5, section=barrel()))
-    s.merge(plate(path((.66, -.54, .14), (1.40, -.44, .26), (2.16, -.58, .0)), .45, 1.0, UP, ((0, .70), (.5, 1.08), (1, .50)), ((0, .8), (.5, 1), (1, .5)), skew=(.4, -.5), section=barrel()))
-    s.merge(plate(path((2.02, -.44, -.14), (2.42, -.94, -.12), (2.42, -1.56, -.05)), .29, .38, UP, ((0, .6), (.35, 1.05), (1, .86)), skew=(-.6, .4), section=shank()))
-    s.merge(plate(path((2.42, -1.50, -.02), (2.34, -2.0, .06), (2.12, -2.46, .10)), .27, .34, UP, ((0, .86), (.35, 1.05), (1, .7)), skew=(-.4, .4), section=shank()))
-    s.merge(edge_blade(on(2.26, -2.44, .10), on(1.42, -2.04, .10), UP, .44, .10, phase=.25, sweep_=.1, count=12))
+    s.merge(plate(path((-1.92, -.30, .12), (-1.20, -.56, .28), (-.42, -.60, .18)), .50, 1.0, UP, ((0, .10), (.46, 1.05), (1, .74)), ((0, .25), (.4, 1), (1, .9)), skew=(.5, .4), section=armour()))
+    s.merge(plate(path((-.52, -.58, .04), (.1, -.56, .04), (.80, -.52, .04)), .34, .90, UP, ((0, 1.), (.55, .82), (1, .94)), skew=(.4, .4), phase=.25, section=barrel()))
+    s.merge(plate(path((.62, -.52, .14), (1.36, -.46, .30), (2.16, -.54, .0)), .50, 1.0, UP, ((0, .62), (.5, 1.08), (1, .46)), ((0, .8), (.5, 1), (1, .5)), skew=(.4, -.5), section=armour()))
+    tail = dict(section=lock_(), crisp=False, skew=(0, 0), tips=(0, 0), phase=.25)
+    s.merge(plate(path((1.98, -.42, -.12), (2.42, -.90, -.10), (2.46, -1.60, .0), (2.20, -2.24, .10), (1.80, -2.42, .14), (1.34, -2.02, .12)), .34, .34, UP, ((0, .50), (.25, 1.0), (.62, .92), (.80, .72), (1, .02)), ((0, .7), (.3, 1), (1, .1)), stations=26, **tail))
+    s.merge(plate(path((2.10, -.34, -.30), (2.68, -.86, -.34), (2.80, -1.60, -.24), (2.66, -2.44, -.10)), .22, .28, UP, ((0, .5), (.3, 1.0), (.7, .8), (1, .02)), ((0, .7), (.3, 1), (1, .1)), stations=16, **tail))
 
     # 7 to 10, the legs: hip, knee, ankle, toe. The left ones are near to the player, and the first one strikes out.
     L, R = .32, -.36
@@ -137,7 +144,7 @@ def horse():
         s = m.node('Stroke_%d' % (7 + i), hip, 'Armor')
         hind = i > 1
         belly = hip*.62 + knee*.38 + (AHEAD*.08 if hind else -AHEAD*.03)
-        s.merge(plate([hip, belly, knee], .37 if hind else .34, .52, OUT, ((0, .62), (.36, 1.08), (1, .46)), ((0, .7), (.36, 1), (1, .55)), skew=(-.4, .3), section=shank()))
+        s.merge(plate([hip, belly, knee], .37 if hind else .34, .52, OUT, ((0, .62), (.36, 1.08), (1, .46)), ((0, .7), (.36, 1), (1, .55)), skew=(-.4, .3), section=armour()))
         s.merge(joint(hip + (0, .12, 0), ACROSS, .19, .60, 20))
         s.merge(joint(knee, ACROSS, .15, .46, 20))
         g = m.node('Shin_%d' % (7 + i), knee, 'Stroke_%d' % (7 + i))
