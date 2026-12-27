@@ -177,11 +177,16 @@ func _title() -> void:
 	await _press("back")
 	_check(Book.level("捺") == level, "and taken back")
 	await _press("done")
+	app.get_node("Feel").set_process(false) # As when the start waited for files: what comes next is made after the pad.
 	await _press("long")
 	_check(app.siege != null and _page() == layer.pages[1], "the ten rounds begin with a gift for the whole 永")
+	_check(layer.pad != null and layer.pad._next == null, "the pad is there first")
+	app.get_node("Feel").set_process(true)
 	await _roomy("gift")
 	await _press("2")
 	_check(app.siege.bag.owned().size() == 1 and app.mode == app.Mode.RUNNING, "it is taken, and the fight begins")
+	await _wait(3)
+	_check(layer.pad._next != null and not layer.pad._next.is_visible_in_tree(), "the pad tells what comes next, and the small one is gone")
 
 
 ## Upgrades and shop after the first round.
