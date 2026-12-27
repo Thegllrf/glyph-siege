@@ -37,6 +37,13 @@ static func dress(root: Node, look: String) -> Array[ShaderMaterial]:
 	return skins
 
 
+## The gold lines and the light of a dressed machine take the colour of an element, `amount` from 0 to 1. Its lacquer
+## stays: ours is jade, whatever it has learned. `blend` leads on to a second element.
+static func tint(skin: ShaderMaterial, look: String, element: String, next: String, blend: float, amount: float) -> void:
+	for key: String in ["cut", "light", "heart"]:
+		skin.set_shader_parameter(key, LOOKS[look][key].lerp(LOOKS[element][key].lerp(LOOKS[next][key], blend), amount))
+
+
 static func lamp(host: Node3D, at: Vector3, tint: Color, energy: float, reach: float) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = tint

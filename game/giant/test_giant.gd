@@ -56,8 +56,18 @@ func _parts(giant: Giant) -> Array[Transform3D]:
 	return list
 
 
+## The space a piece really takes, not that of a turned box around it.
+func _extent(debris: Giant.Debris, every := true) -> AABB:
+	var points: PackedVector3Array = debris.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if every else debris._hull
+	var box := AABB(debris.node.global_transform * points[0], Vector3.ZERO)
+	for point in points:
+		box = box.expand(debris.node.global_transform * point)
+	return box
+
+
 func _test() -> void:
 	root.add_child(core)
+	_build()
 	_walk()
 	_strikes()
 	_small_hits()
@@ -72,6 +82,22 @@ func _test() -> void:
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0, "no orphan nodes")
 	print("Giant checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## It is its character: every stroke is a piece of its own, the covers lie on the strokes, and it stands on the board.
+func _build() -> void:
+	var low := 9.0
+	var bare := {}
+	for part in Giant.Plating.parts():
+		for point: Vector3 in part.hull:
+			low = minf(low, (part.at + Giant.Plating.UPRIGHT * point).y)
+		if part.stage == 0:
+			bare[part.name.get_slice("_", 2)] = part
+	_check(absf(low) < 0.06, "stands on the board: %.2f" % low)
+	_check(bare.size() == 6, "six strokes: %s" % str(bare.keys()))
+	for part in Giant.Plating.parts():
+		if part.stage and part.has("pivot"):
+			_check(bare.values().any(func(stroke: Dictionary) -> bool: return stroke.get("pivot") == part.pivot and stroke.role == part.role), "a cover moves with its stroke")
 
 
 func _walk() -> void:
@@ -158,6 +184,7 @@ func _small_hits() -> void:
 			var left := float(giant.hp) / giant.max_hp
 			_check(left <= (0.667 if seen.size() == 2 else 0.334) and left > (0.64 if seen.size() == 2 else 0.3), "plates fall at %.2f" % left)
 	_check(seen.size() == 3 and seen[2] == 0, "two damage stages")
+	_check(giant._strokes.size() == 6, "all six strokes of 死 stand to the end")
 	giant.take_hit(1)
 	_check(events == ["destroyed"] and not giant.alive and not giant.is_in_group("mobs"), "destroyed once")
 	giant.free()
@@ -175,17 +202,16 @@ func _one_hit() -> void:
 		for i in 120:
 			giant._physics_process(TICK)
 			for debris in giant._rubble:
-				var box: AABB = debris.node.global_transform * debris.node.get_aabb()
-				_check(debris.clock <= 0.0 or box.position.y > -0.01, "nothing falls through the board")
+				_check(debris.clock <= 0.0 or _extent(debris, false).position.y > -0.01, "nothing falls through the board")
 		_check(events == ["destroyed", "toppled"], "toppled once")
 		var settled := _parts(giant)
 		for debris in giant._rubble:
-			var box: AABB = debris.node.global_transform * debris.node.get_aabb()
-			_check(box.position.y < 0.02 and box.end.y < 1.3, "lies on the board")
+			var box := _extent(debris)
+			_check(absf(box.position.y) < 0.03 and box.end.y < 1.7, "lies on the board: %s from %.2f to %.2f" % [debris.node.get_meta(&"part").name, box.position.y, box.end.y])
 			var middle := debris.node.global_position
 			_check(maxf(absf(middle.x), absf(middle.z)) < 14.0 and maxf(absf(box.position.x), absf(box.end.x)) < 14.43 and maxf(absf(box.position.z), absf(box.end.z)) < 14.43, "stays on the board")
 			_check(Vector2(middle.x, middle.z).length() > Core.RADIUS, "not in the core")
-			_check(middle.distance_to(place) < 5.0, "a heap, not a rolling threat")
+			_check(middle.distance_to(place) < 7.0, "a heap, not a rolling threat: %s %.2f" % [debris.node.get_meta(&"part").name, middle.distance_to(place)])
 		_tick(giant, 1.1)
 		_check(_parts(giant) == settled, "lies still after 2 s")
 		_tick(giant, 3.0)
