@@ -60,6 +60,7 @@ func _drive(seconds: float) -> void:
 func _reach(number: int) -> void:
 	app.run.endless = number > 10
 	while app.run.held < number - 1:
+		app.run.bound = false # A great enemy holds the round until it falls, here for ever.
 		app.run._physics_process(99)
 		while app.siege.step == app.siege.Step.LEVEL:
 			app.siege._learn(0)
