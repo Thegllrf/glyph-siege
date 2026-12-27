@@ -3,6 +3,8 @@ extends SceneTree
 ## The second weapons, first with dummies and then in the real siege.
 
 const Arms := preload("res://arms/arms.gd")
+const Arm := preload("res://arms/arm.gd")
+const Factory := preload("res://glyph/factory.gd")
 const Roster := preload("res://arms/roster.gd")
 const Catalog := preload("res://items/catalog.gd")
 const Bag := preload("res://items/bag.gd")
@@ -61,6 +63,24 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## The arm of every module grows out of a stroke: its joint lies on the surface, or a little inside.
+func _joints() -> void:
+	for glyph: String in Arm.SPOTS:
+		var model: Node3D = Factory.CHESS[glyph].instantiate()
+		for spot: Array in Arm.SPOTS[glyph]:
+			var stroke := model.find_child(spot[2], true, false) as MeshInstance3D
+			_check(stroke != null, "%s has no %s for the arm" % [glyph, spot[2]])
+			if stroke:
+				var nearest := INF
+				var corners := stroke.mesh.get_faces()
+				for i in range(0, corners.size(), 3):
+					for part: Vector2 in [Vector2(0.33, 0.33), Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2(0.5, 0.5), Vector2(0.5, 0), Vector2(0, 0.5)]:
+						var at := corners[i] + (corners[i + 1] - corners[i]) * part.x + (corners[i + 2] - corners[i]) * part.y
+						nearest = minf(nearest, at.distance_to(spot[3]))
+				_check(nearest < 0.2, "The arm of %s begins %.2f beside %s" % [glyph, nearest, spot[2]])
+		model.free()
+
+
 func _check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
@@ -100,6 +120,7 @@ func _clear() -> void:
 
 func _run() -> void:
 	_cards()
+	_joints()
 	await _bolt()
 	await _moon()
 	await _arrow()
