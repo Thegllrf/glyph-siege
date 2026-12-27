@@ -31,6 +31,7 @@ func _ready() -> void:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.draw.connect(draw_it.bind(layer))
 		add_child(layer)
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # Without a size it is not drawn on a phone.
 		_layers.append(layer)
 
 func _process(delta:float) -> void:
