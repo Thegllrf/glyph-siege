@@ -3,13 +3,24 @@ extends Node
 ## web/bridge.gd adds this node when the page says that the machine is a phone. No other file has to know.
 
 const FRAME := Vector2(1600, 900)
+const AWAY := 20000.0
 const Pad := preload("res://touch/pad.gd")
+const Page := preload("res://touch/page.gd")
+const Settings := preload("res://touch/settings.gd")
+const Credits := preload("res://credits/page.gd")
+const PAGES := [preload("res://touch/shop.gd"), preload("res://touch/levels.gd"), preload("res://touch/report.gd"), preload("res://touch/title.gd"), Settings]
+const REPLACED := [preload("res://core/menu.gd"), preload("res://prep/panel.gd"), preload("res://bazaar/panel.gd"),
+	preload("res://setup/result.gd"), preload("res://core/rare_panel.gd")]
 
 static var on := false # Tests switch it.
 static var _page: JavaScriptObject
 var sides := preload("res://touch/sides.gd").new()
 var pad: Control
+var pages: Array[Control] = []
 var _app: Node
+var _credits: Control
+var _below := CanvasLayer.new() # Below every page of the game, and above.
+var _above := CanvasLayer.new()
 
 
 ## Asks the page around the game. See game/web/page.html.
@@ -33,10 +44,18 @@ func _ready() -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
 	get_tree().node_added.connect(_added)
-	var layer := CanvasLayer.new()
-	layer.layer = 19 # Below every page.
-	add_child(layer)
-	layer.add_child(sides)
+	_below.layer = 19
+	add_child(_below)
+	_below.add_child(sides)
+	_above.layer = 21
+	add_child(_above)
+	for page: Script in PAGES:
+		pages.append(page.new(_app))
+		_above.add_child(pages[-1])
+	# The names of the makers keep their own page. It comes along, because the settings are out of sight.
+	_credits = _app.menu.setup.find_children("*", "Control", true, false).filter(func(node: Control) -> bool: return node.get_script() == Credits)[0]
+	_credits.reparent(_above, false)
+	pages[PAGES.find(Settings)].credits = _credits
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
 	_process(0.0)
@@ -47,21 +66,23 @@ func _added(node: Node) -> void:
 		_fit.call_deferred(node)
 
 
-## The pages are drawn on 1600 x 900 and would be stretched. They stay in the middle in their own shape.
+## The pages for the computer are drawn on 1600 x 900 and would be stretched. They stay in the middle in their own
+## shape, and those with a page for the phone are pushed out of the picture: they still have to do the work.
 func _fit(control: Control) -> void:
-	if not is_instance_valid(control) or control is Pad or control == sides or not control.is_inside_tree() or control.get_parent() is Control:
+	if not is_instance_valid(control) or control is Pad or control is Page or control == sides or not control.is_inside_tree() or control.get_parent() is Control:
 		return
 	if control.anchor_right != 1.0 or control.anchor_bottom != 1.0 or control.anchor_left != 0.0:
 		return
+	var aside := AWAY if control.get_script() in REPLACED else 0.0
 	control.set_anchors_preset(Control.PRESET_CENTER)
-	control.offset_left = -FRAME.x * 0.5
-	control.offset_right = FRAME.x * 0.5
+	control.offset_left = -FRAME.x * 0.5 + aside
+	control.offset_right = FRAME.x * 0.5 + aside
 	control.offset_top = -FRAME.y * 0.5
 	control.offset_bottom = FRAME.y * 0.5
 
 
 func _process(_delta: float) -> void:
-	sides.visible = _app.mode != _app.Mode.RUNNING
+	sides.visible = _credits.visible
 	if pad == null and _app.run:
 		pad = Pad.new(_app)
 		_app.overlay.add_child(pad)

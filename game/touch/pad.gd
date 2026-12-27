@@ -10,6 +10,7 @@ const Wheel := preload("res://five/wheel.gd")
 const Elements := preload("res://phases/elements.gd")
 const Radar := preload("res://core/drive/radar.gd")
 const Rack := preload("res://swap/rack.gd")
+const Rare := preload("res://core/rare_panel.gd")
 const Tiles := preload("res://swap/tiles.gd")
 const INK := Color("0a1414d0")
 const EDGE := Color("86724e")
@@ -48,6 +49,7 @@ func _init(app: Node) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_hud = _run.get_node("HUD")
+	_hud.hide() # What it tells is drawn here, and its report in report.gd.
 	_away.hide()
 	add_child(_away)
 	var small: Array = [_app.tiles]
@@ -76,7 +78,6 @@ func playing() -> bool:
 
 
 func _process(delta: float) -> void:
-	_hud.visible = _run.finished # It draws the report. Everything before that is drawn here.
 	visible = playing()
 	if not visible:
 		return
@@ -213,6 +214,7 @@ func _draw() -> void:
 		_five()
 		_strike()
 	_buttons()
+	_rare()
 	_thumbs()
 	if _run.notice:
 		var wide := clampf(get_theme_default_font().get_string_size(_run.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 76, 340, 1000)
@@ -299,6 +301,32 @@ func _five() -> void:
 			draw_rect(Rect2(x, a.y + 56, 98, 56), Color(tint, 0.2))
 		_text(Elements.GLYPHS[i], x + 6, a.y + 100, 42, tint if held[i] else Color(tint, 0.5), 0.0, true)
 		_text(str(held[i]), x + 92, a.y + 98, 34, PAPER if held[i] else FADED, 1.0)
+
+
+## The rare one: its strength, and where it is when it has left the picture. See core/rare_panel.gd.
+func _rare() -> void:
+	var unit: Node3D = _app.scanner.unit
+	if not is_instance_valid(unit) or not unit.alive:
+		return
+	var tint := Color.from_string(Rare.COLORS[unit.glyph], PAPER)
+	var a := Vector2(_lens.position.x, 430)
+	_plate(Rect2(a, Vector2(310, 92)))
+	_text(unit.glyph, a.x + 48, a.y + 62, 44 if unit.glyph.length() == 1 else 34, tint, 0.5, true)
+	_text("短暂保护" if unit.guarded else Rare.LABELS[unit.glyph], a.x + 98, a.y + 40, 28, PAPER)
+	var pip: float = 196.0 / unit.max_hp
+	for i: int in unit.max_hp:
+		draw_rect(Rect2(a.x + 98 + i * pip, a.y + 58, pip - 4, 14), tint if i < unit.current_hp else Color(EDGE, 0.6))
+	var camera := get_viewport().get_camera_3d()
+	var at := unit.global_position + Vector3.UP
+	var way := camera.unproject_position(at) - size * 0.5
+	if camera.to_local(at).z > 0.0:
+		way = -way # The projection of a point behind the camera is mirrored.
+	var over := maxf(absf(way.x) / (size.x * 0.5 - 170), absf(way.y) / 290.0)
+	if over > 1.0:
+		var tip := size * 0.5 + way / over
+		var axis := way.normalized()
+		var side := axis.orthogonal() * 20.0
+		draw_colored_polygon(PackedVector2Array([tip, tip - axis * 50.0 + side, tip - axis * 38.0, tip - axis * 50.0 - side]), tint)
 
 
 func _strike() -> void:
