@@ -3,6 +3,9 @@ extends Node3D
 const CYAN := Color(0.03, 0.75, 1)
 const GOLD := Color(1, 0.48, 0.06)
 const RED := Color(1, 0.043, 0.07)
+const Factory := preload("res://glyph/factory.gd")
+const Army := preload("res://foes/army.gd")
+const DECK := .235 # Height of the top of a stand.
 
 var cam: Camera3D
 var models: Array[Node3D] = []
@@ -61,7 +64,7 @@ func spot(p: Vector3, color: Color, strength: float, extent: float) -> void:
 	o.omni_range = extent
 	add_child(o)
 
-func stand(key: String, x: float, z: float, tint: Color, angle: float, size: float, offset: float) -> void:
+func stand(text: String, x: float, z: float, tint: Color, angle: float, size: float) -> void:
 	var here := Vector3(x,0,z)
 	var dark := mat("182431",.7,.3)
 	var metal := mat("556677",.76,.31)
@@ -81,24 +84,28 @@ func stand(key: String, x: float, z: float, tint: Color, angle: float, size: flo
 	spot(here+Vector3(0,1.28,1),tint,.34,2.22)
 	var parent := Node3D.new()
 	add_child(parent)
-	parent.position = here+Vector3.UP*2.19
+	parent.position = here + Vector3.UP * DECK
 	parent.rotation.y = angle
-	parent.rotation.x = -.08
+	parent.scale = Vector3.ONE * size
 	models.append(parent)
-	var actor := (load("res://glyph/models/"+key+".glb") as PackedScene).instantiate() as Node3D
-	parent.add_child(actor)
-	actor.position.x = offset
-	actor.scale = Vector3.ONE*size
-	for node in actor.find_children("*","MeshInstance3D",true,false):
-		for s in node.mesh.get_surface_count():
-			var m := node.mesh.surface_get_material(s) as StandardMaterial3D
-			if m and m.emission_enabled:
-				var copy := m.duplicate() as StandardMaterial3D
-				copy.emission_energy_multiplier = 3.65
-				node.set_surface_override_material(s,copy)
+	parent.add_child(machine(text))
+
+
+## In its lacquer, with its feet at the origin.
+static func machine(text: String) -> Node3D:
+	if Army.has(text):
+		return Army.figure(text)
+	var made: Node3D = Factory.make(text)
+	made.get_node("Chassis").rotation.x = -.08
+	return made
+
 
 func _ready() -> void:
-	capture = "--capture" in OS.get_cmdline_user_args()
+	var folder := ""
+	for arg in OS.get_cmdline_user_args(): # Pictures of both views, into this folder.
+		if arg.begins_with("--capture="):
+			folder = arg.get_slice("=",1)
+	capture = folder != ""
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("091524")
@@ -156,20 +163,20 @@ func _ready() -> void:
 		box(Vector3(i*.83,.57,-7.97),Vector3(.023,h, .06),back)
 	for z in [-5.3,-4.9,3.97]:
 		box(Vector3(0,-.09,z),Vector3(31,.02,.024),back)
-	stand("bow",-4.35,-.4,CYAN,-.14,.91,.06)
-	stand("draw",0,0.64,GOLD,-.19,1.01,-.30)
-	stand("maw",4.35,-.4,RED,.28,.92,0)
+	stand("馬",-4.35,-.4,CYAN,.42,1.25)
+	stand("車",0,0.2,GOLD,-.24,1.05)
+	stand("口",4.35,-.4,RED,-.28,1.9)
 	for i in range(stage_start,get_child_count()):
 		display_nodes.append(get_child(i))
 	if capture:
 		for i in 10:
 			await RenderingServer.frame_post_draw
-		var err := get_viewport().get_texture().get_image().save_png("res://../preview.png")
+		var err := get_viewport().get_texture().get_image().save_png(folder.path_join("stands.png"))
 		print("Capture result ",err)
 		toggle_view()
 		for i in 8:
 			await RenderingServer.frame_post_draw
-		var field_err := get_viewport().get_texture().get_image().save_png("res://../field.png")
+		var field_err := get_viewport().get_texture().get_image().save_png(folder.path_join("crowd.png"))
 		print("Field capture ",field_err)
 		if field_err != OK:
 			err = field_err
@@ -211,22 +218,18 @@ func make_crowd() -> void:
 		if not clear:
 			continue
 		taken.append(pt)
-		var foe := models[2].duplicate() as Node3D
-		foe.visible = true
+		var foe := machine(["口","刀","尸","火","水","木","金","土"][index%8])
 		add_child(foe)
-		foe.scale=Vector3.ONE*.57
-		foe.position=Vector3(pt.x,.93,pt.y)
-		foe.rotation=Vector3(-.37,rand.randf_range(-.32,.32),.06*sin(index))
+		foe.position=Vector3(pt.x,foe.position.y-.1,pt.y)
+		foe.rotation.y=rand.randf_range(-.32,.32)
 		index+=1
 		if index>=40:
 			break
 	print("Crowd units ",index)
-	var player := models[1].duplicate() as Node3D
-	player.visible = true
+	var player := machine("車")
 	add_child(player)
-	player.scale=Vector3.ONE*.68
-	player.position=Vector3(0,1.3,0)
-	player.rotation=Vector3(-.48,-.06,0)
+	player.position=Vector3(0,-.1,0)
+	player.rotation.y=-.06
 	spot(Vector3(0,.73,.1),GOLD,2.1,3.7)
 	var halo := mat("483713",.3,.65,GOLD,2.6)
 	ring(1.75,.022,Vector3.DOWN*.07,halo)
