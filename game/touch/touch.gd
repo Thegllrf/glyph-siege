@@ -36,6 +36,7 @@ func _ready() -> void:
 	var window := get_window()
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
+	Relief.apply(get_viewport())
 	get_tree().node_added.connect(_added)
 	var layer := CanvasLayer.new()
 	layer.layer = 19 # Below every page.
