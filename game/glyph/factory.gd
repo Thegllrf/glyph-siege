@@ -12,7 +12,7 @@ const SOURCES := {
 const CHESS := {
 	"車": preload("res://bone/chariot.glb"),
 	"馬": preload("res://bone/horse.glb"),
-	"炮": preload("res://glyph/models/cannon.glb"),
+	"炮": preload("res://bone/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
 }
 ## The machines in lacquer, docs/BONE.md: the strokes are the machine, so nothing leans with the view. For each stroke
@@ -20,6 +20,7 @@ const CHESS := {
 const LACQUER := {
 	"車": [Vector3(0, 0.12, -0.10), Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3.ZERO, Vector3(0, -0.05, 0.08), Vector3(0, -0.06, 0.14), Vector3(0, 0.02, 0.34)],
 	"馬": [Vector3(-0.07, 0.03, 0.03), Vector3(0, 0.08, -0.03), Vector3(0.02, 0.03, -0.03), Vector3(0.02, -0.02, -0.03), Vector3(0.03, 0.06, 0.08), Vector3(0, -0.04, 0.03)],
+	"炮": [Vector3(-0.14, 0.03, 0), Vector3(0.05, 0.10, -0.02), Vector3(-0.05, 0, 0.12), Vector3(0.05, 0, 0.14), Vector3(-0.03, 0.14, -0.04), Vector3(0.14, 0.05, -0.02), Vector3(0, 0.02, -0.06), Vector3(0, -0.04, -0.06), Vector3(0.03, 0, 0.10)],
 }
 const HEIGHT := {
 	"車": 2.36, "馬": 2.28, "炮": 2.25, "象": 2.25, "尸": 1.36, "死": 1.86,
@@ -52,7 +53,7 @@ const ELEMENT_COLORS := {
 	"森": ["128A45", "B4FF4A"],
 }
 # Machines with limbs: height of the written character in the model, and the gap below the feet.
-const WRITTEN := {"車": 4.2, "馬": 5.1, "炮": 4.25, "象": 4.85}
+const WRITTEN := {"車": 4.2, "馬": 5.1, "炮": 4.40, "象": 4.85}
 const GAP := {"車": 0.0, "馬": 0.0, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
 static var _wing: ArrayMesh
@@ -300,7 +301,8 @@ class Rig extends Drive:
 	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
-	const THRUST := {"馬": 0.35, "炮": 0.55}
+	const THRUST := {"馬": 0.35, "炮": 0.35}
+	const MIDDLE := {"炮": 1.7} # Shots leave from here in a change: the mount of a machine that stands on its origin is at its feet.
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
@@ -319,7 +321,7 @@ class Rig extends Drive:
 	const AXLE := {"車": Vector3(1.0, -0.06, 0.20)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
-	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
+	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.16, 0.82)} # The gun looks away, or over the character to the camera.
 	const MANE := 0.30 # To the left the gun of 馬 goes over the mane: how high.
 	const ACROSS := Vector3(0.379, 0.0, 0.925) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
 	# The four dots are its legs, in the order in which the feet strike: hind, hind, fore, fore. When it is due in a leap, how
@@ -454,7 +456,7 @@ class Rig extends Drive:
 	func muzzle(side: int) -> Vector3:
 		if packed:
 			var mount := hull.get_parent_node_3d()
-			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * mount.position.y + direction * 0.4
+			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * MIDDLE.get(model, mount.position.y) + direction * 0.4
 		var i: int = WEAPON.get(model, active if side < 0 else side)
 		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
 

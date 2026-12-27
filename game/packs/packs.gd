@@ -17,7 +17,7 @@ const Plate := preload("res://packs/plate.gd")
 const LIST := {
 	"gear": ["growth/gear.glb"],
 	"馬": ["bone/horse.glb"],
-	"炮": ["glyph/models/cannon.glb"],
+	"炮": ["bone/cannon.glb"],
 	"象": ["glyph/models/elephant.glb"],
 	"boss": ["audio/score/pieces/c/walk.ogg", "audio/score/pieces/c/storm.ogg", "audio/score/pieces/c/hymn.ogg", "audio/score/pieces/c/general.ogg"],
 	"snow": ["scene/snow/rim.glb", "scene/snow/pass.glb"],

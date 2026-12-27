@@ -311,6 +311,8 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	_check(skins.size() <= 6, "Too many materials in " + text)
 	_check(triangles <= 60000, "%d triangles in %s" % [triangles, text])
 	var lacquer := Factory.LACQUER.has(text)
+	if lacquer:
+		_check_machine(text, armor)
 	var lights: Array = drive.paints if lacquer else drive.emitters
 	_check(lights.size() > 0 and lights[0] != (idle.paints if lacquer else idle.emitters)[0], "Reactor power leaked")
 	_check(drive.iris.mesh == idle.iris.mesh, "Iris geometry isn't shared")
@@ -368,6 +370,25 @@ func _check_rig(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshIns
 	unit.call("empower")
 	_check(drive.deployment == 1.0, "Upgrade replayed on repeat")
 	_check((unit.get_node("Chassis") as Node3D).rotation.x == tilt, "Drive changed camera tilt")
+
+
+## docs/BONE.md: every stroke of the character is a part of the machine, and all the rest is at most 30 % of it.
+func _check_machine(text: String, armor: MeshInstance3D) -> void:
+	const STROKES := {"車": 7, "馬": 10, "炮": 9, "象": 12}
+	_check(armor.find_children("Stroke_*", "MeshInstance3D", true, false).size() == STROKES[text], "Strokes of " + text)
+	var volume := [0.0, 0.0]
+	for part: MeshInstance3D in armor.find_children("*", "MeshInstance3D", true, false) + [armor]:
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var own := [0.0, 0.0]
+		for i in range(0, corners.size(), 3):
+			own[int(arrays[Mesh.ARRAY_TEX_UV2][corners[i]].y >= 9.5)] += points[corners[i]].dot(points[corners[i + 1]].cross(points[corners[i + 2]]))
+		for i in 2:
+			volume[i] += absf(own[i])
+	var share: float = volume[0] / (volume[0] + volume[1])
+	print("%s: %.0f %% are strokes" % [text, 100.0 * share])
+	_check(share > 0.69, "Too much of %s is not a stroke" % text)
 
 
 func _check_drive(text: String, unit: Node3D, armor: MeshInstance3D, copy: MeshInstance3D) -> void:
