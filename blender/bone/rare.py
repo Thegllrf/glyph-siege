@@ -115,14 +115,14 @@ def cloud():
         for i in range(3):
             a, b = (np.array(p)*(e, 1, 1) for p in spots[i:i + 2])
             s = m.node('Slv%s%d' % (side, i), a, on='Slv%s%d' % (side, i - 1) if i else 'Arm' + side, **lean)
-            w = (.190, .230, .285)[i]
+            w = (.175, .225, .300)[i]
             back = np.array((0, .16, -.06*i))
             if i < 2:           # a plate like a petal, wide at its lower edge and with a point there
-                s.merge(fold([a + back, (a*.25 + b*.75) + (0, 0, .03), b + (0, .02, .03)], w, .36, keys=((0, .60), (.75, 1.08), (1, .98)), thick=((0, .5), (.6, 1), (1, .8)), tips=(0, .80), phase=(.5, .0)[i], caps=(FLANK, FLANK)))
+                s.merge(fold([a + back, (a*.25 + b*.75) + (0, 0, .03), b + (0, .02, .03)], w, .36, keys=((0, .84), (.70, .98), (1, 1.06)), thick=((0, .7), (.6, 1), (1, .9)), tips=(0, .55), phase=(.5, .0)[i], caps=(FLANK, FLANK)))
             elif e < 0:         # it ends in a long point
-                s.merge(fold([a + back, a*.58 + b*.42 + (0, 0, .04), b + (-.12, .0, .10)], w, .36, keys=((0, .58), (.45, 1.10), (1, .01)), thick=((0, .6), (.45, 1), (1, .1)), phase=.5))
+                s.merge(fold([a + back, a*.58 + b*.42 + (0, 0, .04), b + (-.12, .0, .10)], w, .36, keys=((0, .80), (.38, 1.08), (1, .01)), thick=((0, .8), (.38, 1), (1, .1)), phase=.5))
             else:               # the hook: a blade that comes back
-                s.merge(fold([a + back, (1.54, .52, .10), (1.50, .18, .06)], w, .36, keys=((0, .58), (.62, 1.02), (1, .66)), tips=(0, .1), phase=.5))
+                s.merge(fold([a + back, (1.54, .52, .10), (1.50, .18, .06)], w, .36, keys=((0, .80), (.62, 1.02), (1, .72)), tips=(0, .1), phase=.5))
                 s.merge(fold([(1.70, .18, .05), (1.30, .13, .12), (.68, .60, .22)], w*.86, .36, keys=((0, .46), (.34, 1.), (1, .01)), thick=((0, .8), (.4, 1), (1, .1)), phase=.0))
     # 5 to 8: four drops of light float beside her, she throws them.
     for i, (x, y) in enumerate(((-.72, 1.74), (.72, 1.74), (-.74, 1.00), (.74, 1.00))):
