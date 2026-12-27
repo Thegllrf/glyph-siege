@@ -20,6 +20,7 @@ const BAD := Color("ff785e")
 const INKS := {"木": Color("1d7a44"), "火": Color("c42f1a"), "土": Color("8a5722"), "金": Color("9b7300"), "水": Color("1e5fa6")}
 
 var pointer := Vector2(-1, -1)
+var least := 11 # No text gets smaller than this.
 var bold: Font
 
 
@@ -103,7 +104,7 @@ func piece(at: Vector2, text: String, px: float, color: Color) -> void:
 ## One line of text in a box, in the middle of its height, smaller if it would be too long.
 func words(box: Rect2, text: String, px: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, heavy := false) -> void:
 	var font := bold if heavy else get_theme_default_font()
-	while px > 11 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > box.size.x:
+	while px > least and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > box.size.x:
 		px -= 1
 	draw_string(font, box.position + Vector2(0, box.size.y * 0.5 + px * 0.36), text, align, box.size.x, px, color)
 
