@@ -44,26 +44,26 @@ def main():
     args = parser.parse_args()
     cases = [(mech, aim) for mech in args.mechs for aim in args.aims]
     seeds = range(args.first, args.first + args.rounds)
-    with ThreadPoolExecutor(args.jobs) as pool:
-        played = list(pool.map(lambda job: play(args.godot, args.bot, *job[0], args.tier, job[1]),
-                               [(case, seed) for case in cases for seed in seeds]))
     bad = 0
     print("mech aim       won     held   kills   mech/core")
     totals = {}
-    for i, (mech, aim) in enumerate(cases):
-        some = played[i * len(seeds):(i + 1) * len(seeds)]
-        games = [game for game, _ in some if game]
-        for seed, (game, found) in zip(seeds, some):
-            for problem in found or ([] if game else ["no result"]):
-                bad += 1
-                print(f"  {mech} {aim} seed {seed}: {problem}")
-        if not games:
-            continue
-        won = sum(game["won"] == "true" for game in games)
-        lost = [game["lost"] for game in games]
-        totals.setdefault(aim, []).extend(game["won"] == "true" for game in games)
-        print(f"{mech}  {aim:8} {won:3}/{len(games):<3} {mean(int(g['held']) for g in games):6.1f} "
-              f"{median(int(g['kills']) for g in games):7.0f}   {lost.count('mech')}/{lost.count('core')}", flush=True)
+    with ThreadPoolExecutor(args.jobs) as pool:
+        played = pool.map(lambda job: play(args.godot, args.bot, *job[0], args.tier, job[1]),
+                          [(case, seed) for case in cases for seed in seeds])
+        for mech, aim in cases:
+            some = [next(played) for _ in seeds]
+            games = [game for game, _ in some if game]
+            for seed, (game, found) in zip(seeds, some):
+                for problem in found or ([] if game else ["no result"]):
+                    bad += 1
+                    print(f"  {mech} {aim} seed {seed}: {problem}")
+            if not games:
+                continue
+            won = [game["won"] == "true" for game in games]
+            lost = [game["lost"] for game in games]
+            totals.setdefault(aim, []).extend(won)
+            print(f"{mech}  {aim:8} {sum(won):3}/{len(games):<3} {mean(int(g['held']) for g in games):6.1f} "
+                  f"{median(int(g['kills']) for g in games):7.0f}   {lost.count('mech')}/{lost.count('core')}", flush=True)
     for aim, wins in totals.items():
         print(f"all {aim:8} {sum(wins)}/{len(wins)} = {100 * mean(wins):.0f}%")
     return 1 if bad else 0
