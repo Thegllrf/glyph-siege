@@ -16,6 +16,7 @@ var _mount: Node3D
 var _rig: Node3D
 var _clock := 0.0
 var _foes: Array[Node3D] = []
+const Aim := preload("res://aim/aim.gd")
 const CYAN := Color(0.03, 0.76, 1.0)
 const GOLD := Color(1.0, 0.51, 0.065)
 
@@ -27,12 +28,14 @@ var reach := func() -> float: return TARGET_RANGE
 
 @onready var _camera: Camera3D = $Camera
 var _cooldown := 0.0
+var _way := Vector3.FORWARD # Aimed by hand.
 var _aim := Node3D.new()
 var _lights := StandardMaterial3D.new()
 var _exhaust: Array[GPUParticles3D] = []
 
 
 func _ready() -> void:
+	Aim.rest()
 	_make_indicators()
 	_pivot = global_position
 	_camera.far = 175.
@@ -108,6 +111,9 @@ func _move(motion: Vector2, delta: float) -> void:
 
 func _target_and_fire(delta: float) -> void:
 	_cooldown -= delta
+	if Aim.manual:
+		_by_hand()
+		return
 	var nearest_sq := TARGET_RANGE * TARGET_RANGE
 	var direction := Vector3.ZERO
 	var girth := 0.0
@@ -136,6 +142,21 @@ func _target_and_fire(delta: float) -> void:
 	if _cooldown <= 0.0:
 		_cooldown = maxf(0.0, _cooldown + fire_interval)
 		fire.emit(global_position, direction.normalized())
+
+
+## Aiming by hand: the player gives the direction and holds the trigger, whether an enemy is there or not.
+func _by_hand() -> void:
+	if Aim.hand:
+		_way = Vector3(Aim.hand.x, 0.0, Aim.hand.y).normalized()
+	if is_instance_valid(_rig) and _rig.has_method(&"track"):
+		_rig.track(_way)
+	_aim.visible = true
+	_aim.rotation.y = atan2(-_way.x, -_way.z)
+	if not Aim.trigger:
+		_cooldown = maxf(0.0, _cooldown)
+	elif _cooldown <= 0.0:
+		_cooldown = maxf(0.0, _cooldown + fire_interval)
+		fire.emit(global_position, _way)
 
 
 func set_evolved() -> void:
