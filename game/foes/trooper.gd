@@ -58,7 +58,8 @@ static func fell(unit: Node3D, rest := 0.0) -> void:
 func _process(delta: float) -> void:
 	if _unit:
 		act = _unit.figure
-		_born = minf(1.0, _born + delta / BIRTH_TIME)
+		if _born < 1.0:
+			_born = minf(1.0, _born + delta / BIRTH_TIME)
 		if act.w <= 0.0:
 			act.w = _born - 1.0
 		gait.y = rotate_toward(gait.y, _unit.heading, turn * delta)

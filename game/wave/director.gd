@@ -212,9 +212,12 @@ func _physics_process(delta: float) -> void:
 		_separate()
 		_separation_timer = 0.08
 	# A signal receiver can kill, pause or remove a unit during this step.
+	var tree := get_tree()
+	var prey := _pilot.global_position
+	var core := keep.global_position if siege else Vector3.INF
 	for unit in _swarm.duplicate():
-		if is_instance_valid(unit) and unit.alive and not get_tree().paused:
-			unit.advance(delta, _heading(unit), _pilot.global_position)
+		if is_instance_valid(unit) and unit.alive and not tree.paused:
+			unit.advance(delta, _heading(unit, prey, core), prey)
 
 # End of a round. The rare one leaves as if it had escaped, so its panel closes too.
 func halt() -> void:
@@ -247,11 +250,10 @@ func add_foe(foe: Node3D) -> void:
 	foe.tree_exiting.connect(_swarm.erase.bind(foe))
 	_swarm.append(foe)
 
-func _heading(unit: Node3D) -> Vector3:
-	var prey := _pilot.global_position
-	if not is_instance_valid(keep):
+## Without a core everything runs straight to its prey.
+func _heading(unit: Node3D, prey: Vector3, core: Vector3) -> Vector3:
+	if not core.is_finite():
 		return prey
-	var core := keep.global_position
 	if unit.quarry == keep:
 		return core + unit.berth
 	# Hunters walk around the core. A 刀 needs its true line for the dash.

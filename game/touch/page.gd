@@ -23,7 +23,7 @@ var _song: Font = preload("res://fonts/serif.tres")
 var _boxes := {} # Key -> Rect2, new in every picture.
 var _down := ""
 var _at := Vector2.ZERO # Where the finger was last.
-var _pull := Vector2.ZERO # How far it has moved since.
+var _pull := Vector2.ZERO # How far it has moved for that.
 var _since := 0
 var _left := 0.0 # What is free between notch and notch.
 var _right := 0.0
@@ -88,8 +88,8 @@ func _under(at: Vector2) -> String:
 func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	if event is InputEventMouse:
+		_pull = event.position - _at if event is InputEventMouseMotion else Vector2.ZERO
 		_at = event.position
-		_pull = event.relative if event is InputEventMouseMotion else Vector2.ZERO
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_down = _under(event.position) if Time.get_ticks_msec() - _since > GUARD else ""
