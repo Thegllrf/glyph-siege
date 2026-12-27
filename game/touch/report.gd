@@ -14,10 +14,15 @@ func _open() -> bool:
 	return paper == null or not paper.page.visible
 
 
+func _process(delta: float) -> void:
+	super(delta)
+	if visible:
+		modulate = _app.run.get_node("HUD").modulate # The picture before it comes first, see finale/ending.gd.
+
+
 func _paint() -> void:
 	var run: CanvasLayer = _app.run
 	var hud: Control = run.get_node("HUD")
-	modulate = hud.modulate # The picture before it comes first, see finale/ending.gd.
 	var won: bool = run.won
 	var tint := JADE if won else Color("a9cbd8")
 	var box := Rect2(_right - 860, 20, 860, _low - 24)
