@@ -77,7 +77,7 @@ func _table() -> void:
 				check(is_equal_approx(shown, roundf(shown)), stroke.id + " says exactly what it gives")
 	check(Strokes.spent(0) == 0 and Strokes.spent(2) == 32 and Strokes.spent(5) == 184, "prices add up")
 	check(Strokes.sum("竖", 5) == {"max_hp": 3.0, "mend": 2.0} and Strokes.sum("竖", 0).is_empty(), "gifts add up")
-	check(Strokes.text({"damage": 0.04}) == "伤害 +4%" and Strokes.text({"reroll": 1}) == "每次歇战免费换货 +1 次", "texts")
+	check(Strokes.text({"damage": 0.04}) == "伤害 +4%" and Strokes.text(Strokes.sum("竖", 5), true) == "耐久 +3，修复 +2", "texts")
 
 
 func _learning() -> void:
