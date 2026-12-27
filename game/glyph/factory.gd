@@ -839,7 +839,7 @@ class Rig extends Drive:
 		inside = -way.x * side
 		if model == "車": # The further inside and to the front, the higher.
 			way.x = maxf(way.x * side, -0.6) * side
-			way.y = maxf(way.y, lerpf(way.y, maxf(way.z, 0.0) * 1.0 + .45, smoothstep(0.0, .4, inside)))
+			way.y = maxf(way.y, lerpf(way.y, maxf(way.z, 0.0) + 0.45, smoothstep(0.0, 0.4, inside)))
 		way = way.normalized()
 		var axis: Vector3 = tips[i][0].normalized()
 		var flat: Vector3 = tips[i][2]
