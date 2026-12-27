@@ -27,6 +27,7 @@ static func edges() -> Vector4:
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	_app = get_parent()
 	var window := get_window()
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -38,10 +39,7 @@ func _ready() -> void:
 	layer.add_child(sides)
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
-	if _app.run:
-		pad = Pad.new(_app)
-		_app.overlay.add_child(pad)
-		_app.overlay.move_child(pad, 0)
+	_process(0.0)
 
 
 func _added(node: Node) -> void:
@@ -64,3 +62,7 @@ func _fit(control: Control) -> void:
 
 func _process(_delta: float) -> void:
 	sides.visible = _app.mode != _app.Mode.RUNNING
+	if pad == null and _app.run:
+		pad = Pad.new(_app)
+		_app.overlay.add_child(pad)
+		_app.overlay.move_child(pad, 0)

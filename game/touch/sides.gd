@@ -1,5 +1,5 @@
 extends Control
-## Fills the picture to the left and right of a page that is only 1600 wide.
+## Fills the picture around a page that is only 1600 x 900.
 
 const INK := Color("070f10")
 const EDGE := Color("655b43")
@@ -15,9 +15,9 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var wide := (size.x - 1600.0) * 0.5
-	if wide < 1.0:
-		return
-	for left: float in [0.0, size.x - wide]:
-		draw_rect(Rect2(left, 0, wide, size.y), INK)
-		draw_rect(Rect2(wide - 2.0 if left == 0.0 else left, 0, 2, size.y), EDGE)
+	var page := Rect2((size - Vector2(1600, 900)) * 0.5, Vector2(1600, 900))
+	for part: Rect2 in [Rect2(0, 0, page.position.x, size.y), Rect2(page.end.x, 0, page.position.x, size.y),
+			Rect2(0, 0, size.x, page.position.y), Rect2(0, page.end.y, size.x, page.position.y)]:
+		if part.size.x >= 1.0 and part.size.y >= 1.0:
+			draw_rect(part, INK)
+			draw_rect(part, EDGE, false, 2)
