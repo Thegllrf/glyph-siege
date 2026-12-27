@@ -2,7 +2,8 @@ extends "res://checks/play_round.gd"
 ## The bot for games that go on later. tools/play_on.py starts it twice with the same seed: once it plays without a
 ## stop, once it leaves in every break and a new process goes on from the file. Both must print the same.
 ## godot --headless --fixed-fps 60 --path game -s res://last/play_on.gd -- --duration=480 --bot=guard --seed=1 --folder=<empty folder>
-## --show=CLOCK prints every value of the state at this moment, to find what differs. --every=N prints a line after N ticks.
+## To find what differs: --dump=FROM:TO prints every value of the siege and of all enemies between these two ticks,
+## --every=N a line after N ticks.
 ## --wild keeps tokens, locks, turns, calls and rolls at random, changes the mech and uses the great strike.
 ## --leave ends the process in every break, after some purchases. --again goes on. --rounds=N ends after N breaks.
 
@@ -18,7 +19,7 @@ var resuming := false
 var rounds := 0
 var every := 300
 var wild := false
-var show := -1
+var dump := PackedStringArray(["0", "-1"])
 var patience := 0 # Things to do in this break before it leaves.
 var rest := 0
 var notes := {}
@@ -33,8 +34,8 @@ func _initialize() -> void:
 			rounds = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--every="):
 			every = int(arg.get_slice("=", 1))
-		elif arg.begins_with("--show="):
-			show = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--dump="):
+			dump = arg.get_slice("=", 1).split(":")
 		elif arg == "--wild":
 			wild = true
 		elif arg == "--leave":
@@ -132,7 +133,7 @@ func _process(delta: float) -> bool:
 			_wild_fight()
 	if results.is_empty() and siege and is_instance_valid(run) and clock % every == 1 and not paused:
 		print(_digest())
-	if show == clock and not paused:
+	if clock >= int(dump[0]) and clock <= int(dump[1]) and siege and not paused:
 		_tell_all()
 	if rounds and is_instance_valid(run) and run.held == rounds:
 		print(_digest())
@@ -142,10 +143,13 @@ func _process(delta: float) -> bool:
 
 func _tell_all() -> void:
 	var all: Dictionary = Last.State.owners(current_scene)
+	var mobs := get_nodes_in_group("mobs")
+	for i in mobs.size():
+		all["mob %d %s" % [i, mobs[i].get_script().resource_path.get_file()]] = mobs[i]
 	for name: String in all:
 		var values: Dictionary = Last.State._values(all[name], [])
 		for key: String in values:
-			print("%s.%s = %s" % [name, key, var_to_str(values[key]).replace("\n", " ")])
+			print("%d %s.%s = %s" % [clock, name, key, var_to_str(values[key]).replace("\n", " ")])
 
 
 ## One line about everything that is on the board and in the books.

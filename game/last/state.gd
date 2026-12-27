@@ -14,8 +14,9 @@ const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const Book := preload("res://strokes/book.gd")
 const Elements := preload("res://phases/elements.gd")
+const Stage := preload("res://fx/stage.gd")
 ## Only for the picture, or worth nothing without the enemies that were there.
-const LEFT_OUT := {"arms": ["now"], "waves": ["_plan"], "weapon": ["_thrown"], "arm moon": ["_cuts"]}
+const LEFT_OUT := {"stage": ["_warm"], "arms": ["now"], "waves": ["_plan"], "weapon": ["_thrown"], "arm moon": ["_cuts"]}
 const MAIN: Array[String] = ["_tough", "_refused"]
 const TOKEN: Array[String] = ["age", "phase", "base", "start", "travel", "duration"]
 const TICKET: Array[String] = ["_age", "_flight"]
@@ -26,6 +27,8 @@ static func owners(app: Node) -> Dictionary:
 	var all := {"run": app.run, "bag": siege.bag, "wheel": app.forge.wheel, "track": siege.track, "stall": siege.stall,
 		"forge": app.forge, "touch": app.forge.touch, "siege": siege, "keep": siege.keep, "edict": siege.edict,
 		"escort": siege.escort, "barrage": siege.barrage, "waves": app.waves, "schedule": app.waves.schedule,
+		# The effects throw the same dice as the hits, more of them or fewer by how fast they came of late.
+		"stage": Stage.of(app.arena),
 		"weapon": app.weapon, "pilot": app.pilot, "arms": app.arms, "peck": app.peck, "tally": app.tally}
 	for i: int in siege.wings.size():
 		all["wing %d" % i] = siege.wings[i]
