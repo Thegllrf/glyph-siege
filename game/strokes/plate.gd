@@ -3,7 +3,7 @@ extends Control
 
 const Book := preload("res://strokes/book.gd")
 const Ink := preload("res://strokes/ink.gd")
-const BOX := Rect2(703, 616, 262, 131)
+const BOX := Rect2(703, 616, 274, 131)
 const BRASS := Color("e0b977")
 const TEXT := Color("f2eee0")
 const DIM := Color("b0b9b0")
@@ -55,8 +55,8 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var bold := get_theme_font("bold", "Menu")
 	draw_string(bold, Vector2(132, 37), "永字八法", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
-	draw_rect(Rect2(226, 13, 26, 28), BRASS, false, 1.0)
-	draw_string(bold, Vector2(233, 34), "5", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, BRASS)
+	draw_rect(Rect2(237, 13, 26, 28), BRASS, false, 1.0)
+	draw_string(bold, Vector2(244, 34), "5", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, BRASS)
 	Ink.drop(self, Vector2(144, 66), 27)
 	draw_string(bold, Vector2(161, 75), "%d 墨" % Book.ink(), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, BRASS)
 	if able:
@@ -68,4 +68,4 @@ func _draw() -> void:
 		words = "八笔练满"
 	elif Book.earned:
 		words = "再有 %d 墨可练" % Book.short()
-	draw_string(font, Vector2(132, 109), words, HORIZONTAL_ALIGNMENT_LEFT, 124, 18, DIM)
+	draw_string(font, Vector2(132, 109), words, HORIZONTAL_ALIGNMENT_LEFT, 134, 18, DIM)

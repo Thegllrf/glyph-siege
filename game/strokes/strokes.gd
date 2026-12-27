@@ -64,6 +64,7 @@ static func hand(bag: RefCounted, chance: RandomNumberGenerator) -> Array:
 	while result.size() < HAND and pool:
 		var id: String = pool.pop_at(chance.randi_range(0, pool.size() - 1))
 		var item: Dictionary = Catalog.ITEMS[id]
-		result.append({"id": id, "glyph": item.glyph, "title": item.title, "enabled": true, "status": "整局有效",
-			"detail": "  ".join(Catalog.lines(id).map(func(line: Dictionary) -> String: return line.text))})
+		var lines := Catalog.lines(id).map(func(line: Dictionary) -> String: return line.text)
+		result.append({"id": id, "glyph": item.glyph, "title": item.title, "enabled": true, "detail": lines[0],
+			"status": "，".join(lines.slice(1)) if lines.size() > 1 else "整局有效"})
 	return result

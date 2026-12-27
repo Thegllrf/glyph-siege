@@ -90,6 +90,7 @@ func _ready() -> void:
 		add_child(packs)
 	Options.route(sfx)
 	menu.setup.changed.connect(_tuned)
+	menu.strokes.page.cue.connect(sfx.cue)
 	menu.muted = muted
 	sfx.muted = muted
 	if pending_duration != 0:

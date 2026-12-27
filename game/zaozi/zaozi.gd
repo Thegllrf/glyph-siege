@@ -11,6 +11,7 @@ const Codex := preload("res://zaozi/codex.gd")
 const Finish := preload("res://zaozi/finish.gd")
 const Ask := preload("res://zaozi/ask.gd")
 const Book := preload("res://zaozi/book.gd")
+const Tally := preload("res://strokes/tally.gd") # The ink of 永字八法.
 const Effects := preload("res://core/sfx.gd")
 const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
@@ -89,9 +90,11 @@ func _fight() -> void:
 
 func _after() -> void:
 	if game.is_over():
+		var won := game.wins >= Run.WINS
+		finish.ink = Tally.sum(Tally.spelling(game.wins, won))
+		Tally.Book.earn(finish.ink)
 		_show(finish)
 		finish.open(game, deeds)
-		var won := game.wins >= Run.WINS
 		_play("win" if won else "defeat", "calm" if won else "")
 		return
 	game.next()
