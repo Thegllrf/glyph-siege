@@ -28,6 +28,14 @@ func _ready() -> void:
 	_page.shown()
 
 
+## For the line that the page shows when its address ends in ?info.
+func _process(_delta: float) -> void:
+	if _page == null or not _page.info:
+		set_process(false)
+	elif Engine.get_process_frames() % 30 == 0:
+		_page.scale = get_viewport().scaling_3d_scale
+
+
 ## The tab was hidden, the window lost the focus, or the player left the full screen.
 static func pause(_arguments: Array = []) -> void:
 	if is_instance_valid(_main) and _main.mode == _main.Mode.RUNNING:
