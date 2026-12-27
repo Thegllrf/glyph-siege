@@ -146,29 +146,31 @@ def chariot():
 # ------------------------------------------------------------ 尸
 
 def corpse():
-    m = Trooper('尸', (1.4, 1.4), tempo=6.5, stride=.20, step=.10)
+    m = Trooper('尸', (1.4, 1.36), tempo=6.5, stride=.20, step=.10)
     # It drags itself along: the back rolls, the front claw reaches ahead, rears up for the blow and comes down.
     m.joint('body', (0, .7, -.3), None, bob=((3, 0, 0), (0, .03, 0)), sin=((0, 0, 4), (.03, 0, 0)), warn=((-20, 0, 4), (0, .10, -.16)), strike=((24, 0, -5), (0, -.10, .34)),
             hit=((-14, 0, 7), (0, 0, -.12)), fall=((30, 0, 14), (0, -.34, .10)))
     lean = radians(24)
     face = np.array((0, sin(lean), cos(lean)))
     q = lambda u, v, lift=0.: np.array((u, .04 + v*cos(lean), .45 - v*sin(lean))) + face*lift
-    m.joint('claw', q(-.62, 1.4, .06), 'body', 0., warn=((-46, 0, -10), (0, .10, 0)), strike=((26, 0, 6), (0, 0, .10)))
-    m.joint('arm', q(.68, 1.5, .02), 'body', pi, sin=((-9, 0, 0), (0, 0, 0)), warn=((-30, 0, 12), (0, 0, 0)), strike=((34, 0, -8), (0, 0, .06)))
+    # Its hunch goes straight towards the high camera: from there the character stays square, from the low one the back is a hump.
+    up = np.array((0, sin(radians(44)), cos(radians(44))))
+    m.joint('claw', q(-.64, 1.36, .05), 'body', 0., warn=((-46, 0, -10), (0, .10, 0)), strike=((26, 0, 6), (0, 0, .10)))
+    m.joint('arm', q(.70, 1.46, .0) - up*.1, 'body', pi, sin=((-9, 0, 0), (0, 0, 0)), warn=((-30, 0, 12), (0, 0, 0)), strike=((34, 0, -8), (0, 0, .06)))
     m.joint('jaw', q(0, 1.2, .1), 'body', idle=((5, 0, 0), (0, 0, 0)), warn=((-26, 0, 0), (0, -.02, .02)), strike=((14, 0, 0), (0, 0, .04)))
     a = dict(front=face, section=lean_tier(), sink=0, stations=5, fine=1, tips=(0, .2), caps=(FLANK, FLANK))
     # The ridge of the bars lies low, so that their broad face looks up to the light and the camera.
     bar = dict(a, section=low_tier(), phase=1.25, fine=2, bow=.03, tips=(0, 0))
     # 1: brow and back with two slanted eyes, then the corner and the short arm.
-    m.add(plate([q(-.74, 1.36, .0), q(.0, 1.42, .10), q(.62, 1.47, .02)], .225, .74, keys=((0, .5), (.25, 1.), (.75, .95), (1, .8)), thick=((0, .35), (.3, 1), (.8, .95), (1, .5)), skew=(.5, -.3), **bar))
-    m.add(plate([q(.68, 1.60, .02), q(.68, 1.1, .16), q(.52, .66, .22)], .22, .55, keys=((0, .7), (.3, 1.08), (1, .55)), skew=(-.6, .5), phase=1., **a), 'arm')
+    m.add(plate([q(-.80, 1.34, -.02) - up*.10, q(-.42, 1.39, .04) + up*.12, q(-.04, 1.42, .08) + up*.34, q(.36, 1.45, .05) + up*.20, q(.70, 1.47, .0) - up*.12], .225, .70, keys=((0, .5), (.25, .95), (.5, 1.04), (.75, .95), (1, .8)), thick=((0, .35), (.25, .9), (.5, 1.15), (.8, .9), (1, .5)), skew=(.5, -.3), **dict(bar, stations=7)))
+    m.add(plate([q(.70, 1.58, -.02) - up*.12, q(.71, 1.10, .18) - up*.04, q(.66, .62, .20) - up*.06], .22, .55, keys=((0, .7), (.3, 1.08), (1, .55)), skew=(-.6, .5), phase=1., **a), 'arm')
     for e in (-1, 1):
-        m.add(lamp(q(.02 + .08*e, 1.34, .455), q(.02 + .40*e, 1.50, .41), .055, .05, face, fine=7, phase=1.))
-    m.add(plate([q(-.46, .86, -.02), q(.0, .84, .0), q(.50, .86, -.02)], .165, .56, skew=(0, 0), keys=((0, 1), (.5, .85), (1, 1)), **dict(bar, phase=2.25)))       # 2: hip
+        m.add(lamp(q(-.03 + .08*e, 1.32, .42) + up*.29, q(-.03 + .36*e, 1.46, .37) + up*(.18 + .03*e), .055, .06, face, fine=7, phase=1.))
+    m.add(plate([q(-.48, .86, .02), q(.0, .84, .0) - up*.10, q(.60, .86, -.04)], .165, .56, skew=(0, 0), keys=((0, 1), (.5, .85), (1, 1)), **dict(bar, phase=2.25)))       # 2: hip
     # 3: thigh and shin. It stands on it.
     stand = m.stance(q(0, 1.3)[1])
-    m.add(plate([q(-.60, 1.50, .06), q(-.62, 1.1, .20), q(-.64, .70, .22)], .23, .62, keys=((0, .7), (.3, 1.06), (1, .8)), skew=(-.7, .5), phase=3., **a), 'claw', stand)
-    m.add(plate([q(-.65, .66, .20), q(-.71, .30, .10), q(-1.10, -.21, .42)], .21, .44, keys=((0, .75), (.35, 1.04), (1, .02)), thick=((0, .9), (.3, 1), (1, .05)), skew=(-.5, 0), front=face, section=lean_tier(), sink=0, stations=7, fine=1, tips=(.1, 0), crisp=False, caps=(FLANK, FLANK), phase=3.), 'claw', stand)
+    m.add(plate([q(-.64, 1.46, .0) - up*.04, q(-.70, 1.06, .26), q(-.66, .68, .28)], .23, .60, keys=((0, .7), (.3, 1.06), (1, .8)), skew=(-.7, .5), phase=3., **a), 'claw', stand)
+    m.add(plate([q(-.67, .64, .26), q(-.80, .26, .20), q(-1.36, -.36, .66)], .21, .44, keys=((0, .75), (.35, 1.04), (1, .02)), thick=((0, .9), (.3, 1), (1, .05)), skew=(-.5, 0), front=face, section=lean_tier(), sink=0, stations=7, fine=1, tips=(.1, 0), crisp=False, caps=(FLANK, FLANK), phase=3.), 'claw', stand)
     for e in (-1, 1):       # fangs
         m.add(sweep([(*q(.02 + .30*e, 1.25, .16), .075, .07), (*q(.02 + .28*e, 1.14, .22), .05, .05), (*q(.02 + .22*e, 1.04, .24), .004, .004)], (np.array([(-1, 0), (0, 1), (1, 0), (0, -1)]), [CUT]*4, [False]*4), face, 4, phase=PART), 'jaw')
     # The haunches: knees high beside the back, feet far behind it.
