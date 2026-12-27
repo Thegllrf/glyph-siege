@@ -437,7 +437,7 @@ func _cloud(delta: float) -> void:
 	_part("Crown").rotation = Vector3(0.10 * shy, spin - 0.8 * head.rotation.y + 0.06 * sin(t * 0.5), 0.0)
 	_part("Crown").basis = Basis(Vector3.BACK, -slip - 0.6 * head.rotation.z + 0.05 * twitch) * _part("Crown").basis
 	_part("Crown").position = _homes.Crown + Vector3(0.05 * wild, 0.05 * kick, 0.0)
-	_part("BrimR").rotation.z = -0.62 * wild + 0.06 * twitch - 0.05 * sin(t - 0.8)
+	_part("BrimR").rotation = Vector3(0.0, 0.62 * wild, -0.58 * wild + 0.06 * twitch - 0.05 * sin(t - 0.8)) # Back, clear of her face.
 	_part("BrimL").rotation.z = 0.05 * sin(t - 0.8) - 0.10 * wild
 	# The sleeves. Each plate follows the one above it a little later.
 	for side: String in ["L", "R"]:

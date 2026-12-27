@@ -134,7 +134,7 @@ void fragment() {
 	float hole = smoothstep(pixel, -pixel, edge) * step(2.1, ruin);
 	float bare = smoothstep(pixel, -pixel, abs(edge) - .018) * step(2.1, ruin);
 	float socket = length(p - vec2(-.44, .10));
-	c = mix(c, vec3(.035, .04, .055) * (1. + .8 * step(.5, fract(p.y * 9.))), hole);
+	c = mix(c, vec3(.010, .011, .016) * (1. + .5 * step(.5, fract(p.y * 9.))), hole);
 	glow *= 1. - hole;
 	c = mix(c, vec3(.30, .34, .42), max(bare, hole * smoothstep(.022 + pixel, .016, abs(socket - .18))));
 	glow += hole * light_of(rage) * smoothstep(.12 + pixel, .12 - pixel, socket) * (1.6 + 2.4 * smoothstep(.10, .0, socket));
@@ -145,7 +145,7 @@ void fragment() {
 	vec3 base = light_of(c);
 	ALBEDO = shown(base * .62);
 	ROUGHNESS = rough;
-	SPECULAR = .55;
-	METALLIC = max(hole * .6, gilt * .75);
+	SPECULAR = mix(.55, .08, hole);
+	METALLIC = gilt * .75;
 	EMISSION = shown(base * (.10 + .24 * facing) + glow * heat * 1.5 + flash * (base * .5 + .1));
 }
