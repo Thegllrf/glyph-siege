@@ -22,6 +22,10 @@ func _open() -> bool:
 	return now
 
 
+func _moving() -> bool:
+	return not _yard._beats.is_empty()
+
+
 func _paint() -> void:
 	_state = _yard._state
 	_veil(0.97)

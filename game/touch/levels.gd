@@ -6,6 +6,11 @@ func _open() -> bool:
 	return _app.siege != null and _app.siege.prep.is_visible_in_tree()
 
 
+## The next three can come by themselves when the time is up.
+func _moving() -> bool:
+	return _app.siege.prep._guard > 0.0
+
+
 func _paint() -> void:
 	_veil()
 	var prep: Control = _app.siege.prep
