@@ -83,14 +83,14 @@ void fragment() {
 	float vein = 1.-abs(texture(grain,(p+sink*.18)*.045+roll*3.1).g*2.-1.);
 #if FIELD == 1
 	// Slate, swept by the wind. Powder lies in the corners and along the walls.
-	vec3 stone = mix(vec3(.0100,.0160,.0225),vec3(.0200,.0330,.0460),smoke)*mix(.72,1.25,roll);
+	vec3 stone = mix(vec3(.0220,.0265,.0310),vec3(.0430,.0535,.0620),smoke)*mix(.76,1.24,roll); // Light enough for dark wheels, grey enough for the blue 水.
 	stone += vec3(.030,.050,.066)*smoothstep(.960,1.,vein)*smoke;
 	float ripple = texture(grain,p*vec2(.085,.36)+broad.gb*.10).r;
 	float powder = smoothstep(.57,.76,broad.r*.36+ripple*.44+fine.r*.18+.26*smoothstep(10.5,14.2,border)-.06*smoothstep(.2,.9,cut));
 	vec3 snow = vec3(.034,.050,.068)*(.62+.50*fine.g+.40*ripple);
 #elif FIELD == 2
 	// Cast iron, worn bare where feet drag over it, with rivets and a tread.
-	vec3 stone = mix(vec3(.0105,.0112,.0130),vec3(.0250,.0268,.0300),smoke)*mix(.66,1.30,roll);
+	vec3 stone = mix(vec3(.0185,.0197,.0228),vec3(.0410,.0438,.0490),smoke)*mix(.72,1.28,roll);
 	vec2 weave = p*4.6;
 	vec2 bar = fract(weave)-.5;
 	bar = mod(floor(weave.x)+floor(weave.y),2.) > .5 ? bar.yx : bar;
