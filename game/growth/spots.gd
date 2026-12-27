@@ -9,36 +9,36 @@ const LONGER := [1.0, 1.06, 1.12, 1.2] ## The weapon itself, for each step of "p
 const ITEMS := {
 	"車": {
 		"power": [
-			[["fang", "Rail*", Vector3(4.05, 2.00, -.32), Vector3(.95, .35, -.1), Vector3.BACK, 1.1],
-				["fang", "Rail*", Vector3(3.80, 2.10, -.32), Vector3(-.35, 1.0, -.1), Vector3.BACK, -1.0]],
-			[["edge", "Rail*", Vector3(4.32, 2.05, -.36), Vector3(.52, .88, -.18), Vector3.BACK, 1.35]],
-			[["edge", "Rail*", Vector3(3.62, 2.35, -.36), Vector3(.30, .88, -.18), Vector3.BACK, 1.35]],
+			[["fang", "Rail*", Vector3(2.52, 4.30, -2.05), Vector3(.75, .55, .30), Vector3(-.7, .7, .1), 1.0],
+				["fang", "Rail*", Vector3(2.66, 4.50, -2.50), Vector3(.75, .60, -.05), Vector3(-.7, .7, .1), 1.0]],
+			[["edge", "Rail*", Vector3(2.60, 4.36, -2.10), Vector3(.55, .55, -.75), Vector3(-.7, .7, .1), 1.35]],
+			[["edge", "Rail*", Vector3(2.28, 4.02, -2.05), Vector3(.10, .22, -1.0), Vector3(-.7, .7, .1), 1.45]],
 		],
 		"rate": [
-			[["coil", "Fore*", Vector3(3.62, 1.86, -.45), Vector3(.75, -.80, .80), Vector3.BACK, .50]],
-			[["coil", "Fore*", Vector3(3.30, 2.20, -.78), Vector3(.75, -.80, .80), Vector3.BACK, .56]],
-			[["feeder", "Arm*", Vector3(2.70, 2.20, -.75), Vector3(-.2, 1.0, .1), Vector3.BACK, 1.5]],
+			[["coil", "Fore*", Vector3(2.24, 4.03, -1.48), Vector3(.34, .03, -.94), Vector3.UP, .34]],
+			[["coil", "Fore*", Vector3(2.10, 4.01, -1.20), Vector3(.55, .05, -.80), Vector3.UP, .40]],
+			[["feeder", "Stroke_1*", Vector3(1.40, 4.18, -.72), Vector3(.05, 1.0, -.2), Vector3.BACK, 1.2]],
 		],
 		"blast": [
-			[["pod", "Cart*", Vector3(1.55, .55, -2.9), Vector3(.12, .80, .55), Vector3(0, -.55, .8), 1.4]],
-			[["pod", "Cart*", Vector3(2.55, .20, -2.6), Vector3(.45, .80, .50), Vector3(0, -.55, .8), 1.2]],
-			[["pod", "Cart*", Vector3(1.85, 1.50, -3.8), Vector3(.18, .85, .45), Vector3(0, -.55, .8), 1.7]],
+			[["pod", "Stroke_1*", Vector3(.88, 4.10, -.62), Vector3(.10, .85, .45), Vector3(0, -.55, .8), 1.05]],
+			[["pod", "Cart*", Vector3(1.70, 3.10, -.35), Vector3(.35, .78, .55), Vector3(0, -.55, .8), 1.05]],
+			[["pod", "Cart*", Vector3(.85, 3.75, -1.35), Vector3(.15, .90, .40), Vector3(0, -.55, .8), 1.45]],
 		],
 		"guard": [
-			[["plate", "Arm*", Vector3(2.55, 1.55, .05), Vector3(.35, 1.0, -.15), Vector3(.1, .15, 1.0), 1.3]],
-			[["plate", "Cart*", Vector3(3.40, -.35, .15), Vector3(.35, .9, -.6), Vector3(.2, .5, .9), 1.5],
-				["skirt", "Cart*", Vector3(1.55, -2.55, 1.0), Vector3(.75, -.75, .3), Vector3(.5, .5, .9), 1.1]],
-			[["wall", "Cart*", Vector3(3.75, -3.15, 1.05), Vector3(.12, 1.0, -.25), Vector3(.35, .25, 1.0), 1.15]],
+			[["plate", "Arm*", Vector3(1.98, 3.55, -.62), Vector3(.35, 1.0, -.15), Vector3(.1, .15, 1.0), 1.0]],
+			[["plate", "Cart*", Vector3(2.66, 2.55, 1.75), Vector3(.10, .72, -.68), Vector3(.1, .68, .72), 1.35],
+				["skirt", "Cart*", Vector3(1.50, .80, 1.72), Vector3(.35, -.85, .3), Vector3(.3, .4, .9), .80]],
+			[["wall", "Cart*", Vector3(2.70, .22, 2.20), Vector3(.08, 1.0, -.10), Vector3(.25, .2, 1.0), 1.05]],
 		],
 		"swift": [
-			[["thruster", "Cart*", Vector3(3.0, .25, -2.9), Vector3(.75, .35, -.9), Vector3.UP, 1.5]],
-			[["fin", "Cart*", Vector3(3.75, -.10, -2.2), Vector3(.75, .65, -.55), Vector3(-.2, .6, 1.0), 1.5]],
-			[["thruster", "Cart*", Vector3(3.9, -.75, -2.6), Vector3(1.0, .15, -.8), Vector3.UP, 1.6]],
+			[["thruster", "Cart*", Vector3(1.30, 2.10, -.45), Vector3(.35, .20, -.90), Vector3.UP, 1.25]],
+			[["fin", "Cart*", Vector3(1.45, 3.10, -.75), Vector3(.60, .55, -.65), Vector3(-.2, .6, 1.0), 1.25]],
+			[["thruster", "Cart*", Vector3(1.15, 1.30, .10), Vector3(.30, .05, -.95), Vector3.UP, 1.45]],
 		],
 		"wing": [
-			[["flag", "Cart*", Vector3(.75, .30, -4.6), Vector3(.22, 1.0, -.15), Vector3.BACK, 1.45]],
-			[["flag", "Cart*", Vector3(1.05, .20, -4.5), Vector3(.66, 1.0, -.15), Vector3.BACK, 1.45]],
-			[["flag", "Cart*", Vector3(1.25, .05, -4.4), Vector3(1.25, .9, -.15), Vector3.BACK, 1.45]],
+			[["flag", "Cart*", Vector3(.40, 3.85, -1.05), Vector3(.22, 1.0, -.25), Vector3.BACK, 1.35]],
+			[["flag", "Cart*", Vector3(.62, 3.80, -1.05), Vector3(.66, 1.0, -.25), Vector3.BACK, 1.35]],
+			[["flag", "Cart*", Vector3(.85, 3.70, -1.05), Vector3(1.25, .9, -.25), Vector3.BACK, 1.35]],
 		],
 	},
 	"馬": {
@@ -163,10 +163,10 @@ const ITEMS := {
 ## Of the elements, from 10 and from 30 tokens on. 1 is the large growth, 2 the small one.
 const GROWN := {
 	"車": [
-		[[1, "Arm*", Vector3(2.15, 1.85, -.75), Vector3(.10, 1.0, -.1), Vector3.BACK, 1.1],
-			[2, "Cart*", Vector3(2.30, -2.75, .75), Vector3(.75, .55, .35), Vector3(0, .3, 1.0), 1.4]],
-		[[1, "Cart*", Vector3(1.0, .55, -3.6), Vector3(.45, 1.0, -.1), Vector3.BACK, 2.1],
-			[2, "Cart*", Vector3(3.35, .15, -1.5), Vector3(.45, 1.0, 0), Vector3.BACK, 1.7]],
+		[[1, "Stroke_1*", Vector3(1.55, 4.05, -.72), Vector3(.10, 1.0, -.1), Vector3.BACK, 1.0],
+			[2, "Cart*", Vector3(1.60, 1.70, 1.05), Vector3(.75, .55, .35), Vector3(0, .3, 1.0), 1.1]],
+		[[1, "Cart*", Vector3(.95, 3.60, -1.05), Vector3(.45, 1.0, -.1), Vector3.BACK, 1.8],
+			[2, "Cart*", Vector3(2.62, 3.12, .35), Vector3(.30, 1.0, 0), Vector3.BACK, 1.3]],
 	],
 	"馬": [
 		[[1, "Cart", Vector3(1.35, -.28, -1.59), Vector3(.25, 1.00, -.20), Vector3.BACK, 1.10],
@@ -192,7 +192,7 @@ const GROWN := {
 	],
 }
 const RING := {
-	"車": ["halo", "Cart", Vector3(0, 1.3, -3.4), Vector3.UP, Vector3.BACK, 2.6],
+	"車": ["halo", "Cart", Vector3(0, 3.3, -1.7), Vector3.UP, Vector3.BACK, 2.6],
 	"馬": ["halo", "Cart", Vector3(.10, .89, -1.89), Vector3.UP, Vector3.BACK, 2.00],
 	"炮": ["halo", "Head", Vector3(-.4, 4.72, -3.63), Vector3.UP, Vector3.BACK, 2],
 	"象": ["halo", "Cart", Vector3(0, 4.1, -2.6), Vector3.UP, Vector3.BACK, 2.6],
