@@ -15,7 +15,6 @@
 |---|---|
 | 英文名 | **Cinnabar Siege**。图上先用它占位，还没有定 |
 | 简介和介绍 | 见第 2 节，改到你满意为止，最后由你自己贴进 Steam |
-| 标题画面 | 建议在公开任何画面之前换掉，原因见第 1 节末尾 |
 
 ## 1. 名字
 
@@ -27,7 +26,7 @@
 
 | 候选 | 理由 | 查重 |
 |---|---|---|
-| 出阵 | 标题画面上现在是这枚红印。两个字，缩小了也看得清 | 没有同名。这个词很常见，三国、战国类游戏的介绍里常用 |
+| 出阵 | 当时标题画面上是这枚红印。两个字，缩小了也看得清 | 没有同名。这个词很常见，三国、战国类游戏的介绍里常用 |
 | 朱砂压境 | 敌方就是「朱砂军」，和英文名 Cinnabar Siege 对得上 | 没有同名 |
 | 笔画成军 | 直接说出特点：笔画拼成一支军队 | 没有同名。相近的有手机游戏《画将军》，玩法不同 |
 | 守核 | 主模式的名字，最老实 | 没有同名。「核」容易让人想到核武器 |
@@ -46,21 +45,21 @@
 
 查过以后去掉的：Strokebound（itch.io 上有名字几乎一样的试作）、Ironstroke（和 Steam 上的 IRONSTRIKE 太像）、Stroke Order（笔顺，搜出来多是学写字的软件）。
 
-**标题画面要先改。** 对方的标志是宋体的「漢字機甲」，下面一行 `HANZI MECHA`（日志 04，00:04）。我们的标题画面也是宋体的「汉字机甲」配一行 `HANZI MECHA`，只差繁简。公开之前应换成第 3 节的笔画字和新的英文名。另外，炮的「远程聚能」和对方的「远距聚能」只差一个字，也建议改。下面的商店文字没有用这个词。
+**标题画面已经换掉（#125）。** 对方的标志是宋体的「漢字機甲」，下面一行 `HANZI MECHA`（日志 04，00:04）。我们原来的标题画面也是宋体名字配同一行英文，只差繁简。现在是自己画的笔画字、红印「出战」和新的英文名。炮的「远程聚能」也改成了「重炮轰城」，因为对方有一个「远距聚能」。
 
 ## 2. 文字
 
-只写了 `main` 里已经有的东西，合并新内容以后再补。没有写价格、日期、奖项、链接和别的游戏。
+只写了 `main` 里已经有的东西，12 月 27 日补上了「造字」「永字八法」、手动瞄准和继续上局。没有写价格、日期、奖项、链接和别的游戏。
 
 ### 简介
 
 官方文档只说「几百个字符」，没有写明数字。多个第三方资料说编辑器的上限是 300 个字符，贴进去时看一眼编辑器里的计数。
 
-> 驾驶一台由汉字笔画拼成的机甲，在云海棋台上守住太极核心。敌人也是字：「刀」会冲刺，「弩」会瞄准，巨大的「死」一步步逼近。十个回合，自动开火，专心走位。用五行令牌和几十种道具，拼出自己的打法。
+> 驾驶一台由汉字笔画拼成的机甲，在云海棋台上守住太极核心。敌人也是字：「刀」会冲刺，巨大的「死」一步步逼近。自动开火，也可以自己瞄准。用打仗得来的墨练「永」字八笔，越练越强。还能玩「造字」：买偏旁部首，拼成汉字，让字自己上场打。
 
-（95 个字符）
+（113 个字符）
 
-> Pilot a war machine built from the strokes of a Chinese character and defend the Taiji core on a board above the clouds. Your enemies are characters too: Blade charges, Crossbow takes aim, a giant Death walks closer. Ten rounds, automatic fire, five elements and dozens of items to combine.
+> Pilot a war machine built from the strokes of a Chinese character and defend the Taiji core. Enemies are characters too: Blade charges, giant Death walks closer. Auto-fire or aim yourself. Practise the eight strokes of 永 for lasting power, or build characters from parts and let them fight.
 
 （290 个字符）
 
@@ -90,11 +89,25 @@
 
 [h2]十个回合，拼出自己的打法[/h2]
 [list]
-[*]每回合 30 到 60 秒。自动瞄准和开火，你只管走位，和决定什么时候放大招「滅」。
+[*]每回合 30 到 60 秒。默认自动瞄准和开火，你只管走位，和决定什么时候放大招「滅」。
+[*]想自己来，就按 T 换成手动瞄准：鼠标指哪打哪，按住左键开火。战斗中随时可以换回来。
 [*]回合之间选强化、逛字铺。五十多种道具，不少要用别的能力来换。
 [*]最多再装两件副武器：引雷针、月牙刃、箭匣，每件三级。
 [*]金、木、水、火、土五种令牌，留着加属性，或者卖掉换钱。比例决定你的命格，也决定命中时的效果。
 [*]买到的东西会长在机甲身上，看得见自己变强。
+[*]每次进字铺都会自动存一次。关掉游戏，下次从字铺继续这一局。
+[/list]
+
+[h2]永字八法[/h2]
+打完一局守核挑战就有墨，输了也有。用墨练「永」字的八笔，每笔五层，墨色一层比一层深，机甲在守核挑战里也一层比一层强。八笔都练过，开局先送一件道具，三选一。练错了可以全部退回，想要原来的难度，也可以关掉加成。
+
+[h2]造字（试玩模式）[/h2]
+换一种玩法：在字铺买偏旁部首，摆在田字格纸上拼成汉字，字自己上场打。
+[list]
+[*]19 个部件，能拼出 31 个字，每个字有自己的本事。
+[*]摆法不同，字就不同：上木下口是「杏」，上口下木是「呆」。
+[*]相邻的字五行相生，出手更快。
+[*]先胜 10 场完成，输满 5 场结束。
 [/list]
 
 [h2]三块战场[/h2]
@@ -135,11 +148,25 @@ The Cinnabar army splits in two: one part hunts you, the other marches on the co
 
 [h2]Ten rounds, your own build[/h2]
 [list]
-[*]Rounds of 30 to 60 seconds. Aim and fire are automatic. You move, and you decide when to release the great strike 滅.
+[*]Rounds of 30 to 60 seconds. By default, aim and fire are automatic. You move, and you decide when to release the great strike 滅.
+[*]Prefer to aim yourself? Press T, point with the mouse and hold the left button to fire. Switch back whenever you like.
 [*]Between rounds, pick upgrades and visit the shop. More than fifty items, and many of them cost you something else.
 [*]Mount up to two extra weapons: lightning rod, crescent blades or arrow box, with three levels each.
 [*]Collect tokens of metal, wood, water, fire and earth. Keep them for their bonus or sell them. Their balance decides your fate, and what your hits do.
 [*]What you buy grows on your machine, so you can see it become stronger.
+[*]The game saves every time you enter the shop. Close it, and continue the same run from there.
+[/list]
+
+[h2]The eight strokes of 永[/h2]
+Every siege brings you ink, even a lost one. Use it to practise 永, the character with which calligraphers learn the eight basic strokes. Each stroke has five levels. The ink gets darker with every level, and your machine gets stronger in the ten-round siege. Once you have practised all eight, each siege begins with a gift: one item out of three. You can take everything back, or switch the bonuses off.
+
+[h2]Building characters (experimental mode)[/h2]
+A different way to play: buy the parts of Chinese characters, place them on a sheet of squared paper, and the characters you form go and fight on their own.
+[list]
+[*]19 parts form 31 characters, and each has its own skill.
+[*]Position matters: 木 above 口 makes 杏, apricot. 口 above 木 makes 呆, dazed.
+[*]Neighbours whose elements feed each other act faster.
+[*]Ten wins complete the run, five losses end it.
 [/list]
 
 [h2]Three battlefields[/h2]
@@ -233,7 +260,7 @@ G=/Applications/Godot-4.5.2.app/Contents/MacOS/Godot
 
 - 库·大图和页面背景没有游戏名，但机甲身上的字还在，因为机甲本身就是字。官方规定库·大图「不能有任何文字」，审核时可能被问到。真被退回，就换成只有战场的画面。
 - 库·大图里三个角色比官方建议的中间 860 × 380 宽，窗口很窄时两边会被裁掉，雨始终在中间。
-- 小图标要交 JPG，脚本出的是 PNG，提交前转一下。Mac 的 ICNS 还没有做。
+- 小图标脚本直接出 JPG。Mac 的 ICNS 用的还是游戏原来的图标，没有换成这一张。
 
 ## 4. 截图
 
@@ -245,15 +272,28 @@ G=/Applications/Godot-4.5.2.app/Contents/MacOS/Godot
 
 | `--run` | 机甲、难度 | 场景 |
 |---|---|---|
-| `clouds` | 車，普通 | 标题、第 1 回合、巨型「死」、字铺 |
-| `late` | 馬，普通 | 第 8 回合敌群、长满装备的馬、敌将「將」 |
-| `rare` | 馬，普通 | 奶奶、熙、雨各一张 |
+| `clouds` | 車，普通 | 标题、第 4 回合俯视大场面、巨型「死」 |
+| `late` | 象，普通 | 字铺、第 8 回合敌群、长满装备的机甲、敌将「將」 |
+| `rare` | 象，普通 | 熙、雨 |
+| `granny` | 象，普通 | 奶奶 |
+| `aim` | 炮，普通 | 手动瞄准，准星压在敌人身上，俯视和低机位各一张 |
 | `snow` | 馬，困难 | 雪夜关城三张 |
 | `foundry` | 炮，炼狱 | 熔炉三张 |
 
-**试拍结果（12 月 26 日）：** 标题、巨型「死」、第 8 回合敌群、长满装备的馬、敌将「將」都拍成了。机器人的車通常在第 6 到 7 回合输掉，所以后面的场景改由馬来打。「奶奶」拍得好，「雨」被自己的馬挡住了一半，「熙」那一局没有靠近镜头，还缺。雪夜和熔炉只空跑过，没有出图。
+「造字」和「永字八法」由另一个脚本拍，约 10 秒：
 
-- **正式的一套等新敌人和稀有敌人合并以后再拍。** 用 `--burst=3` 每个场景拍三张来挑，不满意就换 `--seed`。机器人可能中途输掉，可以先加 `--headless` 空跑几个种子。空跑和真拍的结果不完全一样，只能当参考。
+```sh
+"$G" --path game --resolution 1920x1080 --fixed-fps 60 -s "$PWD/store/pages.gd" -- 输出文件夹
+```
+
+- 造字：机器人从第 1 回合起自己买、自己摆，拍的是第 9 回合，20 格全满，13 个字。只是前面的战斗不放出来。
+- 永字八法：**八笔的层数和剩下的墨是脚本直接设好的，不是玩出来的**。一共 40 层，练了 20 层。页面本身就是游戏里的页面。
+
+**试拍结果（12 月 27 日，0.12.0）：** 所有场景和两个新页面都拍过，每张都看过。「雨」前面没有东西挡着了。第 1 回合太空，改成了第 4 回合。用表里的默认种子，机器人都能活到最后一张。
+
+游戏窗口被挡住或缩小时，macOS 可能不画它。脚本会让游戏停住，等能画了再拍，不会重复拍，也不会漏拍。
+
+- **正式的一套由你从候选里挑，不够再补拍。** 用 `--burst=3` 每个场景拍三张来挑，不满意就换 `--seed`。机器人可能中途输掉，可以先加 `--headless` 空跑几个种子。空跑和真拍的结果不完全一样，只能当参考。
 - 至少交 5 张，其中至少 4 张标成「适合所有年龄」，否则有些地方不显示。标题和字铺最多各用一张，其余都用战斗。
 - 游戏平时按 1600 × 900 画，再放大到窗口（`window/stretch/mode="viewport"`）。脚本改成按窗口大小画，所以截图比玩家在 1080p 屏幕上看到的更清楚。最好让游戏本身也这样画，两边才一致。
 
@@ -276,4 +316,5 @@ G=/Applications/Godot-4.5.2.app/Contents/MacOS/Godot
 - 画面和音乐都用游戏里现成的，音效保留。曲名见 [配乐说明](../music/README.md)。
 - 不写日期、价格、「首款」、「历时多久」。
 - 结尾不放「加入愿望单」的按钮样式，Steam 不允许模仿它的界面。
-- 新敌人和「雨」的四个阶段合并后，14–22 秒可以换成它们。
+- 新敌人和「雨」的四个阶段已经在游戏里，14–22 秒可以换成它们。
+- 「造字」和「永字八法」没有放进来，56 秒里讲不清楚。想要的话，22–30 秒换成练一笔「永」加一场「造字」，字幕改成「一笔一画，都是战力 / Every stroke counts.」。
