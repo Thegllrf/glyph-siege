@@ -26,36 +26,55 @@ def q(u, v, lift=0.):
     return np.array((u, v*cos(LEAN), FRONT - v*sin(LEAN))) + FACE*lift
 
 
-OCTAGON = np.array([(cos(t), sin(t)) for t in np.linspace(0, tau, 10, endpoint=False) + pi/10])
+def tile(path, w, d, front=FACE, keys=((0, .74), (.35, 1.05), (1, .80)), thick=None, **more):
+    """A plate whose folds across and in depth lie on the same lines, so that it needs few corners."""
+    thick = thick or tuple((t, .30 + .70*min(1., k)) for t, k in keys)
+    return plate(path, w, d, front, keys, thick, **dict(dict(stations=3, skew=(0, 0)), **more))
 
 
-def foot(at, wide, tall=.56, turn_=0., phase=.25):
-    """A pillar on a flared sole with three nails of polished steel. `at` is its middle on the ground."""
-    at = np.array(at, float)
-    s = Soup()
-    rows = [(tall, .80, STEEL), (tall - .05, .92, CUT), (tall - .10, .94, LACQUER), (.20, 1.10, CUT), (.16, 1.14, LIGHT), (.11, 1.08, FLANK), (.0, 1.16, FLANK)]
-    n, verts, faces, paint, uv, uv2, sharp = len(OCTAGON), [], [], [], [], [], []
+def drum(at, wide, rows, phase):
+    """The sole: ten flat sides, rows of height, radius and paint from the top down."""
+    ring = [(cos(t), sin(t)) for t in np.linspace(0, tau, 10, endpoint=False) + pi/10]
+    n, verts, faces, paint, uv, uv2, sharp = len(ring), [], [], [], [], [], []
     for y, r, _ in rows:
-        verts += [at + (x*r*wide, y, z*r*wide*1.08) for x, z in OCTAGON]
+        verts += [at + (x*r*wide, y, z*r*wide*1.08) for x, z in ring]
     for i in range(len(rows) - 1):
         for j in range(n):
             k, m = (j + 1) % n, rows[i][2]
-            faces.append((i*n + j, i*n + k, (i + 1)*n + k, (i + 1)*n + j))
+            faces.append((i*n + j, (i + 1)*n + j, (i + 1)*n + k, i*n + k))
             paint.append(m), uv.append([(m, .3)]*4), uv2.append([(.5, phase)]*4)
             sharp += [(i*n + j, (i + 1)*n + j), (i*n + j, i*n + k)]
-    for ring in (range(n), range((len(rows) - 1)*n, len(rows)*n)):
-        faces.append(tuple(ring)), paint.append(STEEL), uv.append([(STEEL, 0)]*n), uv2.append([(.5, phase)]*n)
-        sharp += [(ring[j], ring[(j + 1) % n]) for j in range(n)]
-    s.add(verts, faces, paint, uv, uv2, sharp)
-    s.f = [f if np.dot(np.cross(np.subtract(s.v[f[1]], s.v[f[0]]), np.subtract(s.v[f[2]], s.v[f[0]])), np.mean([s.v[i] for i in f], 0) - at - (0, tall/2, 0)) > 0 else tuple(reversed(f)) for f in s.f]
-    for a in (-42, 0, 42):
-        a = radians(a + turn_)
-        way = np.array((sin(a), 0, cos(a)))
-        s.merge(plate([at + way*wide*.90 + (0, .40, 0), at + way*wide*1.24 + (0, .16, 0), at + way*wide*1.42 + (0, .03, 0)], .19, .20, (way + (0, 1.2, 0)), ((0, .6), (.4, 1), (1, .35)), section=lean_tier(), swap={LACQUER: CUT, LIGHT: STEEL}, stations=4, phase=phase, sink=0, skew=(0, 0), fine=1))
+    for face, base in ((range(n - 1, -1, -1), 0), (range(n), (len(rows) - 1)*n)):
+        faces.append(tuple(base + j for j in face)), paint.append(STEEL), uv.append([(STEEL, 0)]*n), uv2.append([(.5, phase)]*n)
+        sharp += [(base + j, base + (j + 1) % n) for j in range(n)]
+    soup = Soup().add(verts, faces, paint, uv, uv2, sharp)
+    if volume(soup) < 0:
+        soup.f = [tuple(reversed(f)) for f in soup.f]
+    return soup
+
+
+def foot(at, wide, turn_=0., swap=None):
+    """A pillar on a wide sole. The instep is a plate, the last of its stroke, and ends in three broad nails."""
+    at = np.array(at, float)
+    s = drum(at, wide, [(.62, .78, FLANK), (.24, 1.0, CUT), (.20, 1.04, LIGHT), (.15, 1.0, FLANK), (.0, 1.08, FLANK)], .25)
+    spin = lambda a: np.array((sin(radians(a + turn_)), 0, cos(radians(a + turn_))))
+    way = spin(0)
+    s.merge(tile([at + way*wide*.10 + (0, .82, 0), at + way*wide*.80 + (0, .58, 0), at + way*wide*1.12 + (0, .20, 0)], wide*.96, .34, way + (0, 1.3, 0), ((0, .70), (.5, 1.), (1, .92)), phase=.25, swap=swap))
+    for a in (-46, 0, 46):
+        s.merge(plate([at + spin(a)*wide*1.10 + (0, .27, 0), at + spin(a)*wide*1.30 + (0, .02, 0)], wide*.34, .13, spin(a) + (0, .6, 0), ((0, .75), (.5, 1.), (1, .85)), section=lean_tier(), swap={LACQUER: CUT, LIGHT: STEEL}, stations=2, phase=.25, sink=0, skew=(0, 0), fine=1))
     return s
 
 
-BODY = {LACQUER: SECOND}       # what runs away from the player is darker than the character
+def tusk(points, w, d, phase=0.):
+    """A sheath of lacquer, and a long point of bare metal that grows out of it."""
+    at = lambda *t: list(curve(points, np.array(t)))
+    s = tile(at(0, .24, .48, .70), w, d, FACE, ((0, .60), (.35, 1.), (1, .80)), skew=(.0, .0), phase=phase, tips=(.1, .6))
+    return s.merge(plate(at(.64, .76, .88, 1.), w*.74, d*.70, FACE, ((0, .9), (.33, .78), (.67, .48), (1, .02)), ((0, .9), (.33, .8), (.67, .5), (1, .03)), section=lean_tier(), swap={LACQUER: CUT, LIGHT: STEEL}, stations=6, phase=.25, sink=0, skew=(0, 0), fine=1, crisp=False))
+
+
+BODY = {LACQUER: SECOND}                    # what runs away from the player is darker than the character
+RIBS = {LACQUER: FLANK, SECOND: SHELL}
+BACK = {LACQUER: SHELL, SECOND: SHELL, FLANK: SHELL}       # and what looks up behind it darkest
 
 
 def elephant():
@@ -64,100 +83,95 @@ def elephant():
     cart = m.node('Cart', (0, 0, 0), 'Armor')
     m.node('Iris', (0, 2.75, -2.1), 'Armor')
     m.soups['Iris'].merge(ball((0, 2.75, -2.1), .62, CORE, 12, 24))
-    lean = lambda **k: dict(dict(section=lean_tier(), stations=8, sink=.04), **k)
 
     # ---- the skull: a frame with the ridge of the nose in its middle.
+    wall_ = ((0, .80), (.35, 1.05), (1, .72))
     s = m.node('Stroke_3', q(-1.56, 3.45), 'Armor')
-    s.merge(plate([q(-1.56, 4.10, .02), q(-1.60, 3.45, .10), q(-1.52, 2.72, .02)], .29, 1.25, FACE, ((0, .70), (.3, 1.05), (1, .70)), ((0, .7), (.3, 1.), (1, .6)), (-.7, .5), phase=.25, rake=-.2))
+    s.merge(tile([q(-1.56, 3.98, .02), q(-1.60, 3.50, .10), q(-1.52, 2.66, .02)], .29, 1.30, FACE, wall_, skew=(-.4, .5), phase=.25, rake=-.2))
     s = m.node('Stroke_4', q(0, 3.98), 'Armor')
-    s.merge(plate([q(-1.24, 3.96, .02), q(.1, 4.0, .12), q(1.36, 4.04, .02)], .27, .85, FACE, ((0, .86), (.5, .92), (1, 1.)), skew=(.3, .4), phase=.5))
-    s.merge(plate([q(1.56, 4.16, .02), q(1.62, 3.45, .10), q(1.50, 2.72, .02)], .30, 1.25, FACE, ((0, .74), (.3, 1.05), (1, .70)), ((0, .7), (.3, 1.), (1, .6)), (.7, -.5), phase=.25, rake=-.2))
+    s.merge(tile([q(-1.22, 3.96, .04), q(.1, 4.0, .12), q(1.42, 4.04, .04)], .25, .85, FACE, ((0, .86), (.5, .92), (1, 1.)), skew=(.3, .9), phase=.5))
+    s.merge(tile([q(1.60, 4.06, .02), q(1.62, 3.50, .10), q(1.50, 2.66, .02)], .30, 1.30, FACE, wall_, skew=(.9, -.5), phase=.25, rake=-.2, tips=(0, .3)))
     s = m.node('Stroke_5', q(0, 3.4), 'Armor')
-    s.merge(plate([q(0, 3.72, .06), q(0, 3.4, .16), q(0, 3.12, .14)], .17, .55, FACE, ((0, .8), (.5, .9), (1, 1.05)), skew=(0, 0), phase=.25))
+    s.merge(tile([q(0, 3.74, .06), q(0, 3.4, .16), q(0, 3.08, .14)], .15, .50, FACE, ((0, .8), (.5, .9), (1, 1.05)), phase=.25))
     s = m.node('Stroke_6', q(0, 2.86), 'Armor')
-    s.merge(plate([q(-1.22, 2.86, .0), q(0, 2.84, .10), q(1.22, 2.86, .0)], .25, .85, FACE, ((0, .9), (.5, .95), (1, .9)), skew=(-.3, .3), phase=.25))
+    s.merge(tile([q(-1.24, 2.84, .0), q(0, 2.82, .10), q(1.24, 2.84, .0)], .21, .85, FACE, ((0, .9), (.5, .95), (1, .9)), skew=(-.3, .3), phase=.25))
     for e in (-1, 1):
-        s.merge(lamp(q(.30*e, 3.28, .10), q(1.12*e, 3.52, .0), .115, .10, FACE, phase=PART))
-    armor.merge(bone([q(-1.3, 3.40, -.30), q(0, 3.35, -.25), q(1.3, 3.40, -.30)], .16, .16, FACE, mat=STEEL))
+        s.merge(lamp(q(.32*e, 3.24, .06), q(1.08*e, 3.50, -.04), .10, .08, FACE, fine=8))
+    armor.merge(bone([q(-1.3, 3.40, -.36), q(0, 3.35, -.32), q(1.3, 3.40, -.36)], .15, .15, FACE, mat=STEEL))
 
     # ---- the hump. 1 falls to the left, 2 lies across and turns down on the right.
     s = m.node('Stroke_1', q(-1.1, 4.8), 'Armor')
-    s.merge(plate([q(-.42, 5.55, -.10), q(-1.02, 4.86, .12), q(-2.25, 4.16, .02)], .36, .95, FACE, ((0, .55), (.35, 1.06), (.7, .95), (1, .10)), ((0, .6), (.4, 1), (1, .2)), (-.5, .3)))
+    s.merge(tile([q(-.42, 5.60, -.10), q(-1.02, 4.88, .12), q(-2.30, 4.20, .02)], .36, .95, FACE, ((0, .55), (.35, 1.06), (.7, .95), (1, .10)), skew=(-.5, .3)))
     t = m.node('Stroke_2', q(.3, 4.8), 'Armor')
-    t.merge(plate([q(-.62, 4.90, .0), q(.3, 4.92, .10), q(1.12, 4.96, .0)], .29, .85, FACE, ((0, .8), (.6, .95), (1, 1.)), skew=(.4, -.9), phase=.5))
-    t.merge(plate([q(1.10, 4.98, .02), q(.86, 4.66, .06), q(.36, 4.30, .0)], .27, .75, FACE, ((0, .9), (.35, 1.02), (1, .30)), skew=(-.5, .2), phase=.25))
+    t.merge(tile([q(-.62, 4.92, .0), q(.3, 4.94, .10), q(1.16, 4.98, .0)], .26, .85, FACE, ((0, .8), (.6, .95), (1, 1.)), skew=(.4, -.9), phase=.5))
+    t.merge(tile([q(1.14, 5.00, .02), q(.88, 4.68, .06), q(.36, 4.32, .0)], .27, .75, FACE, ((0, .9), (.35, 1.02), (1, .30)), skew=(-.5, .2), phase=.25))
     # The back: three plates like tiles from the hump to the tail. The left half of the body belongs to 1, the right one to 2.
-    ridge = [np.array(p) for p in ((0, 4.42, -1.05), (0, 3.95, -2.15), (0, 3.10, -3.20), (0, 1.95, -3.95))]
+    ridge = [np.array(p) for p in ((0, 4.38, -1.10), (0, 4.02, -2.15), (0, 3.28, -3.25), (0, 2.15, -4.02))]
     for i, (a, b) in enumerate(zip(ridge, ridge[1:])):
         way = unit(b - a)
         up = unit(np.array((0, 1, 0)) - way*way[1])
-        s.merge(plate([a - way*.12 + up*.10*(2 - i)*.5, (a + b)/2 + up*.12, b + way*.10], (1.10, 1.08, .88)[i], .55, up, ((0, .84), (.3, 1.), (.8, .95), (1, .70)), skew=(0, 0), swap=BODY, phase=(.0, .5, .0)[i], tips=(.0, .30), stations=8))
+        s.merge(tile([a - way*.12 + up*.10*(2 - i)*.5, (a + b)/2 + up*.12, b + way*.10], (1.06, 1.12, .94)[i], .55, up, ((0, .84), (.3, 1.), (.8, .95), (1, .70)), swap=BACK, phase=(.0, .5, .0)[i], tips=(.0, .30)))
     for e, soup in ((-1, s), (1, t)):
         flip = MIRROR if e < 0 else None
-        out_ = np.array((1, .12, 0))
-        for z, top, low, w in ((-1.30, 3.92, 1.95, .50), (-2.28, 3.55, 1.65, .52)):
-            soup.merge(plate([(.92, top, z), (1.42, (top + low)/2 + .25, z - .10), (1.18, low, z + .10)], w, .50, lambda p, k: (1, .9 - 1.5*k, 0), ((0, .8), (.35, 1.05), (1, .55)), skew=(.3, -.5), swap=BODY, phase=.0, stations=8), flip)
-    armor.merge(bone([(0, 3.4, -.6), (0, 3.5, -1.4), (0, 3.0, -2.6), (0, 2.2, -3.4)], .34, .34, (0, 1, .3), 8, STEEL))
-    armor.merge(joint((0, 2.35, -.75), (1, 0, 0), .34, 1.9))
-    cart.merge(joint((0, 2.25, -3.15), (1, 0, 0), .34, 2.1))
+        for z, top, low, w in ((-1.36, 3.90, 1.90, .50), (-2.34, 3.70, 1.62, .52)):
+            soup.merge(tile([(.92, top, z), (1.44, (top + low)/2 + .25, z - .10), (1.18, low, z + .10)], w, .50, lambda p, k: (1, .9 - 1.5*k, 0), ((0, .8), (.35, 1.05), (1, .55)), skew=(.3, -.5), swap=RIBS), flip)
+    armor.merge(bone([(0, 3.4, -.6), (0, 3.5, -1.4), (0, 3.1, -2.6), (0, 2.3, -3.4)], .34, .34, (0, 1, .3), 8, STEEL))
+    armor.merge(bone([q(-1.55, 4.40, -.50), q(-.3, 4.62, -.62), q(1.0, 4.72, -.45)], .15, .18, FACE, mat=STEEL))
+    armor.merge(joint((0, 2.30, -.75), (1, 0, 0), .34, 1.9))
+    cart.merge(joint((0, 2.30, -3.15), (1, 0, 0), .34, 2.1))
 
-    # ---- the trunk.
-    way = [q(-.10, 2.50, .22), q(.14, 2.12, .50), q(.34, 1.62, .78), q(.42, 1.10, .92), q(.34, .62, .98), q(.02, .30, 1.0), q(-.50, .38, 1.02)]
+    # ---- the trunk: six rings, the last one curls.
+    way = [q(-.10, 2.52, .24), q(.14, 2.12, .55), q(.34, 1.62, .85), q(.42, 1.10, 1.0), q(.34, .62, 1.06), q(.02, .30, 1.10), q(-.52, .42, 1.14)]
     names = ('Stroke_8', 'Trunk_2', 'Trunk_3')
     for i, name in enumerate(names):
         m.node(name, way[2*i], names[i - 1] if i else 'Armor')
-    wide = (.37, .36, .34, .31, .28, .25)
     for i, (a, b) in enumerate(zip(way, way[1:])):
-        d, soup = unit(b - a), m.soups[names[i//2]]
-        side = np.cross(d, FACE)
-        last = i == 5
-        soup.merge(plate([a - d*.06, (a + b)/2, b + d*.06], wide[i], wide[i]*1.5, FACE, ((0, .82), (.35, 1.04), (1, .20 if last else .86)), ((0, .8), (.4, 1.), (1, .3 if last else .85)), skew=(0, 0), phase=(.0, .25)[i % 2], stations=5, tips=(.1, .35)))
+        d, wide = unit(b - a), (.36, .345, .325, .30, .27, .235)[i]
+        m.soups[names[i//2]].merge(tile([a - d*.06, (a + b)/2, b + d*.06], wide, wide*1.7, FACE, ((0, .82), (.35, 1.04), (1, .20 if i == 5 else .86)), phase=(.0, .25)[i % 2], stations=2, tips=(.1, .35)))
     armor.merge(joint(q(-.06, 2.56, -.30), (1, 0, 0), .26, .9))
 
-    # ---- the tusks.
-    s = m.node('Stroke_7', q(-.36, 2.42), 'Armor')
-    s.merge(edge_blade(q(-.38, 2.40, -.05), q(-2.35, 2.02, .75), FACE, .40, .20, phase=.0, sweep_=-.06))
-    s = m.node('Stroke_9', q(-.10, 1.98), 'Armor')
-    s.merge(edge_blade(q(-.02, 1.98, .05), q(-2.55, 1.02, .95), FACE, .46, .22, phase=.0, sweep_=-.05))
-    s = m.node('Stroke_11', q(.60, 1.90), 'Armor')
-    s.merge(edge_blade(q(.62, 1.88, .10), q(2.05, 2.62, .75), FACE, -.44, .22, phase=.0, sweep_=.08))
+    # ---- the tusks: they reach far out to the player.
+    m.node('Stroke_7', q(-.36, 2.48), 'Armor').merge(tusk([q(-.36, 2.50, -.05), q(-1.0, 2.34, .16), q(-1.70, 2.26, .42), q(-2.35, 2.34, .75)], .22, .30, .25))
+    m.node('Stroke_9', q(-.10, 2.06), 'Armor').merge(tusk([q(-.02, 2.08, .05), q(-.90, 1.74, .30), q(-1.80, 1.52, .68), q(-2.65, 1.56, 1.15)], .27, .36))
+    m.node('Stroke_11', q(.60, 1.96), 'Armor').merge(tusk([q(.60, 1.90, .10), q(1.12, 2.08, .32), q(1.66, 2.34, .68), q(2.15, 2.72, 1.10)], .26, .36))
 
-    # ---- the legs.
-    for name, fore, rail, e, inner, elbow, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (.02, 1.52, .10), (-1.16, .98, .42), (-1.72, .52, .62)),
-                                                     ('Stroke_12', 'ForeR', 'RailR', 1, (.62, 1.70, .10), (1.26, .98, .42), (1.92, .50, .62))):
-        hip, inner, elbow, ankle = np.array((.72*e, 2.15, -.55)), np.array(inner), np.array(elbow), np.array(ankle)
+    # ---- the legs. The upper plate is the stroke, the outer one its shoulder.
+    for name, fore, rail, e, inner, elbow, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (-.10, 1.50, .16), (-1.14, 1.00, .46), (-1.70, .60, .64)),
+                                                     ('Stroke_12', 'ForeR', 'RailR', 1, (.58, 1.72, .12), (1.24, 1.02, .46), (1.84, .58, .64))):
+        hip, inner, elbow, ankle = np.array((.82*e, 2.30, -.55)), np.array(inner), np.array(elbow), np.array(ankle)
         s = m.node(name, hip, 'Armor')
-        s.merge(plate([inner, (inner + elbow)/2 + (0, .06, .08), elbow + (elbow - inner)*.06], .40, .95, FACE, ((0, .55), (.45, 1.0), (1, .95)), ((0, .6), (.4, 1), (1, .9)), skew=(-.5*e, 0), phase=.0))
+        s.merge(tile([inner, (inner + elbow)/2 + (0, .06, .08), elbow + (elbow - inner)*.06], .34, .95, FACE, ((0, .55), (.45, 1.0), (1, .95)), skew=(-.5*e, 0), phase=.0))
+        s.merge(tile([hip + (.30*e, .42, -.06), (hip + elbow)/2 + (.38*e, .10, -.10), elbow + (.10*e, -.12, -.20)], .60, .42, (e, .12, 0), ((0, .62), (.35, 1.05), (1, .66)), swap=BODY, phase=.5))
         s.merge(bone([hip, (hip + elbow)/2 + (0, .0, -.10), elbow - (0, 0, .15)], .22, .30, FACE, mat=STEEL))
-        s.merge(joint(hip, (1, 0, 0), .32, .70))
         s = m.node(fore, elbow, name)
-        s.merge(joint(elbow - (0, 0, .10), (1, .3*e, 0), .30, .74))
-        s.merge(plate([elbow + (.02*e, .02, .06), (elbow + ankle)/2 + (.02*e, .04, .08), ankle + (.02*e, -.06, 0)], .47, .95, FACE, ((0, .74), (.4, 1.06), (1, .86)), skew=(0, 0), phase=.5, stations=8))
+        s.merge(joint(elbow - (0, 0, .10), (1, .3*e, 0), .30, .74, 24))
+        s.merge(tile([elbow + (.02*e, .04, .06), (elbow + ankle)/2 + (.02*e, .04, .08), ankle + (.04*e, -.10, 0)], .40, .95, FACE, ((0, .74), (.4, 1.06), (1, .86)), phase=.0))
         s = m.node(rail, ankle, fore)
-        s.merge(foot((ankle[0] + .10*e, 0, ankle[2] + .02), .56, turn_=14*e))
+        s.merge(foot((ankle[0] + .12*e, 0, ankle[2] + .02), .50, turn_=38*e))
     for side, e in (('L', -1), ('R', 1)):
-        hip, knee, ankle = np.array((1.12*e, 2.25, -3.15)), np.array((1.26*e, 1.22, -2.80)), np.array((1.26*e, .52, -3.05))
+        hip, knee, ankle = np.array((1.12*e, 2.30, -3.15)), np.array((1.24*e, 1.25, -2.80)), np.array((1.24*e, .60, -3.05))
         s = m.node('Leg' + side, hip, 'Cart')
-        s.merge(plate([hip + (.12*e, .62, .10), (hip + knee)/2 + (.20*e, .2, .10), knee + (.14*e, .02, .05)], .66, .60, (e, .15, 0), ((0, .55), (.35, 1.06), (1, .62)), skew=(-.3, .3), swap=BODY, phase=.5, stations=8))
+        s.merge(tile([hip + (.12*e, .66, .10), (hip + knee)/2 + (.22*e, .2, .10), knee + (.14*e, .02, .05)], .70, .62, (e, .15, 0), ((0, .55), (.35, 1.06), (1, .62)), skew=(-.3, .3), swap=BODY, phase=.5))
         s.merge(bone([hip, knee], .24, .30, mat=STEEL))
         s = m.node('Shin' + side, knee, 'Leg' + side)
-        s.merge(joint(knee, (1, 0, 0), .30, .74))
-        s.merge(plate([knee + (.05*e, .10, .20), (knee + ankle)/2 + (.05*e, 0, .22), ankle + (.05*e, -.06, .20)], .42, .80, (0, .1, 1), ((0, .8), (.4, 1.), (1, .9)), skew=(0, 0), swap=BODY, phase=.25, stations=6))
+        s.merge(joint(knee, (1, 0, 0), .30, .74, 24))
+        s.merge(tile([knee + (.05*e, .10, .20), (knee + ankle)/2 + (.05*e, 0, .22), ankle + (.05*e, -.10, .20)], .42, .80, (0, .1, 1), ((0, .8), (.4, 1.), (1, .9)), swap=BODY, phase=.25))
         s = m.node('Foot' + side, ankle, 'Shin' + side)
-        s.merge(foot((ankle[0] + .05*e, 0, ankle[2]), .52, turn_=8*e))
+        s.merge(foot((ankle[0] + .05*e, 0, ankle[2]), .52, turn_=12*e, swap=BODY))
 
     # ---- the ears, folded back along the neck: narrow lines from the front, two sails from the side.
     for side, e in (('L', -1), ('R', 1)):
         flip = MIRROR if e < 0 else None
-        root = np.array((1.58, 3.25, -.55))
+        root = np.array((1.58, 3.16, -.55))
         s = m.node('Fin' + side, root*(e, 1, 1), 'Armor')
-        for tip, w, z in (((1.92, 3.05, -2.05), .42, .0), ((1.98, 2.30, -2.10), .46, .05), ((1.92, 1.55, -1.60), .44, .10)):
-            tip = np.array(tip)
-            s.merge(plate([root + (z, 0, 0), (root*.45 + tip*.55) + (z + .05, 0, 0), tip], w, .22, (1, .1, .15), ((0, .35), (.55, 1.05), (1, .30)), skew=(0, 0), section=lean_tier(), phase=.25, stations=6, sink=.03), flip)
-        s.merge(joint(root - (.05, 0, 0), (1, 0, 0), .26, .36), flip)
-    root = np.array((0, 2.0, -3.95))
+        for i, (a, long) in enumerate(((22, 1.75), (52, 1.95), (82, 1.75))):
+            way = np.array((.02 - .02*i, -sin(radians(a)), -cos(radians(a))))
+            start = root + (.02 + .05*i, 0, 0)
+            s.merge(plate([start + way*.12, start + way*long*.6, start + way*long], .62, .20, (1, .12, .12), ((0, .30), (.62, .98), (1, .86)), ((0, .8), (.62, 1.), (1, .5)), skew=(0, 0), section=lean_tier(), phase=.25, stations=2, sink=.03, tips=(0, .28), swap=BODY), flip)
+        s.merge(joint(root + (.06, 0, 0), (1, 0, 0), .27, .40, 24), flip)
+    root = np.array((0, 2.1, -4.05))
     s = m.node('Tail', root, 'Cart')
-    s.merge(plate([root, root + (0, -.5, -.35), root + (0, -1.25, -.30)], .13, .2, (0, .2, -1), ((0, .8), (.6, .7), (1, .05)), section=lean_tier(), stations=8, phase=PART, crisp=False))
+    s.merge(plate([root, root + (0, -.55, -.35), root + (0, -1.35, -.30)], .15, .2, (0, .2, -1), ((0, .8), (.6, .7), (1, .05)), section=lean_tier(), stations=6, phase=PART, crisp=False, swap=BODY))
     return m
 
 
