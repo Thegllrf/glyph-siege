@@ -10,7 +10,10 @@ seed=400
 for mech in 馬 車 炮 象; do seed=$((seed + 1)); play --phone tour=3 mech=$mech seed=$seed relief=0; done
 # Chance decides what comes early, so the first rounds again and again.
 for mech in 馬 車 炮 象 馬 車 炮 象; do seed=$((seed + 1)); play --phone tour=3 to=3 mech=$mech seed=$seed relief=0; done
-for mech in 馬 炮; do play --phone tour=3 to=1 aim=1 mech=$mech relief=0; done
+for mech in 馬 炮; do
+	play --phone tour=3 to=1 aim=1 mech=$mech relief=0
+	play --phone tour=3 to=3 still=1 mech=$mech relief=0 # Whoever stands still sees other warnings.
+done
 play --phone tour=3 mode=zaozi play=4
 play mode=zaozi play=6
 # Everything the game can show, for computers.

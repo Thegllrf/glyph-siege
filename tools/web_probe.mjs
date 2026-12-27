@@ -173,27 +173,27 @@ function watch(cold) {
 		last = count.links;
 		console.log(`programs ${count.links}, ${count.programs.size} different, blocked ${(count.blocked / 1000).toFixed(1)} s, not warm ${window.warmPrograms?.missed ?? 0}`);
 	}, 1000);
-	// The list for game/warm/programs.js. Shaders share most of their lines.
+	// The list for game/warm/programs.js. Shaders share most of their pieces between two empty lines.
 	count.list = () => {
-		const lines = new Map();
-		const rows = (text) => text.split('\n').map((line) => lines.get(line) ?? (lines.set(line, lines.size), lines.size - 1));
+		const pieces = new Map();
+		const rows = (text) => text.split('\n\n').map((piece) => pieces.get(piece) ?? (pieces.set(piece, pieces.size), pieces.size - 1));
 		const programs = [...count.programs].map(([key, { times, rounds, uniforms, blocks, draws }]) => {
 			const [vertex, fragment, varyings, mode] = JSON.parse(key);
 			return { vertex: rows(vertex), fragment: rows(fragment), varyings: varyings ?? undefined, mode: mode ?? undefined, times, rounds: rounds.length ? rounds : undefined, uniforms: uniforms.flatMap(rows), blocks: blocks.flatMap(rows), draws: [...draws].map(([draw, round]) => ({ ...JSON.parse(draw), round })) };
 		});
-		return JSON.stringify({ attributes: count.attributes, lines: [...lines.keys()], programs });
+		return JSON.stringify({ attributes: count.attributes, pieces: [...pieces.keys()], programs });
 	};
 }
 
 // Adds what this run has seen to the list for game/warm/programs.js.
 function record(file, seen) {
 	const digest = new Function('window', fs.readFileSync(path.join(here, '../game/warm/programs.js'), 'utf8') + '\nreturn digest;')({});
-	const lines = new Map();
+	const pieces = new Map();
 	const all = new Map();
 	for (const list of [fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { programs: [] }, seen]) {
-		const rows = (old) => old.map((row) => lines.get(list.lines[row]) ?? (lines.set(list.lines[row], lines.size), lines.size - 1));
+		const rows = (old) => old.map((row) => pieces.get(list.pieces[row]) ?? (pieces.set(list.pieces[row], pieces.size), pieces.size - 1));
 		for (const { vertex, fragment, varyings, mode, times, rounds, uniforms, blocks, draws } of list.programs) {
-			const text = (all) => all.map((row) => list.lines[row]).join('\n');
+			const text = (all) => all.map((row) => list.pieces[row]).join('\n\n');
 			const key = `${digest(text(vertex))} ${digest(text(fragment))} ${varyings ?? ''}`;
 			const program = { key, vertex: rows(vertex), fragment: rows(fragment), varyings, mode, uniforms: rows(uniforms), blocks: rows(blocks) };
 			const old = all.get(key);
@@ -207,7 +207,7 @@ function record(file, seen) {
 				draws: [...looks].map(([look, round]) => ({ ...JSON.parse(look), round: round === Infinity ? undefined : round })) });
 		}
 	}
-	const text = JSON.stringify({ attributes: seen.attributes, lines: [...lines.keys()], programs: [...all.values()] });
+	const text = JSON.stringify({ attributes: seen.attributes, pieces: [...pieces.keys()], programs: [...all.values()] });
 	fs.writeFileSync(file, text);
 	const upTo = [0, 1, 2, 3, 5, 10].map((last) => `${last}: ${[...all.values()].reduce((sum, one) => sum + (one.rounds ?? []).filter((round) => round <= last).length, 0)}`);
 	console.log(`plain play up to round ${upTo.join(', ')}`);
