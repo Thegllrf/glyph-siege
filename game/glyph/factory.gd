@@ -157,8 +157,10 @@ class ChessRig extends Node3D:
 		drive.recoil(direction)
 
 	## Where the next target stands, seen from the machine. Zero without one.
-	func track(direction: Vector3) -> void:
+	## by_hand: the player aims. The gun follows without a delay, also while it fires.
+	func track(direction: Vector3, by_hand := false) -> void:
 		drive.seek = direction
+		drive.by_hand = by_hand
 
 	func empower() -> void:
 		drive.empower()
@@ -193,6 +195,7 @@ class Drive extends Node:
 	var kick := 0.0
 	var direction := Vector3.ZERO
 	var seek := Vector3.ZERO
+	var by_hand := false
 	var active := 0
 	var braced := false
 
@@ -624,7 +627,7 @@ class Rig extends Drive:
 		var yoke := gun.get_parent_node_3d()
 		var barrel: Vector3 = tips[active][0].normalized()
 		var home := atan2(barrel.x, barrel.z)
-		var way := direction if quiet < HOLD[model] or not seek else seek
+		var way := direction if quiet < HOLD[model] and not by_hand or not seek else seek
 		var goal := home
 		var high := asin(barrel.y)
 		if way and (seek or quiet < 1.8):
@@ -632,7 +635,7 @@ class Rig extends Drive:
 			high = lerpf(LIFT[model].x, LIFT[model].y, smoothstep(0.0, 0.8, cos(goal)))
 			if model == "馬":
 				high = maxf(high, MANE.x * smoothstep(0.2, 0.8, -sin(goal)))
-		var step := 1.0 if quiet == 0.0 else 1.0 - exp(-14.0 * delta)
+		var step := 1.0 if quiet == 0.0 else 1.0 - exp((-80.0 if by_hand else -14.0) * delta)
 		heading = lerp_angle(heading, goal, step)
 		lift = lerpf(lift, high, step)
 		var local := _frame_above(yoke).inverse() * Vector3(sin(heading) * cos(lift), sin(lift), cos(heading) * cos(lift))
