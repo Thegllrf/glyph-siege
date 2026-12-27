@@ -42,7 +42,7 @@ const FOLDS := {
 		"Track": [LIMBS, Vector3(1.4, 0.5, 0.4), Vector3.BACK, 1.5, 0.75],
 		"Head": [LIMBS, Vector3(0.0, -2.6, 1.0), Vector3.UP, -2.4, 0.6],
 		"RailR": [WEAPONS, Vector3.ZERO, Vector3.UP, 0.0, 0.25],
-		"RailL": [WEAPONS, Vector3(0.9, -1.8, 0.6), Vector3.UP, 1.2, 0.4],
+		"RailL": [WEAPONS, Vector3.ZERO, Vector3.UP, 0.0, 0.3],
 		"Fin": [WEAPONS, Vector3(0.9, 0.3, 1.2), Vector3.RIGHT, -1.6, 0.4],
 	},
 	"象": {

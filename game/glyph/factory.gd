@@ -300,7 +300,8 @@ class Rig extends Drive:
 	const WEAPON := {"馬": 0, "炮": 1} # The side of the weapon. 車 changes sides with every shot.
 	const REACH := 1.05 # Half of a cut, in radians.
 	const TURRET := 0.7 # How far the gun on the shoulder turns.
-	const THRUST := {"馬": 0.35, "炮": 0.55}
+	const THRUST := {"馬": 0.35, "炮": 0.35}
+	const MIDDLE := {"炮": 1.7} # Shots leave from here in a change: the mount of a machine that stands on its origin is at its feet.
 	static var _tips := {}
 	var limbs := {}
 	var plates: Array[MeshInstance3D] = []
@@ -319,7 +320,7 @@ class Rig extends Drive:
 	const AXLE := {"車": Vector3(1.0, -0.06, 0.20)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
-	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.10, 0.80)} # The gun looks away, or over the character to the camera.
+	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.16, 0.82)} # The gun looks away, or over the character to the camera.
 	const MANE := Vector2(0.30, 0.95) # To the left the lance of 馬 goes over the neck: how high, and how far the mane lies down for it.
 	const ACROSS := Vector3(0.77, 0.0, 0.64) # The body of 馬 runs back to the right.
 	const GALLOP := {"LegL": 0.0, "LegR": 0.8, "Stroke_7": 3.4, "Stroke_8": 4.2, "Stroke_9": 1.5, "Stroke_10": 2.3}
@@ -451,7 +452,7 @@ class Rig extends Drive:
 	func muzzle(side: int) -> Vector3:
 		if packed:
 			var mount := hull.get_parent_node_3d()
-			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * mount.position.y + direction * 0.4
+			return mount.get_parent_node_3d().get_parent_node_3d().global_position + Vector3.UP * MIDDLE.get(model, mount.position.y) + direction * 0.4
 		var i: int = WEAPON.get(model, active if side < 0 else side)
 		return rails[i].to_global(tips[i][0].lerp(tips[i][1], smoothstep(0.0, 1.0, deployment)))
 
