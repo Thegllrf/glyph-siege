@@ -5,6 +5,9 @@ const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
 const Web := preload("res://web/bridge.gd")
 const Packs := preload("res://packs/packs.gd")
+const Last := preload("res://last/last.gd") # The siege that waits.
+const Ask := preload("res://last/ask.gd")
+const Spelling := preload("res://zaozi/run.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -12,6 +15,7 @@ const TEXT := Color("F2EEE0")
 const DIM := Color("B0B9B0")
 const INK := Color("101818")
 var pausing := false
+var note := "" # Below the buttons of the pause: what becomes of the siege on the way to the title.
 var buttons: Array[Button] = []
 var song: Font = preload("res://fonts/serif.tres")
 var bold: Font
@@ -31,6 +35,7 @@ const CARD := Vector2(284,54)
 const DRILL := 11
 const SETUP := 12
 const ZAOZI := 13
+const LAST := 14
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +60,7 @@ func _ready() -> void:
 	_button("drill",Rect2(414,616,273,73))
 	_button("setup",Rect2())
 	_button("zaozi",Rect2(111,701,576,46))
+	_button("last",Rect2(111,500,372,93))
 	Options.load_once()
 	Options.apply(get_viewport())
 	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
@@ -93,6 +99,13 @@ func set_view(pause_mode: bool) -> void:
 	show()
 	for i in buttons.size():
 		buttons[i].visible = i in [5,6,SETUP] or (i in [2,3,4])==pausing
+	if not pausing: # With a siege that waits, the large button is for that one.
+		var waits := not Last.look().is_empty()
+		buttons[LAST].visible = waits
+		buttons[1].position.x = 495 if waits else 111
+		buttons[1].size.x = 192 if waits else 576
+	else:
+		buttons[LAST].hide()
 	buttons[SETUP].position = Vector2(597,668) if pausing else Vector2(1092,51)
 	buttons[SETUP].size = Vector2(406,74) if pausing else Vector2(148,50)
 	tiers.visible = not pausing
@@ -132,6 +145,7 @@ func _draw() -> void:
 			var c := panel([2,3,4,SETUP][i],i==0)
 			label(["继续战斗","重新开始","返回主菜单","设置"][i],639,445+i*90,25,c,true)
 			label(["ESC","R","H","O"][i],919,444+i*90,20,c)
+		draw_string(get_theme_default_font(),Vector2(0,786),note,HORIZONTAL_ALIGNMENT_CENTER,1600,21,DIM)
 	else:
 		draw_texture_rect(gradient,bounds,false)
 		# Construct the seal and typeset the title independently from the mech.
@@ -155,11 +169,24 @@ func _draw() -> void:
 			label(SPECS[i],at.x+67,at.y+35,22,tint,true)
 			draw_string(get_theme_default_font(),at+Vector2(160,34),coming if coming else Options.record(GLYPHS[i]),HORIZONTAL_ALIGNMENT_RIGHT,108,16,tint if selected==i else DIM)
 		label(HINTS[selected],113,468,22,TEXT)
-		var pen := panel(1,true)
-		draw_rect(buttons[1].get_rect().grow(-6),Color("644f3455"),false,1.)
-		label("守核挑战",141,559,36,pen,true)
-		label("10 回合",330,557,24,pen)
-		label("2   /   ENTER",504,555,21,pen,true)
+		var first := LAST if buttons[LAST].visible else 1
+		var pen := panel(first,true)
+		draw_rect(buttons[first].get_rect().grow(-6),Color("644f3455"),false,1.)
+		if first == LAST:
+			var parts := Ask.told().split(" · ",true,1)
+			label("继续上局",133,545,32,pen,true)
+			label("· "+parts[0],271,544,25,pen)
+			label(parts[1],134,577,20,pen)
+			label("ENTER",398,577,19,pen,true)
+			var c := panel(1)
+			label("新的一局",514,544,25,c,true)
+			label("10 回合",515,577,20,DIM)
+			draw_rect(Rect2(638,553,34,34),GOLD,false,1)
+			label("2",648,578,21,GOLD,true)
+		else:
+			label("守核挑战",141,559,36,pen,true)
+			label("10 回合",330,557,24,pen)
+			label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
 			var x := 111+303*i
 			var c := panel(0 if i==0 else DRILL)
@@ -171,7 +198,8 @@ func _draw() -> void:
 		label("造字",130,733,25,ink,true)
 		draw_rect(Rect2(196,711,52,26),Color("a73a25"))
 		label("试玩",203,731,18,Color("fff4d2"),true)
-		label("拼偏旁成字，摆阵自动对战",264,732,20,DIM)
+		var spelling := Spelling.told()
+		label("接着上局："+spelling if spelling else "拼偏旁成字，摆阵自动对战",264,732,20,GOLD if spelling else DIM)
 		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
 		label("4",642,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)

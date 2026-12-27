@@ -9,6 +9,8 @@ const Web := preload("res://web/bridge.gd")
 const Aim := preload("res://aim/aim.gd")
 const Book := preload("res://strokes/book.gd")
 const Names := preload("res://core/names.gd")
+const Last := preload("res://last/last.gd")
+const Ask := preload("res://last/ask.gd")
 
 var _say := "" # Why a difficulty is closed.
 
@@ -49,10 +51,17 @@ func _title() -> void:
 	var record: String = Options.record(Menu.GLYPHS[_app.menu.selected])
 	_text(_say if _say else Menu.HINTS[_app.menu.selected], x, 440, 30, BRASS if _say else PAPER)
 	var start := Rect2(x, 466, 560, 134)
-	_button("long", start, "", true)
-	_text("守核挑战", start.position.x + 34, start.position.y + 87, 60, INK)
-	_text("10 回合", start.end.x - 34, start.position.y + 62, 34, INK, 1.0)
-	_text(record, start.end.x - 34, start.position.y + 104, SMALL, Color(INK, 0.8), 1.0)
+	if Last.look():
+		var last := Rect2(x, 466, 346, 134)
+		_button("last", last, "", true)
+		_text("继续上局", last.get_center().x, 527, 50, INK, 0.5)
+		_text(Ask.told(), last.get_center().x, 573, SMALL, INK, 0.5, false, 322)
+		_button("long", Rect2(x + 360, 466, 200, 134), "新的一局", false, true, 40)
+	else:
+		_button("long", start, "", true)
+		_text("守核挑战", start.position.x + 34, start.position.y + 87, 60, INK)
+		_text("10 回合", start.end.x - 34, start.position.y + 62, 34, INK, 1.0)
+		_text(record, start.end.x - 34, start.position.y + 104, SMALL, Color(INK, 0.8), 1.0)
 	var level := Rect2(start.end.x + 14, 466, 268, 134)
 	_button("level", level)
 	_text("难度", level.get_center().x, level.position.y + 50, SMALL, FADED, 0.5)
@@ -65,14 +74,14 @@ func _title() -> void:
 		var small: String = more[i][2] if more[i].size() > 2 else ""
 		_text(more[i][1], box.get_center().x, box.position.y + (56 if small else 73), 40, ink, 0.5)
 		if small:
-			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if Book.can_any() else FADED, 0.5)
+			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if more[i][0] == "strokes" and Book.can_any() else FADED, 0.5)
 	_text("左手移动，右手瞄准开火" if Aim.manual else "左手移动，自动瞄准开火", x, 790, SMALL, FADED)
 	_text("v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
 
 
 ## What the title offers beside the ten rounds. The quick mode needs a keyboard.
 func _more() -> Array:
-	return [["zaozi", "造字"], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
+	return [["zaozi", "造字", Menu.Spelling.told().get_slice(" 回合", 0) + " 回合" if Menu.Spelling.slot.look() else ""], ["strokes", "永字八法", "可以练字" if Book.can_any() else "%d 墨" % Book.ink()], ["drill", "彩蛋演练"]]
 
 
 func _pause() -> void:
@@ -80,6 +89,7 @@ func _pause() -> void:
 	_text("战斗暂停", size.x * 0.5, 172, 78, PAPER, 0.5, true)
 	for i in 4:
 		_button(["resume", "retry", "menu", "setup"][i], Rect2(size.x * 0.5 - 290, 232 + i * 138, 580, 120), ["继续战斗", "重新开始", "返回主菜单", "设置"][i], i == 0, true, 44)
+	_text(_app.menu.note, size.x * 0.5, 826, 32, FADED, 0.5)
 
 
 func _act(key: String) -> void:

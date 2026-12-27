@@ -1,6 +1,7 @@
 extends Node
 ## Owns the core, the breaks between the rounds with their shop, and everything that was bought there.
 signal resumed()
+signal noted() # In a break, after everything that was done there. See last/keeper.gd.
 signal cue(id: String)
 ## A unit of its own craft, or a giant when it lies on the board.
 signal felled(at: Vector3, glyph: String, strength: float)
@@ -306,11 +307,18 @@ func _next() -> void:
 	if track.pending > 0:
 		step = Step.LEVEL
 		_hand = track.deal(_chance, _run.hp < _run.max_hp, keep.hp < keep.max_hp)
+	else:
+		prep.close()
+		step = Step.SHOP
+	reopen()
+
+## The page of the break. Also of a game that goes on after a while, see last/state.gd.
+func reopen() -> void:
+	if step == Step.LEVEL:
 		prep.present(prep.LEVEL, track.level - track.pending + 1, _hand, INF)
-		return
-	prep.close()
-	step = Step.SHOP
-	_show()
+		noted.emit()
+	else:
+		_show()
 
 func _learn(index: int) -> void:
 	if step == Step.GIFT:
@@ -363,6 +371,8 @@ func _show() -> void:
 		"offers": stall.offers, "reroll_price": stall.reroll_price(), "owned": owned,
 		"sheet": Sheet.rows(bag, _run, _forge), "message": _message, "shopping": step == Step.SHOP,
 	})
+	if step == Step.SHOP:
+		noted.emit()
 
 func leave() -> void:
 	bazaar.close()

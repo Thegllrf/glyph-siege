@@ -11,6 +11,7 @@ const Receipt := preload("res://loot/receipt.gd")
 const Options := preload("res://setup/options.gd")
 const Web := preload("res://web/bridge.gd")
 const Packs := preload("res://packs/packs.gd")
+const Last := preload("res://last/last.gd") # The siege that waits.
 const PILOT := "res://pilot/pilot.tscn"
 const WEAPON := "res://shot/weapon.tscn"
 const WAVES := "res://wave/director.tscn"
@@ -119,16 +120,19 @@ func _select_chassis(glyph: String) -> void:
 	menu.queue_redraw()
 	arena.preview(glyph,load(FACTORY))
 
-func start(seconds: int) -> void:
+## `last` is a siege that goes on, see last/state.gd.
+func start(seconds: int, last := {}) -> void:
 	if mode != Mode.TITLE or seconds not in [30,60,SIEGE]:
 		return
 	for path in [PILOT,WEAPON,WAVES,ROUND,FACTORY]:
 		if not ResourceLoader.exists(path):
 			OS.alert("尚未合入战斗模块，缺少文件 " + path,Names.FULL)
 			return
-	if packs and packs.hold(Packs.for_start(seconds,selected),start.bind(seconds)):
+	if packs and not last and packs.hold(Packs.for_start(seconds,selected),start.bind(seconds)):
 		return
 	duration = seconds
+	if seconds == SIEGE and not last:
+		Last.drop() # The title has asked.
 	mode = Mode.RUNNING
 	menu.hide()
 	arena.deploy()
@@ -242,6 +246,17 @@ func start(seconds: int) -> void:
 		arrival = preload("res://finale/arrival.gd").new()
 		arena.add_child(arrival)
 		arrival.setup(self)
+		if last:
+			mode = Mode.PREP
+			_flight_ui(false)
+			run.hide()
+			Last.State.unpack(self,last)
+		arena.add_child(preload("res://last/keeper.gd").new(self))
+		if last:
+			arena.mood(run.held,0.0)
+			sfx.cue("start")
+			sfx.music(0)
+			return
 		if siege.welcome(): # First the choice of an item, then _next_round.
 			mode = Mode.PREP
 			_flight_ui(false)
@@ -276,14 +291,17 @@ func _rare_left(glyph: String, killed: bool, at: Vector3) -> void:
 	if not killed:
 		run.announce("稀有机体已逃离")
 	elif glyph == "奶奶" and not is_instance_valid(receipt):
-		receipt = Receipt.new()
-		arena.add_child(receipt)
-		receipt.global_position = at
-		receipt.collected.connect(_collect, CONNECT_ONE_SHOT)
-		receipt.setup(pilot)
+		lay_ticket(at)
 		run.announce("靠近金色票据，拾取医药费")
 	elif duration == 30:
 		run.announce("已击破「区」" if glyph == "熙" else "已击破「鸡」")
+
+func lay_ticket(at: Vector3) -> void:
+	receipt = Receipt.new()
+	arena.add_child(receipt)
+	receipt.global_position = at
+	receipt.collected.connect(_collect, CONNECT_ONE_SHOT)
+	receipt.setup(pilot)
 
 func _collect() -> void:
 	if mode == Mode.RUNNING:
@@ -326,6 +344,10 @@ func _shatter(at: Vector3, glyph: String, strength: float) -> void:
 func _evolve() -> void:
 	if mode != Mode.RUNNING or evolved:
 		return
+	_empower()
+	sfx.cue("evolve")
+
+func _empower() -> void:
 	evolved = true
 	if rack:
 		rack.empower()
@@ -334,7 +356,6 @@ func _evolve() -> void:
 	pilot.set_evolved()
 	weapon.upgrade()
 	chassis.brace(weapon.braces())
-	sfx.cue("evolve")
 
 func _interval(glyph: String) -> float:
 	return (SIEGE_INTERVALS if duration == SIEGE else INTERVALS)[glyph]
@@ -441,6 +462,8 @@ func _next_round() -> void:
 
 func _end(won: bool) -> void:
 	mode = Mode.RESULT
+	if siege:
+		Last.drop() # Before anything is counted or paid.
 	ended_at = Time.get_ticks_msec()
 	scanner.clear()
 	waves.clear_rare()
@@ -455,6 +478,36 @@ func _end(won: bool) -> void:
 	if not run.core_lost:
 		sfx.cue("evolve" if won else "end")
 
+## The siege that waits goes on in its shop.
+func _go_on() -> void:
+	var last := Last.look()
+	if mode != Mode.TITLE or last.is_empty():
+		return
+	if packs and packs.hold([last.mech] + Packs.FIELDS[last.tier] + Packs.for_round(last.held+1),_go_on):
+		return
+	Options.tier = last.tier
+	overhead = last.values.pilot.wide
+	selected = last.mech
+	start(SIEGE,last)
+
+## A new siege. Asks before the one that waits has to go.
+func _fresh() -> void:
+	if mode != Mode.TITLE or Last.look().is_empty():
+		start(SIEGE)
+	elif not has_node("Ask"):
+		var ask := Menu.Ask.new()
+		ask.answered.connect(func(what: String) -> void:
+			if what == "last":
+				_go_on()
+			elif what:
+				start(SIEGE))
+		add_child(ask)
+
+func _leave_note() -> String:
+	if not siege or not Last.open():
+		return ""
+	return "返回主菜单以后，可以从第 %d 回合前的铺子继续。重新开始就没有了。" % (Last.look().held+1) if Last.look() else "第 1 回合打完才有存档，现在返回就没有这一局了。"
+
 ## Deferred like _swap: the button that was pressed goes with this scene.
 func _open_zaozi() -> void:
 	if mode == Mode.TITLE:
@@ -464,6 +517,8 @@ func _open_zaozi() -> void:
 func _reload(seconds: int) -> void:
 	if mode == Mode.LEAVING:
 		return
+	if siege and seconds: # Begun again. On the title it waits.
+		Last.drop()
 	mode = Mode.LEAVING
 	pending_duration = seconds
 	# Deferring keeps the current HUD valid until it finishes emitting its signal.
@@ -480,7 +535,8 @@ func _action(action: String) -> void:
 		return
 	match action:
 		"short": start(60)
-		"long": start(SIEGE)
+		"long": _fresh()
+		"last": _go_on()
 		"drill": start(30)
 		"zaozi": _open_zaozi()
 		"pause":
@@ -490,6 +546,7 @@ func _action(action: String) -> void:
 				mode = Mode.PAUSED
 				get_tree().paused = true
 				_flight_ui(false)
+				menu.note = _leave_note()
 				menu.set_view(true)
 		"resume":
 			if mode == Mode.PAUSED and siege and siege.step != Siege.Step.FIGHT:
@@ -576,8 +633,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif mode == Mode.TITLE:
 		if key in [KEY_1,KEY_KP_1]:
 			start(60)
+		elif key in [KEY_ENTER,KEY_KP_ENTER] and Last.look():
+			_go_on()
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_2,KEY_KP_2]:
-			start(SIEGE)
+			_fresh()
 		elif key in [KEY_3,KEY_KP_3]:
 			start(30)
 		elif key in [KEY_4,KEY_KP_4]:
