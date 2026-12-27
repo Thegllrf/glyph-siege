@@ -17,9 +17,9 @@ from machines import *
 def steel(w, d, ridge=.05, crest=.40, up=0, lite=False, burn=False):
     """The section of 尸 in metres: a low roof in front, a narrow polished bevel, flanks that run `d` to the back and a slot of
     light at their end. `up` is the side that looks to the sky (1 or -1): it is as bright as the front."""
-    half = [(.80, 0., CUT), (1., -.036/d, FLANK), (.94, -max(.3, 1 - .045/d), LIGHT), (.80, -1., STEEL)]
+    half = [(.80, 0., CUT), (1., -.036/d, FLANK), (.94, -max(.3, 1 - .045/d), LIGHT), (.80, -1., FLANK)]
     if lite:
-        half = [(.80, 0., CUT), (1., -.034/d, FLANK), (.70, -1., STEEL)]
+        half = [(.80, 0., CUT), (1., -.034/d, FLANK), (.70, -1., FLANK)]
     paint = lambda side: [LACQUER if m == FLANK and side == up else m for _, _, m in half]
     right, left = paint(1), paint(-1)
     pts = [(ridge, crest*w/d, LACQUER)] + [(s, h, m) for (s, h, _), m in zip(half, right)]
@@ -115,7 +115,8 @@ def metal():
 
 
 def wood():
-    """木: a walking tree. The vertical is the trunk, the bar two arms that end in scythes, the falling strokes two root legs."""
+    """木: a walking tree of straight beams, sawn off at a slant. The vertical is the trunk, the bar two arms that end in
+    blades, the falling strokes two legs on roots."""
     b = Beast('木', 1.5, 1.5, 12, .12, .86, tempo=5.6, stride=.24, step=.14)
     b.hinge('body', (0, .5, 0), None, bob=((0, 0, 0), (0, .03, 0)), sin=((0, 0, 5), (.03, 0, 0)), idle=((1.5, 0, 1.5), (0, 0, 0)), warn=((-16, 0, 0), (0, .02, -.12)), strike=((22, 0, 0), (0, -.06, .26)),
             hit=((-14, 0, 6), (0, 0, -.10)), fall=((62, 0, 6), (0, -.30, .10)))
@@ -126,19 +127,18 @@ def wood():
         b.hinge('scythe' + s, (.50*e, 1.03, .0), 'arm' + s, cos=((0, 5, 0), (0, 0, 0)), warn=((0, 10*e, 34*e), (0, 0, 0)), strike=((0, -44*e, -10*e), (0, 0, 0)))
         b.hinge('leg' + s, (.08*e, .86, -.02), phase=0. if e > 0 else pi, stands=.86)
         b.hinge('back' + s, (.08*e, .56, -.16), phase=pi*(.5 if e > 0 else 1.5), stands=.60)
-        b.fold(0, 'arm' + s, [(.15, 1.02, .02, .085, .30), (.32, 1.03, .06, .150, .38), (.50, 1.03, .03, .100, .28)], (0, -.5), ridge=-.1, kind=.25)
+        b.fold(0, 'arm' + s, [(.13, 1.02, .02, .118, .32), (.30, 1.03, .05, .128, .36), (.50, 1.03, .03, .112, .28)], (0, -.5), ridge=-.1, kind=.25)
         b.core('arm' + s, (.05, 1.0, -.10), (.60, 1.02, -.06), .05, .08)
-        b.fold(0, 'scythe' + s, [(.50, 1.04, .02, .075, .20), (.62, 1.03, .06, .130, .22), (.76, 1.0, .16, .085, .14), (.94, .90, .36, .006, .02)], (.4, 0), ridge=-.45, swap={FLANK: CUT})
-        b.fold(no, 'leg' + s, [(.10, .88, .02, .085, .30), (.25, .69, .10, .145, .40), (.40, .47, .12, .095, .30)], (-.4, .4))
+        b.fold(0, 'scythe' + s, [(.49, 1.03, .05, .100, .18), (.62, 1.03, .08, .135, .20), (.80, 1.02, .22, .105, .08)], (.5, 1.6), ridge=-.45, swap={FLANK: CUT})
+        b.fold(no, 'leg' + s, [(.12, .86, .02, .110, .32), (.24, .69, .09, .130, .38), (.40, .46, .11, .110, .30)], (-.7, .5))
         b.core('leg' + s, (.08, .84, -.08), (.46, .36, .0), .05, .07, LIGHT)
-        b.fold(no, 'leg' + s, [(.41, .43, .11, .080, .26), (.53, .27, .10, .130, .30), (.68, .12, .14, .075, .20), (.88, .02, .26, .006, .03)], (-.3, 0))
-        # Side roots and the two behind it, broken boughs on the head.
-        b.claw('leg' + s, [(.56, .20, .10, .06, .06), (.62, .10, .30, .045, .05), (.60, .0, .46, .006, .01)])
+        b.fold(no, 'leg' + s, [(.42, .43, .10, .100, .26), (.54, .28, .11, .128, .30), (.72, .05, .14, .115, .24)], (.5, -.95), kind=.5)
+        # Side roots and the two behind it.
+        b.claw('leg' + s, [(.62, .16, .16, .06, .06), (.66, .09, .34, .045, .05), (.64, .0, .48, .006, .01)])
         b.claw('back' + s, [(.08, .56, -.16, .08, .08), (.30, .50, -.44, .09, .10), (.44, .0, -.72, .010, .02)])
-        b.claw('head', [(.08, 1.22, -.14, .07, .07), (.24, 1.36, -.26, .05, .06), (.30, 1.58, -.36, .006, .01)])
         b.put('arm' + s, lamp(b.q(.19, .985, .12), b.q(.43, 1.075, .125), .046, .05, b.front, fine=4))
-    b.fold(1, 'head', [(0, 1.46, .14, .125, .26), (0, 1.14, .08, .165, .40), (0, .96, .06, .135, .40)], (-1.5, 0), kind=.5, caps=(LIGHT, FLANK))      # cut off at a slant, alight inside
-    b.fold(1, 'body', [(0, .90, .05, .120, .38), (0, .66, .08, .165, .46), (0, .34, .06, .115, .34), (0, .03, .06, .012, .06)])
+    b.fold(1, 'head', [(0, 1.45, .13, .140, .28), (0, 1.14, .08, .155, .40), (0, .96, .06, .140, .40)], (-1.5, 0), kind=.5, caps=(CUT, FLANK))
+    b.fold(1, 'body', [(0, .90, .05, .135, .38), (0, .64, .08, .155, .44), (0, .17, .05, .128, .30)], (0, 1.2))
     b.core('body', (0, 1.02, -.12), (0, .84, -.12), .10, .16, LIGHT)
     return b
 
@@ -225,12 +225,12 @@ def earth():
         b.fold(2, 'foot' + s, [(.40, .23, .16, .180, .46), (.54, .23, .20, .215, .52), (.78, .23, .20, .215, .52), (.92, .21, .16, .130, .36)], ridge=-.2, crest=.3, kind=.5, front=FLAT)
         # Three knuckles, and a hind leg that hides behind the neck.
         for x in (.54, .67, .80):
-            b.claw('foot' + s, [(x, .26, .50, .055, .10), (x, .16, .62, .050, .08), (x, .03, .64, .014, .02)], (CUT, SECOND))
+            b.claw('foot' + s, [(x, .20, .50, .048, .08), (x, .12, .58, .044, .07), (x, .03, .58, .014, .02)], (CUT, SECOND))
         b.claw('back' + s, [(.08, .56, -.24, .15, .16), (.26, .50, -.52, .16, .18), (.28, .0, -.62, .10, .12)])
     b.fold(0, 'head', [(-.44, .87, .10, .165, .40), (-.34, .87, .16, .195, .46), (.34, .87, .16, .195, .46), (.44, .87, .10, .165, .40)], ridge=-.2, kind=.25, crest=.3)
     b.fold(1, 'head', [(0, 1.47, .22, .125, .26), (0, 1.38, .20, .185, .36), (0, 1.04, .10, .205, .46)], kind=.5, crest=.3)
     b.fold(1, 'body', [(0, .70, .04, .175, .44), (0, .52, .10, .205, .50), (0, .34, .06, .205, .48)], kind=.75, crest=.3)
-    b.fold(2, 'body', [(-.34, .21, .03, .150, .36), (.34, .21, .03, .150, .36)], ridge=-.2, crest=.3, kind=.25, front=FLAT, foot=.5)
+    b.fold(2, 'body', [(-.34, .22, .13, .165, .44), (.34, .22, .13, .165, .44)], ridge=-.2, crest=.3, kind=.25, front=FLAT, foot=.5)
     b.core('body', (0, .95, -.22), (0, .25, -.18), .13, .12, LIGHT)
     b.eyes(0, 'head', (.11, .82, .225), (.39, .94, .185), .060)
     return b
@@ -262,15 +262,15 @@ def blaze():
 def tree(b, no, x, y, w, h, bold, tag, walks):
     """木 in a field, its strokes from number `no` on. Its joints exist already."""
     at = lambda u, v, lift, wide, d: (x + u*w, y + v*h, lift, wide*bold, d*bold)
-    b.fold(no + 1, 'tree' + tag, [at(0, .96, .13, .120, .26), at(0, .75, .08, .160, .38), at(0, .62, .05, .130, .34)], (-1.5, 0), kind=.5, caps=(LIGHT, FLANK))
-    b.fold(no + 1, 'tree' + tag, [at(0, .59, .05, .110, .34), at(0, .42, .07, .150, .40), at(0, .18, .05, .100, .28), at(0, .02, .05, .012, .06)])
+    b.fold(no + 1, 'tree' + tag, [at(0, .955, .13, .138, .28), at(0, .75, .08, .152, .38), at(0, .62, .05, .138, .34)], (-1.5, 0), kind=.5, caps=(CUT, FLANK))
+    b.fold(no + 1, 'tree' + tag, [at(0, .59, .05, .130, .34), at(0, .42, .07, .150, .40), at(0, .12, .05, .125, .28)], (0, 1.2))
     b.core('tree' + tag, at(0, .68, -.12, 0, 0)[:3], at(0, .54, -.12, 0, 0)[:3], .09*bold, .14*bold, LIGHT)
     for e, s in ((-1, 'L'), (1, 'R')):
         k = lambda *r: at(r[0]*e, *r[1:])
         leg, arm = 'leg' + tag + s if walks else 'tree' + tag, 'tree' + tag if walks else 'arm' + s
-        b.fold(no, arm, [k(.16, .67, .02, .080, .28), k(.40, .68, .06, .135, .34), k(.62, .67, .06, .095, .24), k(.92, .62, .28, .006, .03)], ridge=-.1, kind=.25)
-        b.fold(no + 2 + (e > 0), leg, [k(.12, .58, .02, .070, .28), k(.28, .43, .10, .130, .34), k(.44, .28, .10, .090, .26)], (-.4, .4))
-        b.fold(no + 2 + (e > 0), leg, [k(.45, .26, .09, .075, .22), k(.57, .17, .10, .115, .26), k(.70, .09, .14, .070, .16), k(.90, .01, .28, .006, .03)], (-.3, 0))
+        b.fold(no, arm, [k(.14, .67, .02, .112, .30), k(.42, .68, .06, .130, .34), k(.80, .67, .20, .108, .14)], (0, 1.6), ridge=-.1, kind=.25)
+        b.fold(no + 2 + (e > 0), leg, [k(.13, .57, .02, .105, .30), k(.28, .43, .09, .125, .34), k(.44, .285, .10, .105, .26)], (-.7, .5))
+        b.fold(no + 2 + (e > 0), leg, [k(.46, .265, .09, .098, .24), k(.60, .15, .11, .122, .26), k(.76, .085, .15, .108, .20)], (.5, -.95))
 
 
 def forest():
