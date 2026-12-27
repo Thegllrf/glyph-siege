@@ -112,6 +112,7 @@ func _parts(general: General) -> Array[Transform3D]:
 
 func _test() -> void:
 	root.add_child(core)
+	_shape()
 	_place()
 	_stages()
 	_warnings()
@@ -128,6 +129,34 @@ func _test() -> void:
 	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == 0, "no orphan nodes")
 	print("Boss checks complete. Failures: ", failures)
 	quit(1 if failures else 0)
+
+
+## The strokes are the machine: all eleven are there, little else is, and it stands on its feet.
+func _shape() -> void:
+	var general := General.new()
+	var figure := general._figure
+	var strokes := 0
+	var legs := 0
+	var low := INF
+	var volume := [0.0, 0.0]
+	for piece: MeshInstance3D in figure.strokes + figure.plates:
+		var role: String = figure._limbs[piece].role if figure._limbs.has(piece) else ""
+		strokes += int(piece in figure.strokes and role != "tail")
+		legs += int(piece in figure.strokes and role == "leg")
+		low = minf(low, piece.position.y - piece.mesh.get_aabb().end.z)
+		var arrays: Array = piece.mesh.surface_get_arrays(0)
+		var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, order.size(), 3):
+			volume[int(marks[order[i]].y >= 9.5)] += spots[order[i]].dot(spots[order[i + 1]].cross(spots[order[i + 2]]))
+	_check(strokes == 12, "eleven strokes, the longest in two parts: %d" % strokes)
+	_check(legs == 3, "it stands on three of them")
+	_check(absf(low) < 0.12, "and on the board: %.2f" % low)
+	var rest := absf(volume[1]) / (absf(volume[0]) + absf(volume[1]))
+	_check(rest < 0.3, "no more than 30 %% is anything else: %.2f" % rest)
+	print("Not a stroke: %d %%" % roundi(rest * 100.0))
+	general.free()
 
 
 ## On the board and beside the core, wherever it starts and in every stage.
@@ -160,14 +189,15 @@ func _stages() -> void:
 	general.take_hit(-5)
 	_check(general.hp == General.HEALTH, "no healing")
 	# The strokes of the player shine through what covers them, which glass does not. See pilot/through.gdshader.
-	_check(not "ALPHA" in general._figure._face.shader.code, "the face of the piece is solid")
+	for code: String in [general._figure._skin.shader.code, load("res://bone/lacquer.gdshaderinc").code]:
+		_check(not "ALPHA" in code, "its lacquer is solid")
 	var plates := general._figure.plates.size()
 	for i in General.HEALTH - 1:
 		general.take_hit(1)
 		general._physics_process(TICK)
 		var left := float(general.hp) / general.max_hp
 		_check(general.stage == (2 if left <= 1.0 / 3.0 else (1 if left <= 2.0 / 3.0 else 0)), "stage %d at %.2f" % [general.stage, left])
-	_check(seen == [1, 2] and general._figure.plates.size() == 2 and plates > 12, "plates fall twice")
+	_check(seen == [1, 2] and general._figure.plates.is_empty() and plates > 12, "plates fall twice: %d" % plates)
 	general.take_hit(1)
 	_check(events == ["destroyed"] and not general.alive and not general.is_in_group("mobs"), "destroyed once")
 	general.free()
@@ -315,7 +345,7 @@ func _fall() -> void:
 						var reach := maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z))
 						_check(reach < 14.45, "lies on the board: %.2f" % reach)
 		_check(low > -0.02, "nothing falls through the board: %.2f" % low)
-		_check(parts == General.Figure.Plating.parts("general").size() + General.Figure.FLAGS.size(), "every part comes down: %d" % parts)
+		_check(parts == General.Figure.Plating.parts("general").size(), "every part comes down: %d" % parts)
 		_check(events == ["destroyed", "toppled"], "toppled once: %s" % str(events))
 		_check(seconds > 2.6 and seconds < 3.8, "the fall takes %.1f s" % seconds)
 

@@ -19,7 +19,6 @@ const MARK_RADIUS := 2.5
 const QUARRY_RADIUS := 1.7
 ## Half extents of the feet: how close it comes from the side and from the front.
 const FOOT := Vector2(1.6, 0.55)
-const RUBBLE := 1.25
 const EDGE := 14.0
 
 enum Phase { IDLE, WALK, REST, WARN, FALL, RUBBLE, GONE }
@@ -67,6 +66,7 @@ func _init() -> void:
 		piece.set_meta(&"stage", part.stage)
 		_body.add_child(piece)
 		piece.set_meta(&"role", part.role)
+		piece.set_meta(&"part", part)
 		if part.has("pivot"):
 			_limbs[piece] = part
 		if part.stage:
@@ -254,7 +254,7 @@ func _collapse() -> void:
 	_phase = Phase.FALL
 	_clock = 0.0
 	for piece in _strokes + _plates:
-		var release := 0.12 + piece.position.y * 0.05 + _dice.randf_range(0.0, 0.18)
+		var release := 0.12 + piece.position.y * 0.03 + _dice.randf_range(0.0, 0.14)
 		_drop(piece, release, 3.2 + _dice.randf_range(0.0, 0.3))
 	_plates.clear()
 	# The crossbar comes down last and heaviest.
@@ -267,16 +267,18 @@ func _collapse() -> void:
 
 ## Both times count from now: when the part lets go and when it starts to sink.
 func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
+	var part: Dictionary = piece.get_meta(&"part")
 	piece.top_level = true
-	var half := piece.get_aabb().size * 0.5
-	var spread := Vector3(half.x, 0, half.z).length()
-	# A long or thick part lies flat: no rubble stands higher than the small enemies.
-	var tilt := clampf((RUBBLE - half.y * 2.0) / (half.z * 2.0), 0.0, 0.2)
-	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Vector3.RIGHT, _dice.randf_range(-tilt, tilt))
+	_limbs.erase(piece)
+	piece.set_instance_shader_parameter(&"own_knee", Vector4.ZERO)
+	# It comes to lie on its flattest side, whatever its shape: no rubble hides the small enemies.
+	var settled := Basis(Vector3.UP, _dice.randf_range(-1.0, 1.0)) * Basis(Quaternion(part.rest, Vector3.UP))
 	if _dice.randf() < 0.35:
-		settled *= Basis(Vector3.RIGHT, PI)
+		settled = settled * Basis(part.rest.cross(Vector3.RIGHT).normalized(), PI)
+	var box := Transform3D(settled, Vector3.ZERO) * piece.get_aabb()
+	var spread := Vector2(box.size.x, box.size.z).length() * 0.5
 	# Places are those of its middle, which is not its origin for a limb.
-	var middle := _flat(settled * piece.get_aabb().get_center())
+	var middle := _flat(box.get_center())
 	var from := piece.global_position
 	var spot := global_position + _flat(from - global_position) * 1.1 + middle
 	spot += Vector3(_dice.randf_range(-0.3, 0.3), 0, _dice.randf_range(-0.5, 0.5) * (1.0 + from.y * 0.5))
@@ -290,7 +292,7 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 	var bound := EDGE - spread
 	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound)) - middle
 	var tumble := Vector3(_dice.randf_range(-0.4, 0.4), 0, signf(_dice.randf() - 0.5) * _dice.randf_range(0.4, 0.9))
-	_rubble.append(Debris.new(piece, after, sink, spot, settled, tumble))
+	_rubble.append(Debris.new(piece, part.hull, after, sink, spot, settled, tumble))
 
 
 func _radius() -> float:
@@ -310,7 +312,7 @@ class Debris:
 	var node: MeshInstance3D
 	var clock: float
 	var fall: float
-	var _box: AABB
+	var _hull: PackedVector3Array
 	var _start: Vector3
 	var _turn: Quaternion
 	var _spot: Vector3
@@ -318,22 +320,24 @@ class Debris:
 	var _sink_at: float
 	var _tumble: Vector3
 
-	func _init(piece: MeshInstance3D, after: float, sink: float, spot: Vector3, settled: Basis, tumble: Vector3) -> void:
+	func _init(piece: MeshInstance3D, hull: PackedVector3Array, after: float, sink: float, spot: Vector3, settled: Basis, tumble: Vector3) -> void:
 		node = piece
 		clock = -after
 		_sink_at = sink - after
 		_tumble = tumble
-		_box = piece.get_aabb()
+		_hull = hull
 		_start = piece.global_position
 		_turn = piece.global_basis.get_rotation_quaternion()
 		_spot = spot
 		_flat = settled.get_rotation_quaternion()
 		fall = sqrt(2.0 * maxf(0.05, _start.y - _height(settled)) / GRAVITY)
 
-	## Height of the origin at which the lowest corner touches the board.
+	## Height of the origin at which the lowest point touches the board.
 	func _height(turned: Basis) -> float:
-		var half := _box.size * 0.5
-		return absf(turned.x.y) * half.x + absf(turned.y.y) * half.y + absf(turned.z.y) * half.z - (turned * _box.get_center()).y
+		var low := INF
+		for point in _hull:
+			low = minf(low, (turned * point).y)
+		return -low
 
 	func advance(delta: float) -> bool:
 		clock += delta
@@ -347,6 +351,6 @@ class Debris:
 			at.y += 0.12 * sin(PI * minf(1.0, (clock - fall) / BOUNCE))
 		var sunk := (clock - _sink_at) / SINK_TIME
 		if sunk > 0.0:
-			at.y -= sunk * sunk * (_box.size.y + 0.6)
+			at.y -= sunk * sunk * 2.4
 		node.global_transform = Transform3D(turned, at)
 		return sunk < 1.0
