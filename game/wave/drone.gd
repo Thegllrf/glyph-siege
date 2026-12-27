@@ -82,8 +82,10 @@ func take_hit(amount: int) -> void:
 	Trooper.fell(self, 1.4 if _elite else 0.0)
 	destroyed.emit()
 
+## The position is read and written once: each write tells all children, and there are a hundred units.
 func advance(delta: float, target: Vector3, player := target) -> void:
-	var offset := target - global_position
+	var here := position
+	var offset := target - here
 	offset.y = 0.0
 	_remain -= delta
 	_rearm -= delta
@@ -94,7 +96,7 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 			else:
 				# Rests between two strikes on the core.
 				var pace := 0.0 if _ring > 0 and _rearm > 0 else _speed
-				position += (offset.normalized() * pace + steering.limit_length(1.8)) * delta
+				here += (offset.normalized() * pace + steering.limit_length(1.8)) * delta
 		Phase.WARNING:
 			_warning.scale.x = 0.38 + 0.62 * (1.0 - _remain / WARNING_TIME)
 			if _remain <= 0:
@@ -102,23 +104,24 @@ func advance(delta: float, target: Vector3, player := target) -> void:
 				_phase = Phase.DASH
 				_remain = DASH_TIME
 		Phase.DASH:
-			position += _direction * DASH_SPEED * minf(delta, _remain + delta)
+			here += _direction * DASH_SPEED * minf(delta, _remain + delta)
 			if _remain <= 0:
 				_phase = Phase.CHASE
 				_rearm = 2.2
 		Phase.RECOIL:
-			position += _direction * 6.0 * delta
+			here += _direction * 6.0 * delta
 			if _remain <= 0:
 				_phase = Phase.CHASE
 				_rearm = 2.0 if _ring > 0 else 1.2
-	position.x = clampf(position.x, -14.0, 14.0)
-	position.z = clampf(position.z, -14.0, 14.0)
+	here.x = clampf(here.x, -14.0, 14.0)
+	here.z = clampf(here.z, -14.0, 14.0)
+	position = here
 	_pose(delta, offset)
 	if _phase == Phase.RECOIL:
 		return
-	if _ring > 0 and is_instance_valid(quarry) and _bounce(quarry.global_position, _ring):
+	if _ring > 0 and is_instance_valid(quarry) and _bounce(quarry.global_position - here, _ring):
 		strike.emit(ELITE_STRIKE if _elite else 1)
-	elif _bounce(player, REACH):
+	elif _bounce(player - here, REACH):
 		contact.emit()
 
 func _pose(delta: float, offset: Vector3) -> void:
@@ -142,8 +145,7 @@ func _pose(delta: float, offset: Vector3) -> void:
 	figure.y = move_toward(figure.y, float(_phase == Phase.DASH), delta * (9.0 if _phase == Phase.DASH else 4.0))
 	figure.z = move_toward(figure.z, 0.0, delta * 7.0)
 
-func _bounce(point: Vector3, reach: float) -> bool:
-	var offset := point - global_position
+func _bounce(offset: Vector3, reach: float) -> bool:
 	offset.y = 0
 	if offset.length_squared() >= reach * reach:
 		return false
