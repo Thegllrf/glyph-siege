@@ -2,6 +2,9 @@ extends "res://touch/page.gd"
 ## The report after a round of ten. See finale/report.gd.
 
 const Report := preload("res://finale/report.gd")
+const Copybook := preload("res://touch/copybook.gd")
+const Tally := preload("res://strokes/tally.gd")
+const Book := preload("res://strokes/book.gd")
 
 
 func _open() -> bool:
@@ -38,6 +41,12 @@ func _paint() -> void:
 	var half := (box.size.x - 80 - 20) * 0.5
 	_button("again", Rect2(x, y, half, 124), "再次出击", true, true, 46)
 	_button("menu", Rect2(x + half + 20, y, half, 124), "返回主菜单", false, true, 42)
+	var paper := Copybook.slip(get_tree())
+	if paper: # The ink of this game, below the last picture.
+		var strip := Rect2(_left, y - 16, box.position.x - _left - 24, 140)
+		_plate(strip, Color("0a1414ee"), HAIR, 16)
+		_text("+%d 墨" % Tally.sum(paper._rows), strip.position.x + 30, strip.position.y + 88, 56, BRASS)
+		_button("strokes", Rect2(strip.end.x - 336, y, 320, 108), "去练字" if Book.can_any() else "永字八法", Book.can_any(), true, 42)
 	if hud._can_go_on():
 		_button("on", Rect2(x, y - 142, box.size.x - 80, 124), "继续无尽", true, true, 46)
 
@@ -67,3 +76,4 @@ func _act(key: String) -> void:
 		"again": _app.run.request_exit(true)
 		"menu": _app.run.request_exit(false)
 		"on": _app.run.go_on()
+		"strokes": Copybook.slip(get_tree()).open()
