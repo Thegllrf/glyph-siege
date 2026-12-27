@@ -3,6 +3,7 @@ extends SceneTree
 # window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
 # Shots: hero side back high low crowd check. `high` and `low` are the two cameras of the game.
 # A model foe_... belongs to the crowd and is shown walking. It has one more shot, `acts`: walk, warn, strike, hit, birth, fall.
+# `hours`: from the front and from behind at every hour. `looks` shows it in every lacquer of bone/paint.gd, at night (looks) and in the evening (looks_low), with 車 among them.
 var folder: String
 var model: String
 var look: String
@@ -162,6 +163,34 @@ func acts() -> void:
 		mount.gait = Vector3(1.0, poses[i][1], i * 1.3)
 	_look(Vector3(0, tall * 4.0, 5.0 + tall * 7.4), Vector3(0, tall * .3, 5.0 + tall * 1.0), 46)
 	await _shot("acts")
+
+## One machine from the front and from behind, at every hour of the game.
+func hours() -> void:
+	for hour in 6:
+		evening.set_hour(hour, 0.0)
+		_add(Vector3(-tall * .62, 0, 8), 24)
+		_add(Vector3(tall * .62, 0, 8), 150)
+		_look(Vector3(0, tall * 1.1, 8 + tall * 2.6), Vector3(0, tall * .5, 8), 36)
+		await _shot("hour%d" % hour)
+
+func looks() -> void:
+	var mine := [model, look, tall]
+	for night in [true, false]:
+		evening.set_hour(4 if night else 2, 0.0)
+		var names: Array = Paint.LOOKS.keys()
+		for i in names.size() * 3:
+			look = names[i % names.size()]
+			_add(Vector3(-7.4 + (i % names.size()) * 1.85, 0, -2.6 + 2.5 * (i / names.size()) + .3 * sin(i * 2.0)))
+		var hero_: Node3D = load("res://glyph/factory.gd").make("車")
+		hero_.add_to_group("bone")
+		hero_.position = Vector3(0, 0, 5.2)
+		root.add_child(hero_)
+		camera.position = Vector3(0, 12.6, 13.6) if night else Vector3(0, 4.2, 14.5)
+		camera.rotation = Vector3(deg_to_rad(-44 if night else -11), 0, 0)
+		camera.fov = 40 if night else 48
+		await _shot("looks" if night else "looks_low")
+	model = mine[0]
+	look = mine[1]
 
 ## Left the strokes alone, right all the rest.
 func check() -> void:
