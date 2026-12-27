@@ -55,10 +55,8 @@ func setup(mech: Node3D, weapon: Node3D, bag: RefCounted, rack: Node, touch: Nod
 
 
 func _refit() -> void:
-	for id: String in KINDS:
+	for id: String in _bag.arms(): # In the order of purchase, also when a game that goes on brings two at once.
 		var level: int = mini(_bag.count(id), Roster.LEVELS)
-		if level == 0:
-			continue
 		var arm := find(id)
 		if not arm:
 			arm = KINDS[id].new()
@@ -187,7 +185,7 @@ func dye() -> int:
 
 ## Lightning from one place to another. kind 0 falls from the sky, 1 jumps between enemies.
 func strike(kind: int, from: Vector3, to: Vector3, half: float, life: float, tint := 0) -> void:
-	_strikes.put(Vector3(half, now, life + Stage.DYE * tint), Vector3(kind, 0, randf()), to - from, from)
+	_strikes.put(Vector3(half, now, life + Stage.DYE * tint), Vector3(kind, 0, stage.dice.randf()), to - from, from)
 
 
 func _process(delta: float) -> void:

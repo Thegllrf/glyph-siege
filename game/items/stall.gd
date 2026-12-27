@@ -60,7 +60,8 @@ func buy(index: int, wallet: int) -> int:
 
 
 func reroll_price() -> int:
-	return 5 + 2 * _round + (3 + _round) * _rerolls
+	var free := int(_bag.stat("reroll"))
+	return 5 + 2 * _round + (3 + _round) * (_rerolls - free) if _rerolls >= free else 0
 
 
 ## Returns the price paid, or -1 if nothing was changed. Also refills what was sold.

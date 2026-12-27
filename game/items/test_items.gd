@@ -78,7 +78,9 @@ func _catalogue() -> void:
 	_check(glyphs.size() == Catalog.ITEMS.size() and titles.size() == Catalog.ITEMS.size(), "Items look different")
 	_check(Catalog.ITEMS.size() >= 40 and tiers[0] > tiers[1] and tiers[1] > tiers[2] and tiers[2] > tiers[3], "Tiers: %s" % [tiers])
 	_check(costs * 3 >= Catalog.ITEMS.size(), "A third of the items has a cost, not %d" % costs)
-	_check(Catalog.KEYS.keys() == KEYS and used.size() == KEYS.size(), "Every stat has a name and an item")
+	# The free exchange is the only one that no item gives: it comes from 永字八法.
+	_check(Catalog.KEYS.keys().filter(func(key: String) -> bool: return key != "reroll") == KEYS, "Every stat has a name")
+	_check(used.size() == KEYS.size() and Catalog.KEYS.has("reroll"), "Every stat has an item")
 	# These can always fill the shop, whatever was bought before.
 	var endless := Catalog.ITEMS.values().filter(func(item: Dictionary) -> bool:
 		return not item.has("max") and item.stats.keys().all(func(key: String) -> bool:

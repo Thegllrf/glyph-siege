@@ -10,6 +10,7 @@ extends SceneTree
 ## formation with Enter whenever the board is empty.
 ## --arms=none|moon|bolt,arrow names the second weapons that the bot buys, otherwise any two.
 ## --chassis=馬 plays another mech where the main scene offers a choice.
+## --strokes=N plays with N of the 40 levels of 永字八法.
 ## --expect=win|loss makes the outcome part of the check. --seed=N picks the random seed.
 
 const MAIN := "res://core/main.tscn"
@@ -82,6 +83,8 @@ func _initialize() -> void:
 			chassis = {"弓":"馬", "光":"車", "火":"炮"}.get(chassis, chassis)
 		elif arg.begins_with("--tier="):
 			tier = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--strokes="):
+			load("res://strokes/book.gd").practised(int(arg.get_slice("=", 1)))
 		elif arg.begins_with("--arms="):
 			wanted = arg.get_slice("=", 1).split(",")
 		elif arg == "--endless":
@@ -192,7 +195,7 @@ func shop() -> void:
 		problems.append("stuck in the shop")
 	if page_frames < 20 or page_frames % 6:
 		return
-	if siege.step == 1:
+	if siege.step in [1, 3]: # A level, or the gift of the strokes before the first round.
 		press((KEY_0 + pick) as Key)
 		page_frames = 0 # Several levels at once open the same page again.
 		return
@@ -349,7 +352,7 @@ func judge() -> void:
 		if (siege.keep.hp == 0) != (lost == "core") or (run.hp == 0) != (lost == "mech"):
 			problems.append("lost=%s with mech %d and core %d" % [lost, run.hp, siege.keep.hp])
 		line += " arms=%s" % ",".join(siege.bag.arms().map(func(id: String) -> String: return "%s%d" % [id, siege.bag.count(id)]))
-		line += " items=%d damage=%.2f interval=%.3f" % [siege.bag.owned().size(), weapon.damage, pilot.fire_interval]
+		line += " items=%d damage=%.2f interval=%.3f ink=%d" % [siege.bag.owned().size(), weapon.damage, pilot.fire_interval, current_scene.tally._sum]
 		if early:
 			line += " calls=%d saved=%.1fs" % [calls, run.skipped]
 		if breaks > 1 and siege.bag.owned().is_empty():
@@ -379,7 +382,8 @@ func judge() -> void:
 func after_retry() -> bool:
 	if frames < 30:
 		return false
-	if paused:
+	var gift: bool = siege != null and current_scene.siege.step == 3 # With every stroke the next game begins with a choice.
+	if paused and not gift:
 		problems.append("still paused after retry")
 	if chassis != "" and current_scene.get("selected") != chassis:
 		problems.append("retry lost the chassis")

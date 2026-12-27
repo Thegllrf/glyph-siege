@@ -68,6 +68,15 @@ func _run() -> void:
 	quit(mini(failures, 1))
 
 
+## In how many sizes the engine keeps letters.
+func _sizes() -> int:
+	var font: FontFile = load("res://fonts/serif.otf")
+	var sum := 0
+	for i in font.get_cache_count():
+		sum += font.get_size_cache_list(i).size()
+	return sum
+
+
 func _arrivals() -> void:
 	check(load("res://finale/arrival.gd").LANDING["將"] == General.ENTRY, "the ground shakes when the general lands")
 	var arrival: GDScript = load("res://finale/arrival.gd")
@@ -77,6 +86,7 @@ func _arrivals() -> void:
 		var glyph: String = {5: "死", 10: "將", 15: "龍"}[number]
 		var card: Control = app.arrival.card
 		check(not card.playing(), "no card before the arrival")
+		var sizes := _sizes()
 		var told: Array[String] = []
 		app.arrival.entered.connect(func(who: String) -> void: told.append("in " + who))
 		app.arrival.settled.connect(func(who: String) -> void: told.append("there " + who))
@@ -94,6 +104,7 @@ func _arrivals() -> void:
 		app._action("resume")
 		await _wait(110)
 		check(not card.playing() and not card.visible and app.siege.boss_bar.modulate.a == 1.0, "then it is gone and the health bar is there")
+		check(_sizes() - sizes <= 8, "a moving seal does not fill the memory with letters of every size, %d new" % (_sizes() - sizes))
 		check(app.arrival.beaten.is_empty(), "nobody has fallen")
 		app.run.settled = true
 		app.siege.giant.take_hit(99999)

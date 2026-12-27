@@ -10,7 +10,8 @@ const HICCUP := 0.25 # Loading and a covered window do not count.
 const REST := 20.0 # Doubled by the first fall already.
 const SCALES: Array[float] = [1.0, 0.8, 0.65, 0.5]
 
-static var step := 0 # Stays for the next game: the card does not get faster.
+static var step := 1 if OS.has_feature("web") else 0 # Stays for the next game: the card does not get faster.
+static var best := 0 # It does not go above this step. A phone has too little memory for the full size.
 static var rest := REST # Fluent seconds before the next try to go back up.
 static var fixed := -1 # A step chosen on the settings page, which ends the automatic. -1: none.
 var _slow := SLOW
@@ -51,7 +52,7 @@ func feel(spent: float) -> bool:
 	if _slow_for >= PATIENCE and step < SCALES.size() - 1:
 		rest *= 2.0
 		return _go(1)
-	if _fluent_for >= rest and step > 0:
+	if _fluent_for >= rest and step > best:
 		return _go(-1)
 	return false
 
@@ -66,7 +67,10 @@ func _go(way: int) -> bool:
 
 
 static func apply(view: Viewport) -> void:
-	var now := fixed if fixed >= 0 else step
+	var now := maxi(best, fixed if fixed >= 0 else step)
 	view.scaling_3d_scale = SCALES[now]
 	# Half the smoothing on the first step, none below.
+	if OS.has_feature("web"): # There another smoothing means that every shader is compiled again, in the fight.
+		view.msaa_3d = Viewport.MSAA_2X
+		return
 	view.msaa_3d = [ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d"), Viewport.MSAA_2X, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED][now]

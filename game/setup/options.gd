@@ -5,11 +5,13 @@ extends RefCounted
 const Relief := preload("res://core/drive/relief.gd")
 const Tiers := preload("res://round/tiers.gd")
 const Store := preload("res://save/store.gd")
+const Web := preload("res://web/bridge.gd")
+const Aim := preload("res://aim/aim.gd")
 const FURTHEST := 999 # Of the endless rounds after the tenth.
 const GLYPHS := ["車", "馬", "炮", "象"]
 ## Volumes in per cent. Quality is a step of Relief.SCALES, or -1 for the automatic. The others are 0 or 1.
-const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1, "numbers": 1}
-const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1], "numbers": [0, 1]}
+const DEFAULTS := {"music": 100, "sound": 100, "quality": -1, "full": 0, "shake": 1, "numbers": 1, "aim": 0}
+const LIMITS := {"music": [0, 100], "sound": [0, 100], "quality": [-1, 2], "full": [0, 1], "shake": [0, 1], "numbers": [0, 1], "aim": [0, 1]}
 
 static var folder := "user://" # Empty: nothing is read or written.
 static var values := DEFAULTS.duplicate()
@@ -88,22 +90,29 @@ static func save() -> void:
 	Store.write(folder, data, values)
 
 
-## Makes volume and picture follow the settings.
+## Makes volume, picture and aiming follow the settings.
 static func apply(view: Viewport) -> void:
 	for bus: String in ["Music", "Sound"]:
 		var percent: int = values[bus.to_lower()]
 		AudioServer.set_bus_volume_db(_bus(bus), linear_to_db(maxf(percent / 100.0, 0.001)))
 		AudioServer.set_bus_mute(_bus(bus), percent == 0)
+	Aim.manual = values.aim == 1
 	Relief.fixed = values.quality
 	Relief.apply(view)
 
 
 static func apply_window() -> void:
+	if Web.on:
+		if bool(values.full) != Web.is_full():
+			Web.fill(bool(values.full))
+		return
 	if DisplayServer.get_name() != "headless" and bool(values.full) != is_full():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.full else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 static func is_full() -> bool:
+	if Web.on:
+		return Web.is_full()
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 

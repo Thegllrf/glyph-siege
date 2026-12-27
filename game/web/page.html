@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<!-- The page around the game in the browser. tools/web.py fills in the title and the list of files and puts the files beside it.
+     Everything comes from the same folder: no other addresses, no cookies, no counting of visitors. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>{{TITLE}}</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root { --brass: #e0b977; --paper: #f4eedf; --faded: #b1bcb4; --hair: #655b43; --plate: #1e2a2a; --ink: #0d1718; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #070f10; color: var(--paper); overflow: hidden;
+	font: 17px/1.7 "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; }
+[hidden] { display: none !important; }
+canvas { display: block; position: absolute; inset: 0; outline: none; }
+#cover { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 24px;
+	background: radial-gradient(ellipse 70% 60% at 50% 42%, #14302ecc, transparent 75%), linear-gradient(#070f10, #0b1819 60%, #060b0c); }
+#cover main { margin: auto; width: min(640px, 100%); text-align: center; }
+h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap: 22px; }
+h1 img { width: min(430px, 68%); height: auto; }
+h1 span { flex: none; padding: 9px 7px; background: #a73a25; color: #fff4d2; outline: 1.5px solid #ffdfae; outline-offset: -5px;
+	font: 600 30px/1.15 "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif; writing-mode: vertical-rl; letter-spacing: 3px; }
+.box { min-height: 178px; margin: 34px 0 26px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; }
+.bar { width: 100%; height: 10px; border: 1px solid var(--hair); background: #101b1b; }
+.bar i { display: block; height: 100%; width: 0; background: var(--brass); }
+.numbers { width: 100%; display: flex; justify-content: space-between; color: var(--faded); font-variant-numeric: tabular-nums; }
+p { margin: 0; }
+button { font: inherit; cursor: pointer; color: var(--brass); background: var(--plate); border: 1.5px solid var(--hair); padding: 10px 26px;
+	clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+button:hover, button:focus-visible { border-color: var(--brass); background: #38433b; outline: none; }
+button.main { background: var(--brass); border-color: var(--brass); color: var(--ink); font-size: 27px; font-weight: 600; padding: 13px 66px; }
+button.main:hover, button.main:focus-visible { background: #ffdfa1; }
+.keys { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 7px 34px; color: var(--faded); text-align: left; }
+kbd { font: inherit; font-size: 15px; color: var(--brass); border: 1px solid var(--hair); padding: 0 8px; margin-right: 9px; }
+footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #2b3432; font-size: 14px; color: #87938c; }
+footer a { color: var(--faded); }
+/* Phones. See "Phone" below. */
+.touch, .touch body { position: fixed; inset: 0; overscroll-behavior: none; touch-action: none;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.touch #cover { touch-action: pan-y; padding: 14px max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.touch .keys { grid-template-columns: repeat(3, auto); font-size: 15px; }
+.touch button { min-height: 48px; }
+.hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 30px; margin-top: 8px; font-size: 15px; color: var(--brass); }
+#turn { display: none; position: fixed; inset: 0; z-index: 2; background: #070f10; flex-direction: column; align-items: center; justify-content: center; gap: 26px; font-size: 21px; }
+#turn i { width: 62px; height: 110px; border: 3px solid var(--brass); border-radius: 11px; animation: turn 2.6s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { .touch #turn { display: flex; } }
+@media (max-height: 480px) {
+	h1 img { width: min(300px, 44%); }
+	h1 span { font-size: 20px; padding: 6px 5px; }
+	.box { min-height: 104px; margin: 12px 0 10px; gap: 9px; }
+	button.main { font-size: 23px; padding: 9px 58px; }
+	footer { margin-top: 12px; padding-top: 8px; font-size: 12px; line-height: 1.6; }
+}
+@media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
+#info { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: 4px; z-index: 3; max-width: 70%; padding: 1px 7px; background: #070f10cc; color: var(--paper);
+	font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div id="info" hidden></div>
+<canvas id="canvas" hidden></canvas>
+<div id="cover">
+	<main>
+		<h1><img src="title.png" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
+		<div class="box" id="loading">
+			<p id="phase">正在下载</p>
+			<div class="bar"><i id="fill"></i></div>
+			<div class="numbers"><span id="percent">0%</span><span id="amount"></span></div>
+			<p id="spared" hidden>上次内存不够，这次用省内存的画面。</p>
+		</div>
+		<div class="box" id="ready" hidden>
+			<button class="main" id="start">点击开始</button>
+			<button id="full">全屏开始</button>
+		</div>
+		<div class="box" id="notice" hidden>
+			<p id="words"></p>
+			<button id="again"></button>
+		</div>
+		<div class="keys" id="touches" hidden>
+			<span><kbd>左侧</kbd>拖动移动</span><span><kbd>自动</kbd>瞄准开火</span><span><kbd>滅</kbd>大招</span>
+		</div>
+		<div class="hints"><span id="home" hidden>想要全屏：点分享，再点添加到主屏幕。那边的进度从头算</span><span id="muted" hidden>没有声音：关掉静音模式</span></div>
+		<div class="keys" id="keys">
+			<span><kbd>W A S D</kbd>移动</span><span><kbd>空格</kbd>大招</span><span><kbd>F</kbd>切换视角</span>
+			<span><kbd>Tab</kbd>看道具</span><span><kbd>Esc</kbd>暂停</span><span><kbd>M</kbd>静音</span>
+		</div>
+		<footer>
+			受汉字机甲题材启发，代码和美术全部独立制作。<br>
+			代码、模型、特效、音乐、音效和文字，都是在 AI 工具帮助下制作的。<br>
+			进度存在这个浏览器里。引擎 Godot，MIT 许可。<a href="licences/godot.txt" target="_blank">引擎许可</a> · <a href="licences/fonts.txt" target="_blank">字体许可</a>
+		</footer>
+	</main>
+</div>
+<div id="turn"><i></i><span>请把手机横过来玩</span></div>
+<noscript>请打开浏览器的 JavaScript。</noscript>
+<script>
+'use strict'
+const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: …, warm: …, later: {name: [[…], …], …}}. The parts of one file are one gzip stream.
+const TOTAL = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((sum, part) => sum + part[1], 0)
+const EXECUTABLE = FILES.folder + '/index'
+const find = (id) => document.getElementById(id)
+const canvas = find('canvas')
+let engine = null
+let running = false
+/** What the page and the game call of each other: see game/web/bridge.gd. */
+const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+/** Its Safari has a full screen only for videos, and its mute switch also silences pages. */
+const iphone = /iPhone|iPod/.test(navigator.userAgent)
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
+	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, move: null, land: null, fail: null}
+
+function show(box) {
+	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
+}
+
+/** Something that the player has to know, with one way on. */
+function notice(words, button, action) {
+	find('words').textContent = words
+	find('again').textContent = button
+	find('again').hidden = !button
+	find('again').onclick = action
+	find('cover').hidden = false
+	show('notice')
+}
+
+/* ---- Download ---- */
+
+const done = new Map() // Name of a part -> its bytes. They are kept when another part fails.
+const loaded = new Map() // Name -> bytes so far.
+
+function progress() {
+	const sum = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((all, [name]) => all + (loaded.get(name) ?? 0), 0)
+	const share = Math.min(1, sum / TOTAL)
+	find('fill').style.width = share * 100 + '%'
+	find('percent').textContent = Math.floor(share * 100) + '%'
+	find('amount').textContent = `${(sum / 1e6).toFixed(1)} / ${(TOTAL / 1e6).toFixed(1)} MB`
+}
+
+async function fetchPart([name, bytes], report = progress) {
+	for (let attempt = 1; !done.has(name); attempt++) {
+		try {
+			const response = await fetch(`${FILES.folder}/${name}`)
+			if (!response.ok) throw new Error(`${name}: ${response.status}`)
+			const reader = response.body.getReader()
+			const pieces = []
+			let count = 0
+			for (;;) {
+				const step = await patience(reader.read())
+				if (step.done) break
+				pieces.push(step.value)
+				count += step.value.length
+				loaded.set(name, count)
+				report()
+			}
+			if (count !== bytes) throw new Error(`${name}: ${count} of ${bytes} bytes`)
+			done.set(name, new Blob(pieces))
+		} catch (error) {
+			loaded.set(name, 0)
+			report()
+			if (attempt >= 3) throw error
+			await new Promise((next) => setTimeout(next, 1000 * attempt))
+		}
+	}
+	return done.get(name)
+}
+
+/** A connection that says nothing for half a minute is dead. */
+function patience(promise) {
+	let clock
+	const late = new Promise((_, reject) => { clock = setTimeout(() => reject(new Error('no answer')), 30000) })
+	return Promise.race([promise, late]).finally(() => clearTimeout(clock))
+}
+
+/** All parts of one file, unpacked. Up to four are on their way at once, the first ones first. */
+const queue = []
+let active = 0
+function get(part) {
+	return new Promise((resolve, reject) => { queue.push([part, resolve, reject]); next() })
+}
+function next() {
+	while (active < 4 && queue.length) {
+		const [part, resolve, reject] = queue.shift()
+		active++
+		fetchPart(part).then(resolve, reject).finally(() => { active--; next() })
+	}
+}
+async function file(parts, type) {
+	return unpacked(await Promise.all(parts.map(get)), type)
+}
+async function unpacked(blobs, type) {
+	const stream = new Blob(blobs).stream().pipeThrough(new DecompressionStream('gzip'))
+	return new Response(stream, {headers: {'Content-Type': type}})
+}
+
+/* ---- The rest, while the player is on the title or in the fight. See game/packs/packs.gd. ---- */
+
+const later = new Map(Object.entries(FILES.later ?? {}).map(([name, parts]) => [name, {parts, busy: false, buffer: null, percent: 0, broken: 0}]))
+let coming = null
+let hurry = null // Ends the pause between two tries.
+
+/** One after the other, in the order of the list. What the game wants comes beside that, see want(). */
+async function fetchLater() {
+	for (;;) {
+		const next = [...later].find(([name, pack]) => !pack.buffer && !pack.busy && !battle.lazy.includes(name))
+		if (!next) return
+		await fetchPack(...next)
+	}
+}
+
+async function fetchPack(name, pack) {
+	pack.busy = true
+	const size = pack.parts.reduce((sum, part) => sum + part[1], 0)
+	const report = () => {
+		const percent = Math.floor(100 * pack.parts.reduce((sum, part) => sum + (loaded.get(part[0]) ?? 0), 0) / size)
+		if (percent !== pack.percent) window.battle.move?.(name, (pack.percent = percent) / 100)
+	}
+	for (let wait = 2; !pack.buffer; wait = Math.min(30, wait * 2)) {
+		try {
+			for (const part of pack.parts) await fetchPart(part, report)
+			pack.buffer = await (await unpacked(pack.parts.map((part) => done.get(part[0])), 'application/octet-stream')).arrayBuffer()
+		} catch (error) { // Never given up. The game says what is missing when somebody waits for it.
+			console.warn('later:', name, error)
+			for (const part of pack.parts) done.delete(part[0])
+			window.battle.fail?.()
+			await Promise.race([new Promise((next) => setTimeout(next, wait * 1000)), new Promise((next) => { hurry = next })])
+		}
+	}
+	for (const part of pack.parts) done.delete(part[0])
+	pack.busy = false
+	window.battle.land?.(name)
+}
+
+/** The game is there and hears what has come so far. */
+function listen() {
+	for (const [name, pack] of later) if (pack.buffer) window.battle.land(name)
+}
+
+function want(name) {
+	const pack = later.get(name)
+	hurry?.()
+	if (pack && !pack.buffer && !pack.busy) fetchPack(name, pack)
+}
+
+/** Puts it where the game can read it. */
+function take(name) {
+	const path = `/tmp/${[...later.keys()].indexOf(name)}.pck`
+	engine.copyToFS(path, later.get(name).buffer)
+	later.get(name).buffer = new ArrayBuffer(0) // Truthy: it is not fetched again.
+	return path
+}
+
+function again(name) {
+	const pack = later.get(name)
+	pack.buffer = null
+	setTimeout(() => want(name), 5000 * ++pack.broken)
+}
+
+/* ---- Engine ---- */
+
+// The engine asks for its program under the usual name. It gets the parts that are already here.
+const realFetch = window.fetch.bind(window)
+let program = null
+window.fetch = (address, options) => address === EXECUTABLE + '.wasm' ? program : realFetch(address, options)
+
+// The sound stops while the tab is hidden, and waits for the click on start. The engine keeps its context to itself,
+// so it is noted here.
+const contexts = []
+for (const name of ['AudioContext', 'webkitAudioContext']) {
+	const Real = window[name]
+	if (Real) window[name] = class extends Real {
+		constructor(options, ...rest) {
+			super(battle.lean ? {...options, sampleRate: [32000, 24000][battle.lean - 1]} : options, ...rest) // The game keeps every sound unpacked.
+			contexts.push(this)
+			if (!running) this.suspend()
+		}
+	}
+}
+
+function script(address) {
+	return new Promise((resolve, reject) => {
+		const tag = document.createElement('script')
+		tag.src = address
+		tag.onload = resolve
+		tag.onerror = () => { tag.remove(); reject(new Error(address)) }
+		document.head.append(tag)
+	})
+}
+
+async function load() {
+	show('loading')
+	find('phase').textContent = '正在下载'
+	progress()
+	try {
+		if (!window.Engine) await script(EXECUTABLE + '.js')
+		if (FILES.warm) warming ??= warm()
+		// The engine is set up once. A second try only fetches what is missing.
+		if (!engine) program = file(FILES.wasm, 'application/wasm')
+		const pack = file(FILES.pack, 'application/octet-stream')
+		program.catch(() => {}) // Both are awaited below. Neither may count as unhandled before.
+		pack.catch(() => {})
+		await program
+		if (!engine) {
+			engine = new Engine({executable: EXECUTABLE, canvas, args: [], canvasResizePolicy: 2, focusCanvas: true, onExit: () => location.reload()})
+			engine.init(EXECUTABLE)
+		}
+		const buffer = await (await pack).arrayBuffer()
+		for (const [name] of [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []]) done.delete(name)
+		coming ??= fetchLater()
+		find('phase').textContent = '正在准备'
+		await engine.init()
+		await engine.preloadFile(buffer, 'index.pck')
+	} catch (error) {
+		console.error(error)
+		notice('下载没有完成，请检查网络后重试。已经下载的部分会保留。', '重试', load)
+		return
+	}
+	showing = true
+	find('phase').textContent = '正在准备画面，第一次稍慢'
+	find('amount').textContent = ''
+	await warming
+	try {
+		await launch()
+	} catch (error) {
+		console.error(error)
+		notice(touch ? '游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。' : '游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
+		return
+	}
+	// The page on the home screen has a store of its own. Nobody is led away from what is here.
+	find('home').hidden = !(iphone && navigator.standalone === false && battle.fresh)
+	show('ready')
+	find('start').focus()
+}
+
+/**
+ * Has the graphics card translate the shaders now, so that the fight does not stall (game/warm). It runs beside
+ * the download and is shown when it takes longer. The game also starts without it.
+ */
+let warming = null
+let showing = false // The bar shows this and no longer the download.
+async function warm() {
+	try {
+		await script(`${FILES.folder}/programs.js`)
+		const list = await file(FILES.warm, 'application/json')
+		const address = URL.createObjectURL(await list.blob())
+		// A phone prepares the first round now and the others in the shop, see soon().
+		await window.warmPrograms(canvas, address, (count, total) => {
+			if (!showing) return
+			find('fill').style.width = count / total * 100 + '%'
+			find('percent').textContent = Math.floor(count / total * 100) + '%'
+			find('amount').textContent = `${count} / ${total}`
+		}, touch ? 1 : undefined)
+		URL.revokeObjectURL(address)
+	} catch (error) {
+		console.warn('warm:', error)
+	}
+}
+
+/** The game is in the break before this round. */
+function soon(round) {
+	window.warmPrograms?.more?.(round)
+}
+
+/** The game starts behind the cover, while the bar is still there. A click then only has to lift the cover. */
+async function launch() {
+	find('phase').textContent = '马上就好'
+	find('amount').textContent = ''
+	canvas.hidden = false
+	// Two frames, so that the words are on the screen before the engine takes the whole time.
+	await new Promise((next) => { requestAnimationFrame(() => requestAnimationFrame(next)); setTimeout(next, 300) })
+	const shown = new Promise((next) => { window.battle.shown = next })
+	await engine.start({args: ['--main-pack', 'index.pck']})
+	window.answerStates?.(canvas.getContext('webgl2'))
+	await shown
+}
+
+/** The browser allows sound and full screen only in a click. */
+function start(full) {
+	if (running) return
+	running = true
+	if (full || touch) fill(true)
+	last()
+	for (const context of contexts) context.resume()
+	find('cover').hidden = true
+	canvas.focus()
+}
+
+/**
+ * Safari deletes what a page has stored when nobody comes back for a week, and with it records, ink and the game that waits.
+ * So the browser is asked to keep it. Nobody waits for the answer, which only the line of ?info shows.
+ */
+let lasting = '?'
+function last() {
+	try {
+		if (!navigator.storage?.persist) lasting = 'no'
+		else navigator.storage.persist().then((yes) => { lasting = yes ? 'yes' : 'no' }, () => { lasting = 'no' })
+	} catch { lasting = 'no' }
+}
+
+/* ---- Around the running game ---- */
+
+function isFull() {
+	return Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+}
+
+function fill(full) {
+	const root = document.documentElement
+	const answer = full ? (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root) : (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
+	answer?.catch?.((error) => console.warn('full screen:', error.message))
+	// Only in the full screen, and not on an iPhone.
+	if (touch && full) Promise.resolve(answer).then(() => screen.orientation?.lock?.('landscape')).catch((error) => console.warn('landscape:', error.message))
+}
+
+const pause = () => { if (running) window.battle.pause?.() }
+let left = 0 // When the full screen was left.
+
+document.addEventListener('visibilitychange', () => {
+	if (document.hidden) pause()
+	for (const context of contexts) document.hidden || !running ? context.suspend() : context.resume()
+})
+window.addEventListener('blur', pause)
+for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => {
+	if (isFull()) {
+		navigator.keyboard?.lock?.(['Escape']).catch(() => {}) // Where it exists, Esc then only pauses. Holding it leaves the full screen.
+	} else {
+		left = performance.now()
+		pause()
+	}
+})
+window.addEventListener('keydown', (event) => {
+	if (!running || !find('cover').hidden) return
+	// The Esc that left the full screen has paused already. It must not go on to resume.
+	if (event.code === 'Escape' && performance.now() - left < 400) event.stopImmediatePropagation()
+	if (['Tab', 'Space', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(event.code)) event.preventDefault()
+	if (document.activeElement !== canvas) canvas.focus()
+}, true)
+canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+canvas.addEventListener('webglcontextlost', () => {
+	if (touch && !document.hidden) keep(FELL, 1)
+	notice('画面中断了。' + (window.battle.fate || '难度、纪录和墨都还在。'), '重新加载', () => location.reload())
+})
+
+/* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */
+
+const OPEN = 'battle-open', FELL = 'battle-fell' // Marks in this tab: the game is in front; it was ended there.
+function kept(name) { try { return Number(sessionStorage.getItem(name)) } catch { return 0 } }
+function keep(name, value) { try { sessionStorage.setItem(name, value) } catch {} }
+
+/** Decides how much the game may take: battle.lean is 0 on a computer, 1 on a phone, 2 on one where the page was ended before. */
+function spare() {
+	const fell = kept(OPEN) ? kept(FELL) + 1 : kept(FELL)
+	keep(FELL, fell)
+	keep(OPEN, 1)
+	// Leaving the page, or ending it in the background, is nothing special.
+	window.addEventListener('pagehide', () => keep(OPEN, 0))
+	document.addEventListener('visibilitychange', () => keep(OPEN, document.hidden ? 0 : 1))
+	battle.lean = fell ? 2 : 1
+	battle.lazy = Object.keys(FILES.later ?? {}).filter((name) => !['gear', 'boss'].includes(name)).join(' ') // Only when they are wanted.
+	shrinkPictures(battle.lean)
+	return fell
+}
+
+/** Leaves out the largest sizes of the pictures on the models. A smaller size takes the place of the one before it. */
+function shrinkPictures(steps) {
+	const card = WebGL2RenderingContext.prototype
+	const {bindTexture, texImage2D, deleteTexture} = card
+	const sides = new Map() // Texture -> side of its largest size.
+	let bound = null
+	card.bindTexture = function (target, texture) {
+		if (target === this.TEXTURE_2D) bound = texture
+		return bindTexture.call(this, target, texture)
+	}
+	card.deleteTexture = function (texture) {
+		sides.delete(texture)
+		return deleteTexture.call(this, texture)
+	}
+	card.texImage2D = function (target, level, format, width, height, ...rest) {
+		if (target === this.TEXTURE_2D && rest.length > 3 && bound && [this.RGB8, this.RGBA8].includes(format)) {
+			if (level === 0) sides.set(bound, width === height && width >= 512 && rest[3] ? width : 0)
+			const side = sides.get(bound)
+			// Until then the larger one is there, so that a picture without smaller sizes stays whole.
+			if (side) level = level <= steps ? 0 : level - steps
+		}
+		return texImage2D.call(this, target, level, format, width, height, ...rest)
+	}
+}
+
+/* ---- Phone. What the game does with it is in game/touch. ---- */
+
+/** What notch and home bar take: left, top, right and bottom as shares of the height. */
+function measure() {
+	const probe = document.createElement('div')
+	probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+	document.body.append(probe)
+	const style = getComputedStyle(probe)
+	window.battle.edges = ['Left', 'Top', 'Right', 'Bottom'].map((side) => (parseFloat(style['padding' + side]) / innerHeight).toFixed(4)).join(' ')
+	probe.remove()
+}
+
+if (touch) {
+	document.documentElement.classList.add('touch')
+	find('touches').hidden = false
+	find('keys').hidden = true
+	find('full').hidden = true
+	find('muted').hidden = !iphone
+	// Three pixels for one are too many for the card of a phone, and nobody sees them.
+	const ratio = Math.min(kept(FELL) || kept(OPEN) ? 1 : 2, window.devicePixelRatio)
+	Object.defineProperty(window, 'devicePixelRatio', {get: () => ratio})
+	measure()
+	window.addEventListener('resize', () => { measure(); setTimeout(measure, 400) })
+	matchMedia('(orientation: portrait)').addEventListener('change', (event) => { if (event.matches) pause() })
+	for (const name of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(name, (event) => event.preventDefault())
+	// A call or the lock screen stops the sound, and only a touch may start it again.
+	document.addEventListener('touchend', () => { if (running) for (const context of contexts) if (context.state !== 'running') context.resume() }, true)
+}
+
+/* ---- An address that ends in ?info: a line that says enough about a problem for one picture of the screen. ---- */
+
+function inform() {
+	let fault = '', pictures = 0, since = performance.now()
+	const note = (what) => { fault = String(what?.message ?? what).slice(0, 160) }
+	const real = console.error
+	console.error = (...all) => { note(all.map((one) => one?.message ?? one).join(' ')); real.apply(console, all) }
+	window.addEventListener('error', (event) => note(event.message))
+	window.addEventListener('unhandledrejection', (event) => note(event.reason))
+	const count = () => { pictures++; requestAnimationFrame(count) }
+	count()
+	const system = navigator.userAgent.match(/(?:iPhone OS|CPU OS|Android) [\d_.]+/)?.[0] ?? ''
+	find('info').hidden = false
+	setInterval(() => {
+		const now = performance.now()
+		const size = [canvas.width, canvas.height].map((side) => Math.round(side * battle.scale)).join('x')
+		find('info').textContent = `${Math.round(pictures * 1000 / (now - since))} fps · 3D ${size} / ${canvas.width}x${canvas.height} · ${innerWidth}x${innerHeight} · lean ${battle.lean}, ended ${kept(FELL)} · kept ${lasting} · ${system} · ${FILES.folder.slice(-4)} · ${fault || 'no error'}`
+		pictures = 0
+		since = now
+	}, 1000)
+}
+if (battle.info) inform()
+
+/* ---- Is this the right machine? ---- */
+
+function webgl2() {
+	try { return Boolean(document.createElement('canvas').getContext('webgl2')) } catch { return false }
+}
+
+function begin() {
+	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
+		notice(touch ? '这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。' : '这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
+		return
+	}
+	const fell = touch ? spare() : 0
+	if (fell) find('spared').hidden = false
+	// Not again and again without being asked.
+	if (fell > 1) notice('手机内存不够，游戏被浏览器关掉了。请关掉别的网页和应用，再试一次。', '再试一次', load)
+	else load()
+}
+
+find('start').onclick = () => start(false)
+find('full').onclick = () => start(true)
+begin()
+</script>
+</body>
+</html>

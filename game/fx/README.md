@@ -12,6 +12,9 @@ Everything that the player's weapons and the dying enemies show comes from one n
 
 `game/shot/volley.gd` turns one shot into calls of the stage.
 
+Whatever is only seen throws `stage.dice` and never `randf()` and the like. How many effects there are follows the picture, and the
+same seed has to play the same game (`_test_dice` in `tests/test_fx.gd`).
+
 ## Connect it
 
 `core/main.gd` and `shot/weapon.gd` do this already.

@@ -3,6 +3,7 @@ extends Node3D
 ## say what it does.
 
 const Roster := preload("res://arms/roster.gd")
+const Crowd := preload("res://foes/crowd.gd")
 const Stage := preload("res://fx/stage.gd")
 ## Where the module stands, in the axes of the chassis that leans towards the camera, and how high the shoulder
 ## below it is: for the left and the right side. 馬 has its head on the right, 炮 its turret in the middle.
@@ -32,6 +33,7 @@ func setup(owner_node: Node3D, name_: String, side: float) -> void:
 	_side = side
 	_age = side
 	_module = arms.piece(_label(1))
+	Crowd.set_apart(_module)
 	arms.pilot.add_child(_module)
 	_bracket = arms.piece("bracket")
 	arms.pilot.add_child(_bracket)
@@ -98,7 +100,7 @@ func _process(delta: float) -> void:
 	_module.transform = body * Transform3D(Basis.from_scale(Vector3.ONE * size), spot)
 	var high: float = spot.y - FOOT - spots[first + 1]
 	_bracket.transform = body * Transform3D(Basis(Vector3.UP, PI if _side < 0.0 else 0.0) * Basis.from_scale(Vector3(1, high, 1)), spot - Vector3.UP * FOOT)
-	_module.set_instance_shader_parameter(&"heat", maxf(kick, 1.0 - _grown * 2.0))
+	Crowd.tell(_module, &"heat", maxf(kick, 1.0 - _grown * 2.0))
 	_pose(delta)
 
 

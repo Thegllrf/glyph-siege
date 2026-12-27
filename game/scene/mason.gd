@@ -10,21 +10,43 @@ const COAT := [
 const DEEP_JADE := 8
 const PALE_JADE := 9
 var pivot := Vector2.ZERO # Written to UV2: phase and height for the pieces that move.
-var _whole := SurfaceTool.new()
-
-
-func _init() -> void:
-	_whole.begin(Mesh.PRIMITIVE_TRIANGLES)
+# Plain lists instead of a SurfaceTool, which takes 80 MB for the rim while it works. A browser never gives that back.
+var _points := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _colors := PackedColorArray()
+var _uv := PackedVector2Array()
+var _uv2 := PackedVector2Array()
+var _index := PackedInt32Array()
+var _fans: Array[Vector3i] = [Vector3i.ZERO, Vector3i.ZERO] # The corners of the last two triangles.
 
 
 func _quad(key: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	var coat: Array = COAT[key]
-	_whole.set_normal(frame.basis * (c - a).cross(b - a).normalized())
-	_whole.set_color(coat[0])
-	_whole.set_uv(Vector2(coat[1], coat[2]))
-	_whole.set_uv2(pivot)
-	for corner: Vector3 in ([a, b, c, a, c, d] if a != d else [a, b, c]):
-		_whole.add_vertex(frame * corner)
+	var normal := frame.basis * (c - a).cross(b - a).normalized()
+	var at := [frame * a, frame * b, frame * c]
+	var own := [-1, -1, -1]
+	if a != d:
+		at.append(frame * d)
+		own.append(-1)
+	else: # The faces of a plate are fans, above and below in turn: each triangle shares two corners with the last but one.
+		for fan in _fans:
+			if _points and _points[fan.x] == at[0] and _normals[fan.x] == normal and _colors[fan.x] == coat[0]:
+				if _points[fan.z] == at[1]:
+					own = [fan.x, fan.z, -1]
+				elif _points[fan.y] == at[2]:
+					own = [fan.x, -1, fan.y]
+	for i in at.size():
+		if own[i] < 0:
+			own[i] = _points.size()
+			_points.append(at[i])
+			_normals.append(normal)
+			_colors.append(coat[0])
+			_uv.append(Vector2(coat[1], coat[2]))
+			_uv2.append(pivot)
+	for i: int in ([0, 1, 2, 0, 2, 3] if a != d else [0, 1, 2]):
+		_index.append(own[i])
+	if a == d:
+		_fans = [_fans[1], Vector3i(own[0], own[1], own[2])]
 
 
 ## A piece from any four corners, given clockwise from outside.
@@ -32,22 +54,32 @@ func facet(key: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	_quad(key, a, b, c, d)
 
 
-func finish(parent: Node3D, skin: Material) -> MeshInstance3D:
-	var piece := MeshInstance3D.new()
-	_whole.index() # Shared corners are worked out once: a third fewer.
-	piece.mesh = _whole.commit()
-	piece.material_override = skin
-	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(piece)
-	return piece
+## Everything so far in one surface.
+func cast() -> ArrayMesh:
+	var lists := []
+	lists.resize(Mesh.ARRAY_MAX)
+	lists[Mesh.ARRAY_VERTEX] = _points
+	lists[Mesh.ARRAY_NORMAL] = _normals
+	if _colors:
+		lists[Mesh.ARRAY_COLOR] = _colors
+	lists[Mesh.ARRAY_TEX_UV] = _uv
+	lists[Mesh.ARRAY_TEX_UV2] = _uv2
+	lists[Mesh.ARRAY_INDEX] = _index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lists)
+	return mesh
 
 
 ## Cloth that hangs from its upper edge. UV runs across and down.
 func strip(corner: Vector3, wide: float, tall: float, phase: float) -> void:
-	_whole.set_normal(Vector3.BACK)
-	_whole.set_uv2(Vector2(phase, 0))
+	var first := _points.size()
+	for row in 13:
+		for x in 2:
+			var uv := Vector2(x, row / 12.0)
+			_points.append(corner + Vector3(wide * uv.x, -tall * uv.y, 0))
+			_normals.append(Vector3.BACK)
+			_uv.append(uv)
+			_uv2.append(Vector2(phase, 0))
 	for row in 12:
-		for near: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			var uv := Vector2(near.x, (row + near.y) / 12.0)
-			_whole.set_uv(uv)
-			_whole.add_vertex(corner + Vector3(wide * uv.x, -tall * uv.y, 0))
+		for i: int in [0, 1, 3, 0, 3, 2]:
+			_index.append(first + row * 2 + i)
