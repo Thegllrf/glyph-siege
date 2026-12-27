@@ -10,7 +10,7 @@ const ROOT := Vector3(2.9, 0.80, -0.5)
 const HOVER := 3.2
 ## The way it lies at rest, seen from the front: to the right, and to the left behind the feet. See trail() in dragon.py.
 const RIGHT := [ROOT, Vector3(3.6, 0.70, -1.5), Vector3(5.0, 0.85, -2.2), Vector3(6.4, 2.0, -2.2), Vector3(6.7, 3.8, -1.9), Vector3(5.8, 5.3, -1.8), Vector3(6.1, 6.9, -2.2), Vector3(7.8, 7.6, -3.0), Vector3(12, 8, -5)]
-const LEFT := [ROOT, Vector3(2.0, 0.60, -1.7), Vector3(-0.4, 0.55, -2.3), Vector3(-2.9, 0.65, -2.4), Vector3(-4.7, 1.6, -2.2), Vector3(-5.3, 3.4, -1.9), Vector3(-4.7, 5.1, -1.8), Vector3(-5.6, 6.7, -2.4), Vector3(-10, 8, -5)]
+const LEFT := [ROOT, Vector3(2.0, 0.60, -1.7), Vector3(-0.4, 0.45, -2.2), Vector3(-3.2, 0.50, -2.4), Vector3(-5.4, 1.3, -2.3), Vector3(-6.2, 3.1, -2.0), Vector3(-5.5, 4.8, -1.8), Vector3(-6.4, 6.4, -2.4), Vector3(-11, 8, -5)]
 ## The ring round the core.
 const RADIUS := 2.8
 const LOW := 1.6 # Over the heads of the crowd.

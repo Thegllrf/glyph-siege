@@ -14,7 +14,7 @@ const ABOVE := 0.9
 ## The head turns no further, or the character would fall apart.
 const TURN := 0.22
 ## The fire of the breath leaves between the two bars of 月.
-const MOUTH := Vector3(-1.48, 2.0, 0.5)
+const MOUTH := Vector3(-1.48, 1.9, 1.5)
 ## More gold and more fire than the small ones have.
 const DRESS := {&"cut": Color("f2a440"), &"second": Color("7d1408"), &"heart": Color("ff8a2c"), &"power": 2.2, &"coat": 0.7, &"reach": 5.5}
 const PILLAR := 12.0
@@ -22,7 +22,10 @@ const PILLAR := 12.0
 const WRITHE := 1.6
 ## Colour and strength of the inner light per stage, then for the fall.
 const EMBER := [Color(1.0, 0.30, 0.08), Color(1.0, 0.36, 0.09), Color(1.0, 0.44, 0.12), Color(1.0, 0.60, 0.25)]
-const GLOW := [1.0, 1.25, 1.5]
+const GLOW := [0.9, 1.1, 1.3]
+## How worn the lacquer is and how bright the seams in it are, per stage.
+const WEAR := [0.35, 0.6, 0.85]
+const SEAM := [1.0, 1.8, 2.8]
 
 var stage := 0
 var chain := Chain.new()
@@ -72,6 +75,7 @@ func _init() -> void:
 		for key: StringName in DRESS:
 			skin.set_shader_parameter(key, DRESS[key])
 	chain.skin.set_shader_parameter(&"reach", 3.0) # It hangs lower.
+	_age()
 	_light.light_cull_mask = 1
 	_light.omni_range = 6.5
 	_light.position = Vector3(-1.0, 1.8, 1.6)
@@ -136,9 +140,16 @@ func mouth() -> Vector3:
 	return _mouth
 
 
+func _age() -> void:
+	for skin: ShaderMaterial in [_skin, chain.skin]:
+		skin.set_shader_parameter(&"wear", WEAR[stage])
+		skin.set_shader_parameter(&"seam", SEAM[stage])
+
+
 ## The next stage: armour of the front and the armour of half the links come off.
 func shed() -> void:
 	stage += 1
+	_age()
 	_sparks.emitting = true
 	for plate in plates.duplicate():
 		if plate.get_meta(&"stage") == stage:
@@ -176,7 +187,7 @@ func pose(delta: float, drift: Vector3, rise: float, jaw: float, heat: float, lo
 	for piece: MeshInstance3D in _limbs:
 		_move(piece, _limbs[piece], turn)
 	_mouth = _body.global_transform * MOUTH
-	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.5 * heat) + _flash * 0.8, 1.2 + 0.6 * stage + 2.4 * maxf(0.0, heat))
+	_burn(EMBER[stage], GLOW[stage] * (1.0 + 0.3 * heat) + _flash * 0.8, 1.2 + 0.6 * stage + 2.4 * maxf(0.0, heat))
 
 
 ## The head throws itself back when it roars, the claws spread, the bars of 月 part and the fins stand up.
@@ -191,7 +202,7 @@ func _move(piece: MeshInstance3D, part: Dictionary, skull: Basis) -> void:
 			piece.position = part.at + Vector3(0, part.side * (0.24 * _gape + 0.02 * sin(_clock * 2.3)), -0.12 * _gape)
 		"core":
 			piece.basis = Plating.UPRIGHT.scaled(Vector3.ONE * (1.0 + 0.22 * _gape + 0.02 * sin(_clock * 5.0)))
-			piece.set_instance_shader_parameter(&"own_act", Vector4(1.4 * _gape, 0, 0, 0))
+			piece.set_instance_shader_parameter(&"own_act", Vector4(0.4 * _gape, 0, 0, 0))
 		"fin":
 			var turn := Basis(Vector3.BACK, 0.05 * sin(_clock * 2.2 - part.side * 0.9) + 0.07 * _gape) * Basis(Vector3.UP, 0.10 * sin(_clock * 2.2 - part.side * 0.9) - 0.25 * _gape)
 			piece.transform = Transform3D(turn * Plating.UPRIGHT, part.pivot + turn * (part.at - part.pivot))
@@ -209,7 +220,7 @@ func _burn(ember: Color, heat: float, light: float) -> void:
 ## The first part of the fall, `t` from 0 to 1: it rears up while its body blows up from the tail to the neck.
 func writhe(delta: float, t: float) -> void:
 	pose(delta, Vector3(6.0 * sin(_clock * 7.0), 0, 0), 1.6 * smoothstep(0.0, 1.0, t), 1.0, 1.5 * t, global_position + Vector3(9.0 * sin(_clock * 5.0), 0, 5))
-	_burn(EMBER[2].lerp(EMBER[3], t * 0.5), 1.6 + 1.2 * t * t, 3.0 + 8.0 * t * t)
+	_burn(EMBER[2].lerp(EMBER[3], t * 0.5), 1.4 + 0.8 * t * t, 3.0 + 8.0 * t * t)
 	var gone := floori(clampf((t - 0.08) / 0.84, 0.0, 1.0) * Chain.COUNT)
 	while _cut < gone:
 		_cut += 1
@@ -249,7 +260,7 @@ func cool(delta: float, since: float) -> void:
 	_pillar.scale = Vector3(1, 0, 1) * (0.9 + 2.6 * sqrt(since)) + Vector3.UP
 	_fire.set_shader_parameter("clock", _clock)
 	_fire.set_shader_parameter("strength", 0.7 * (1.0 - smoothstep(0.1, 0.7, since)))
-	_burn(EMBER[3].lerp(EMBER[0], smoothstep(0.0, 1.0, since)), maxf(0.05, 7.0 * exp(-2.0 * since)), 14.0 * exp(-3.5 * since))
+	_burn(EMBER[3].lerp(EMBER[0], smoothstep(0.0, 1.0, since)), maxf(0.05, 3.0 * exp(-2.0 * since)), 14.0 * exp(-3.5 * since))
 
 
 func advance(delta: float) -> void:
