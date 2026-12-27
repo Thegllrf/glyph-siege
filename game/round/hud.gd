@@ -169,8 +169,8 @@ func _playing() -> void:
 	_text(stage(),732,65,(17 if run.held >= rounds else 19) if siege else 21,GOLD,true)
 	var extra: int = floori(run.extra())
 	if run.bound and remaining <= 0:
-		_text("加时",812,68,25,RED,true)
-		_text("+%d" % extra,890,70,33,RED,true)
+		_text("加时",824,67,22,RED,true)
+		_text("+%d" % extra,892,70,31,RED,true)
 	else:
 		_text(_clock(remaining),858,71,39,RED if remaining<=10 else WHITE,true)
 		draw_rect(Rect2(678,89,244.*float(remaining)/span,3.),GOLD)
