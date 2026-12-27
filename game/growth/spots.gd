@@ -12,7 +12,7 @@ const ITEMS := {
 			[["fang", "Rail*", Vector3(2.52, 4.30, -2.05), Vector3(.75, .55, .30), Vector3(-.7, .7, .1), 1.0],
 				["fang", "Rail*", Vector3(2.66, 4.50, -2.50), Vector3(.75, .60, -.05), Vector3(-.7, .7, .1), 1.0]],
 			[["edge", "Rail*", Vector3(2.60, 4.36, -2.10), Vector3(.55, .55, -.75), Vector3(-.7, .7, .1), 1.35]],
-			[["edge", "Rail*", Vector3(2.28, 4.02, -2.05), Vector3(.10, .22, -1.0), Vector3(-.7, .7, .1), 1.45]],
+			[["edge", "Rail*", Vector3(2.62, 4.44, -1.86), Vector3(.78, .72, -.42), Vector3(-.7, .7, .1), 1.2]],
 		],
 		"rate": [
 			[["coil", "Fore*", Vector3(2.24, 4.03, -1.48), Vector3(.34, .03, -.94), Vector3.UP, .34]],

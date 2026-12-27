@@ -13,7 +13,7 @@ const NONE := {"kind": Wheel.NONE, "strong": false, "lead": -1, "second": -1}
 const RING := [0, 2, 1, 3, 4] # 金 feeds 水 feeds 木 feeds 火 feeds 土 feeds 金.
 const Paint := preload("res://bone/paint.gd")
 const OURS := ["second", "flank", "wear", "trim", "scuff", "dusk"] # A growth is lacquered as its element, the rest of it as our machines.
-const DEEP := {"face": Color("37967c"), "candy": Color("176c5a"), "second": Color("2a8a76"), "flank": Color("0d5a4c")} # The items are darker than the strokes, or the character is lost among them.
+const DEEP := {"face": Color("2e846c"), "candy": Color("125a4b"), "second": Color("237a68"), "flank": Color("0a4c40")} # The items are darker than the strokes, or the character is lost among them.
 const FLIGHT := 0.26 # Seconds of a part from the hatch to its place.
 const SPREAD := 0.42 # Between the first and the last one.
 const JOLT := 0.1
@@ -88,6 +88,7 @@ func setup(rack: Node, bag: RefCounted) -> void:
 	var bodies: Dictionary = rack.bodies()
 	for glyph: String in bodies:
 		_mechs[glyph] = _survey(glyph, bodies[glyph])
+		_tint(_mechs[glyph])
 	bag.changed.connect(func() -> void: _due = true)
 	rack.changed.connect(func(_glyph: String) -> void: _settle())
 	rack.joined.connect(_join)
@@ -240,6 +241,7 @@ func _tint(mech: Mech) -> void:
 			blend = smoothstep(0.55, 1.0, fmod(turn, 1.0))
 		var amount := 0.0 if fate.kind == Wheel.NONE else clampf(_front * 0.5, 0.0, 1.0) * (1.0 if fate.strong else 0.75)
 		Paint.tint(paints[i], "jade", SPROUTS[maxi(0, at.x)], SPROUTS[maxi(0, at.y)], blend, amount)
+	_skins.jade.set_shader_parameter(&"cut", _skins.jade.get_shader_parameter(&"cut").darkened(0.25)) # As its lacquer.
 
 
 func _process(delta: float) -> void:
@@ -259,17 +261,17 @@ func _process(delta: float) -> void:
 		for sample in _samples:
 			sample.queue_free()
 		_samples.clear()
-	var worn_by: Mech = _mechs.get(_rack.glyph)
-	if not worn_by:
+	if _mechs.is_empty(): # The models have not come yet, see packs/packs.gd.
 		return
+	var current: Mech = _mechs[_rack.glyph]
 	for key: StringName in [&"heat", &"strike"]: # The parts breathe and flash with the machine.
 		for skin: ShaderMaterial in _skins.values():
-			skin.set_shader_parameter(key, worn_by.paints[0].get_shader_parameter(key))
+			skin.set_shader_parameter(key, current.paints[0].get_shader_parameter(key))
 	if fate.kind != Wheel.NONE:
 		var rising := _front < 2.5
 		_front = minf(9.0, _front + CLIMB * delta)
 		if rising or fate.kind == Wheel.WHOLE:
-			_tint(worn_by)
+			_tint(current)
 
 
 # The same with the machine in use as a show: the new parts come out of the ground and lock one by one.
@@ -338,7 +340,9 @@ func _settle() -> void:
 		loose.part.transform = loose.home
 		loose.part.show()
 	_loose.clear()
+	_front = 9.0
+	for mech: Mech in _mechs.values(): # Only the one in use has followed the light.
+		_tint(mech)
 	for mech in _bare:
 		_dress(mech)
 	_bare.clear()
-	_front = 9.0
