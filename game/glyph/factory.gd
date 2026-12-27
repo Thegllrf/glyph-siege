@@ -323,12 +323,12 @@ class Rig extends Drive:
 	const AXLE := {"車": Vector3(1.0, -0.06, 0.20)} # Of the right wheel.
 	const STEER := 0.16
 	const HOLD := {"馬": 0.23, "炮": 0.11} # Seconds, as long as the flashes in volley.gd.
-	const LIFT := {"馬": Vector2(0.06, 0.80), "炮": Vector2(0.16, 0.82)} # The gun looks away, or over the character to the camera.
-	const MANE := 0.30 # To the left the gun of 馬 goes over the mane: how high.
-	const ACROSS := Vector3(0.379, 0.0, 0.925) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
+	const LIFT := {"馬": Vector2(0.04, 0.35), "炮": Vector2(0.16, 0.82)} # The gun looks away, or over the character to the camera.
+	const MANE := 0.12 # To the left the gun of 馬 passes the trunk, below the bars: how high.
+	const ACROSS := Vector3(0.305, 0.0, 0.952) # 馬 gallops to the left and a little to the camera. Its legs swing about this.
 	# The four dots are its legs, in the order in which the feet strike: hind, hind, fore, fore. When it is due in a leap, how
 	# far the leg is from upright where it stands, how far it swings, how far the knee folds: forward under the belly, or back.
-	const GALLOP := {"10": [0.0, 0.15, 0.60, -1.0], "9": [0.75, 0.06, 0.60, -1.0], "8": [2.9, 0.01, 0.66, 1.45], "7": [3.65, -0.64, 0.72, 1.45]}
+	const GALLOP := {"10": [0.0, -0.30, 0.56, -1.0], "9": [0.75, -0.30, 0.56, -1.0], "8": [2.9, -0.30, 0.64, 1.45], "7": [3.65, -0.30, 0.66, 1.45]}
 	const ROCK := 0.085 # How far the body pitches in every leap.
 	# 象 walks on four legs, in the order in which the feet leave the ground. The forelegs are strokes.
 	const LEGS := [["LegL", "ShinL", "FootL"], ["Stroke_10", "ForeL", "RailL"], ["LegR", "ShinR", "FootR"], ["Stroke_12", "ForeR", "RailR"]]
@@ -641,7 +641,7 @@ class Rig extends Drive:
 			fins[i].quaternion = Quaternion(ACROSS.normalized(), -0.45 * maxf(speed, kick * kick) - 0.25 * flick)
 		for i in 3:
 			var lock: Node3D = limbs["Stroke_%d" % (i + 2)]
-			lock.rotation.z = 0.012 * sin(age * 1.6 - i * 0.7) + 0.045 * speed * sin(stride - 0.8 * i)
+			lock.rotation.z = 0.004 * sin(age * 1.6 - i * 0.7) + 0.02 * speed * sin(stride - 0.8 * i) # Level, or the character is lost.
 
 	func _swing(limb: String, angle: float) -> void:
 		if limbs.has(limb):
