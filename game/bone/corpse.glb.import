@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b4a7vbp2yhe3k"
-path="res://.godot/imported/giant.glb-e60e0087b0c558d7fb89f0c12f165b17.scn"
+uid="uid://dmhe5ik5hfsbe"
+path="res://.godot/imported/corpse.glb-6307725ff4155e94898f225177566a2e.scn"
 
 [deps]
 
-source_file="res://art2/giant.glb"
-dest_files=["res://.godot/imported/giant.glb-e60e0087b0c558d7fb89f0c12f165b17.scn"]
+source_file="res://bone/corpse.glb"
+dest_files=["res://.godot/imported/corpse.glb-6307725ff4155e94898f225177566a2e.scn"]
 
 [params]
 

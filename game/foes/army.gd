@@ -105,9 +105,9 @@ static func _skin(notes: Dictionary) -> ShaderMaterial:
 
 ## The machines of 字骨變形 take the place of the old ones, one after the other.
 static func _lacquer() -> void:
-	var crate := preload("res://art2/corpse.glb").instantiate()
+	var crate := preload("res://bone/corpse.glb").instantiate()
 	for part: MeshInstance3D in crate.find_children("*", "MeshInstance3D"):
-		var skin: ShaderMaterial = preload("res://art2/paint.gd").skin("cinnabar")
+		var skin: ShaderMaterial = preload("res://bone/paint.gd").skin("cinnabar")
 		skin.set_shader_parameter(&"legs", 1.0)
 		skin.set_shader_parameter(&"reach", 1.1)
 		skin.set_shader_parameter(&"scuff", 0.0)

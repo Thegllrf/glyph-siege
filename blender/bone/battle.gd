@@ -1,6 +1,6 @@
 extends SceneTree
 # A real fight with the new machines: main scene, real director, real HUD.
-# godot --path game --fixed-fps 60 --resolution 1920x1080 -s ../blender/art2-c/battle.gd -- <folder> [low]
+# godot --path game --fixed-fps 60 --resolution 1920x1080 -s ../blender/bone/battle.gd -- <folder> [low]
 var folder: String
 var app
 

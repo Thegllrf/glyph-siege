@@ -1,0 +1,138 @@
+extends SceneTree
+# Any model of blender/bone/out on the real board, without an import:
+# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
+# Shots: hero side back high low crowd check. `high` and `low` are the two cameras of the game.
+var folder: String
+var model: String
+var look: String
+var tall: float
+var app
+var camera := Camera3D.new()
+var evening: Node
+
+const Paint := preload("res://bone/paint.gd")
+
+func _initialize() -> void:
+	var words := OS.get_cmdline_user_args()
+	folder = words[0]
+	model = words[1]
+	look = words[2]
+	tall = float(words[3])
+	_run.call_deferred()
+
+func _add(at: Vector3, turn := 0.0, only := 0) -> Node3D:
+	var state := GLTFState.new()
+	var reader := GLTFDocument.new()
+	reader.append_from_file(ProjectSettings.globalize_path("res://").path_join("../blender/bone/out/%s.glb" % model), state)
+	var made := reader.generate_scene(state) as Node3D
+	root.add_child(made)
+	made.add_to_group("bone")
+	var box := AABB()
+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh:
+			var own: AABB = made.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+			box = own if box.size == Vector3.ZERO else box.merge(own)
+	var size := tall / box.size.y
+	for skin in Paint.dress(made, look):
+		skin.set_shader_parameter("reach", tall)
+		skin.set_shader_parameter("only", only)
+	made.scale = Vector3.ONE * size
+	made.position = at + Vector3.DOWN * box.position.y * size
+	made.rotation.y = deg_to_rad(turn)
+	return made
+
+func _shot(label: String) -> void:
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(folder.path_join("%s_%s.png" % [model, label]))
+	print(label, " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	for old in get_nodes_in_group("bone"):
+		old.free()
+
+func _look(from: Vector3, to: Vector3, fov: float) -> void:
+	camera.position = from
+	camera.look_at(to)
+	camera.fov = fov
+
+func _run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	app = load("res://core/main.tscn").instantiate()
+	root.add_child(app)
+	current_scene = app
+	app.sfx.muted = true
+	for i in 20:
+		await process_frame
+	app._select_chassis("車")
+	app.start(app.SIEGE)
+	if app.mode == app.Mode.PAUSED:
+		app._action("resume")
+	for i in 30:
+		await physics_frame
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
+	for thing in root.find_children("*", "Control", true, false):
+		if thing.get_parent() is not Control:
+			thing.visible = false
+	for light in root.find_children("*", "Node", true, false):
+		if light.get_script() and light.get_script().resource_path.ends_with("evening.gd"):
+			evening = light
+	evening.set_hour(2, 0.0)
+	for i in 3:
+		await process_frame
+	app.process_mode = Node.PROCESS_MODE_DISABLED
+	evening.process_mode = Node.PROCESS_MODE_ALWAYS
+	for thing: Node3D in root.find_children("*", "Node3D", true, false):
+		if thing.get_script() and thing.get_script().resource_path.get_slice("/", 2) in ["arms", "shot", "fx"]:
+			thing.visible = false
+	app.pilot.visible = false
+	root.add_child(camera)
+	camera.current = true
+	for shot in OS.get_cmdline_user_args().slice(4):
+		await call(shot)
+	quit()
+
+func hero() -> void:
+	_add(Vector3(0, 0, 8), 24)
+	_look(Vector3(0, tall * .45, 8 + tall * 2.5), Vector3(0, tall * .5, 8), 36)
+	await _shot("hero")
+
+func side() -> void:
+	_add(Vector3(0, 0, 8), 80)
+	_look(Vector3(0, tall * .6, 8 + tall * 2.5), Vector3(0, tall * .5, 8), 36)
+	await _shot("side")
+
+func back() -> void:
+	_add(Vector3(0, 0, 8), 155)
+	_look(Vector3(0, tall * .9, 8 + tall * 2.5), Vector3(0, tall * .5, 8), 36)
+	await _shot("back")
+
+func high() -> void:
+	evening.set_hour(4, 0.0)
+	_add(Vector3(0, 0, 1))
+	camera.position = Vector3(0, 12.6, 13.6)
+	camera.rotation = Vector3(deg_to_rad(-44), 0, 0)
+	camera.fov = 40
+	await _shot("high")
+
+func low() -> void:
+	_add(Vector3(0, 0, 4))
+	camera.position = Vector3(0, 4.2, 13.5)
+	camera.rotation = Vector3(deg_to_rad(-11), 0, 0)
+	camera.fov = 48
+	await _shot("low")
+
+func crowd() -> void:
+	evening.set_hour(4, 0.0)
+	for i in 24:
+		_add(Vector3(-7.0 + (i % 8) * 2.0 + .3 * sin(i * 3.0), 0, -4.0 + 2.6 * (i / 8) + .4 * sin(i * 2.0)))
+	camera.position = Vector3(0, 12.6, 13.6)
+	camera.rotation = Vector3(deg_to_rad(-44), 0, 0)
+	camera.fov = 40
+	await _shot("crowd")
+
+## Left the strokes alone, right all the rest.
+func check() -> void:
+	_add(Vector3(-tall * .75, 0, 8), 14, 1)
+	_add(Vector3(tall * .75, 0, 8), 14, 2)
+	_look(Vector3(0, tall * .7, 8 + tall * 3.0), Vector3(0, tall * .5, 8), 36)
+	await _shot("check")

@@ -2,7 +2,7 @@
 joint, a wheel, a blade or the core, and grows out of the end or the crossing of strokes.
 
     Blender -t 4 --background --factory-startup --disable-autoexec --python-exit-code 1 \
-        --python blender/art2-c/machines.py -- <output folder> [車 尸 死] [draft]
+        --python blender/bone/machines.py -- <output folder> [車 尸 死] [draft]
 """
 import sys
 from math import cos, pi, radians, sin, tau

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Ranks := preload("res://glyph/ranks.gd")
-const Paint := preload("res://art2/paint.gd")
+const Paint := preload("res://bone/paint.gd")
 
 # The source GLBs retain individual mechanical parts for editing. Battle units
 # share one mesh per glyph with one surface per material, not one per part.
@@ -10,7 +10,7 @@ const SOURCES := {
 	"引": preload("res://glyph/models/draw.glb"),
 }
 const CHESS := {
-	"車": preload("res://art2/chariot.glb"),
+	"車": preload("res://bone/chariot.glb"),
 	"馬": preload("res://glyph/models/horse.glb"),
 	"炮": preload("res://glyph/models/cannon.glb"),
 	"象": preload("res://glyph/models/elephant.glb"),
