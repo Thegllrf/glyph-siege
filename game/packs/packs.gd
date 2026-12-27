@@ -30,6 +30,7 @@ const REST := 2 # Frames between two steps, so that the picture goes on.
 static var page: Object ## The object `battle` of the page. Tests put another one here.
 static var trouble := false ## The connection is broken. The page goes on trying.
 static var _shares := {} # Packs that are not in yet -> how much of them has come.
+static var lazy := PackedStringArray() ## Packs that only come when they are wanted: on a phone.
 static var _landed: Array[String] = []
 static var _mounted: Array[String] = [] # The page gives each of them once.
 static var _calls: Array[JavaScriptObject] = [] # Must live as long as the page.
@@ -54,6 +55,7 @@ static func open() -> bool:
 			_calls.append(call)
 			page.set(hook[0], call)
 		expect(String(page.packs).split(" ", false))
+		lazy = String(page.lazy).split(" ", false)
 		page.listen()
 	return page != null
 
@@ -71,12 +73,16 @@ static func has(name: String) -> bool:
 static func want(name: String) -> void:
 	if page and not has(name) and not name in _landed:
 		page.want(name)
+		if name in lazy:
+			lazy.remove_at(lazy.find(name))
 
 
 ## For the card of a mech. "" when it is there.
 static func words(name: String) -> String:
 	if has(name):
 		return ""
+	if name in lazy:
+		return "点选下载"
 	return "网络断了" if trouble and _shares[name] < 1.0 else "下载中 %d%%" % int(_shares[name] * 100.0)
 
 
@@ -164,6 +170,9 @@ func _process(_delta: float) -> void:
 	if _frames <= REST or main.mode in [main.Mode.RUNNING, main.Mode.LEAVING]:
 		return
 	_frames = 0
+	if lazy and main.siege and main.siege.bag.count("type"): # 活字印 changes into all of them.
+		for name: String in ["馬", "炮", "象"]:
+			want(name)
 	if _steps:
 		_steps.pop_front().call()
 	elif _landed:

@@ -4,6 +4,7 @@ extends Node
 
 const FRAME := Vector2(1600, 900)
 const AWAY := 20000.0
+const Relief := preload("res://core/drive/relief.gd")
 const Pad := preload("res://touch/pad.gd")
 const Page := preload("res://touch/page.gd")
 const Settings := preload("res://touch/settings.gd")
@@ -28,6 +29,9 @@ var _above := CanvasLayer.new()
 static func ask(page: JavaScriptObject) -> void:
 	_page = page
 	on = page != null and bool(page.touch)
+	if on: # The page says 1, or 2 where the memory was not enough before.
+		Relief.best = 1 + int(page.lean)
+		Relief.step = Relief.best
 
 
 ## What notch and home bar take, in the units of the picture: left, top, right, bottom.
@@ -44,6 +48,7 @@ func _ready() -> void:
 	var window := get_window()
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
+	Relief.apply(get_viewport())
 	get_tree().node_added.connect(_added)
 	_below.layer = 19
 	add_child(_below)
@@ -60,6 +65,13 @@ func _ready() -> void:
 	for control: Control in _app.find_children("*", "Control", true, false):
 		_fit(control)
 	_process(0.0)
+
+
+## 造字 is a scene of its own and has the frame of the computer.
+func _exit_tree() -> void:
+	var window := get_window()
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 
 
 func _added(node: Node) -> void:

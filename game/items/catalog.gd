@@ -26,6 +26,7 @@ const KEYS := {
 	"magnet": ["吸附距离", " 米"],
 	"income": ["每回合收入", " 文"],
 	"luck": ["运气", "%"],
+	"reroll": ["每次歇战免费换货", " 次"], # Only from the strokes, strokes/strokes.gd.
 	"core_max": ["核心耐久上限", ""],
 	"core_heal": ["立即修复核心", ""],
 	"core_mend": ["每回合修复核心", ""],
