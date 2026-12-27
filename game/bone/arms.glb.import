@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://i1ddqhscg242"
-path="res://.godot/imported/gear.glb-92846b3a0bff1990f327f5e882032e5b.scn"
+uid="uid://4qxg7uppup5n"
+path="res://.godot/imported/arms.glb-3ecadb67d2100f46f9f2334f19d88471.scn"
 
 [deps]
 
-source_file="res://growth/gear.glb"
-dest_files=["res://.godot/imported/gear.glb-92846b3a0bff1990f327f5e882032e5b.scn"]
+source_file="res://bone/arms.glb"
+dest_files=["res://.godot/imported/arms.glb-3ecadb67d2100f46f9f2334f19d88471.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=1
