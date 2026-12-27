@@ -49,5 +49,5 @@ func burst(at: Vector3, glyph: String, color: Color, strength: float) -> void:
 		var way := Vector2(strokes[i + 2], strokes[i + 3]) * size - from
 		var middle := from + way * 0.5
 		_stage.stroke(centre, Vector3(middle.x, middle.y, way.angle()),
-			Vector2(way.length() + 0.1, 0.23 * sqrt(size / SIZE)), color, LIFE * randf_range(0.82, 1.0))
+			Vector2(way.length() + 0.1, 0.23 * sqrt(size / SIZE)), color, LIFE * _stage.dice.randf_range(0.82, 1.0))
 	_stage.spray(Stage.EMBER, centre, 7.0, 0.34, 7, Vector3.UP * 0.6)
