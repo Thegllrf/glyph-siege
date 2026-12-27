@@ -290,6 +290,9 @@ func _clock() -> void:
 	var a := Vector2(size.x * 0.5 - 192, 14)
 	_plate(Rect2(a, Vector2(384, 88)))
 	_text(_hud.stage(), a.x + 22, a.y + 55, 30, GOLD)
+	if _run.bound and left == 0:
+		_text("加时 +%d" % floori(_run.extra()), a.x + 364, a.y + 58, 38, RED, 1.0)
+		return
 	_text("%d:%02d" % [left / 60, left % 60], a.x + 364, a.y + 62, 52, RED if left <= 10 else PAPER, 1.0)
 	draw_rect(Rect2(a.x + 18, a.y + 80, 348.0 * left / span, 4), GOLD)
 	if not _next:

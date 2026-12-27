@@ -178,6 +178,13 @@ func hasten() -> float:
 		_crests[i] -= saved if i else left
 	return saved
 
+## Nobody new until the next round. Who is here fights on.
+func dry_up() -> void:
+	_crests.clear()
+	_orders.clear()
+	_late = 0
+	_next_beat = INF
+
 func _physics_process(delta: float) -> void:
 	var siege := is_instance_valid(keep)
 	if not is_instance_valid(_pilot) or (_elapsed >= _duration and not siege):

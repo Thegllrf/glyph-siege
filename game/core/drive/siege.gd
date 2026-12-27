@@ -41,7 +41,7 @@ const LORDS := {
 const RECOIL := 3.2 # Metres that a hit on the mech clears around it.
 const SIEGE_GROWTH := 0.25 # Added share of the damage to the core for every round held.
 const REPAIR := 3 # Health that the mech gets back in every break.
-const FALL_SECONDS := 3.0 # The player watches the boss fall before the report opens.
+const FALL_SECONDS := 3.0 # The player watches the boss fall before the report or the shop opens.
 
 var tier := 0
 var step := Step.FIGHT
@@ -63,6 +63,7 @@ var _bursts: Array[Vector3] = []
 var _weapon: Node3D
 var _guest_at := INF
 var _guest: Node3D
+var _free_at := INF # The clock at which a fallen giant lets the round end.
 var boss_bar := preload("res://core/drive/boss_bar.gd").new()
 var _recoil := false
 var _pilot: Node3D
@@ -118,6 +119,7 @@ func setup(pilot: Node3D, weapon: Node3D, run: CanvasLayer, forge: Node, waves: 
 	bag.changed.connect(_equip)
 	waves.spawned.connect(_watch)
 	run.hurt_feedback.connect(func(_blocked: bool) -> void: _recoil = true)
+	run.overran.connect(_overtime)
 	add_child(escort)
 	escort.setup(pilot, keep, waves)
 	escort.cue.connect(cue.emit)
@@ -162,6 +164,9 @@ func _physics_process(_delta: float) -> void:
 		_weapon.burst(_pilot.global_position, RECOIL, 1 + int(_weapon.damage))
 	for i in mini(BURSTS, _bursts.size()):
 		_weapon.burst(_bursts.pop_front())
+	if _run.elapsed >= _free_at:
+		_free_at = INF
+		_run.bound = false
 	if _run.elapsed >= _guest_at:
 		_guest_at = INF
 		_send_giant()
@@ -189,6 +194,8 @@ func _send_giant() -> void:
 		_raise_guest()
 	giant = _guest
 	_guest = null
+	_run.bound = true
+	_free_at = INF
 	if lord[4]:
 		giant.pilot = _pilot
 		giant.swept.connect(_giant_swept)
@@ -225,7 +232,17 @@ func _giant_strike() -> void:
 	if giant.strikes(_pilot.global_position):
 		_waves.player_hit.emit(1)
 
+## The time is over and the great enemy still stands. Nobody else comes, only it has to fall now.
+func _overtime() -> void:
+	_waves.dry_up()
+	escort.stop()
+	if _free_at < INF: # It is falling already.
+		return
+	_run.announce("时间到！击倒「%s」才能过关" % Tiers.lord(_run.held + 1))
+	cue.emit("core_low")
+
 func _giant_down(words: String) -> void:
+	_free_at = _run.elapsed + FALL_SECONDS
 	cue.emit("giant_fall")
 	_run.announce(words)
 	track.gain(GIANT_WORTH)
@@ -294,6 +311,10 @@ func intermission() -> void:
 	if is_instance_valid(giant):
 		giant.retire()
 	giant = null
+	_free_at = INF
+	_run.bound = false
+	_struck_at = -1.0 # The clock may have gone back.
+	_step_at = 0.0
 	if (_run.held + 1) % GIANT_ROUND == 0:
 		_raise_guest()
 	_forge.restock(_run.held)
