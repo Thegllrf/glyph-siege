@@ -235,13 +235,15 @@ func _guest(text: String, at: Vector3, turn: float, big: float, clock := 0.0, la
 	return guest
 
 
-## Character: [place, turn, size] for wide pictures, then for upright ones.
+## Character: [place, turn, size] for wide pictures, then for upright ones. The figures are open strokes: none may stand
+## behind another, or nobody can read either.
 const TROUPE := {
-	"雨": [[Vector3(0.35, 1.0, 2.6), 0.0, 1.42], [Vector3(0.1, 2.75, 0.5), 0.0, 1.5]],
-	"奶奶": [[Vector3(-4.1, 0.1, 1.6), 0.24, 1.38], [Vector3(-2.05, 0.1, 2.6), 0.16, 0.98]],
-	"熙": [[Vector3(4.2, 0.1, 1.8), -0.22, 1.42], [Vector3(2.35, 0.1, 2.9), -0.16, 1.05]],
-	"車": [[Vector3(0.2, 0.62, 6.6), 0.0, 0.46], [Vector3(0.42, 0.0, 6.4), 0.0, 0.42]],
+	"雨": [[Vector3(0.85, 1.55, 2.0), 0.0, 1.28], [Vector3(-0.55, 3.6, 0.5), 0.0, 1.32]],
+	"奶奶": [[Vector3(-4.95, 0.1, 1.6), 0.14, 1.13], [Vector3(-2.0, 0.1, 2.6), 0.10, 0.78]],
+	"熙": [[Vector3(5.95, 0.1, 1.8), -0.16, 1.28], [Vector3(2.65, 0.1, 2.9), -0.10, 0.90]],
+	"車": [[Vector3(0.60, 0.72, 6.6), 0.0, 0.42], [Vector3(0.32, 0.05, 6.4), 0.0, 0.36]],
 }
+const DIVE := 0.62 # 車 lies on its back like a car: it has to tip towards the viewer to be read.
 
 
 func _plan_d1() -> void:
@@ -263,7 +265,9 @@ func _view_d1(kind: String, wide: float) -> void:
 		troupe[text].position = way[0]
 		troupe[text].rotation.y = way[1]
 		troupe[text].scale = Vector3.ONE * way[2]
-		if text != "車":
+		if text == "車":
+			troupe[text].get_node("Chassis").rotation.x = DIVE
+		else:
 			troupe[text]._last = troupe[text].global_position
 			troupe[text].gaze = way[0] + Vector3(0, 0, 9)
 			troupe[text].visible = not kind.ends_with("icon")
@@ -280,11 +284,11 @@ func _view_d1(kind: String, wide: float) -> void:
 		"vertical":
 			_look(Vector3(0.1, 1.8, 16.2), Vector3(0.1, 2.55, 0), 51.0)
 		"library":
-			_look(Vector3(0.1, 1.8, 17.2), Vector3(0.1, 2.5, 0), 51.0)
+			_look(Vector3(0.1, 1.8, 17.2), Vector3(0.1, 2.5, 0), 55.0)
 		"icon", "app_icon": # Only our own machine, close.
 			troupe["車"].position = Vector3(0, 0, 5.0)
 			troupe["車"].scale = Vector3.ONE
-			_look(Vector3(0, 1.5, 14.2), Vector3(0, 1.32, 5.0), 21.0)
+			_look(Vector3(0, 1.5, 14.2), Vector3(0, 1.22, 5.0), 24.0)
 
 
 func _plan_d2() -> void:
@@ -316,18 +320,14 @@ func _plan_d3() -> void:
 		half.set_process(false)
 		half._body.transform = Transform3D.IDENTITY
 		half.get_node("Chassis").rotation.x = 0.0
-		for piece: Node3D in half._stages:
-			piece.visible = "41"[i] in half._stages[piece]
-		var head: Node3D = half._part("Head")
-		head.position = half._homes.Head
-		head.rotation = Vector3.ZERO
-		half._part("Lids").rotation.x = 0.0
-		half._part("Crown").rotation.z = 0.0
-		half._part("Crown").position = half._homes.Crown
+		for id: String in half._homes:
+			half._part(id).transform = Transform3D(Basis.IDENTITY, half._homes[id])
+		half._face.set_shader_parameter(&"ruin", 3.0 * i)
+		half._face.set_shader_parameter(&"blink", 0.0)
+		half._part("Face").visible = i == 0
+		for id: String in ["Fury", "Jaw", "Fangs"]:
+			half._part(id).visible = i == 1
 		half._part("Jaw").rotation.x = 0.16
-		for side: String in ["TassL", "TassR"]:
-			half._part(side).rotation = Vector3.ZERO
-		half._part("Face1").set_instance_shader_parameter(&"lamps", 1.0)
 	face = halves[0]._part("Head").global_position
 	_lamp(face + Vector3(-3.5, 2.5, 5.0), Color("ffe9cf"), 3.0, 11.0)
 	_lamp(face + Vector3(4.0, -1.0, 3.0), Color("ff4a2a"), 5.0, 9.0)
