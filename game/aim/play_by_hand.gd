@@ -12,6 +12,7 @@ const REACTION := Vector2(0.18, 0.32) # Seconds between two decisions.
 const ERROR := 18.0 # Pixels of 1600 x 900, how far beside the middle of an enemy the hand points.
 const SPEED := 1800.0 # Pixels a second.
 const CHEST := Vector3(0, 0.9, 0)
+const SCREEN := Rect2(0, 0, 1600, 900)
 
 var aiming := "auto"
 var dice := RandomNumberGenerator.new() # Its own, so that the feet do what they always do.
@@ -50,7 +51,9 @@ func _point(delta: float) -> void:
 		slip = Vector2.ZERO if sharp else Vector2(dice.randfn(0.0, ERROR), dice.randfn(0.0, ERROR))
 	if is_instance_valid(goal) and goal.is_in_group("mobs"):
 		var to: Vector2 = pilot.get_node("Camera").unproject_position(goal.global_position + CHEST) + slip
-		pointer = to if sharp else pointer.move_toward(to, SPEED * delta)
+		pointer = (to if sharp else pointer.move_toward(to, SPEED * delta)).clamp(SCREEN.position, SCREEN.end)
+	else:
+		goal = null
 	var move := InputEventMouseMotion.new()
 	move.position = pointer
 	root.push_input(move, true)
@@ -62,10 +65,13 @@ func _point(delta: float) -> void:
 		root.push_input(press, true)
 
 
+## Only among those that are on the screen: nobody points at what is not to be seen.
 func _best(here: Vector3) -> Node3D:
+	var lens: Camera3D = pilot.get_node("Camera")
 	var foes: Array[Node3D] = []
 	for mob: Node in get_nodes_in_group("mobs"):
-		if mob is Node3D and not mob.is_queued_for_deletion() and _flat(mob, here).length() <= 16.0:
+		if mob is Node3D and not mob.is_queued_for_deletion() and _flat(mob, here).length() <= 16.0 and not lens.is_position_behind(mob.global_position + CHEST) \
+				and SCREEN.has_point(lens.unproject_position(mob.global_position + CHEST)):
 			foes.append(mob)
 	foes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _flat(a, here).length() < _flat(b, here).length())
 	if foes.is_empty():
