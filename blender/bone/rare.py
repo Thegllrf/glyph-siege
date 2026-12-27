@@ -20,9 +20,19 @@ FLAT = ((0, .8), (.5, 1.), (1, .8))
 FRONT = (0, 0, 1)
 
 
-def fold(path, w, d, front=FRONT, keys=FLAT, thick=((0, .7), (.4, 1), (1, .7)), skew=(0, 0), tips=(0, 0), stations=3, **q):
+def fold(path, w, d, front=FRONT, keys=FLAT, thick=((0, .7), (.4, 1), (1, .7)), skew=(0, 0), tips=(0, 0), stations=2, **q):
     """A plate with few cuts: between two folds it is flat anyway."""
     return plate(path, w, d, front, keys, thick, skew, tips=tips, stations=stations, **q)
+
+
+def joint(centre, axis, radius, length, sides=12):
+    """The joint of ink.py with few cuts: a drum with polished rims and a light in each end."""
+    h, r = length/2, radius
+    s = turn([(.02, h*.9), (r*.40, h*.9), (r*.46, h), (r*.86, h), (r, h*.82), (r, -h*.82), (r*.86, -h), (r*.46, -h), (r*.40, -h*.9), (.02, -h*.9)],
+             [LIGHT, STEEL, STEEL, CUT, STEEL, CUT, STEEL, STEEL, LIGHT, LIGHT], [True]*10, min(sides, 12), 10.)
+    z = unit(axis)
+    x = unit(np.cross((0, 1, 0) if abs(z[1]) < .9 else (0, 0, 1), z))
+    return Soup().merge(s, place(centre, x=x, y=np.cross(z, x), z=z))
 
 
 def both(soup, piece):
@@ -244,7 +254,7 @@ def granny():
     # The head: white hair in a bun, glasses like lamps, brows that know better.
     x, y, z = q(1112, 0)[0], 2.66, .20
     a = dict(phase=PART, **HULL)
-    s = m.node('Head', (x, 2.24, .06), **lean)
+    s = m.node('Head', (x, 2.24, .06), look='头', **lean)
     s.merge(joint((x, 2.24, .04), (0, 1, 0), .15, .34, 14))
     face = mask([-.42, -.37, -.29, -.18, -.105, -.06, .02, .06, .11, .17, .28, .35], (0, .16, .36, .60, .82, 1.), -.14, LACQUER, (0, 0, 0))
     s.merge(face, place((x, y, z), x=(1.34, 0, 0), y=(0, .90, 0), z=(0, 0, 1.1)))
@@ -294,7 +304,8 @@ def imp():
     s.merge(joint(q(1444, 104, -.12), (0, 0, 1), .15, .40, 14))
     s.merge(joint(q(1444, 384, -.12), (0, 0, 1), .15, .40, 14))
     for e in (-1, 1):
-        s.merge(lamp(q(1565 + 22*e, 92, .52), q(1565 + 104*e, 70, .40), .085, .06, (0, .2, 1), phase=PART))
+        s.merge(fold([q(1565 + 14*e, 104, .44), q(1565 + 62*e, 84, .46), q(1565 + 118*e, 52, .34)], .135, .08, (0, .25, 1), ((0, .5), (.5, 1.), (1, .3)), swap={LACQUER: SHELL, CUT: SHELL, FLANK: SHELL}, phase=PART, **HULL))
+        s.merge(fold([q(1565 + 24*e, 99, .50), q(1565 + 64*e, 84, .52), q(1565 + 108*e, 58, .41)], .085, .08, (0, .25, 1), ((0, .35), (.45, 1.), (1, .1)), swap={LACQUER: LIGHT, CUT: LIGHT, FLANK: LIGHT}, phase=PART, **HULL))
         s.merge(fold([q(1565 + 96*e, 66, .0), q(1565 + 128*e, 30, -.04), q(1565 + 118*e, -22, .02)], .10, .16, keys=((0, 1.), (.4, .8), (1, .02)), swap={LACQUER: SECOND}, phase=PART, **HULL))
     hub = q(1611, 230, .02)
     for name, a, c, z in (('ShearL', (1706, 124), (1484, 346), .10), ('ShearR', (1504, 138), (1728, 348), -.10)):
