@@ -1,0 +1,68 @@
+extends Node
+## The phone: a picture as wide as the screen, controls for the thumbs and a larger HUD.
+## web/bridge.gd adds this node when the page says that the machine is a phone. No other file has to know.
+
+const FRAME := Vector2(1600, 900)
+const Pad := preload("res://touch/pad.gd")
+
+static var on := false # Tests switch it.
+static var _page: JavaScriptObject
+var sides := preload("res://touch/sides.gd").new()
+var pad: Control
+var _app: Node
+
+
+## Asks the page around the game. See game/web/page.html.
+static func ask(page: JavaScriptObject) -> void:
+	_page = page
+	on = page != null and bool(page.touch)
+
+
+## What notch and home bar take, in the units of the picture: left, top, right, bottom.
+static func edges() -> Vector4:
+	if _page == null:
+		return Vector4.ZERO
+	var part: PackedFloat64Array = str(_page.edges).split_floats(" ")
+	return Vector4(part[0], part[1], part[2], part[3]) * FRAME.y if part.size() == 4 else Vector4.ZERO
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	_app = get_parent()
+	var window := get_window()
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS # Text in the sharpness of the screen.
+	get_tree().node_added.connect(_added)
+	var layer := CanvasLayer.new()
+	layer.layer = 19 # Below every page.
+	add_child(layer)
+	layer.add_child(sides)
+	for control: Control in _app.find_children("*", "Control", true, false):
+		_fit(control)
+	_process(0.0)
+
+
+func _added(node: Node) -> void:
+	if node is Control:
+		_fit.call_deferred(node)
+
+
+## The pages are drawn on 1600 x 900 and would be stretched. They stay in the middle in their own shape.
+func _fit(control: Control) -> void:
+	if not is_instance_valid(control) or control is Pad or control == sides or not control.is_inside_tree() or control.get_parent() is Control:
+		return
+	if control.anchor_right != 1.0 or control.anchor_bottom != 1.0 or control.anchor_left != 0.0:
+		return
+	control.set_anchors_preset(Control.PRESET_CENTER)
+	control.offset_left = -FRAME.x * 0.5
+	control.offset_right = FRAME.x * 0.5
+	control.offset_top = -FRAME.y * 0.5
+	control.offset_bottom = FRAME.y * 0.5
+
+
+func _process(_delta: float) -> void:
+	sides.visible = _app.mode != _app.Mode.RUNNING
+	if pad == null and _app.run:
+		pad = Pad.new(_app)
+		_app.overlay.add_child(pad)
+		_app.overlay.move_child(pad, 0)

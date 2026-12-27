@@ -1,8 +1,9 @@
 extends RefCounted
-## The two files of the player. They lie in `user://`, which is the folder "glyph-siege" whatever the
+## The files of the player. They lie in `user://`, which is the folder "glyph-siege" whatever the
 ## game is called (project.godot, custom_user_dir_name).
 ##   progress.json  difficulties and records. A cloud save may carry this file alone.
 ##   settings.json  volume, picture, full screen: they belong to the machine.
+##   strokes.json   ink and strokes, written by strokes/book.gd. It belongs into a cloud save too.
 ## Each has a .bak beside it, the version before, for the day when the file turns out damaged.
 
 const PROGRESS := "progress.json"
@@ -17,7 +18,7 @@ static var old_home := OS.get_data_dir().path_join("Godot/app_userdata") # Tests
 ## {"progress": Dictionary, "settings": Dictionary, "old": whether something comes from the old file}.
 ## The old file is only read, never changed, and only for what the new files cannot tell.
 static func read(folder: String) -> Dictionary:
-	var found := {"progress": _read(folder.path_join(PROGRESS)), "settings": _read(folder.path_join(SETTINGS)), "old": false}
+	var found := {"progress": read_file(folder.path_join(PROGRESS)), "settings": read_file(folder.path_join(SETTINGS)), "old": false}
 	for title: String in OLD_TITLES:
 		if not found.progress.is_empty() and not found.settings.is_empty():
 			break
@@ -32,11 +33,11 @@ static func read(folder: String) -> Dictionary:
 
 
 static func write(folder: String, progress: Dictionary, settings: Dictionary) -> void:
-	_write(folder.path_join(PROGRESS), progress)
-	_write(folder.path_join(SETTINGS), settings)
+	write_file(folder.path_join(PROGRESS), progress)
+	write_file(folder.path_join(SETTINGS), settings)
 
 
-static func _read(path: String) -> Dictionary:
+static func read_file(path: String) -> Dictionary:
 	var data: Variant = _parse(path)
 	if data is Dictionary:
 		return data
@@ -56,7 +57,7 @@ static func _parse(path: String) -> Variant:
 
 ## The new text is written beside the file and read again before it takes the place of the old one:
 ## neither a crash nor a full disk can cost more than the last change.
-static func _write(path: String, data: Dictionary) -> void:
+static func write_file(path: String, data: Dictionary) -> void:
 	var text := JSON.stringify(data, "\t")
 	if FileAccess.get_file_as_string(path) == text:
 		return
