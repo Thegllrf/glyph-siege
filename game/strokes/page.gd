@@ -222,6 +222,8 @@ func _plate(r: Rect2, base: Color, edge: Color, cut := 10.0, wide := 1.5) -> voi
 
 
 func _draw() -> void:
+	if has_meta(&"away"): # On a phone, see touch/touch.gd.
+		return
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	draw_rect(Rect2(Vector2.ZERO, FRAME), NIGHT)
 	_paper()
