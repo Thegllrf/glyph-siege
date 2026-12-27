@@ -131,13 +131,13 @@ def elephant():
     armor.merge(joint(q(-.06, 2.56, -.30), (1, 0, 0), .26, .9))
 
     # ---- the tusks: they reach far out to the player.
-    m.node('Stroke_7', q(-.36, 2.48), 'Armor').merge(tusk([q(-.36, 2.50, -.05), q(-1.0, 2.34, .16), q(-1.70, 2.26, .42), q(-2.35, 2.34, .75)], .22, .30, .25))
-    m.node('Stroke_9', q(-.10, 2.06), 'Armor').merge(tusk([q(-.02, 2.08, .05), q(-.90, 1.74, .30), q(-1.80, 1.52, .68), q(-2.65, 1.56, 1.15)], .27, .36))
+    m.node('Stroke_7', q(-.36, 2.48), 'Armor').merge(tusk([q(-.36, 2.54, -.05), q(-1.0, 2.44, .16), q(-1.70, 2.40, .42), q(-2.35, 2.50, .75)], .205, .30, .25))
+    m.node('Stroke_9', q(-.10, 2.06), 'Armor').merge(tusk([q(-.02, 2.16, .05), q(-.90, 1.88, .30), q(-1.80, 1.70, .66), q(-2.65, 1.74, 1.10)], .25, .36))
     m.node('Stroke_11', q(.60, 1.96), 'Armor').merge(tusk([q(.60, 1.90, .10), q(1.12, 2.08, .32), q(1.66, 2.34, .68), q(2.15, 2.72, 1.10)], .26, .36))
 
     # ---- the legs. The upper plate is the stroke, the outer one its shoulder. The elbow lies behind the plates and
     # is bent, so that a step has room.
-    for name, fore, rail, e, inner, bend, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (-.10, 1.50, .16), (-1.14, 1.00, .46), (-1.70, .60, .64)),
+    for name, fore, rail, e, inner, bend, ankle in (('Stroke_10', 'ForeL', 'RailL', -1, (-.10, 1.44, .20), (-1.14, .98, .48), (-1.70, .60, .64)),
                                                     ('Stroke_12', 'ForeR', 'RailR', 1, (.58, 1.72, .12), (1.24, 1.02, .46), (1.84, .58, .64))):
         hip, elbow = np.array((.82*e, 2.32, -.22)), np.array((1.18*e, 1.14, -.22))
         inner, bend, ankle = np.array(inner), np.array(bend), np.array(ankle)
@@ -169,7 +169,7 @@ def elephant():
         for i, (a, long) in enumerate(((22, 1.75), (52, 1.95), (82, 1.75))):
             way = np.array((.02 - .02*i, -sin(radians(a)), -cos(radians(a))))
             start = root + (.02 + .05*i, 0, 0)
-            s.merge(plate([start + way*.12, start + way*long*.6, start + way*long], .62, .20, (1, .12, .12), ((0, .30), (.62, .98), (1, .86)), ((0, .8), (.62, 1.), (1, .5)), skew=(0, 0), section=lean_tier(), phase=.25, stations=2, sink=.03, tips=(0, .28), swap=BODY), flip)
+            s.merge(plate([start + way*.12, start + way*long*.6, start + way*long], .62, .20, (1, .12, .12), ((0, .30), (.62, .98), (1, .86)), ((0, .8), (.62, 1.), (1, .5)), skew=(0, 0), section=lean_tier(), phase=(.5, .0, .5)[i], stations=2, sink=.03, tips=(0, .28)), flip)
         s.merge(joint(root + (.06, 0, 0), (1, 0, 0), .27, .40, 24), flip)
     root = np.array((0, 2.1, -4.05))
     s = m.node('Tail', root, 'Cart')

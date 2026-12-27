@@ -51,7 +51,8 @@ const ELEMENT_COLORS := {
 	"炎": ["F0441A", "FFC23A"],
 	"森": ["128A45", "B4FF4A"],
 }
-# Machines with limbs: height of the written character in the model, and the gap below the feet.
+# Machines with limbs: height of the written character in the model, and the gap below the feet. 象 is the heavy one: its
+# character is 5 high, so it stands 2.8 m tall.
 const WRITTEN := {"車": 4.2, "馬": 4.6, "炮": 4.25, "象": 4.0}
 const GAP := {"車": 0.0, "馬": 0.1, "炮": 0.0, "象": 0.0}
 static var _meshes: Dictionary = {}
