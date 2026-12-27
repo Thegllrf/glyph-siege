@@ -2,12 +2,15 @@ extends SceneTree
 ## Plays with random keys and clicks through all three modes and difficulties: pages, pause, restart,
 ## quit, mech changes, endless rounds and focus loss at every moment. After each tick the page, the
 ## pause and the panels must agree, no error may be printed and nothing may pile up.
+## Games are kept in a folder of its own. Now and then the page is closed, and the game goes on later (last/).
 ## godot --headless --fixed-fps 60 --path game -s res://checks/chaos.gd -- --seed=1 --minutes=12
 ## --whole plays the siege without skipping ahead, losing or leaving, for long runs.
 ## The music only runs with a sound driver, muted here: --display-driver headless --audio-driver CoreAudio
 
 const Options := preload("res://setup/options.gd")
 const Strokes := preload("res://strokes/book.gd")
+const Last := preload("res://last/last.gd")
+const Spelling := preload("res://zaozi/run.gd")
 
 const FIGHT := [KEY_1, KEY_2, KEY_3, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_SPACE, KEY_G, KEY_F, KEY_TAB, KEY_ESCAPE, KEY_P, KEY_ENTER, KEY_4, KEY_4, KEY_M, KEY_N]
 const PAGE := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_1, KEY_2, KEY_3, KEY_4, KEY_R, KEY_R, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_ENTER, KEY_ESCAPE, KEY_P, KEY_SPACE, KEY_G, KEY_F, KEY_N]
@@ -32,11 +35,14 @@ var modes := {}
 var setups := 0
 var writes := 0
 var gifts := 0
+var closed := 0
+var resumed := 0
 var clicks := {}
 var furthest := 0
 var most := {} # The highest counts, by name.
 var titles := {} # Mech -> nodes on the title page when it was first seen there.
 var ear := Ear.new()
+var kept: DirAccess # The folder goes with it.
 
 
 ## Collects what the engine reports as an error, from every thread.
@@ -72,6 +78,8 @@ func _initialize() -> void:
 	Strokes.earned = 400
 	for id: String in Strokes.Strokes.ids(): # 永 is whole: a siege begins with the page for the gift.
 		Strokes.practise(id)
+	kept = DirAccess.create_temp("chaos")
+	Last.Slot.folder = kept.get_current_dir()
 	_play.call_deferred()
 
 
@@ -96,6 +104,8 @@ func _play() -> void:
 				_click()
 			elif dice.randf() < 0.002:
 				app._leave()
+			elif dice.randf() < 0.001:
+				_close()
 			continue
 		var mode: String = app.Mode.keys()[app.mode]
 		modes[mode] = modes.get(mode, 0) + 1
@@ -123,6 +133,13 @@ func _play() -> void:
 			if app.run.won and (app.run.hp <= 0 or app.siege and app.siege.keep.hp <= 0):
 				_problem("won with a lost mech or core")
 		over = app.mode == app.Mode.RESULT
+		if before == "TITLE" and mode == "PREP" and app.run.held > 0:
+			resumed += 1
+		if not whole and dice.randf() < 0.0002:
+			_close()
+			before = ""
+			setup_in = ""
+			continue
 		if mode != before and before != "" and dice.randf() < 0.7:
 			for i in dice.randi_range(1, 3):
 				_press(EDGE[dice.randi_range(0, EDGE.size() - 1)])
@@ -140,7 +157,7 @@ func _play() -> void:
 			_problem("40 s without progress in " + mode)
 	for move: String in MOVES:
 		Input.action_release(move)
-	print("ticks ", modes, " settings ", setups, " strokes ", writes, " gifts ", gifts, " ends ", ends, " furthest round ", furthest)
+	print("ticks ", modes, " settings ", setups, " strokes ", writes, " gifts ", gifts, " ends ", ends, " furthest round ", furthest, " closed ", closed, " gone on ", resumed)
 	print("most ", most, " clicks ", clicks)
 	OS.remove_logger(ear)
 	for text: String in ear.heard:
@@ -149,6 +166,15 @@ func _play() -> void:
 		printerr("FAIL x%d %s" % [problems[text], text])
 	print("PASS" if problems.is_empty() else "FAILED")
 	quit(0 if problems.is_empty() else 1)
+
+
+## The browser ends the page at any moment. The next one knows nothing but the files.
+func _close() -> void:
+	closed += 1
+	Last.slot._loaded = false
+	Spelling.slot._loaded = false
+	paused = false
+	change_scene_to_file("res://core/main.tscn")
 
 
 func _act() -> void:

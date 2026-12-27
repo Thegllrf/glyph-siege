@@ -12,11 +12,11 @@ const PLATE := Color("121d1e")
 const BOX := Rect2(-440, -215, 880, 430) # Everything from the middle of the picture.
 const DOORS := {"last": Rect2(-400, 55, 392, 120), "long": Rect2(8, 55, 392, 120)}
 const WORDS := {"last": "继续上局", "long": "开新局"}
-const GUARD := 300 # Milliseconds in which the click or key that opened it does nothing more.
+const GUARD := 0.3 # Seconds in which the click or key that opened it does nothing more.
 
 var _sheet := Control.new()
 var _doors := {}
-var _since := Time.get_ticks_msec()
+var _age := 0.0
 
 
 ## "第 8 回合 · 炮 · 炼狱": the siege that waits.
@@ -55,8 +55,12 @@ func _ready() -> void:
 		_doors[what] = door
 
 
+func _process(delta: float) -> void:
+	_age += delta
+
+
 func _answer(what: String) -> void:
-	if Time.get_ticks_msec() - _since < GUARD or is_queued_for_deletion():
+	if _age < GUARD or is_queued_for_deletion():
 		return
 	queue_free()
 	answered.emit(what)

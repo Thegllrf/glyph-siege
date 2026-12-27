@@ -7,6 +7,7 @@ const Web := preload("res://web/bridge.gd")
 const Packs := preload("res://packs/packs.gd")
 const Last := preload("res://last/last.gd") # The siege that waits.
 const Ask := preload("res://last/ask.gd")
+const Spelling := preload("res://zaozi/run.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -197,7 +198,8 @@ func _draw() -> void:
 		label("造字",130,733,25,ink,true)
 		draw_rect(Rect2(196,711,52,26),Color("a73a25"))
 		label("试玩",203,731,18,Color("fff4d2"),true)
-		label("拼偏旁成字，摆阵自动对战",264,732,20,DIM)
+		var spelling := Spelling.told()
+		label("接着上局："+spelling if spelling else "拼偏旁成字，摆阵自动对战",264,732,20,GOLD if spelling else DIM)
 		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
 		label("4",642,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)

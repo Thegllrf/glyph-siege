@@ -37,7 +37,7 @@ func _run() -> void:
 	phone = "phone" in OS.get_cmdline_user_args()
 	Touch.on = phone
 	var temp := DirAccess.create_temp("last")
-	Last.folder = temp.get_current_dir()
+	Last.Slot.folder = temp.get_current_dir()
 	Options.load_once()
 	Options.best = {"車": [10, 2], "馬": [7, 0], "炮": [8, 0], "象": [0, 0]}
 	Options.tier = 2
