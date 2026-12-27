@@ -4,7 +4,7 @@
 hold the recoil cylinders. The barrel leaves the head of the spine. 包 is the armour beside it: 勹 the gun shield that
 folds over, 巳 the loader with the next shell in its chamber, its long hook the plough on the ground.
 
-    blender-slots.sh blender/bone/build.sh cannon.py [draft]
+    sh blender/bone/build.sh cannon.py [draft]
 """
 import sys
 from pathlib import Path

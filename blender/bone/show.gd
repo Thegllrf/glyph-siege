@@ -1,6 +1,6 @@
 extends SceneTree
 # Any model of blender/bone/out on the real board, without an import:
-# window-slots.sh --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
+# python3 tools/quiet.py "$GODOT" --path game --resolution 1920x1080 -s $PWD/blender/bone/show.gd -- <folder> <model> <look> <height in metres> <shot> ...
 # Shots: hero front side back high low crowd check. `high` and `low` are the two cameras of the game.
 # A model foe_... belongs to the crowd and is shown walking. It has one more shot, `acts`: walk, warn, strike, hit, birth, fall.
 # `hours`: from the front and from behind at every hour. `looks` shows it in every lacquer of bone/paint.gd, at night (looks) and in the evening (looks_low), with 車 among them.

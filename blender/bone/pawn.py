@@ -1,7 +1,7 @@
 """字骨變形 卒: the foot soldier of the player's side. 亠 is its helmet, the two 人 are its arms in broad shoulder plates,
 the long stroke of 十 the pole across its hips and the last one the leg it stands on. It carries a lance.
 
-    blender-slots.sh blender/bone/build.sh pawn.py [draft]
+    sh blender/bone/build.sh pawn.py [draft]
 
 One GLB with three meshes, in metres, for game/ally/pawn.gd: "pawn" stands on the board, "lance" turns about its own
 origin and points to +Z, "flash" is the light at its mouth. In UV2.y: below 10 a stroke, 10 and more all the rest;
