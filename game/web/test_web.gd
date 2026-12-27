@@ -51,7 +51,7 @@ func _run() -> void:
 
 func _page() -> void:
 	var text := FileAccess.get_file_as_string("res://web/page.html")
-	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "需要键盘", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
+	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "touch, edges", "请把手机横过来", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
 		_check(text.contains(word), "the page has " + word)
 	_check(not text.contains("://"), "the page asks no other address")
 	for line: String in Page.CREDITS[0][1].split("\n").slice(0, 2):

@@ -71,6 +71,7 @@ var shake: Node
 var ended_at := 0
 var overlay := CanvasLayer.new()
 var arrival: Node3D # Of 死 and 將.
+var tally: Node # What this game brings in ink, see strokes/.
 var ending: Node3D
 
 func _ready() -> void:
@@ -90,6 +91,7 @@ func _ready() -> void:
 		add_child(packs)
 	Options.route(sfx)
 	menu.setup.changed.connect(_tuned)
+	menu.strokes.page.cue.connect(sfx.cue)
 	menu.muted = muted
 	sfx.muted = muted
 	if pending_duration != 0:
@@ -230,15 +232,24 @@ func start(seconds: int) -> void:
 	peck.setup(pilot,run,waves,sfx)
 	sight = preload("res://aim/mouse.gd").new(self)
 	overlay.add_child(sight)
+	tally = preload("res://strokes/tally.gd").new()
+	arena.add_child(tally)
+	tally.setup(self)
 	waves.start(pilot,seconds)
 	if siege:
 		arrival = preload("res://finale/arrival.gd").new()
 		arena.add_child(arrival)
 		arrival.setup(self)
-		siege.begin()
-		Options.begin_round(selected,1)
+		if siege.welcome(): # First the choice of an item, then _next_round.
+			mode = Mode.PREP
+			_flight_ui(false)
+			get_tree().paused = true
+			run.hide()
+		else:
+			siege.begin()
+			Options.begin_round(selected,1)
 		arena.mood(1,0.0)
-		run.announce("第 1 回合  ·  " + NEWS[0])
+		run.announce("第 1 回合  ·  " + NEWS[0]) # Silent while the choice is open.
 	sfx.cue("round_start" if siege else "start")
 	sfx.music(2 if seconds == 60 else 1)
 
