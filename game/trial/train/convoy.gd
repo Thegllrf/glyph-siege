@@ -73,7 +73,7 @@ func arrow(at: Vector3, size: float) -> void:
 
 ## Over the mech: here I am.
 func me(at: Vector3) -> void:
-	_put("me", Transform3D(Basis.from_scale(Vector3(0.95, 0.95, 0.95)), at), Color(0.12, 0, 1, OVER))
+	_put("me", Transform3D(Basis.from_scale(Vector3(1.35, 1.35, 1.35)), at), Color(0.12, 0, 1, OVER))
 
 
 ## What couples two of them, a hand above the ground.
