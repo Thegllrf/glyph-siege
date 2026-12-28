@@ -466,6 +466,7 @@ func _end(won: bool) -> void:
 	mode = Mode.RESULT
 	if siege:
 		Last.drop() # Before anything is counted or paid.
+		Web.ended("siege",run.chassis,siege.tier,won or run.endless,run.held,run.kills,run.elapsed-run.skipped)
 	ended_at = Time.get_ticks_msec()
 	scanner.clear()
 	waves.clear_rare()

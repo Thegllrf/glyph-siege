@@ -26,6 +26,7 @@ from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://renxijituan.com" # Where the page lies. Pictures in link previews need a full address.
+BOARD = "https://board.renxijituan.com" # The world board, see server/board. Tests put their own address into the page.
 ABOUT = "笔画就是机甲的身体。守住太极核心，浏览器里直接玩，手机电脑都行。"
 PART = 20_000_000  # Bytes.
 IMPORT_SECONDS = 300
@@ -98,7 +99,7 @@ def main() -> None:
     shutil.copy(ROOT / "game/fonts/OFL.txt", folder / "licences/fonts.txt")
     names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
     page = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
-    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
+    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{BOARD}}", BOARD).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
     (folder / "index.html").write_text(page, encoding="utf-8")
     files = sorted((path for path in folder.rglob("*") if path.is_file()), key=lambda path: -path.stat().st_size)
     for path in files:
