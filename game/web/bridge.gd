@@ -6,6 +6,7 @@ const Touch := preload("res://touch/touch.gd")
 const Last := preload("res://last/last.gd")
 const Book := preload("res://strokes/book.gd")
 const Found := preload("res://zaozi/book.gd")
+const Copybook := preload("res://touch/copybook.gd")
 const KEPT := "难度、纪录和墨都还在。"
 
 static var on := OS.has_feature("web") # Tests switch it.
@@ -13,6 +14,10 @@ static var _page: JavaScriptObject # None on a page of another kind, such as God
 static var _pause: JavaScriptObject # Must live as long as the page may call it.
 static var _main: Node
 static var _round := 1
+## The world board is all in the page. It shows its button only in two places, "title" and "report".
+static var place := ""
+static var result := {} # The finished game that the player may put on it.
+static var counts := false # The games of a script count too: only for the probe and the tests.
 
 
 func _ready() -> void:
@@ -35,9 +40,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _page == null:
-		set_process(false)
-	elif Engine.get_process_frames() % 30 == 0:
+	if _main.mode != _main.Mode.RESULT:
+		result = {}
+	stand(where())
+	if _page != null and Engine.get_process_frames() % 30 == 0:
 		if _page.info: # The line that the page shows when its address ends in ?info.
 			_page.scale = get_viewport().scaling_3d_scale
 		# A phone has only prepared the shaders of 造字 and of the first round. In a break the page also takes
@@ -47,6 +53,44 @@ func _process(_delta: float) -> void:
 			_round = next
 			_page.soon(next)
 		tell(fate())
+
+
+func _exit_tree() -> void:
+	leave()
+
+
+## A game is over and its report comes. mode: "siege", "write" or "train". stage: rounds held, or the stage reached.
+## Only for what a person played: tests, bots and tours run as the main loop (`-s`).
+static func ended(mode: String, mech: String, tier: int, won: bool, stage: int, kills: int, seconds: float) -> void:
+	if on and (counts or not Engine.get_main_loop().get_script()):
+		result = {"mode": mode, "version": str(ProjectSettings.get_setting("application/config/version")), "mech": mech,
+			"tier": tier, "won": won, "stage": stage, "kills": kills, "seconds": floori(seconds)}
+
+
+## Tells the page where the player is: "title", "report", or "" where nothing of it may be in the way.
+static func stand(now: String) -> void:
+	if now != place:
+		place = now
+		if _page != null:
+			_page.stand(place, JSON.stringify(result) if place == "report" else "")
+
+
+## The report is gone, and the game with it.
+static func leave() -> void:
+	result = {}
+	stand("")
+
+
+## The same for the main scene. The short games say it themselves.
+static func where() -> String:
+	var busy: bool = _main.packs and _main.packs.holding()
+	if _main.mode == _main.Mode.TITLE:
+		var menu: Control = _main.menu
+		return "" if busy or menu.setup.visible or menu.strokes.page.visible or _main.has_node("Ask") else "title"
+	if _main.mode != _main.Mode.RESULT or busy or result.is_empty() or _main.run.get_node("HUD").modulate.a < 1.0:
+		return ""
+	var slip := Copybook.slip(_main.get_tree())
+	return "" if slip and slip.page.visible else "report"
 
 
 ## In the break the number of the next round, otherwise 0.
