@@ -57,11 +57,12 @@ func paint(_page: Control, _box: Rect2) -> void:
 	pass
 
 
+## Puts everything that these rules can show on the board at once: tools/web_probe.gd collects the shaders with it, so
+## that a browser prepares them before the fight.
+func parade() -> void:
+	pass
+
+
 ## The last page: {title, line, rows: [[words, value], ...], next: what the player could do better the next time}.
 func report(won: bool) -> Dictionary:
 	return {"title": "守住了" if won else "倒下了", "line": "", "rows": [], "next": ""}
-
-
-## The best result so far, for the title. "" if there is none.
-static func record() -> String:
-	return ""

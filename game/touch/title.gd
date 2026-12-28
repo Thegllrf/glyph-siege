@@ -66,17 +66,29 @@ func _title() -> void:
 	_button("level", level)
 	_text("难度", level.get_center().x, level.position.y + 50, SMALL, FADED, 0.5)
 	_text(Tiers.LEVELS[Options.tier].name, level.get_center().x, level.position.y + 103, 46, BRASS, 0.5)
-	var more: Array = _more()
+	_row(_trials(), x, 614)
+	_row(_more(), x, 736)
+	_text(("左手移动，右手瞄准开火" if Aim.manual else "左手移动，自动瞄准开火") + "　v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
+
+
+func _row(more: Array, x: float, y: float) -> void:
 	var wide: float = (842.0 - (more.size() - 1) * 14.0) / more.size()
 	for i in more.size():
-		var box := Rect2(x + i * (wide + 14), 618, wide, 116)
+		var box := Rect2(x + i * (wide + 14), y, wide, 110)
 		var ink := _button(more[i][0], box)
 		var small: String = more[i][2] if more[i].size() > 2 else ""
-		_text(more[i][1], box.get_center().x, box.position.y + (56 if small else 73), 40, ink, 0.5)
+		_text(more[i][1], box.get_center().x, box.position.y + (52 if small else 70), 40, ink, 0.5)
 		if small:
-			_text(small, box.get_center().x, box.position.y + 95, SMALL, GAIN if more[i][0] == "strokes" and Book.can_any() else FADED, 0.5)
-	_text("左手移动，右手瞄准开火" if Aim.manual else "左手移动，自动瞄准开火", x, 790, SMALL, FADED)
-	_text("v" + str(ProjectSettings.get_setting("application/config/version")), _right, _low - 14, SMALL, FADED, 1.0)
+			_text(small, box.get_center().x, box.position.y + 91, SMALL, GAIN if more[i][0] == "strokes" and Book.can_any() else FADED, 0.5)
+
+
+## The short games, see trial/.
+func _trials() -> Array:
+	var made := []
+	for kind: Array in [["write", "边走边写", "碰偏旁，写成字替你打"], ["train", "一字长蛇", "收字成队，三个并大字"]]:
+		var played := Menu.Trials.told(kind[0])
+		made.append([kind[0], kind[1], played if played else kind[2]])
+	return made
 
 
 ## What the title offers beside the ten rounds. The quick mode needs a keyboard.
