@@ -4,6 +4,7 @@ extends SceneTree
 
 const Book := preload("res://trial/write/book.gd")
 const Trial := preload("res://trial/trial.gd")
+const Drone := preload("res://wave/drone.gd")
 const Tally := preload("res://trial/tally.gd")
 var bad := 0
 var app: Node
@@ -37,7 +38,10 @@ func _run() -> void:
 	await frames(3)
 	rules = app.rules
 	check(rules.parts.size() == 2 and rules.can_write() == false, "two parts lie ready")
+	check(app.notice_time > 0.0, "it says what to do")
 	await _sides()
+	check(app.notice.begins_with("呆"), "and then what was written: " + app.notice)
+	await _held()
 	await _third()
 	await _supply()
 	_cards()
@@ -89,6 +93,26 @@ func _third() -> void:
 		rules._write("呆", Vector2(-8 + i * 2, -8), [])
 	check(rules.words.size() == rules.MOST, "never more than four")
 	check(rules.words.any(func(word: RefCounted) -> bool: return word.glyph == "森"), "the large one stays")
+
+
+## Whoever is held shows it, may be hit meanwhile, and looks as before when it is over.
+func _held() -> void:
+	_clear()
+	var foe := Drone.new()
+	app.waves.add_child(foe)
+	app.waves.add_foe(foe)
+	foe.deploy(false, 1.0)
+	foe.attune("", 9)
+	foe.global_position = Vector3(12, 0, 12)
+	rules.grip.hold([foe], 0.3)
+	await frames(5)
+	check(is_equal_approx(foe.figure.z, 2.0), "ice: %s" % foe.figure.z)
+	foe.take_hit(1)
+	await frames(2)
+	check(foe.figure.z > 2.5 and foe.figure.z < 3.0, "a hit shows through the ice: %s" % foe.figure.z)
+	await frames(30)
+	check(foe.figure.z < 0.1, "it is over: %s" % foe.figure.z)
+	foe.withdraw()
 
 
 ## With a part in hand a partner comes soon, whatever it is.
