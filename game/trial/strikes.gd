@@ -8,6 +8,7 @@ const Numbers := preload("res://feel/numbers.gd")
 const Board := preload("res://wave/board.gd")
 const Blows := preload("res://trial/strikes/blows.gd")
 const Carry := preload("res://trial/strikes/carry.gd")
+const Bond := preload("res://trial/bond.gd")
 const WOUND := 0.62 # Turns the next one of a rain by the golden angle, so that they come down all over the place.
 const FLING := 13.0 # Metres a second at which a survivor begins to slide.
 ## shape: ring = around `at`, lane = from `at` along `toward`, rain = on the densest crowd within `far`.
@@ -166,8 +167,11 @@ func _move(delta: float) -> void:
 	for mob: Variant in _held.keys():
 		if not is_instance_valid(mob) or not mob.is_in_group(&"mobs") or _held[mob][0] <= _clock:
 			_held.erase(mob)
+			if is_instance_valid(mob) and mob.is_in_group(&"mobs"):
+				Bond.free_(mob)
 		else:
 			mob.position = _held[mob][1] # The enemies have moved before this node.
+			Bond.tie(mob, Bond.GREEN)
 
 
 func near(at: Vector3, reach: float) -> Array:

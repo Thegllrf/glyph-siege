@@ -16,7 +16,7 @@ const WORDS := {
 	"杏": {"parts": "木口", "element": "木", "does": "修核心", "every": 3.0, "reach": 4.5},
 	"呆": {"parts": "口木", "element": "水", "does": "定住", "every": 3.4, "reach": 6.0},
 	"林": {"parts": "木木", "row": true, "element": "木", "does": "缠住", "every": 3.6, "reach": 5.5},
-	"休": {"parts": "人木", "row": true, "element": "土", "does": "回耐久", "every": 1.8, "reach": 4.2},
+	"休": {"parts": "人木", "row": true, "element": "土", "does": "修机甲", "every": 1.8, "reach": 4.2},
 	"吕": {"parts": "口口", "element": "金", "does": "震开", "every": 2.6, "reach": 6.5},
 	"从": {"parts": "人人", "row": true, "element": "水", "does": "跟着打", "every": 0.8, "reach": 5.0},
 	"炎": {"parts": "火火", "element": "火", "does": "烧一圈", "every": 2.6, "reach": 5.5},
