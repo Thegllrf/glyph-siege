@@ -196,8 +196,8 @@ func _draw() -> void:
 			var x := 111+295*i
 			var c := panel([WRITE,TRAIN][i])
 			label(["边走边写","一字长蛇"][i],x+17,648,26,c,true)
-			draw_rect(Rect2(x+131,627,52,26),Color("a73a25"))
-			label("试玩",x+138,647,18,Color("fff4d2"),true)
+			draw_rect(Rect2(x+131,627,74,26),Color("a73a25"))
+			label("Beta版",x+138,647,18,Color("fff4d2"),true)
 			var played := Trials.told(["write","train"][i])
 			label(played if played else ["碰偏旁，写成字替你打","收字成队，三个并大字"][i],x+18,676,19,GOLD if played else DIM)
 			draw_rect(Rect2(x+232,625,34,34),GOLD,false,1)

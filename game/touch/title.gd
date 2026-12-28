@@ -77,9 +77,16 @@ func _row(more: Array, x: float, y: float) -> void:
 		var box := Rect2(x + i * (wide + 14), y, wide, 110)
 		var ink := _button(more[i][0], box)
 		var small: String = more[i][2] if more[i].size() > 2 else ""
-		_text(more[i][1], box.get_center().x, box.position.y + (52 if small else 70), 40, ink, 0.5)
+		_text(more[i][1], box.get_center().x - (52 if more[i].size() > 3 else 0), box.position.y + (52 if small else 70), 40, ink, 0.5)
+		if more[i].size() > 3: # The name moves aside for its tag.
+			_tag(more[i][3], box.get_center().x + 44, box.position.y + 20)
 		if small:
 			_text(small, box.get_center().x, box.position.y + 91, SMALL, GAIN if more[i][0] == "strokes" and Book.can_any() else FADED, 0.5)
+
+
+func _tag(words: String, x: float, y: float) -> void:
+	draw_rect(Rect2(x, y, 96, 38), Color("a73a25"))
+	_text(words, x + 48, y + 28, 25, Color("fff4d2"), 0.5)
 
 
 ## The short games, see trial/.
@@ -87,7 +94,7 @@ func _trials() -> Array:
 	var made := []
 	for kind: Array in [["write", "边走边写", "碰偏旁，写成字替你打"], ["train", "一字长蛇", "收字成队，三个并大字"]]:
 		var played := Menu.Trials.told(kind[0])
-		made.append([kind[0], kind[1], played if played else kind[2]])
+		made.append([kind[0], kind[1], played if played else kind[2], "Beta版"])
 	return made
 
 
