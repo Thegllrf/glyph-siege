@@ -867,6 +867,13 @@ if (height) {
 	}})
 }
 
+/** An address that ends in #board, like the button in 仁熙游戏厅: the board opens while the game is still loading. */
+function linked() {
+	if (location.hash === '#board' && !sheet.open && (!running || stood === 'title')) openSheet()
+}
+window.addEventListener('hashchange', linked)
+linked()
+
 /* ---- An address that ends in ?info: a line that says enough about a problem for one picture of the screen. ---- */
 
 function inform() {

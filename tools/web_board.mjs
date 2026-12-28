@@ -91,7 +91,7 @@ async function connect(to, heard = () => {}) {
 }
 const browser = await connect(address);
 
-async function open(size) {
+async function open(size, end = '') {
 	const [wide, high] = sizes[size];
 	const phone = size.startsWith('i');
 	const said = [];
@@ -145,7 +145,7 @@ async function open(size) {
 		await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 		await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
 	}
-	await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+	await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${end}` });
 	const there = await until("document.getElementById('ready')?.hidden === false", 90);
 	return { there, see, until, press, key, shot, play, said, send, close: () => browser('Target.closeTarget', { targetId }) };
 }
@@ -339,8 +339,19 @@ async function look(size) {
 	await tab.close();
 }
 
+/** The button of the hall leads to an address that ends in #board. */
+async function link() {
+	const { see, until, press, said, close } = await open('iphone', '#board');
+	check(await until("document.getElementById('sheet').open && document.querySelectorAll('#rows li').length === 50"), 'the address with #board opens the board', await see(text('#sheet')));
+	await press('#shut');
+	await press('#start');
+	check(await until(TITLE), 'the game starts after it', said);
+	await close();
+}
+
 await boardOn();
 const only = flag('only', '');
+if (!only || only === 'link') await link();
 if (!only || only === 'desk') await computer();
 for (const size of Object.keys(sizes)) if (size !== 'desk' && (!only || only === size)) await look(size); // Four games at once can starve one of them.
 console.log(wrong ? `BOARD WRONG: ${wrong}` : 'BOARD ok');
