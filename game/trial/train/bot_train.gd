@@ -5,12 +5,27 @@ extends "res://trial/bot.gd"
 
 const SIGHT := 14.0 # Metres: what a person sees of the board.
 
+var _marks: Array[String] = [] # Great ones made, their levels and the hits at the end of each stage.
+var _stage := 1
+var _seen := 0
+
 
 func _initialize() -> void:
 	super()
 	Trial.kind = "train"
 	if not given.has("walk"):
 		walk = "wait"
+
+
+## For tuning: --plan="2 speed:3.0 crowd:50;3 health:[5,5,6,9]" changes the stages, --boss=500 the health of 將.
+func _open() -> void:
+	await super()
+	for line: String in given.get("plan", "").split(";", false):
+		var words := line.split(" ", false)
+		for word in words.slice(1):
+			app._plans[int(words[0]) - 1][word.get_slice(":", 0)] = str_to_var(word.get_slice(":", 1))
+	if given.has("boss"):
+		app.rules.boss = int(given.boss)
 
 
 func way(here: Vector2) -> Vector2:
@@ -57,10 +72,27 @@ func way(here: Vector2) -> Vector2:
 	return (fear + to + home).rotated(chance.randf_range(-0.25, 0.25))
 
 
+func _process(delta: float) -> bool:
+	if is_instance_valid(app) and app.page and (app.run.number > _stage or app.run.finished and _stage < 9):
+		_marks.append("%d/%d/%d," % [app.rules.made, _levels(), app.rules.told.hits])
+		_stage = 9 if app.run.finished else app.run.number
+	if is_instance_valid(app) and app.page and app.rules.told.hits > _seen:
+		_seen = app.rules.told.hits
+		if given.has("tell"):
+			var here: Vector3 = app.pilot.global_position
+			print("HIT %.1f close=%d around=%d all=%d tail=%d levels=%d at=%s lord=%s" % [app.run.clock, app.strikes.near(here, 1.5).size(), app.strikes.near(here, 5.0).size(),
+				get_nodes_in_group(&"mobs").size(), app.rules.tail.size(), _levels(), here.round(), app.lord.hp if is_instance_valid(app.lord) else 0])
+	return super(delta)
+
+
+func _levels() -> int:
+	return app.rules.greats.reduce(func(sum: int, car: Object) -> int: return sum + car.level, 0)
+
+
 func tell() -> String:
 	var rules: Node3D = app.rules
 	var told: Dictionary = rules.told
-	return "%s made=%d first=%.1f longest=%d hits=%d broken=%d bites=%d picked=%d pushed=%d tail=%d greats=%d levels=%d lord=%s missing=%s" % [super(), rules.made, told.first, rules.longest,
-		told.hits, told.broken, told.bites, told.picked, told.pushed, rules.tail.size(), rules.greats.size(),
-		rules.greats.reduce(func(sum: int, car: Object) -> int: return sum + car.level, 0),
+	return "%s at=%s made=%d first=%.1f longest=%d hits=%d broken=%d picked=%d pushed=%d tail=%d greats=%d levels=%d lord=%s missing=%s" % [super(), "".join(_marks), rules.made, told.first, rules.longest,
+		told.hits, told.broken, told.picked, told.pushed, rules.tail.size(), rules.greats.size(),
+		_levels(),
 		"%d" % app.lord.hp if is_instance_valid(app.lord) else "-", rules.missing]
