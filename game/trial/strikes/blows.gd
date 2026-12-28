@@ -14,7 +14,7 @@ const FLOOR := preload("res://trial/strikes/floor.gdshader")
 const GRAIN := preload("res://scene/grain.png")
 const DYE := Stage.DYE
 
-enum { SWORD, THORN, ROCK, CHIP, FLIGHT, CARRIED } # Kinds in solid.gdshader
+enum { SWORD, THORN, ROCK, CHIP, FLIGHT, CARRIED, SLAB } # Kinds in solid.gdshader
 enum { WALL, WAVE, FLAME, BEAM, PUFF, COLUMN, TORCH, RIBBON } # in veil.gdshader
 enum { FIRE, WATER, WOOD, METAL, EARTH, SHADOW, SHOCK, WORD } # in floor.gdshader
 enum { DUST, FOAM, SMOKE } # Kinds of puffs
@@ -39,6 +39,7 @@ var swords: Stage.Pool
 var thorns: Stage.Pool
 var spikes: Stage.Pool # Thorns without thorns.
 var rocks: Stage.Pool
+var slabs: Stage.Pool # Of the board itself.
 var _sheets: Stage.Pool
 var _veils: Stage.Pool
 var _ripples: Stage.Pool
@@ -56,7 +57,8 @@ func _init() -> void:
 	swords = pool(Shapes.sword(), SOLID, 150, 0)
 	thorns = pool(Shapes.thorn(), SOLID, 190, 0)
 	spikes = pool(Shapes.thorn(true), SOLID, 120, 0)
-	rocks = pool(Shapes.rock(), SOLID, 190, 0)
+	rocks = pool(Shapes.rock(), SOLID, 150, 0)
+	slabs = pool(Shapes.slab(), SOLID, 90, 0)
 	_sheets = pool(Shapes.sheet(56, 14), VEIL, 10, 2)
 	_ripples = pool(Shapes.sheet(14, 10), VEIL, 40, 2)
 	_veils = pool(Shapes.sheet(2, 7), VEIL, 220, 2)
@@ -66,6 +68,8 @@ func _init() -> void:
 func setup(scene: Node3D) -> void:
 	app = scene
 	stage = Stage.of(app.arena)
+	# Things that no lamp has reached yet need another shader for the first one. A light too weak to see gets that done now.
+	stage.pulse.call_deferred(Vector3.UP * 2.0, Color.WHITE, 0.001, 24.0, Stage.WARM)
 
 
 ## One more kind of body. `drawn` is false for what the caller moves itself, such as the parts on the mech.
@@ -113,11 +117,12 @@ func blow(element: String, at: Vector3, way: Vector3, reach: float, far: float, 
 ## 火海: the character catches fire, flames stand on its strokes, and a wall of fire rolls outwards.
 func _fire(at: Vector3, reach: float) -> void:
 	_mark(FIRE, at, reach * 1.04, 1.5)
+	_word("火", at, reach * 0.92, 0.95, 0.16)
 	sheet(WALL, at, reach, ROLL, 3.3 * sqrt(reach / 5.5), Vector3.ZERO, LATE["火"])
 	for spot: Vector2 in _spots("火", reach * 0.90):
 		var there := at + Vector3(spot.x, 0, spot.y)
 		var late := 0.02 + spot.length() * 0.022
-		flame(there, _dice.randf_range(0.62, 0.85), _dice.randf_range(2.3, 3.3), _dice.randf_range(0.50, 0.72), late, _out(spot) * 0.9)
+		flame(there, _dice.randf_range(0.62, 0.85), _dice.randf_range(2.3, 3.3), _dice.randf_range(0.34, 0.48), late, _out(spot) * 0.9)
 	for i in 9: # What the wall leaves behind at its edge.
 		var angle := TAU * (i + _dice.randf()) / 9.0
 		var out := Vector3(cos(angle), 0, sin(angle))
@@ -138,7 +143,7 @@ func _water(at: Vector3, way: Vector3, reach: float, far: float) -> void:
 	put(boards, WATER, at + way * far * 0.5, reach * 1.12, 1.25, "水", SPEED, way * far * 0.5, late)
 	for i in 3:
 		var along := far * (0.20 + 0.29 * i)
-		put(boards, WORD, at + way * along, reach * 0.80, 0.95, "水", 1.0, Vector3.FORWARD * reach * 0.80, late + along / SPEED + 0.10)
+		_word("水", at + way * along, reach * 0.88, 1.05, late + along / SPEED + 0.08)
 	for edge: float in [-1.0, 1.0]:
 		sheet(WAVE, at + side * edge * reach * 0.55, reach * 0.62, life + 0.10, SPEED, way * far * 0.92, late + 0.13)
 	sheet(WAVE, at, reach * 1.12, life + 0.10, SPEED, way * far, late)
@@ -158,24 +163,19 @@ func _water(at: Vector3, way: Vector3, reach: float, far: float) -> void:
 ## 荆棘: roots draw the character, thorns shoot out of its strokes, and a cage of claws closes around the whole crowd.
 func _wood(at: Vector3, reach: float, targets: Array) -> void:
 	_mark(WOOD, at, reach * 1.04, 2.0)
-	for spot: Vector2 in _spots("木", reach * 0.90):
-		var there := at + Vector3(spot.x, 0, spot.y)
-		if _near_mech(there):
-			continue
-		var off := Vector3(_dice.randf_range(-0.4, 0.4), 0, _dice.randf_range(-0.4, 0.4))
-		thorn(there + off, _dice.randf_range(1.9, 2.5), _dice.randf_range(2.6, 3.8), _out(spot) * 0.35 + off * 0.8 + Vector3.UP, 1.75, LATE["木"] + spot.length() * CREEP)
-		thorn(there - off, 1.4, 1.7, off * -1.6 + Vector3.UP, 1.75, LATE["木"] + spot.length() * CREEP + 0.03)
-	var claws := roundi(reach * 2.6)
-	for i in claws: # The cage. Each claw bends inwards.
-		var angle := TAU * (i + 0.3 * _dice.randf()) / claws
-		var out := Vector3(cos(angle), 0, sin(angle))
-		put(thorns, THORN, at + out * reach * 1.02, _dice.randf_range(2.6, 3.3), 1.80, "木", _dice.randf_range(3.6, 4.8), (Vector3.UP - out * 0.30).normalized(),
-			LATE["木"] + reach * CREEP + 0.04 + _dice.randf() * 0.05, fposmod(atan2(out.z, -out.x) / TAU, 1.0))
-	for target: Array in targets.slice(0, 20): # And smaller ones around their feet.
+	var spots := _spots("木", reach * 0.90)
+	for i in range(0, spots.size(), 2):
+		var there := at + Vector3(spots[i].x, 0, spots[i].y)
+		if not _near_mech(there):
+			thorn(there, _dice.randf_range(2.6, 3.4), _dice.randf_range(2.4, 3.4), _out(spots[i]) * 0.25 + Vector3.UP, 1.75, LATE["木"] + spots[i].length() * CREEP)
+	for i in roundi(reach * 2.0): # The cage around them all.
+		var angle := TAU * (i + 0.3 * _dice.randf()) / roundi(reach * 2.0)
+		_claw(at, Vector3(cos(angle), 0, sin(angle)), reach * 1.02, _dice.randf_range(3.6, 4.4), _dice.randf_range(4.0, 5.0), LATE["木"] + reach * CREEP + 0.04 + _dice.randf() * 0.05)
+	for target: Array in targets.slice(0, 26): # And a hand around each of them.
+		var turn := _dice.randf()
 		for i in 3:
-			var angle := TAU * i / 3.0 + _dice.randf()
-			var out := Vector3(cos(angle), 0, sin(angle))
-			thorn(target[0] + out * 0.72, 1.2, _dice.randf_range(1.1, 1.6), Vector3.UP - out * 0.65, 1.70, target[1] - 0.03)
+			var angle := TAU * (i + turn) / 3.0
+			_claw(target[0], Vector3(cos(angle), 0, sin(angle)), 1.05, 2.0, _dice.randf_range(2.0, 2.4), target[1] - 0.04)
 	stage.dye = 2
 	for i in 5:
 		var angle := TAU * i / 5.0
@@ -220,25 +220,29 @@ func _earth(at: Vector3, reach: float) -> void:
 	var crash: float = LATE["土"]
 	var k := reach / 4.8
 	_shadow(at, reach * 0.95, crash, 0.55)
-	put(boards, EARTH, at, reach * 1.22, 1.45, "土", 1.0, Vector3.FORWARD * reach * 1.22, crash - 0.01)
+	put(boards, EARTH, at, reach * 1.22, 1.45, "土", 0.0, Vector3.FORWARD * reach * 1.22, crash - 0.01)
 	_shock(at, reach * 1.35, "土", crash, 0.42, 0.9)
-	for spot: Vector2 in _spots("土", reach * 0.72):
-		var there := at + Vector3(spot.x, 0, spot.y)
-		if _near_mech(there):
-			there = app.pilot.global_position * Vector3(1, 0, 1) + (there - app.pilot.global_position + Vector3(0.01, 0, 0)).normalized() * 1.7
-		rock(there, _dice.randf_range(1.5, 2.6) * k, _dice.randf_range(2.4, 3.6), _out(spot) * _dice.randf_range(0.5, 1.4) * k, 1.25, 0.0)
-	for i in 15: # The board breaks up around it, plate against plate.
-		var angle := TAU * (i + 0.4 * _dice.randf()) / 15.0
+	var wide := 1.62 * k
+	var many := ceili(reach / wide)
+	for x in range(-many, many + 1):
+		for z in range(-many, many + 1): # The board comes up in pieces, the outer ones higher: a bowl that is slammed shut.
+			var off := Vector3(x + (0.5 if z % 2 else 0.0), 0, z) * wide
+			var far := off.length()
+			if far < reach and not _near_mech(at + off, 1.5):
+				put(slabs, SLAB, at + off, wide * _dice.randf_range(0.90, 0.97), 1.30, "土", (0.5 + 1.9 * far / reach) * k, off.normalized() * _dice.randf_range(0.45, 0.85), 0.04 * (1.0 - far / reach))
+	_word("土", at + Vector3.UP * 0.22, reach * 0.80, 0.85, crash)
+	for i in 11: # Around it, it breaks for good.
+		var angle := TAU * (i + 0.4 * _dice.randf()) / 11.0
 		var out := Vector3(cos(angle), 0, sin(angle))
-		put(rocks, THORN, at + out * reach * _dice.randf_range(0.92, 1.06), _dice.randf_range(1.0, 1.9) * k, 1.05, "土", _dice.randf_range(3.2, 5.2) * k, (Vector3.UP + out * 0.75).normalized(), crash + _dice.randf() * 0.05)
+		put(rocks, THORN, at + out * reach * _dice.randf_range(1.00, 1.10), _dice.randf_range(1.0, 1.7) * k, 0.85, "土", _dice.randf_range(2.6, 4.0) * k, (Vector3.UP + out * 0.75).normalized(), crash + _dice.randf() * 0.05)
 	for i in 20:
 		var angle := TAU * (i + _dice.randf()) / 20.0
 		var out := Vector3(cos(angle), 0, sin(angle))
 		chip(at + out * reach * 0.6, _dice.randf_range(0.22, 0.5), out * _dice.randf_range(4.0, 8.0) + Vector3.UP * _dice.randf_range(5.0, 9.0), 0.95, crash)
-	for i in 12:
-		var angle := TAU * (i + 0.5 * _dice.randf()) / 12.0
+	for i in 14:
+		var angle := TAU * (i + 0.5 * _dice.randf()) / 14.0
 		var out := Vector3(cos(angle), 0, sin(angle))
-		puff(DUST, at + out * reach * 0.75 + Vector3.UP * 0.4, _dice.randf_range(1.0, 1.5) * k, 0.62, crash, out * 7.5 + Vector3.UP * 1.4)
+		puff(DUST, at + out * reach * 0.75 + Vector3.UP * 0.4, _dice.randf_range(0.8, 1.2) * k, 0.48, crash, out * 8.5 + Vector3.UP * 1.4)
 	light(at, "土", 5.0, reach * 2.2, 0.35, crash)
 	_beat(1.0, crash, true)
 	_say([["giant_step", 0.8], ["stamp_hard", 0.72, crash], ["boom", 0.6, crash]])
@@ -320,6 +324,16 @@ func shock(at: Vector3, reach: float, element: String, late := 0.0) -> void:
 
 func _mark(kind: int, at: Vector3, reach: float, life: float) -> void:
 	put(boards, kind, at + Vector3.UP * 0.035, reach, life, "", 1.0, Vector3.FORWARD * reach)
+
+
+## The character alone, in its own colour, readable for a moment.
+func _word(element: String, at: Vector3, half: float, life: float, late: float) -> void:
+	put(boards, WORD, at + Vector3.UP * 0.05, half, life, element, Writing.ORDER.find(element), Vector3.FORWARD * half, late)
+
+
+## A thorn that stands `far` from `at` and bends over to it.
+func _claw(at: Vector3, out: Vector3, far: float, thick: float, tall: float, late: float) -> void:
+	put(thorns, THORN, at + out * far, thick, 1.75, "木", tall, (Vector3.UP - out * 0.28).normalized(), maxf(0.0, late), fposmod(atan2(out.z, -out.x) / TAU, 1.0))
 
 
 func _shadow(at: Vector3, reach: float, life: float, dark: float) -> void:

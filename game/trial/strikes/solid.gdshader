@@ -23,6 +23,7 @@ const int ROCK = 2;
 const int CHIP = 3;
 const int FLIGHT = 4;
 const int CARRIED = 5;
+const int SLAB = 6;
 
 const float FALL = 0.15;  // Seconds of a sword from the sky.
 const float SKY = 15.0;
@@ -86,10 +87,11 @@ void vertex() {
 	} else if (kind == THORN) {
 		float gone = 1.0 - smoothstep(0.0, .28, left);
 		float tall = look.y * back(age / SHOOT);
-		tall *= mix(1.0, .55, smoothstep(.40, .75, age)) * (1.0 - gone); // Out of the way of what stands behind.
+		tall *= mix(1.0, .72, smoothstep(.45, .80, age)) * (1.0 - gone); // Out of the way of what stands behind.
 		float thick = size * (1.0 - .6 * gone);
 		body = VERTEX * vec3(thick, tall, thick);
-		vec3 up = normalize(aim + vec3(sin(seed * 50.0), 0.0, cos(seed * 50.0)) * .06 * sin(age * 9.0 + seed * 9.0));
+		vec3 lean = mix(vec3(aim.x * -.6, aim.y, aim.z * -.6), aim, smoothstep(.06, .24, age)); // It closes like a hand.
+		vec3 up = normalize(lean + vec3(sin(seed * 50.0), 0.0, cos(seed * 50.0)) * .06 * sin(age * 9.0 + seed * 9.0));
 		turn = stand(up, seed * 6.28);
 		at.y -= .06 + .11 * size; // The foot is cut off flat.
 		heat.x = exp(-9.0 * age);
@@ -101,6 +103,18 @@ void vertex() {
 		turn = tumble(seed * 6.0 + 3.6 * min(age, CRASH), seed);
 		body *= vec3(1.15, .80, 1.0);
 		heat.x = .9 * exp(-5.0 * age) + .7 * step(CRASH, age) * exp(-6.0 * (age - CRASH));
+	} else if (kind == SLAB) {
+		// aim: which way it tilts, and how far. It is torn out of the board, hangs, is slammed back and stays broken.
+		float up = 1.0 - pow(1.0 - clamp(age / .21, 0.0, 1.0), 2.4);
+		float down = clamp((age - .27) / (CRASH - .27), 0.0, 1.0);
+		float high = up * (1.0 - down * down) + .10 * max(sin((age - CRASH) * 22.0), 0.0) * exp(-9.0 * max(age - CRASH, 0.0)) * step(CRASH, age);
+		float lean = length(aim) * high + .05 * step(CRASH, age);
+		vec3 k = normalize(cross(vec3(0.0, 1.0, 0.0), aim + vec3(.001, 0.0, 0.0)));
+		float s = sin(lean), c = cos(lean), a = floor(seed * 4.0) * 1.5708;
+		body = vec3(cos(a) * body.x - sin(a) * body.z, body.y, sin(a) * body.x + cos(a) * body.z);
+		turn = mat3(vec3(c + k.x * k.x * (1.0 - c), s * k.z, k.x * k.z * (1.0 - c)), vec3(-s * k.z, c, s * k.x), vec3(k.x * k.z * (1.0 - c), -s * k.x, c + k.z * k.z * (1.0 - c)));
+		at.y += look.y * high + mix(.02, .10, fract(seed * 13.0)) * smoothstep(0.0, .1, age) - .4 * smoothstep(.30, 0.0, left);
+		heat.x = .5 * up * (1.0 - down) + step(CRASH, age) * exp(-5.0 * (age - CRASH));
 	} else if (kind == CHIP) {
 		float land = (aim.y + sqrt(aim.y * aim.y + 2.0 * GRAVITY * max(at.y, 0.0))) / GRAVITY;
 		float t = min(age, land);
@@ -173,7 +187,13 @@ void fragment() {
 	vec3 c = mix(low, high, smoothstep(.22, .92, lit));
 	c += PALE[tint] * smoothstep(stone ? .60 : .72, .92, gleam) * (stone ? .10 : (wood ? .30 : .55));
 	c += vec3(.10, .20, .21) * pow(1.0 - facing, 3.0); // The cold evening behind it.
-	if (stone) {
+	if (stone && paint == 2) { // Still the board: green stone with a line of gold along the edge.
+		float rough = texture(grain, own.xz * .45).r;
+		c = mix(vec3(.016, .026, .022), vec3(.034, .056, .046), lit * (.4 + 1.1 * rough));
+		float rim = max(abs(own.x), abs(own.z));
+		c = mix(c, vec3(.62, .42, .13) * (.4 + .8 * lit), smoothstep(.415, .425, rim) * smoothstep(.455, .445, rim));
+		c += GLOW[4] * (1.0 - smoothstep(.02, .09, texture(grain, own.xz * .5 + .3).b)) * heat.x;
+	} else if (stone) {
 		vec3 q = own * 1.3;
 		float rough = texture(grain, q.xy * .7 + q.z * .5).r;
 		c *= .62 + .85 * rough;
@@ -194,6 +214,6 @@ void fragment() {
 	if (!stone && !wood && paint < 2) { // A thin line of light down the middle of the blade.
 		c += GLOW[tint] * (.55 + heat.x) * (1.0 - smoothstep(.006, .016, abs(own.x))) * step(.1, own.y);
 	}
-	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? .18 : (wood ? .42 : .80)));
+	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? (paint == 2 ? .0 : .18) : (wood ? .42 : .80)));
 	ALBEDO = shown(c);
 }
