@@ -109,8 +109,8 @@ func doors() -> Array[Dictionary]:
 					"text": ["接着打", "重新开始", "开声音" if app.sfx.muted else "静音", "回到标题"][i] + ("" if phone else ["　Esc", "　R", "　M", "　H"][i]), "strong": i == 0})
 			return made
 		app.Mode.RESULT:
-			return [{"id": "again", "box": Rect2(x - 420, 740, 460, 116), "text": "再来一局" + ("" if phone else "　空格"), "strong": true, "px": 42},
-				{"id": "leave", "box": Rect2(x + 70, 740, 350, 116), "text": "回到标题" + ("" if phone else "　Esc"), "px": 34}]
+			return [{"id": "again", "box": Rect2(x - 420, 728, 460, 116), "text": "再来一局" + ("" if phone else "　空格"), "strong": true, "px": 42},
+				{"id": "leave", "box": Rect2(x + 70, 728, 350, 116), "text": "回到标题" + ("" if phone else "　Esc"), "px": 34}]
 	return []
 
 
