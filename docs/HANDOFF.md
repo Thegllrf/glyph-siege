@@ -18,7 +18,7 @@
 
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
-- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 21 版，带世界榜和工作室片头，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
+- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 22 版，带世界榜和工作室片头，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
 - 域名在 Cloudflare：`@` 和 `www` 都是指向 `thegllrf.github.io` 的 CNAME，只做解析，不开代理。邮件和 `play` 的记录不要动。
 - 世界榜的后台在 Cloudflare：Worker 和 D1 数据库都叫 `hanzi-board`，地址 `board.renxijituan.com`，代码和上线、撤行、回退的说明在 `server/board/`。改了代码要在网页编辑器里重新贴上去，仓库不会自动部署。
 - 用户的游戏厅 <https://play.renxijituan.com> 第 3 格是本游戏的卡带，「世界榜」按钮打开 `renxijituan.com/#board`。游戏厅由 Codex 开发，代码不在本仓库；这一格是直接加在线上 Worker `renxi-universe` 里的，Codex 出新版时要一起带上。
@@ -40,6 +40,7 @@
 - 改了着色器、材质、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `sh tools/web_record.sh build/web`，需要 Chrome，约十分钟，不开窗口。清单记着每个程序第几回合才用到：电脑开始前全部准备，手机只备第一回合和「造字」，其余在商店里备。查漏用 `node tools/web_probe.mjs build/web --hidden --uncapped --phone --cold tour=3 to=5`，「not warm」应当是 0。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 - 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
+- **回游戏厅的三个入口**（用户 2026-12-28 要求，只在网页版）：左上角「← 返回游戏厅」和旁边的美硕帮标志（页面里的 `#way`，封面、标题、暂停时显示，战斗中收起来，免得误点和挡住血条），暂停菜单最后一项「返回仁熙宇宙」。都去 `tools/web.py` 里的 `HALL`（<https://play.renxijituan.com/>，游戏厅的 `/universe/` 也转到那里）。标志图 `store/web/studio-logo.webp` 就是游戏厅左上角那张。
 - 打开网页先放「美硕帮工作室」的片头 `store/web/studio.mp4`（用户给的，2.6 秒，无声），手机上放同样内容的动图 `studio.webp`，因为省电模式和一些应用的内置浏览器可能不许视频自动播放（微信里没有实测过）。游戏同时在后面下载。点一下或按键跳过；放不出来、从 `#board` 进来、或手机连着两次因内存不够重开，都直接跳过。「点击开始」等片头结束才出现，所以检查脚本不用改。
 - 世界榜的按钮、名字和榜单都在 `game/web/page.html`，游戏只告诉网页这一局的结果（`game/web/bridge.gd` 的 `ended` 和 `stand`）。榜单地址是 `tools/web.py` 里的 `BOARD`。打包后用 `node tools/web_board.mjs build/web` 从头走一遍，它自己开本机的榜单服务器，需要 Chrome，不开窗口。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。

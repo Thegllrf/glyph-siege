@@ -18,6 +18,7 @@ const REPLACED := [preload("res://core/menu.gd"), preload("res://prep/panel.gd")
 
 static var on := false # Tests switch it.
 static var notch := Vector4.ZERO # Tests put one here.
+static var nook := 0.0 # And here what `corner` says.
 static var _page: JavaScriptObject
 var pad: Control
 var pages: Array[Control] = []
@@ -41,6 +42,12 @@ static func edges() -> Vector4:
 		return notch
 	var part: PackedFloat64Array = str(_page.edges).split_floats(" ")
 	return Vector4(part[0], part[1], part[2], part[3]) * FRAME.y if part.size() == 4 else Vector4.ZERO
+
+
+## Where the page's way back to the hall ends, in the units of the picture. It takes the corner above on the left.
+## `high` is the height of the picture: more than 900 on an iPad.
+static func corner(high: float) -> float:
+	return nook if _page == null else float(_page.corner) * high
 
 
 ## The picture is as wide as the phone, and text has the sharpness of the screen.

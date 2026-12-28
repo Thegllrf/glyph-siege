@@ -90,6 +90,21 @@ func _board() -> void:
 	app.start(60)
 	await process_frame
 	_check(Web.place == "", "none in the fight")
+	app._action("pause")
+	await process_frame
+	await process_frame
+	_check(Web.place == "pause", "the way back in the pause")
+	var hall: Button = app.menu.buttons[app.menu.HALL]
+	_check(hall.visible and hall.position.y > app.menu.buttons[app.menu.SETUP].position.y and hall.get_rect().end.y < 900, "its last button leads to the hall")
+	app.menu.setup.open()
+	await process_frame
+	await process_frame
+	_check(Web.place == "", "none over the settings there")
+	app.menu.setup.hide()
+	app._action("resume")
+	await process_frame
+	await process_frame
+	_check(Web.place == "" and not hall.is_visible_in_tree(), "gone when the fight goes on")
 	app.run.hurt(99)
 	await _wait(1.0)
 	_check(app.mode == app.Mode.RESULT and Web.place == "" and Web.result.is_empty(), "the quick game has no board")
@@ -145,6 +160,12 @@ func _board() -> void:
 		Trial.kind = kind
 		app = await _open("res://trial/trial.tscn")
 		_check(Web.place == "" and Web.result.is_empty(), "nothing left of the game before")
+		app._action("pause")
+		var ids: Array = app.page.doors().map(func(door: Dictionary) -> String: return door.id)
+		_check(Web.place == "pause" and ids == ["resume", "again", "sound", "leave", "hall"], "the way back in the pause of the short game: %s" % [ids])
+		_check(app.page.doors()[-1].box.end.y < 900, "inside the picture")
+		app._action("resume")
+		_check(Web.place == "", "gone in the fight")
 		app.run.number = 2
 		app.run.kills = 45
 		app.run.clock = 99.5
@@ -184,7 +205,8 @@ func _page() -> void:
 	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "touch, edges", "lean: 0", "battle.info", "上次内存不够", "请把手机横过来", "添加到主屏幕。那边的进度从头算", "关掉静音模式", "navigator.storage.persist()", "battle.fresh", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
 		_check(text.contains(word), "the page has " + word)
 	_check(not text.contains("://") and text.count("{{BOARD}}") == 1, "the page asks no other address but the world board")
-	for word: String in ["上世界榜", "世界榜", "从榜上撤下我", "只提交昵称和这局成绩", "再试一次", "PATIENCE = 8000", "stand, move"]:
+	_check(text.count("{{HALL}}") == 3 and text.contains("← 返回游戏厅") and text.contains("studio-logo.webp"), "the way back: the words, the sign of the studio and the pause")
+	for word: String in ["上世界榜", "世界榜", "从榜上撤下我", "只提交昵称和这局成绩", "再试一次", "PATIENCE = 8000", "stand, hall, move"]:
 		_check(text.contains(word), "the world board has " + word)
 	for word: String in ["innerHTML", "insertAdjacentHTML", "document.write"]:
 		_check(not text.contains(word), "names of players are never read as HTML: " + word)
