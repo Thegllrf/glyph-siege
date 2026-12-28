@@ -92,7 +92,7 @@ def main() -> None:
             shutil.copy(raw / name, data / name)
         shutil.copy(raw / "index.icon.png", folder / "icon.png")
     shutil.copy(ROOT / "game/core/title.png", folder / "title.png")
-    for name in ("cover.jpg", "share.jpg", "studio.mp4"): # The pictures are drawn by store/capsule.gd, sizes page and share. The film is the owner's.
+    for name in ("cover.jpg", "share.jpg", "studio.mp4", "studio.webp"): # The pictures are drawn by store/capsule.gd, sizes page and share. The film is the owner's, the second time as a moving picture for phones.
         shutil.copy(ROOT / "store/web" / name, folder / name)
     (folder / "licences").mkdir()
     shutil.copy(ROOT / "licences/godot.txt", folder / "licences/godot.txt")
