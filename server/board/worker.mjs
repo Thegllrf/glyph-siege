@@ -1,5 +1,6 @@
 // The world leaderboard of 汉字机甲: a Cloudflare Worker with a D1 database bound as DB (tables: schema.sql).
-// One file without imports, so that it can be pasted into the dashboard's editor.
+// One file without imports, so that it can be pasted into the dashboard's editor. Cloudflare takes every export for
+// an entrance, so there is only the one.
 // The game runs on the player's device: a result cannot be proven, only impossible values are refused.
 
 const PATH = "/api/board";
@@ -189,12 +190,13 @@ async function remove(who, sender, url, db, ctx) {
 
 // Everything that counts in one number, the higher the better. Equal numbers share a place.
 // The largest is 2 200 999999 99999, well inside the whole numbers that JavaScript keeps exactly.
-export function score(mode, game) {
+function score(mode, game) {
 	const quick = MOST.seconds - game.seconds;
 	if (mode === "siege") {
 		return ((game.tier * 1000 + game.stage) * 1e6 + game.kills) * 1e5 + quick;
 	}
-	return game.won ? 1e9 + quick : game.stage * 1e6 + game.kills;
+	// In write everybody who fells 死 in time has the same 155 seconds, so kills decide between them.
+	return game.won ? 1e12 + quick * 1e6 + game.kills : game.stage * 1e6 + game.kills;
 }
 
 function own(db, mode, who) {
@@ -257,7 +259,7 @@ async function read(request) {
 	return body;
 }
 
-export function clean(name) {
+function clean(name) {
 	if (typeof name !== "string") {
 		throw new Refusal("bad_name");
 	}
@@ -270,7 +272,7 @@ export function clean(name) {
 	return words;
 }
 
-export function checked(mode, game) {
+function checked(mode, game) {
 	const bad = () => new Refusal("bad_game");
 	if (game === null || typeof game !== "object") {
 		throw bad();
@@ -325,7 +327,7 @@ async function admit(db, address, kind) {
 }
 
 // One household has a whole /64 of IPv6 addresses.
-export function home(address) {
+function home(address) {
 	if (!address.includes(":")) {
 		return address;
 	}
