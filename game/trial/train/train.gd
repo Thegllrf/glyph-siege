@@ -20,6 +20,12 @@ const BLAST := 5.5 # Metres around the mech that a new great one sweeps.
 const PATIENCE := 5.0
 const SHOVE := 4.0 # Metres around the mech that a hit clears.
 const DEPTH := 0.7 # The view from above shortens the way up and down by this.
+const HEAD := 2.7 # Metres from the mech to the first one, from one row of great ones to the next, from one single to the next.
+const ROW := 3.3
+const GAP := 2.05
+const ASIDE := 1.6
+const BEND := deg_to_rad(50.0)
+const MERGE := 60 # What each new great one takes from 將.
 const GOLD := Color("ffcf3a")
 const JADE := Color("66f2cd")
 const BOSS_AT := 24.0 # Seconds before the end of the last stage at which 將 comes.
@@ -60,6 +66,7 @@ var missing := "" # What the player was waiting for in the end.
 var told := {"first": -1.0, "hits": 0, "broken": 0, "picked": 0, "lost": 0, "back": 0, "pushed": 0} # For the bots.
 var convoy := Convoy.new()
 var _ghosts: Array[Car] = [] # Three that are becoming one.
+var _links: Array[Vector2] = [] # Where the rows of the train are.
 var _turn := 0
 var _wild := 0.0
 var _dry := 0.0 # Seconds without the one that the player waits for.
@@ -76,9 +83,9 @@ func has_core() -> bool:
 func stages() -> Array:
 	return [
 		{"seconds": 45.0, "crowd": 24, "beat": 1.7, "group": 6, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 12}, {"ring": 16}],
-			"knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [1, 1, 2, 6], "carry": 8, "kinds": 4},
+			"knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [1, 1, 2, 6], "carry": 8, "kinds": 3},
 		{"seconds": 45.0, "crowd": 40, "beat": 1.7, "group": 8, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 20}, {"pincer": 24}],
-			"knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.5, "health": [3, 3, 4, 8], "carry": 9, "kinds": 5},
+			"knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.5, "health": [3, 3, 4, 8], "carry": 9, "kinds": 4},
 		{"seconds": 48.0, "crowd": 56, "beat": 1.7, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 24}, {"pincer": 28}],
 			"knives": 0.8, "kin": 0.0, "elites": 0.0, "speed": 3.0, "health": [6, 6, 7, 12], "carry": 10, "kinds": 5},
 	]
@@ -156,8 +163,13 @@ func _cast(kind: String) -> String:
 
 
 ## Who waits long enough gets it: after PATIENCE seconds without one the next one is what the player waits for.
+## Of the others every third one goes with the end of the tail, so that a player who keeps it clean gets on.
 func _next() -> String:
-	return wanted() if _dry > PATIENCE or told.first < 0.0 and _dry > 0.0 else kinds.pick_random() as String
+	if _dry > PATIENCE or told.first < 0.0 and _dry > 0.0:
+		return wanted()
+	if tail and randf() < 0.33:
+		return tail[-1].kind
+	return kinds.pick_random()
 
 
 func _thirst(delta: float) -> void:
@@ -233,15 +245,19 @@ func _join(here: Vector3) -> void:
 	app.sfx.cue("edict_strike")
 	app.tell("成「%s」！" % Letters.GREAT[kind], 1.6)
 	_sweep(here, BLAST, Letters.LOOKS[kind][1])
+	if app.lord and is_instance_valid(app.lord) and app.lord.alive: # 將 feels every new one, wherever he stands.
+		app.strikes.land(app.lord.global_position * Vector3(1, 0, 1), 4.0, Letters.LOOKS[kind][1], 0.35)
+		app.strikes.harm([app.lord], MERGE)
 	enlist(kind)
 
 
-## Everybody around falls. Only the general stands it.
+## Everybody around falls. Only the general does not.
 func _sweep(here: Vector3, reach: float, color: Color) -> void:
 	app.run.invulnerable = maxf(app.run.invulnerable, 0.8)
 	app.strikes.land(here, reach, color)
 	for mob: Node3D in app.strikes.near(here, reach):
-		app.strikes.harm([mob], 14 if &"GIRTH" in mob else 40)
+		if not &"GIRTH" in mob:
+			app.strikes.harm([mob], 40)
 
 
 ## A great one joins the train, or the one of its kind grows.
@@ -260,44 +276,40 @@ func enlist(kind: String) -> void:
 
 # ---- The train ----
 
-## Each one is towed by the one before it, the great ones two abreast, and all keep apart as they are seen from above:
-## however the mech turns, no character hides another one.
+## A chain of stiff links behind the mech: first the great ones, two abreast, then the hand. Standing still or turning on
+## the spot moves nothing but its head, and no joint bends so far that the train could curl up. All of it is measured as
+## it is seen from above, so that no character hides the next one, whichever way they drive.
 func _follow(here: Vector3, delta: float) -> void:
-	var all: Array[Car] = []
-	all.append_array(greats)
-	all.append_array(tail)
-	var ends: Array[Vector2] = [Vector2(here.x, here.z * DEPTH)] # The mech first.
-	for car in all:
-		ends.append(Vector2(car.spot.x, car.spot.z * DEPTH))
-	var most_great := greats.size()
-	for i in range(1, ends.size()):
-		var great := i <= most_great
-		var tug := maxi(0, i - 2) if great else i - 1
-		var rope := (3.1 if great else 1.55) if tug > 0 else 3.2 if great else 2.1
-		if not great and tug == most_great and tug > 0:
-			rope = 2.5
-		var off := ends[i] - ends[tug]
-		if off.length() > rope:
-			ends[i] = ends[tug] + off.limit_length(maxf(rope, off.length() - 24.0 * delta))
-	for i in range(1, ends.size()):
-		for k in i:
-			var room := (2.9 if i <= most_great else 1.45) if (k > 0 and k <= most_great) == (i <= most_great) else 3.0 if i <= most_great else 2.1 if k > 0 else 1.8
-			var off := ends[i] - ends[k]
-			var far := off.length()
-			if far < room:
-				var push := (off / far if far > 0.01 else Vector2.from_angle(i * 2.4)) * (room - far) * minf(1.0, 9.0 * delta)
-				ends[i] += push * (1.0 if k == 0 else 0.6)
-				if k > 0:
-					ends[k] -= push * 0.4
-	for i in all.size():
-		_drive(all[i], Vector3(ends[i + 1].x, 0, ends[i + 1].y / DEPTH), delta)
+	var rows := ceili(greats.size() / 2.0)
+	while _links.size() < rows + tail.size():
+		_links.append(_links[-1] if _links else Vector2(here.x - 1.0, here.z * DEPTH))
+	_links.resize(rows + tail.size())
+	var before := Vector2(here.x, here.z * DEPTH)
+	var line := Vector2.ZERO # From the one before to the one before that.
+	for i in _links.size():
+		var long := (HEAD + 0.5 if i == 0 else ROW) if i < rows else HEAD if i == 0 else ROW * 0.85 if i == rows else GAP
+		var way := (_links[i] - before).normalized()
+		if way == Vector2.ZERO:
+			way = Vector2.LEFT
+		if line:
+			var bend := (-line).angle_to(way)
+			way = (-line).rotated(clampf(bend, -BEND, BEND))
+		_links[i] = before + way * long
+		line = -way
+		before = _links[i]
+		if i >= rows:
+			_drive(tail[i - rows], before, delta)
+			continue
+		var alone := i * 2 == greats.size() - 1
+		for side in 1 if alone else 2:
+			_drive(greats[i * 2 + side], before + way.orthogonal() * (0.0 if alone else ASIDE * (side * 2 - 1)), delta)
 
 
-func _drive(car: Car, goal: Vector3, delta: float) -> void:
-	var room: float = app.EDGE
-	goal = Vector3(clampf(goal.x, -room, room), 0, clampf(goal.z, -room, room))
-	var moved := goal - car.spot
-	car.spot = goal
+func _drive(car: Car, seat: Vector2, delta: float) -> void:
+	var room: float = app.EDGE + 1.0
+	var goal := Vector3(clampf(seat.x, -room, room), 0, clampf(seat.y / DEPTH, -room, room))
+	var moved := (goal - car.spot) * (1.0 - exp(-11.0 * delta))
+	car.spot += moved
 	car.roll += (moved.z + absf(moved.x)) / (0.4 if car.level else 0.25)
 	car.yaw = lerpf(car.yaw, clampf(moved.x / maxf(delta, 0.001) * 0.05, -0.35, 0.35), 1.0 - exp(-8.0 * delta))
 	car.kick = move_toward(car.kick, 0.0, delta * 3.2)
@@ -404,14 +416,9 @@ func question(_number: int) -> String:
 	return "长蛇添一样"
 
 
-## One great one that joins at once, and two that change the rules of the tail.
+## A blow that the mech itself carries from now on, and two that change the rules of the tail.
 func offer(number: int) -> Array:
-	var ready: Array = Letters.GREAT.keys()
-	ready.shuffle()
-	ready.sort_custom(func(a: String, b: String) -> bool: return _level(a) < _level(b))
-	var kind: String = ready[0]
-	var blow: Dictionary = app.strikes.LIST[kind]
-	var cards := [{"kind": "weapon", "glyph": Letters.GREAT[kind], "name": blow.name, "text": blow.text, "color": Words.color(kind), "take": enlist.bind(kind)}]
+	var cards: Array = app.strikes.cards(1)
 	var rest := _boosts(number)
 	rest.shuffle()
 	return cards + rest.slice(0, 2)
@@ -503,7 +510,11 @@ func _show_lying(car: Car, want: String, beat: float) -> void:
 	else:
 		at.y += 0.25 + 0.12 * sin(car.age * 5.0) if good else 0.0
 	var late := car.left < 1.6 and fmod(car.left, 0.3) < 0.13
-	convoy.letter(car.kind, _stand(car, at, 1.2 if good else 1.0), beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6)
+	# Flat on the board, those of the train stand upright.
+	var place := _stand(car, at, 1.2 if good else 1.0)
+	place.basis *= Basis(Vector3.RIGHT, -0.75 if car.age >= 0.0 else 0.0)
+	place.origin += Vector3(0, 0.2, 0.55) if car.age >= 0.0 else Vector3.ZERO
+	convoy.letter(car.kind, place, beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6)
 	var color: Color = GOLD if good else Letters.LOOKS[car.kind][1]
 	convoy.mark(car.spot, 1.9 if good else 1.45, color, car.left / LIFE, 1.0 if good else 0.0, 0.8)
 	if good:
