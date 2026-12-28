@@ -5,6 +5,7 @@ const Web := preload("res://web/bridge.gd")
 const Options := preload("res://setup/options.gd")
 const Page := preload("res://credits/page.gd")
 const Names := preload("res://core/names.gd")
+const Trial := preload("res://trial/trial.gd")
 var failures := 0
 
 
@@ -65,17 +66,127 @@ func _run() -> void:
 	_check(app.siege.step != app.siege.Step.FIGHT and Web.coming() == 2, "the second round in the first break")
 	app.queue_free()
 	paused = false
-	Web.on = false
 	await process_frame
+	await _board()
+	Web.on = false
 	_page()
 	print("PASS" if failures == 0 else "FAILED")
 	quit(int(failures > 0))
+
+
+## What the world board gets to know.
+func _board() -> void:
+	Web.ended("siege", "車", 0, false, 1, 2, 3.0)
+	_check(Web.result.is_empty(), "the game of a script does not count")
+	Web.counts = true
+	Trial.Tally.Slot.folder = "" # Keeps nothing.
+	var app := await _open("res://core/main.tscn")
+	_check(Web.place == "title", "the button on the title")
+	app.menu.setup.open()
+	await process_frame
+	await process_frame
+	_check(Web.place == "", "none over the settings")
+	app.menu.setup.hide()
+	app.start(60)
+	await process_frame
+	_check(Web.place == "", "none in the fight")
+	app.run.hurt(99)
+	await _wait(1.0)
+	_check(app.mode == app.Mode.RESULT and Web.place == "" and Web.result.is_empty(), "the quick game has no board")
+
+	app = await _open("res://core/main.tscn")
+	app.start(app.SIEGE)
+	await process_frame
+	app._reload(0)
+	await process_frame
+	await process_frame
+	_check(Web.result.is_empty(), "a game that was given up has no result")
+	app = await _open("res://core/main.tscn")
+	Options.tier = 1
+	app.start(app.SIEGE)
+	await process_frame
+	app.run.held = 10
+	app.run.kills = 321
+	app.run.elapsed = 400.9
+	app.run.skipped = -20.0
+	app.run.win_siege()
+	_check(Web.place == "", "first the last picture")
+	await _wait(1.0)
+	_check(Web.place == "report", "then the button beside the report")
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	_check(Web.result == {"mode": "siege", "version": version, "mech": "車", "tier": 1, "won": true, "stage": 10, "kills": 321, "seconds": 420}, "the victory: %s" % Web.result)
+	var slip: Node = Web.Copybook.slip(self)
+	_check(slip != null, "the ink")
+	if slip:
+		slip.page.show()
+		await process_frame
+		await process_frame
+		_check(Web.place == "" and Web.result, "none over 永字八法")
+		slip.page.hide()
+		await process_frame
+		await process_frame
+		_check(Web.place == "report", "and it comes back")
+	app.run.go_on()
+	await process_frame
+	await process_frame
+	_check(Web.place == "" and Web.result.is_empty(), "the fight goes on")
+	while app.siege.step == app.siege.Step.LEVEL:
+		app.siege._learn(0)
+	app.siege.leave()
+	await process_frame
+	app.run.held = 12
+	app.run.invulnerable = 0.0
+	app.run.lose_core()
+	await _wait(1.0)
+	_check(Web.place == "report" and Web.result.stage == 12 and Web.result.won, "without end: still a victory, with more rounds: %s" % Web.result)
+	Options.tier = 0
+
+	for kind: String in ["write", "train"]:
+		Trial.kind = kind
+		app = await _open("res://trial/trial.tscn")
+		_check(Web.place == "" and Web.result.is_empty(), "nothing left of the game before")
+		app.run.number = 2
+		app.run.kills = 45
+		app.run.clock = 99.5
+		app.run.finish(kind == "train")
+		_check(Web.place == "report" and Web.result == {"mode": kind, "version": version, "mech": Trial.mech, "tier": 0, "won": kind == "train", "stage": 2, "kills": 45, "seconds": 99}, "the short game: %s" % Web.result)
+		app._go("")
+		_check(Web.place == "" and Web.result.is_empty(), "gone with the report")
+		await process_frame
+		await process_frame
+	await _open("")
+	Web.counts = false
+
+
+## In place of the scene that is there.
+func _open(path: String) -> Node:
+	if current_scene:
+		current_scene.queue_free()
+		current_scene = null
+	paused = false
+	await process_frame
+	if path == "":
+		return null
+	var scene: Node = load(path).instantiate()
+	root.add_child(scene)
+	current_scene = scene
+	await process_frame
+	await process_frame
+	return scene
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds, true, false, true).timeout
 
 
 func _page() -> void:
 	var text := FileAccess.get_file_as_string("res://web/page.html")
 	for word: String in ["battle.pause", "battle.shown", "fill, isFull", "noindex", "touch, edges", "lean: 0", "battle.info", "上次内存不够", "请把手机横过来", "添加到主屏幕。那边的进度从头算", "关掉静音模式", "navigator.storage.persist()", "battle.fresh", Names.SUBTITLE, "licences/godot.txt", "licences/fonts.txt"]:
 		_check(text.contains(word), "the page has " + word)
-	_check(not text.contains("://"), "the page asks no other address")
+	_check(not text.contains("://") and text.count("{{BOARD}}") == 1, "the page asks no other address but the world board")
+	for word: String in ["上世界榜", "世界榜", "从榜上撤下我", "只提交昵称和这局成绩", "再试一次", "PATIENCE = 8000", "stand, move"]:
+		_check(text.contains(word), "the world board has " + word)
+	for word: String in ["innerHTML", "insertAdjacentHTML", "document.write"]:
+		_check(not text.contains(word), "names of players are never read as HTML: " + word)
 	for line: String in Page.CREDITS[0][1].split("\n").slice(0, 2):
 		_check(text.contains(line), "the page says as the credits do: " + line)

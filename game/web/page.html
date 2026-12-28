@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- The page around the game in the browser. tools/web.py fills in the title and the list of files and puts the files beside it.
-     Everything comes from the same folder: no other addresses, no cookies, no counting of visitors. -->
+     Everything comes from the same folder: no cookies, no counting of visitors. The one other address is the world
+     board, and it is only asked when the player opens it. -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -75,7 +76,7 @@ footer a { color: var(--faded); }
 	h1 img { width: min(190px, 70%); }
 	h1 span { font-size: 17px; padding: 5px 4px; outline-offset: -3px; letter-spacing: 1px; }
 	.box { min-height: 50px; max-width: 340px; margin: 0 0 3px; gap: 3px; font-size: 14px; line-height: 1.35; }
-	#ready { justify-content: flex-start; }
+	#ready { justify-content: flex-start; gap: 12px; }
 	button.main { font-size: 21px; padding: 7px 38px; }
 	#cover .keys { font-size: 13px; line-height: 1.5; }
 	#cover .hints { margin-top: 1px; font-size: 12px; line-height: 1.5; }
@@ -83,6 +84,52 @@ footer a { color: var(--faded); }
 	footer br { display: none; }
 }
 @media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
+/* The world board: its button over the game, and its sheet. u is one unit of the picture, 1600 x 900 in the middle; a phone fills the screen. */
+#rank { --u: min(100vw / 1600, 100dvh / 900); position: fixed; padding: 0 max(16px, 24 * var(--u)); min-height: max(44px, 62 * var(--u)); font-size: max(17px, 25 * var(--u)); line-height: 1.2;
+	background: #14201fee; border-color: var(--brass); }
+#rank.report { left: calc(50vw - 752 * var(--u)); top: calc(50dvh - 402 * var(--u)); background: var(--brass); color: var(--ink); font-weight: 600; }
+#rank.report:hover, #rank.report:focus-visible { background: #ffdfa1; }
+#rank.title { right: calc(50vw - 752 * var(--u)); bottom: calc(50dvh - 372 * var(--u)); }
+.touch #rank.report { left: calc(env(safe-area-inset-left) + 28 * var(--u)); top: max(12px, env(safe-area-inset-top)); }
+.touch #rank.title { right: calc(env(safe-area-inset-right) + 28 * var(--u)); bottom: calc(max(16 * var(--u), env(safe-area-inset-bottom)) + 56 * var(--u)); }
+#sheet { width: min(700px, 100vw - 32px); max-height: min(760px, 100dvh - 48px); padding: 16px 22px 12px; border: 1.5px solid var(--hair); background: #0d1718f7; color: var(--paper); outline: none; }
+#sheet[open] { display: flex; flex-direction: column; gap: 10px; }
+#sheet::backdrop { background: #050b0cb8; }
+#sheet button { padding: 5px 16px; font-size: 16px; line-height: 1.5; }
+#sheet header { display: flex; align-items: center; gap: 8px; }
+#sheet h2 { margin: 0 auto 0 0; font-size: 21px; line-height: 1.4; color: var(--brass); }
+#sheet nav { display: flex; gap: 6px; }
+#sheet nav button { clip-path: none; color: var(--faded); }
+#sheet nav button[aria-pressed=true] { color: var(--ink); background: var(--brass); border-color: var(--brass); }
+#shut { min-width: 48px; }
+#enter { display: flex; gap: 10px; }
+#nick { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 7px 12px; color: var(--paper); background: #070f10; border: 1.5px solid var(--hair); border-radius: 0; outline: none; -webkit-user-select: text; user-select: text; }
+#nick:focus { border-color: var(--brass); }
+#sheet #send { background: var(--brass); border-color: var(--brass); color: var(--ink); font-weight: 600; font-size: 18px; }
+#sheet button:disabled { opacity: .5; }
+#placed { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; font-size: 24px; line-height: 1.4; color: var(--brass); }
+#placed span:empty { display: none; }
+#placed small { font-size: 15px; color: var(--faded); }
+#trouble { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: #ffb39c; }
+#rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; margin: 0; padding: 0; list-style: none; border-top: 1px solid #2b3432; font-size: 16px; line-height: 1.5; }
+#rows:empty { display: none; }
+#rows li { display: flex; align-items: baseline; gap: 12px; padding: 5px 8px; border-bottom: 1px solid #1d2826; }
+#rows li.mine { background: #4a3a1c; }
+#rows li.far { border-top: 3px double var(--hair); }
+#rows b { flex: none; min-width: 34px; text-align: right; font-weight: 600; color: var(--brass); font-variant-numeric: tabular-nums; }
+#rows i { flex: none; font-style: normal; color: var(--faded); }
+#rows span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rows em { flex: none; font-style: normal; font-size: 15px; color: #d5ddd4; font-variant-numeric: tabular-nums; }
+#sheet footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+#sheet footer span { margin-right: auto; }
+#sheet footer button { font-size: 13px; padding: 3px 12px; color: var(--faded); }
+/* On a phone it hangs at the top, so that there is room for the keyboard. */
+.touch #sheet { width: min(700px, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px); margin: calc(var(--top, 0px) + 6px) auto 0; padding: 8px 16px; max-height: calc(var(--high, 100dvh) - 12px); gap: 6px; }
+.touch #sheet button { min-height: 44px; }
+.touch #sheet footer button { min-height: 34px; }
+.touch #sheet.tight header, .touch #sheet.tight footer { display: none; }
+@media (orientation: portrait) { .touch #sheet, .touch #sheet::backdrop { display: none; } } /* It would lie over the words of #turn. */
+@media (max-width: 560px) { #sheet header { flex-wrap: wrap; } #sheet nav { order: 1; width: 100%; } #sheet nav button { flex: 1; padding: 5px 4px; } #rows li { flex-wrap: wrap; } #rows em { width: 100%; padding-left: 46px; } }
 #info { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: 4px; z-index: 3; max-width: 70%; padding: 1px 7px; background: #070f10cc; color: var(--paper);
 	font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; overflow-wrap: anywhere; }
 </style>
@@ -90,6 +137,7 @@ footer a { color: var(--faded); }
 <body>
 <div id="info" hidden></div>
 <canvas id="canvas" hidden></canvas>
+<button id="rank" hidden></button>
 <div id="cover">
 	<main>
 		<h1><img src="title.png" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
@@ -102,6 +150,7 @@ footer a { color: var(--faded); }
 		<div class="box" id="ready" hidden>
 			<button class="main" id="start">点击开始</button>
 			<button id="full">全屏开始</button>
+			<button id="look">世界榜</button>
 		</div>
 		<div class="box" id="notice" hidden>
 			<p id="words"></p>
@@ -122,6 +171,22 @@ footer a { color: var(--faded); }
 		</footer>
 	</main>
 </div>
+<dialog id="sheet" aria-labelledby="top">
+	<header>
+		<h2 id="top" tabindex="-1">世界榜</h2>
+		<nav id="modes"></nav>
+		<button id="shut" type="button" aria-label="关上">✕</button>
+	</header>
+	<p id="mine" hidden></p>
+	<form id="enter" autocomplete="off" hidden>
+		<input id="nick" type="text" placeholder="起个名字，最多 12 个字" aria-label="名字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+		<button id="send">上榜</button>
+	</form>
+	<p id="placed" role="status" hidden><span></span><small></small></p>
+	<p id="trouble" role="alert" hidden><span id="why"></span><button id="retry" type="button">再试一次</button></p>
+	<ol id="rows"></ol>
+	<footer><span id="small">只提交昵称和这局成绩</span><button id="rename" type="button">改名字</button><button id="off" type="button">从榜上撤下我</button><button id="stay" type="button">留着</button></footer>
+</dialog>
 <div id="turn"><i></i><span>请把手机横过来玩</span></div>
 <noscript>请打开浏览器的 JavaScript。</noscript>
 <script>
@@ -138,7 +203,7 @@ const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/
 /** Its Safari has a full screen only for videos, and its mute switch also silences pages. */
 const iphone = /iPhone|iPod/.test(navigator.userAgent)
 window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
-	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, move: null, land: null, fail: null}
+	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, stand, move: null, land: null, fail: null}
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
@@ -413,6 +478,7 @@ function start(full) {
 	for (const context of contexts) context.resume()
 	find('cover').hidden = true
 	canvas.focus()
+	offer()
 }
 
 /**
@@ -458,6 +524,7 @@ for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addE
 	}
 })
 window.addEventListener('keydown', (event) => {
+	if (find('sheet').open) return // Whoever types a name does not play.
 	if (!running || !find('cover').hidden) return
 	// The Esc that left the full screen has paused already. It must not go on to resume.
 	if (event.code === 'Escape' && performance.now() - left < 400) event.stopImmediatePropagation()
@@ -543,6 +610,269 @@ if (touch) {
 	// A call or the lock screen stops the sound, and only a touch may start it again.
 	document.addEventListener('touchend', () => { if (running) for (const context of contexts) if (context.state !== 'running') context.resume() }, true)
 }
+
+/* ---- World board. The game only says where the player is and how the game ended. It never waits for any of this. ---- */
+
+const BOARD = '{{BOARD}}/api/board'
+const MODES = {siege: ['守核', '守核挑战'], write: ['边走边写', '边走边写'], train: ['一字长蛇', '一字长蛇']}
+const TIERS = ['普通', '困难', '炼狱']
+const PATIENCE = 8000
+const sheet = find('sheet')
+const player = recall() // {key, name, on}: `on` says that something of this player may be on the board.
+let stood = '' // 'title', 'report' or ''.
+let game = null // The finished game: {mode, facts, place}, `place` as soon as it is on the board.
+let shownMode = 'siege'
+let turn = 0 // Only the answer to the last question is shown.
+let repeat = null // What 再试一次 does.
+
+function recall() {
+	try { return JSON.parse(localStorage.getItem('battle-board')) ?? {} } catch { return {} }
+}
+function remember() {
+	try { localStorage.setItem('battle-board', JSON.stringify(player)) } catch {} // Then it holds until the page is closed.
+}
+
+/** Called by the game. On the title there is a button to the board, on the report one that puts the game on it. */
+function stand(where, text) {
+	stood = where
+	game = null
+	if (where === 'report') {
+		const {mode, ...facts} = JSON.parse(text)
+		game = {mode, facts, place: 0}
+	}
+	offer()
+}
+function offer() {
+	const button = find('rank')
+	button.hidden = !running || !stood
+	button.className = stood
+	button.textContent = !game ? '世界榜' : game.place ? `世界第 ${game.place} 名` : '上世界榜'
+}
+
+/** Any trouble ends in an error with `words` for the player. */
+async function ask(query, body) {
+	const stop = new AbortController()
+	const clock = setTimeout(() => stop.abort(), PATIENCE)
+	try {
+		const answer = await (await realFetch(BOARD + query, {signal: stop.signal, credentials: 'omit', cache: 'no-store',
+			...body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}})).json()
+		if (answer.ok) return answer
+		throw Object.assign(new Error(answer.error), {code: answer.error, words: answer.words})
+	} catch (error) {
+		console.warn('board:', error.message)
+		error.words ||= '连不上世界榜。'
+		throw error
+	} finally {
+		clearTimeout(clock)
+	}
+}
+
+function told(mode, {tier, won, stage, kills, seconds}) {
+	if (mode === 'siege') return `${TIERS[tier] ?? ''} · ${stage ? `守到第 ${stage} 回合` : '第 1 回合没守住'} · 击破 ${kills}`
+	if (won) return `${seconds >= 60 ? Math.floor(seconds / 60) + ' 分 ' : ''}${seconds % 60} 秒通关`
+	return `打到第 ${stage} 关 · 击破 ${kills}`
+}
+
+/** Shows only these parts of the sheet. */
+function part(...ids) {
+	for (const id of ['modes', 'mine', 'enter', 'placed', 'trouble', 'rename', 'off', 'stay']) find(id).hidden = !ids.includes(id)
+	if (!ids.includes('modes')) find('rows').replaceChildren()
+	find('small').textContent = '只提交昵称和这局成绩'
+	find('off').textContent = '从榜上撤下我'
+	find('off').disabled = find('send').disabled = false
+}
+function place(words, small = '') {
+	find('placed').firstChild.textContent = words
+	find('placed').lastChild.textContent = small
+}
+function trouble(error, action) {
+	find('why').textContent = error.words
+	find('retry').hidden = !action
+	repeat = action
+	find('trouble').hidden = false
+}
+
+/** The name and the result, before the game goes on the board. */
+function askName(error) {
+	part('mine', 'enter')
+	find('top').textContent = '上世界榜'
+	find('mine').textContent = `${MODES[game.mode][1]} · ${told(game.mode, game.facts)}`
+	find('nick').value ||= player.name ?? ''
+	find('send').textContent = game.place ? '改名' : '上榜'
+	if (error) trouble(error)
+	if (!touch) find('nick').focus() // On a phone the keyboard would hide the rest at once.
+}
+
+async function submit() {
+	const played = game
+	const name = (find('enter').hidden ? player.name : find('nick').value).trim()
+	if (!name || [...name].length > 12) return askName({words: name ? '名字最多 12 个字。' : '先起个名字。'})
+	const now = ++turn
+	if (!find('enter').hidden) find('send').disabled = true
+	else {
+		part('placed')
+		place('正在上榜…')
+	}
+	find('trouble').hidden = true
+	try {
+		// Kept before it is sent: if only the answer gets lost, the player can still be taken off.
+		player.key ??= [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+		player.on = true
+		remember()
+		const answer = await ask('', {action: 'submit', mode: played.mode, key: player.key, name, game: played.facts})
+		player.name = answer.row?.name ?? name
+		remember()
+		played.place = answer.place
+		offer()
+		if (now !== turn) return
+		find('nick').blur()
+		find('nick').value = ''
+		await list(played.mode, answer)
+	} catch (error) {
+		if (now !== turn) return
+		if (['bad_name', 'bad_game'].includes(error.code)) return askName(error)
+		find('send').disabled = false
+		if (find('enter').hidden) part()
+		trouble(error, submit)
+	}
+}
+
+/** One of the three lists. `own` is the answer that already says where this player is. */
+async function list(mode, own) {
+	const now = ++turn
+	shownMode = mode
+	find('top').textContent = '世界榜'
+	part('modes', 'placed', ...player.on ? ['off'] : [], ...game?.place && game.mode === mode ? ['rename'] : [])
+	for (const button of find('modes').children) button.setAttribute('aria-pressed', button.value === mode)
+	find('rows').replaceChildren()
+	const say = () => place(`世界第 ${own.place} 名`, `共 ${own.total} 人${own.better === false ? '，这局没超过你以前的成绩' : ''}`)
+	own ? say() : place('正在看榜…')
+	try {
+		const [board, mine] = await Promise.all([ask('?mode=' + mode),
+			own ?? (player.on && player.key ? ask('', {action: 'me', mode, key: player.key}).catch(() => null) : null)])
+		if (now !== turn) return
+		own = mine?.place ? mine : null
+		if (own) say()
+		else place(board.rows.length ? '' : '还没有人上榜', board.rows.length ? `共 ${board.total} 人` : '')
+		fillRows(mode, board.rows, own && {...own.row, place: own.place})
+	} catch (error) {
+		if (now !== turn) return
+		if (!own) find('placed').hidden = true
+		trouble(error, () => list(mode, own))
+	}
+}
+
+/** What players have written only ever goes in as text. */
+function fillRows(mode, rows, own) {
+	const same = (row) => own && ['place', 'name', 'mech', 'stage', 'kills', 'seconds', 'when'].every((key) => row[key] === own[key])
+	const line = (row, mine, far) => {
+		const item = document.createElement('li')
+		item.classList.toggle('mine', mine)
+		item.classList.toggle('far', far)
+		for (const [tag, text] of [['b', row.place], ['i', row.mech], ['span', row.name], ['em', told(mode, row)]]) item.appendChild(document.createElement(tag)).textContent = text
+		return item
+	}
+	const mine = rows.findIndex(same)
+	find('rows').replaceChildren(...rows.map((row, i) => line(row, i === mine, false)), ...own && mine < 0 ? [line(own, true, true)] : [])
+	find('rows').scrollTop = 0
+	find('rows').querySelector('.mine')?.scrollIntoView({block: 'nearest'})
+}
+
+/** Asks once more, then takes the player off all three lists. */
+async function leave() {
+	if (find('stay').hidden) {
+		find('small').textContent = '三个榜上都会撤下。'
+		find('off').textContent = '撤下'
+		find('stay').hidden = false
+		return
+	}
+	const now = ++turn
+	find('off').disabled = true
+	find('trouble').hidden = true
+	try {
+		await ask('', {action: 'remove', key: player.key})
+		delete player.key
+		player.on = false
+		remember()
+		if (game) game.place = 0
+		offer()
+		if (now !== turn) return
+		await list(shownMode)
+		if (turn === now + 1) find('small').textContent = '已经撤下了。'
+	} catch (error) {
+		if (now !== turn) return
+		find('off').disabled = false
+		trouble(error, leave)
+	}
+}
+
+/** While it is open everything behind it is out of reach, also for the keyboard: that is what a modal dialog does. */
+function openSheet() {
+	sheet.showModal()
+	fit()
+	if (!game) list(shownMode)
+	else if (game.place) list(game.mode)
+	else if (player.name) submit()
+	else askName()
+}
+
+/** The keyboard of a phone takes the lower half, and Safari moves the page. */
+function fit() {
+	const view = window.visualViewport
+	if (!sheet.open || !touch || !view) return
+	sheet.style.setProperty('--top', view.offsetTop + 'px')
+	sheet.style.setProperty('--high', view.height + 'px')
+	sheet.classList.toggle('tight', view.height < 230)
+}
+
+for (const [mode, [words]] of Object.entries(MODES)) {
+	const button = document.createElement('button')
+	button.type = 'button'
+	button.value = mode
+	button.textContent = words
+	button.onclick = () => list(mode)
+	find('modes').append(button)
+}
+find('look').onclick = find('rank').onclick = openSheet
+find('shut').onclick = () => sheet.close()
+find('retry').onclick = () => { find('trouble').hidden = true; repeat() }
+find('enter').onsubmit = (event) => { event.preventDefault(); submit() }
+find('rename').onclick = () => { turn++; find('nick').value = ''; askName() }
+find('off').onclick = leave
+find('stay').onclick = () => { find('stay').hidden = true; find('off').textContent = '从榜上撤下我'; find('small').textContent = '只提交昵称和这局成绩' }
+sheet.addEventListener('click', (event) => { // Beside it.
+	const box = sheet.getBoundingClientRect()
+	if (event.target === sheet && event.detail && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) sheet.close()
+})
+sheet.addEventListener('close', () => {
+	turn++
+	shut = performance.now()
+	find('nick').blur()
+	window.scrollTo(0, 0) // Safari leaves the page where the keyboard had pushed it.
+	if (running && find('cover').hidden) canvas.focus()
+})
+for (const name of ['resize', 'scroll']) window.visualViewport?.addEventListener(name, fit)
+
+// The game behind the sheet keeps its size while the keyboard comes and goes.
+let shut = -Infinity // When the sheet was closed.
+const height = touch && Object.getOwnPropertyDescriptor(window, 'innerHeight')?.get
+if (height) {
+	let wide = 0, high = 0
+	Object.defineProperty(window, 'innerHeight', {configurable: true, get: () => {
+		if (!sheet.open && performance.now() - shut > 700 || innerWidth !== wide) {
+			wide = innerWidth
+			high = height.call(window)
+		}
+		return high
+	}})
+}
+
+/** An address that ends in #board, like the button in 仁熙游戏厅: the board opens while the game is still loading. */
+function linked() {
+	if (location.hash === '#board' && !sheet.open && (!running || stood === 'title')) openSheet()
+}
+window.addEventListener('hashchange', linked)
+linked()
 
 /* ---- An address that ends in ?info: a line that says enough about a problem for one picture of the screen. ---- */
 
