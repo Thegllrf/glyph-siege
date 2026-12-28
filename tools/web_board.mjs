@@ -342,6 +342,6 @@ async function look(size) {
 await boardOn();
 const only = flag('only', '');
 if (!only || only === 'desk') await computer();
-if (only !== 'desk') await Promise.all(Object.keys(sizes).filter((size) => size !== 'desk' && (!only || only === size)).map(look));
+for (const size of Object.keys(sizes)) if (size !== 'desk' && (!only || only === size)) await look(size); // Four games at once can starve one of them.
 console.log(wrong ? `BOARD WRONG: ${wrong}` : 'BOARD ok');
 process.exit(wrong ? 1 : 0);
