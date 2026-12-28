@@ -123,7 +123,7 @@ async function board(url, db, ctx) {
 	const label = shelf && place(url, mode);
 	const kept = await shelf?.match(label);
 	if (kept) {
-		return new Response(kept.body, kept);
+		return fresh(kept);
 	}
 	// The best rows are the beginning of the whole order, so a rank among them is the place in the world.
 	const [rows, total] = await db.batch([
@@ -132,12 +132,19 @@ async function board(url, db, ctx) {
 			ORDER BY score DESC, at`).bind(mode),
 		db.prepare("SELECT n FROM totals WHERE mode = ?1").bind(mode),
 	]);
-	// Browsers ask again every time, only the copy here may be a few seconds old: whoever submits sees it at once.
-	const answer = json({ ok: true, mode, total: total.results[0]?.n ?? 0, rows: rows.results.map(shown) }, 200, `public, max-age=0, s-maxage=${FRESH}`);
+	const answer = json({ ok: true, mode, total: total.results[0]?.n ?? 0, rows: rows.results.map(shown) }, 200, `public, s-maxage=${FRESH}`);
 	if (shelf) {
 		ctx.waitUntil(shelf.put(label, answer.clone()));
 	}
-	return answer;
+	return fresh(answer);
+}
+
+// Browsers ask again every time, only the copy here may be a few seconds old: whoever submits sees it at once.
+// Not "max-age=0": Cloudflare's Browser Cache TTL makes four hours of it.
+function fresh(answer) {
+	const copy = new Response(answer.body, answer);
+	copy.headers.set("Cache-Control", "no-store");
+	return copy;
 }
 
 async function submit(body, who, sender, url, db, ctx) {
