@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game -s res://trial/train/test_train.gd
 
 const Trial := preload("res://trial/trial.gd")
+const Hand := preload("res://trial/train/hand.gd")
 var bad := 0
 var app: Node3D
 var rules: Node3D
@@ -59,10 +60,14 @@ func _run() -> void:
 	check(word() == first + first and rules.wanted() == first, "it begins with two equal ones")
 	await take(other)
 	check(word() == first + first + other and rules.made == 0 and rules.wanted() == "", "another one covers the pair")
+	check(app.notice == rules.APART and rules.tail[0].jolt > 0.0 and rules.tail[1].jolt > 0.0, "and it is said why nothing merges")
+	app.notice = ""
 	await take(first)
 	check(rules.made == 0, "three that are not in a row are nothing")
 	await take(first)
 	await take(first)
+	check(app.notice != rules.APART, "once only")
+	check(rules.merged.size() == 3 and rules.merged[-1].fly < 1.0, "the strip shows the three and the third flies there")
 	check(rules.made == 1 and rules.greats.size() == 1 and word() == first + first + other, "three at the end become one")
 	for i in 3:
 		await take(first)
@@ -71,13 +76,20 @@ func _run() -> void:
 	var far: Vector3 = app.pilot.global_position
 	hurt()
 	check(word() == "" and rules.lying.size() == 3 and not app.run.finished, "a hit scatters the last three")
-	check(rules.lying.all(func(car: Object) -> bool: return car.left <= 5.0 and car.spot.distance_to(far) > 2.0), "they lie around for five seconds")
+	check(app.notice == rules.LIFELINE and rules.lost.size() == 3, "the first hit says what the tail is")
+	check(rules.lying.all(func(car: Object) -> bool: return car.spilt and car.left <= 5.0 and car.spot.distance_to(far) > 2.0), "they lie around for five seconds")
 	hurt()
 	check(rules.greats[0].level == 1, "without singles a great one breaks")
 	rules.lying.clear()
 	hurt()
 	check(rules.greats.is_empty() and not app.run.finished, "and then it is gone")
 	rules.lying.clear()
+	app.notice_time = 0.0
+	await frames(2)
+	check(app.notice == rules.LAST and app.notice_time > 0.0, "with nothing left the last warning stands")
+	await take("金")
+	check(app.notice != rules.LAST, "and goes when something hangs there again")
+	rules.tail.clear()
 	hurt()
 	check(app.run.finished and app.mode == app.Mode.RESULT, "with nothing left it is over")
 	paused = false
@@ -122,5 +134,10 @@ func _run() -> void:
 			break
 		await physics_frame
 	check(app.run.finished and app.run.won, "with him the game is won")
+	for size: Vector2 in [Vector2(1600, 900), Vector2(1950, 900)]:
+		for i in 72:
+			var place: Vector2 = Hand.edge_place(size, Vector2.from_angle(TAU * i / 72))
+			check(Rect2(Vector2.ZERO, size).grow(-66).has_point(place), "the badge is in the picture")
+			check(Hand.kept_free(size).all(func(box: Rect2) -> bool: return not box.grow(60).has_point(place)), "and covers nothing: %s" % place)
 	print("test_train: %s" % ("ok" if bad == 0 else "%d failed" % bad))
 	quit(mini(bad, 1))
