@@ -215,6 +215,11 @@ function record(file, seen) {
 }
 
 const here = path.dirname(new URL(import.meta.url).pathname);
+if (process.argv[2] === '--merge') { // --merge <list to write> <lists of single runs, the last one names the canvas>
+	const [into, ...parts] = process.argv.slice(3);
+	for (const part of parts) record(into, JSON.parse(fs.readFileSync(part, 'utf8')));
+	process.exit();
+}
 const [folder, ...rest] = process.argv.slice(2);
 const flag = (name, other) => (rest.find((w) => w.startsWith(`--${name}`)) ?? `=${other}`).split('=')[1] ?? true;
 const words = rest.filter((w) => !w.startsWith('--'));
