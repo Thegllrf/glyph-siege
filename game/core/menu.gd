@@ -8,6 +8,7 @@ const Packs := preload("res://packs/packs.gd")
 const Last := preload("res://last/last.gd") # The siege that waits.
 const Ask := preload("res://last/ask.gd")
 const Spelling := preload("res://zaozi/run.gd")
+const Trials := preload("res://trial/tally.gd")
 const WORD := preload("res://core/title.png") # Twice the size it has here.
 const CYAN := Color("E0B977")
 const GOLD := Color("D7B982")
@@ -36,6 +37,8 @@ const DRILL := 11
 const SETUP := 12
 const ZAOZI := 13
 const LAST := 14
+const WRITE := 15 # The two short games, see trial/.
+const TRAIN := 16
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -48,7 +51,7 @@ func _ready() -> void:
 	gradient.width=1024
 	gradient.height=16
 	gradient.fill_to=Vector2(1,0)
-	_button("short",Rect2(111,616,273,73))
+	_button("short",Rect2(111,701,182,46))
 	_button("long",Rect2(111,500,576,93))
 	_button("resume",Rect2(597,398,406,74))
 	_button("retry",Rect2(597,488,406,74))
@@ -57,10 +60,12 @@ func _ready() -> void:
 	_button("exit",Rect2(1436,51,99,50))
 	for i in GLYPHS.size():
 		_button(GLYPHS[i],Rect2(Vector2(111+i%2*292,315+i/2*62),CARD))
-	_button("drill",Rect2(414,616,273,73))
+	_button("drill",Rect2(308,701,182,46))
 	_button("setup",Rect2())
-	_button("zaozi",Rect2(111,701,576,46))
+	_button("zaozi",Rect2(505,701,182,46))
 	_button("last",Rect2(111,500,372,93))
+	_button("write",Rect2(111,616,281,73))
+	_button("train",Rect2(406,616,281,73))
 	Options.load_once()
 	Options.apply(get_viewport())
 	if Options.values.full and not Web.on: # The browser allows it only after a click. Its page asks.
@@ -188,20 +193,19 @@ func _draw() -> void:
 			label("10 回合",330,557,24,pen)
 			label("2   /   ENTER",504,555,21,pen,true)
 		for i in 2:
-			var x := 111+303*i
-			var c := panel(0 if i==0 else DRILL)
-			label(["快速出击","彩蛋演练"][i],x+19,662,25,c,true)
-			label(["60 秒","30 秒"][i],x+138,661,21,DIM)
-			draw_rect(Rect2(x+218,635,34,34),GOLD,false,1)
-			label(str(1+i*2),x+228,660,21,GOLD,true)
-		var ink := panel(ZAOZI)
-		label("造字",130,733,25,ink,true)
-		draw_rect(Rect2(196,711,52,26),Color("a73a25"))
-		label("试玩",203,731,18,Color("fff4d2"),true)
-		var spelling := Spelling.told()
-		label("接着上局："+spelling if spelling else "拼偏旁成字，摆阵自动对战",264,732,20,GOLD if spelling else DIM)
-		draw_rect(Rect2(632,707,34,34),GOLD,false,1)
-		label("4",642,732,21,GOLD,true)
+			var x := 111+295*i
+			var c := panel([WRITE,TRAIN][i])
+			label(["边走边写","一字长蛇"][i],x+17,648,26,c,true)
+			draw_rect(Rect2(x+131,627,52,26),Color("a73a25"))
+			label("试玩",x+138,647,18,Color("fff4d2"),true)
+			var played := Trials.told(["write","train"][i])
+			label(played if played else ["碰偏旁，写成字替你打","收字成队，三个并大字"][i],x+18,676,19,GOLD if played else DIM)
+			draw_rect(Rect2(x+232,625,34,34),GOLD,false,1)
+			label(str(6+i),x+242,650,21,GOLD,true)
+		for i in 3:
+			var x := 111+197*i
+			label(["快速出击","彩蛋演练","接着造字" if Spelling.slot.look() else "造字"][i],x+17,732,22,panel([0,DRILL,ZAOZI][i]))
+			label(["1","3","4"][i],x+154,732,21,GOLD,true)
 		draw_line(Vector2(112,759),Vector2(686,759),Color("635942"),1.3)
 		label("WASD  移动      F  切换视角      T  手动瞄准      Tab  工坊或道具",113,807,21,DIM)
 		label("空格  大招      ESC  暂停      60 秒模式另有  Z X C V B  切换五行",113,852,21,DIM)

@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 uniform float progress = 0.0;
 uniform float clock = 0.0;
 uniform float way = 1.0;
+uniform float board = 14.15; // Half its width, nothing burns beyond it.
 varying vec2 at;
 varying vec2 spot;
 
@@ -14,7 +15,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (max(abs(spot.x), abs(spot.y)) > 14.15) {
+	if (max(abs(spot.x), abs(spot.y)) > board) {
 		discard;
 	}
 	float side = abs(at.y) / 1.1;

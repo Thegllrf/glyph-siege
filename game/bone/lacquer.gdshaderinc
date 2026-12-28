@@ -29,6 +29,9 @@ uniform float heat = 1.;
 varying vec3 spot;				// In the world.
 varying flat vec4 state;		// How far it winds up, strikes and is hurt. Then what is left of its colour and light, 0 when it is broken.
 varying flat float near;		// Dims what stands between the lens and the mech.
+#ifdef BOUND
+varying flat vec4 bound;		// The colour of what holds it fast, and how much of it shows. Only the crowd has that.
+#endif
 
 // What the paint sees: the dark board, a warm evening on the horizon, two long soft boxes above on the left, upright
 // strips of light on both sides, a cold strip behind. The plates are nearly flat, so each takes one tone and a gleam runs along its bevels.
@@ -226,6 +229,10 @@ void fragment() {
 	// A blow flashes in the colour of the machine itself, its lacquer at full light: white on top would turn red into pink.
 	vec3 blaze = mix(pure / max(.05, max(pure.r, max(pure.g, pure.b))), glowing, .35);
 	shine += (flash + max(0., state.z)) * blaze * mix(.25, .85, facing);
+#ifdef BOUND
+	base = mix(base, bound.rgb * (.05 + max(base.r, max(base.g, base.b))), bound.w);
+	shine = mix(shine, bound.rgb * (.10 + 1.15 * max(shine.r, max(shine.g, shine.b))), bound.w);
+#endif
 	// Broken it is cold and grey.
 	ALBEDO = shown(mix(vec3(dot(base, vec3(.33))) * .5 + .01, base, state.w) * near);
 	EMISSION = shown(mix(vec3(dot(seen, vec3(.33))) * .25, shine, state.w) * near);

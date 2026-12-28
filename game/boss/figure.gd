@@ -7,7 +7,7 @@ const Plating := preload("res://giant/plating.gd")
 const Shard := preload("res://boss/shard.gd")
 enum Pose { STAND, ORDER, CHECK, WAVE, SHIFT }
 const MIDDLE := Vector3(0, 2.75, 0)
-const EDGE := 14.0
+const Board := preload("res://wave/board.gd")
 const KNEEL := 0.85
 const PILLAR := 11.0
 ## Its lacquer has more gold than that of its army.
@@ -320,5 +320,5 @@ func _drop(piece: MeshInstance3D, after: float, sink: float, spot: Vector3, sett
 		var clear := hub_radius + maxf(box.size.x, box.size.z) * 0.5
 		if apart.length() < clear:
 			spot = hub - middle + (apart.normalized() if apart else Vector3.FORWARD) * clear
-	spot = Vector3(clampf(spot.x, -EDGE - box.position.x, EDGE - box.end.x), 0, clampf(spot.z, -EDGE - box.position.z, EDGE - box.end.z))
+	spot = Vector3(clampf(spot.x, -Board.edge - box.position.x, Board.edge - box.end.x), 0, clampf(spot.z, -Board.edge - box.position.z, Board.edge - box.end.z))
 	shards.append(Shard.new(piece, after, sink, spot, settled, up, tumble))

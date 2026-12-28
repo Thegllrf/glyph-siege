@@ -19,7 +19,7 @@ const MARK_RADIUS := 2.5
 const QUARRY_RADIUS := 1.7
 ## Half extents of the feet: how close it comes from the side and from the front.
 const FOOT := Vector2(1.6, 0.55)
-const EDGE := 14.0
+const Board := preload("res://wave/board.gd")
 
 enum Phase { IDLE, WALK, REST, WARN, FALL, RUBBLE, GONE }
 
@@ -188,7 +188,7 @@ func _act(delta: float) -> void:
 			# It rocks from foot to foot and gains ground while one foot is up.
 			var pace := SPEED * (1.0 - 0.8 * cos(_stride * 2.0))
 			global_position += _heading * clampf(gap, 0.0, pace * delta)
-			global_position = Vector3(clampf(global_position.x, -EDGE, EDGE), 0.0, clampf(global_position.z, -EDGE, EDGE))
+			global_position = Vector3(clampf(global_position.x, -Board.edge, Board.edge), 0.0, clampf(global_position.z, -Board.edge, Board.edge))
 			if gap <= 0.01:
 				_phase = Phase.REST
 				_remain = 0.45
@@ -289,7 +289,7 @@ func _drop(piece: MeshInstance3D, after: float, sink: float) -> void:
 		var apart := _flat(spot - quarry.global_position)
 		if apart.length() < clear:
 			spot = _flat(quarry.global_position) + (apart.normalized() if apart else -_heading) * clear
-	var bound := EDGE - spread
+	var bound := Board.edge - spread
 	spot = Vector3(clampf(spot.x, -bound, bound), 0, clampf(spot.z, -bound, bound)) - middle
 	var tumble := Vector3(_dice.randf_range(-0.4, 0.4), 0, signf(_dice.randf() - 0.5) * _dice.randf_range(0.4, 0.9))
 	_rubble.append(Debris.new(piece, part.hull, after, sink, spot, settled, tumble))

@@ -4,6 +4,7 @@ stencil_mode write, 2;
 // The crowd in lacquer. The strokes are the machine, nothing is carried in front of a body. blender/bone/ink.py (class Trooper) writes the joints, foes/army.gd hands
 // them over, foes/trooper.gd says what the machine is doing. A model stands on the board at y = 0.
 // CUSTOM0: the joint, and how far the corner belongs to a foot on the board; negative: how loose it is.
+#define BOUND // The short games hold enemies fast and show it.
 #include "res://bone/lacquer.gdshaderinc"
 const int JOINTS = 20;
 const int ALWAYS = 5;	// The others are 0 most of the time.
@@ -48,6 +49,10 @@ void vertex() {
 	vec4 act = own_act;
 	vec4 gait = own_gait;
 #endif
+	// Above 1 it is not hurt but held, in ice from 2 on, tied in green from 4 on. See trial/bond.gd.
+	float tie = act.z > 3.2 ? 4. : (act.z > 1.5 ? 2. : 0.);
+	if (tie > 0.) act.z = max(0., act.z - tie);
+	bound = vec4(tie > 3. ? vec3(.10, .85, .16) : vec3(.07, .46, 1.), tie > 0. ? .92 : 0.);
 	int at = int(CUSTOM0.x + .5);
 	float beat = TIME * tempo + gait.z;
 	float idle = sin(TIME * 2.3 + gait.z * 3.);
