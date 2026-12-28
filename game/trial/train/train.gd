@@ -17,7 +17,7 @@ const TOUCH := 1.35 # Metres from the mech at which it couples.
 const MOST := 8
 const TOP := 3 # Levels of a great one.
 const BLAST := 5.5 # Metres around the mech that a new great one sweeps.
-const PATIENCE := 4.0
+const PATIENCE := 2.5
 const SHOVE := 4.0 # Metres around the mech that a hit clears.
 const DEPTH := 0.7 # The view from above shortens the way up and down by this.
 const HEAD := 2.7 # Metres from the mech to the first one, from one row of great ones to the next, from one single to the next.
@@ -28,6 +28,8 @@ const BEND := deg_to_rad(50.0)
 const MERGE := 80 # What each new great one takes from 將.
 const OVERTIME := 7 # So often one brings a character when only 將 is left to beat.
 const CROWD := 90 # More do not come at once then.
+const MORE := "再收一个「%s」"
+const BACK := "快收回来！"
 const GOLD := Color("ffcf3a")
 const JADE := Color("66f2cd")
 const BOSS_AT := 24.0 # Seconds before the end of the last stage at which 將 comes.
@@ -90,8 +92,8 @@ func stages() -> Array:
 			"knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [1, 1, 2, 6], "carry": 8, "kinds": 3},
 		{"seconds": 45.0, "crowd": 50, "beat": 1.7, "group": 8, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 20}, {"pincer": 24}],
 			"knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 3.0, "health": [4, 4, 5, 9], "carry": 9, "kinds": 4},
-		{"seconds": 48.0, "crowd": 70, "beat": 1.7, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 24}, {"pincer": 28}],
-			"knives": 0.8, "kin": 0.0, "elites": 0.0, "speed": 3.8, "health": [9, 9, 10, 16], "carry": 10, "kinds": 5},
+		{"seconds": 48.0, "crowd": 66, "beat": 1.7, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 24}, {"pincer": 28}],
+			"knives": 0.8, "kin": 0.0, "elites": 0.0, "speed": 3.7, "health": [8, 8, 9, 15], "carry": 10, "kinds": 5},
 	]
 
 
@@ -112,7 +114,7 @@ func begin(number: int) -> void:
 	_turn = plan().carry / 2
 	_wild = 1.0
 	if number == 1:
-		app.tell("再收一个「%s」" % kinds[0], 30.0)
+		app.tell(MORE % kinds[0], 30.0)
 
 
 func plan() -> Dictionary:
@@ -157,6 +159,8 @@ func step(delta: float) -> void:
 	longest = maxi(longest, tail.size() + greats.size())
 	if wanted(): # Remembered when it is lost, for the report.
 		missing = wanted()
+	elif app.notice == MORE % kinds[0]: # Covered up: it is no longer true.
+		app.notice = ""
 	_show(here)
 
 
@@ -229,6 +233,8 @@ func _couple(car: Car, here: Vector3) -> void:
 	if car.kind == WILD:
 		car.kind = wanted() if wanted() else tail[-1].kind if tail else kinds.pick_random()
 	told.picked += 1
+	if app.notice == BACK: # Understood.
+		app.notice = ""
 	var fits := tail.size() > 0 and tail[-1].kind == car.kind
 	car.kick = 1.0
 	car.age = 1.0
@@ -256,7 +262,7 @@ func _join(here: Vector3) -> void:
 		told.first = app.run.clock
 	app.evolve()
 	app.sfx.cue("edict_strike")
-	app.tell("成「%s」！" % Letters.GREAT[kind], 1.6)
+	app.tell("并成「%s」！" % Letters.GREAT[kind], 1.6)
 	_sweep(here, BLAST, Letters.LOOKS[kind][1])
 	if app.lord and is_instance_valid(app.lord) and app.lord.alive: # 將 feels every new one, wherever he stands.
 		app.strikes.land(app.lord.global_position * Vector3(1, 0, 1), 4.0, Letters.LOOKS[kind][1], 0.35)
@@ -369,7 +375,7 @@ func hit(_amount: int) -> bool:
 			greats.pop_back()
 	_shove(here)
 	if told.hits <= 2:
-		app.tell("快捡回来！", 1.8)
+		app.tell(BACK, SPILL)
 	var turn := randf() * TAU
 	for i in spilt.size():
 		_drop(spilt[i], here + Vector3.RIGHT.rotated(Vector3.UP, turn + TAU * i / spilt.size()) * randf_range(4.5, 7.0), SPILL, here)
@@ -402,7 +408,7 @@ func _general(delta: float) -> void:
 		_late += delta
 		if _call <= 0.0 and get_tree().get_nodes_in_group(&"mobs").size() < CROWD:
 			_call = 2.2
-			_reinforce(Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * (app.EDGE - 1.0), 7 + int(_late / 15.0)) # More and more: no fight lasts for ever.
+			_reinforce(Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * (app.EDGE - 1.0), 7 + int(maxf(0.0, _late - 20.0) / 12.0)) # More and more: no fight lasts for ever.
 
 
 func _reinforce(at: Vector3, count: int) -> void:
@@ -430,7 +436,7 @@ func _fallen() -> void:
 # ---- Between two stages ----
 
 func question(_number: int) -> String:
-	return "长蛇添一样"
+	return "给队伍添一样"
 
 
 ## A blow that the mech itself carries from now on, and two that change the rules of the tail.
@@ -449,8 +455,8 @@ func _boosts(number: int) -> Array:
 			double = pair
 			for i in 1: _drop(pair, app.pilot.global_position + Vector3(4.0, 0, 0), 9.0)},
 		"wilds": {"glyph": "活", "name": "活字", "text": "12 秒来一个百搭", "take": func() -> void: wilds = 12.0},
-		"chain": {"glyph": "鎖", "name": "铁索连环", "text": "挨打只掉 1 个", "take": func() -> void: loss = 1},
-		"wide": {"glyph": "巨", "name": "巨字", "text": "大字范围 +30%", "take": func() -> void: wide += 0.3},
+		"chain": {"glyph": "锁", "name": "铁索连环", "text": "挨打只掉 1 个", "take": func() -> void: loss = 1},
+		"wide": {"glyph": "巨", "name": "放大", "text": "大字范围 +30%", "take": func() -> void: wide += 0.3},
 	}
 	var left := []
 	for id: String in all:
@@ -503,10 +509,11 @@ func _show(here: Vector3) -> void:
 		if body.alive:
 			var good: bool = carriers[body] == want
 			var over := body.global_position + Vector3(0, 1.75 + (0.15 * beat if good else 0.0), 0)
-			convoy.letter(carriers[body], Transform3D(Basis.from_scale(Vector3.ONE * (0.75 if good else 0.55)), over), beat if good else 0.0)
+			convoy.letter(carriers[body], Transform3D(Basis.from_scale(Vector3.ONE * (0.75 if good else 0.55)), over), beat if good else 0.0, 0.0, 1.0, Convoy.OVER)
 			if good:
-				convoy.mark(body.global_position, 1.4, GOLD, 1.0, 1.0, 0.0)
+				convoy.mark(body.global_position, 1.4, GOLD, 1.0, 1.0, 0.0, true)
 				convoy.arrow(over + Vector3(0, 1.75 + 0.3 * beat, 0), 0.9)
+	convoy.me(app.pilot.global_position + Vector3(0, 3.6, -0.6))
 	convoy.show_all()
 
 
@@ -536,9 +543,9 @@ func _show_lying(car: Car, want: String, beat: float) -> void:
 	var place := _stand(car, at, 1.2 if good else 1.0)
 	place.basis *= Basis(Vector3.RIGHT, -0.75 if car.age >= 0.0 else 0.0)
 	place.origin += Vector3(0, 0.2, 0.55) if car.age >= 0.0 else Vector3.ZERO
-	convoy.letter(car.kind, place, beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6)
+	convoy.letter(car.kind, place, beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6, Convoy.OVER)
 	var color: Color = GOLD if good else Letters.LOOKS[car.kind][1]
-	convoy.mark(car.spot, 1.9 if good else 1.45, color, minf(1.0, car.left / LIFE), 1.0 if good else 0.0, 0.8)
+	convoy.mark(car.spot, 1.9 if good else 1.45, color, minf(1.0, car.left / LIFE), 1.0 if good else 0.0, 0.8, true)
 	if good:
 		convoy.arrow(at + Vector3(0, 2.5 + 0.35 * beat, 0), 1.3)
 
@@ -580,10 +587,10 @@ func parade() -> void:
 
 
 func report(won: bool) -> Dictionary:
-	var next := "再来一局，凑齐五个大字"
+	var next := "再来一局，并齐五个大字"
 	if missing:
-		next = "只差一个「%s」就成「%s」" % [missing, Letters.GREAT[missing]]
+		next = "只差一个「%s」就并成「%s」" % [missing, Letters.GREAT[missing]]
 	elif not won:
 		next = "队尾有两个一样的，就等第三个"
-	return {"title": "长蛇破阵" if won else "队伍散了", "line": "" if won else "撑到第 %d 阵" % app.run.number, "next": next,
+	return {"title": "破阵" if won else "队伍散了", "line": "" if won else "撑到第 %d 阵" % app.run.number, "next": next,
 		"rows": [["并成大字", "%d 个" % made], ["最长的队伍", "%d 节" % longest], ["击破", app.run.kills]]}

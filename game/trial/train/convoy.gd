@@ -5,6 +5,7 @@ extends Node3D
 
 const Letters := preload("res://trial/train/letters.gd")
 const ROOM := 40 # Of one kind at once: the tail, what lies on the board and what the enemies carry.
+const OVER := -1000.0 # As `roll`: in front of everything that stands on the board.
 const HERE := AABB(Vector3(-40, -4, -40), Vector3(80, 20, 80))
 
 var _layers := {} # Name -> MultiMesh.
@@ -25,6 +26,7 @@ func _ready() -> void:
 	plane.material = skin
 	_layer("mark", plane, false, true)
 	_layer("arrow", Letters.arrow())
+	_layer("me", Letters.arrow(Color("1fe0a8")), false)
 	_layer("rod", Letters.rod())
 	clear()
 	show_all()
@@ -57,14 +59,19 @@ func letter(kind: String, at: Transform3D, glow := 0.0, flash := 0.0, left := 1.
 
 
 ## A round mark on the ground. full: how much of its ring is still there. pulse: how strongly it calls.
-func mark(at: Vector3, reach: float, color: Color, full := 1.0, pulse := 0.0, shade := 0.5) -> void:
-	var n := _put("mark", Transform3D(Basis.from_scale(Vector3(reach, 1, reach)), Vector3(at.x, 0.05, at.z)), Color(full, pulse, shade, 0))
+func mark(at: Vector3, reach: float, color: Color, full := 1.0, pulse := 0.0, shade := 0.5, over := false) -> void:
+	var n := _put("mark", Transform3D(Basis.from_scale(Vector3(reach, 1, reach)), Vector3(at.x, 0.05, at.z)), Color(full, pulse, shade, float(over)))
 	if n >= 0:
 		_layers.mark.set_instance_color(n, color)
 
 
 func arrow(at: Vector3, size: float) -> void:
-	_put("arrow", Transform3D(Basis.from_scale(Vector3.ONE * size), at), Color(0.6, 0, 1, 0))
+	_put("arrow", Transform3D(Basis.from_scale(Vector3.ONE * size), at), Color(0.6, 0, 1, OVER))
+
+
+## Over the mech: here I am.
+func me(at: Vector3) -> void:
+	_put("me", Transform3D(Basis.from_scale(Vector3(1.5, 1.1, 1.5)), at), Color(0.12, 0, 1, OVER))
 
 
 ## What couples two of them, a hand above the ground.

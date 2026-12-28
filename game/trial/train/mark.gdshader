@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 // What lies under a letter: a soft shade that sets it on the board, and a ring that runs out with its time.
-// INSTANCE_CUSTOM: how much of the ring is left, how strongly it calls, how dark the shade is.
+// INSTANCE_CUSTOM: how much of the ring is left, how strongly it calls, how dark the shade is, 1 to be seen in front of all others.
 #include "res://scene/renderer.gdshaderinc"
 varying flat vec4 own;
 varying flat vec3 tint;
@@ -11,6 +11,10 @@ void vertex() {
 	own = INSTANCE_CUSTOM;
 	tint = pow(COLOR.rgb, vec3(2.2));
 	at = VERTEX.xz;
+	if (own.w > .5) { // The same place in the picture, but in front of everything that stands on the board.
+		vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.)).xyz;
+		VERTEX = mix(eye, VERTEX, .3);
+	}
 }
 
 void fragment() {

@@ -58,19 +58,18 @@ static func mesh(kind: String, great := false) -> ArrayMesh:
 	return _meshes[key]
 
 
-## Points down at what the player waits for.
-static func arrow() -> ArrayMesh:
-	if not _meshes.has("arrow"):
+## Points down at what the player waits for, in jade at the mech.
+static func arrow(color := Color("ffcf3a")) -> ArrayMesh:
+	if not _meshes.has(color):
 		var forge := new()
 		forge._made.begin(Mesh.PRIMITIVE_TRIANGLES)
 		forge._at = Transform3D(Basis(Vector3.RIGHT, LEAN), Vector3.ZERO)
-		var gold := Color("ffcf3a")
-		forge._beam([Vector3(0, 1.0, 0.16), Vector3(0, 0.45, 0.16)], 0.5, 0.0, 0.2, gold, Color("fff3b0"), Color("7a4a08"), 0.7)
-		forge._beam([Vector3(0, 0.5, 0.42), Vector3(0, -0.1, 0.02)], 0.5, 0.0, 0.2, gold, Color("fff3b0"), Color("7a4a08"), 0.7)
+		forge._beam([Vector3(0, 1.0, 0.16), Vector3(0, 0.45, 0.16)], 0.5, 0.0, 0.2, color, color.lightened(0.6), color.darkened(0.6), 0.7)
+		forge._beam([Vector3(0, 0.5, 0.42), Vector3(0, -0.1, 0.02)], 0.5, 0.0, 0.2, color, color.lightened(0.6), color.darkened(0.6), 0.7)
 		var mesh := forge._made.commit()
 		mesh.surface_set_material(0, skin())
-		_meshes.arrow = mesh
-	return _meshes.arrow
+		_meshes[color] = mesh
+	return _meshes[color]
 
 
 ## Couples two of them: a metre long along Z.
