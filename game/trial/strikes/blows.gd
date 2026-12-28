@@ -23,7 +23,7 @@ enum { DUST, FOAM, SMOKE } # Kinds of puffs
 ## the picture has reached him.
 const LATE := {"火": 0.07, "水": 0.06, "木": 0.07, "金": 0.14, "土": 0.36}
 const FALL := 0.15 # Of a sword, as in solid.gdshader.
-const ROLL := 0.95 # Seconds of the wall of fire,
+const ROLL := 0.80 # Seconds of the wall of fire,
 const ROLLED := 0.80 # and the share of them in which it still moves.
 const SPEED := 23.0 # Of the wave, in metres a second.
 const CREEP := 0.034 # Of the thorns, seconds for a metre.
@@ -37,10 +37,12 @@ var stopper := Stopper.new()
 var now := 0.0
 var swords: Stage.Pool
 var thorns: Stage.Pool
+var spikes: Stage.Pool # Thorns without thorns.
 var rocks: Stage.Pool
 var _sheets: Stage.Pool
 var _veils: Stage.Pool
-var _floor: Stage.Pool
+var _ripples: Stage.Pool
+var boards: Stage.Pool
 var _pools: Array[Stage.Pool] = []
 var _dice := RandomNumberGenerator.new() # Only for what is seen.
 
@@ -49,12 +51,14 @@ func _init() -> void:
 	top_level = true
 	process_priority = 1
 	_dice.seed = 5
-	_floor = pool(_quad(), FLOOR, 40, -2)
-	_floor.skin.set_shader_parameter(&"glyphs", preload("res://trial/strikes/glyphs.png"))
+	boards = pool(_quad(), FLOOR, 40, -2)
+	boards.skin.set_shader_parameter(&"glyphs", preload("res://trial/strikes/glyphs.png"))
 	swords = pool(Shapes.sword(), SOLID, 150, 0)
 	thorns = pool(Shapes.thorn(), SOLID, 190, 0)
+	spikes = pool(Shapes.thorn(true), SOLID, 120, 0)
 	rocks = pool(Shapes.rock(), SOLID, 190, 0)
 	_sheets = pool(Shapes.sheet(56, 14), VEIL, 10, 2)
+	_ripples = pool(Shapes.sheet(14, 10), VEIL, 40, 2)
 	_veils = pool(Shapes.sheet(2, 7), VEIL, 220, 2)
 	add_child(stopper)
 
@@ -109,7 +113,7 @@ func blow(element: String, at: Vector3, way: Vector3, reach: float, far: float, 
 ## 火海: the character catches fire, flames stand on its strokes, and a wall of fire rolls outwards.
 func _fire(at: Vector3, reach: float) -> void:
 	_mark(FIRE, at, reach * 1.04, 1.5)
-	_sheet(WALL, at, reach, ROLL, 3.3 * sqrt(reach / 5.5), Vector3.ZERO, LATE["火"])
+	sheet(WALL, at, reach, ROLL, 3.3 * sqrt(reach / 5.5), Vector3.ZERO, LATE["火"])
 	for spot: Vector2 in _spots("火", reach * 0.90):
 		var there := at + Vector3(spot.x, 0, spot.y)
 		var late := 0.02 + spot.length() * 0.022
@@ -121,7 +125,7 @@ func _fire(at: Vector3, reach: float) -> void:
 	for i in 3:
 		var angle := TAU * i / 3.0 + 0.5
 		stage.spray(Stage.GOLD, at + Vector3(cos(angle), 0.4, sin(angle)) * 1.4, 13.0, 0.6, 12, Vector3.UP * 0.9 + Vector3(cos(angle), 0, sin(angle)), LATE["火"])
-	_light(at, "火", 7.0, reach * 2.1, 0.55, 0.05)
+	light(at, "火", 7.0, reach * 2.1, 0.55, 0.05)
 	_beat(0.5, 0.05)
 	_say([["boom", 0.72], ["cannon", 0.6]])
 
@@ -131,13 +135,13 @@ func _water(at: Vector3, way: Vector3, reach: float, far: float) -> void:
 	var late: float = LATE["水"]
 	var life := far / SPEED
 	var side := way.cross(Vector3.UP)
-	put(_floor, WATER, at + way * far * 0.5, reach * 1.12, 1.25, "水", SPEED, way * far * 0.5, late)
+	put(boards, WATER, at + way * far * 0.5, reach * 1.12, 1.25, "水", SPEED, way * far * 0.5, late)
 	for i in 3:
 		var along := far * (0.20 + 0.29 * i)
-		put(_floor, WORD, at + way * along, reach * 0.80, 0.95, "水", 1.0, Vector3.FORWARD * reach * 0.80, late + along / SPEED + 0.10)
+		put(boards, WORD, at + way * along, reach * 0.80, 0.95, "水", 1.0, Vector3.FORWARD * reach * 0.80, late + along / SPEED + 0.10)
 	for edge: float in [-1.0, 1.0]:
-		_sheet(WAVE, at + side * edge * reach * 0.55, reach * 0.62, life + 0.10, SPEED, way * far * 0.92, late + 0.13)
-	_sheet(WAVE, at, reach * 1.12, life + 0.10, SPEED, way * far, late)
+		sheet(WAVE, at + side * edge * reach * 0.55, reach * 0.62, life + 0.10, SPEED, way * far * 0.92, late + 0.13)
+	sheet(WAVE, at, reach * 1.12, life + 0.10, SPEED, way * far, late)
 	for i in 26: # Drops that the crest throws ahead, all along the way.
 		var along := far * (i + _dice.randf()) / 26.0
 		var across := _dice.randf_range(-1.0, 1.0)
@@ -146,7 +150,7 @@ func _water(at: Vector3, way: Vector3, reach: float, far: float) -> void:
 	for i in 10: # Where it breaks.
 		var across := side * reach * _dice.randf_range(-1.0, 1.0)
 		puff(FOAM, at + way * far + across + Vector3.UP * 0.3, _dice.randf_range(0.9, 1.7), 0.5, late + life - 0.05 + _dice.randf() * 0.06, way * 6.0 + across * 0.9 + Vector3.UP * 3.5)
-	_light(at + way * far * 0.45, "水", 4.0, far * 0.8, 0.7, late)
+	light(at + way * far * 0.45, "水", 4.0, far * 0.8, 0.7, late)
 	_beat(0.45, late + 0.1)
 	_say([["slash", 0.52], ["rain", 0.6]])
 
@@ -178,7 +182,7 @@ func _wood(at: Vector3, reach: float, targets: Array) -> void:
 		var out := Vector3(cos(angle), 0, sin(angle))
 		stage.spray(Stage.JADE, at + out * reach * 0.45 + Vector3.UP * 0.5, 9.0, 0.5, 12, Vector3.UP * 1.2 + out * 0.5, LATE["木"] + reach * 0.45 * CREEP)
 	stage.dye = 0
-	_light(at, "木", 3.6, reach * 1.8, 0.5, 0.05)
+	light(at, "木", 3.6, reach * 1.8, 0.5, 0.05)
 	_beat(0.35, 0.10)
 	_beat(0.5, LATE["木"] + reach * CREEP + 0.08)
 	_say([["jump", 0.62], ["arm_arrow", 0.6, 0.12]])
@@ -204,8 +208,8 @@ func _metal(at: Vector3, reach: float, targets: Array) -> void:
 	for i in 3:
 		stage.spray(Stage.GOLD, middle + Vector3.UP * 0.3, 12.0, 0.45, 12, Vector3(_dice.randf() - 0.5, 0.8, _dice.randf() - 0.5), last)
 	stage.dye = 0
-	_light(at, "金", 4.5, reach * 2.4, 0.3, LATE["金"])
-	_light(middle, "金", 7.0, reach * 2.6, 0.35, last)
+	light(at, "金", 4.5, reach * 2.4, 0.3, LATE["金"])
+	light(middle, "金", 7.0, reach * 2.6, 0.35, last)
 	_beat(0.3, LATE["金"])
 	_beat(0.75, last, true)
 	_say([["pierce", 0.62], ["guard", 0.7, last], ["stamp", 0.8, last]])
@@ -216,7 +220,7 @@ func _earth(at: Vector3, reach: float) -> void:
 	var crash: float = LATE["土"]
 	var k := reach / 4.8
 	_shadow(at, reach * 0.95, crash, 0.55)
-	put(_floor, EARTH, at, reach * 1.22, 1.45, "土", 1.0, Vector3.FORWARD * reach * 1.22, crash - 0.01)
+	put(boards, EARTH, at, reach * 1.22, 1.45, "土", 1.0, Vector3.FORWARD * reach * 1.22, crash - 0.01)
 	_shock(at, reach * 1.35, "土", crash, 0.42, 0.9)
 	for spot: Vector2 in _spots("土", reach * 0.72):
 		var there := at + Vector3(spot.x, 0, spot.y)
@@ -235,7 +239,7 @@ func _earth(at: Vector3, reach: float) -> void:
 		var angle := TAU * (i + 0.5 * _dice.randf()) / 12.0
 		var out := Vector3(cos(angle), 0, sin(angle))
 		puff(DUST, at + out * reach * 0.75 + Vector3.UP * 0.4, _dice.randf_range(1.0, 1.5) * k, 0.62, crash, out * 7.5 + Vector3.UP * 1.4)
-	_light(at, "土", 5.0, reach * 2.2, 0.35, crash)
+	light(at, "土", 5.0, reach * 2.2, 0.35, crash)
 	_beat(1.0, crash, true)
 	_say([["giant_step", 0.8], ["stamp_hard", 0.72, crash], ["boom", 0.6, crash]])
 
@@ -251,14 +255,14 @@ func land(at: Vector3, reach: float, color: Color, late := 0.0) -> void:
 	for i in 5: # The air behind it.
 		var off := Vector3(_dice.randf_range(-0.45, 0.45), 0, _dice.randf_range(-0.25, 0.25)) * reach
 		put(_veils, BEAM, at + off + Vector3.UP * 0.4, 0.30, 0.26, element, 0.8, Vector3.UP * _dice.randf_range(6.0, 10.0), maxf(0.0, late - 0.05))
-	put(_floor, EARTH, at, reach * 0.95, 0.9, element, 0.0, Vector3.FORWARD * reach * 0.95, late)
+	put(boards, EARTH, at, reach * 0.95, 0.9, element, 0.0, Vector3.FORWARD * reach * 0.95, late)
 	_shock(at, reach * 1.45, element, late, 0.45, 1.2)
 	for i in 10:
 		var angle := TAU * (i + _dice.randf()) / 10.0
 		var out := Vector3(cos(angle), 0, sin(angle))
 		puff(DUST, at + out * reach * 0.55 + Vector3.UP * 0.35, _dice.randf_range(0.8, 1.2) * reach / 3.0, 0.6, late, out * 8.0 + Vector3.UP * 1.0)
 		chip(at + out * reach * 0.5, _dice.randf_range(0.16, 0.34), out * _dice.randf_range(3.0, 7.0) + Vector3.UP * _dice.randf_range(4.0, 8.0), 0.85, late)
-	_light(at, element, 4.5, reach * 3.0, 0.3, late)
+	light(at, element, 4.5, reach * 3.0, 0.3, late)
 	_beat(0.8, late, true)
 	_say([["giant_step", 0.85, late], ["stamp_hard", 0.8, late]])
 
@@ -276,8 +280,8 @@ func sword(at: Vector3, size: float, late: float, life: float) -> void:
 	put(_veils, BEAM, Vector3(at.x, 0.2, at.z), 0.10 * size, 0.24, "金", 0.75, lean.normalized() * size * 3.2, maxf(0.0, late) + FALL * 0.72)
 
 
-func thorn(at: Vector3, thick: float, tall: float, lean: Vector3, life: float, late: float) -> void:
-	put(thorns, THORN, Vector3(at.x, 0, at.z), thick, life, "木", tall, lean.normalized(), maxf(0.0, late))
+func thorn(at: Vector3, thick: float, tall: float, lean: Vector3, life: float, late: float, host := thorns) -> void:
+	put(host, THORN, Vector3(at.x, 0, at.z), thick, life, "木", tall, lean.normalized(), maxf(0.0, late))
 
 
 func rock(at: Vector3, size: float, high: float, way: Vector3, life: float, late: float) -> void:
@@ -296,8 +300,13 @@ func puff(kind: int, at: Vector3, size: float, life: float, late: float, way: Ve
 	put(_veils, PUFF, at, size, life, "", kind, way, late)
 
 
+## A small wave, as wide as `size` to each side.
+func ripple(at: Vector3, size: float, way: Vector3, late: float) -> void:
+	put(_ripples, WAVE, at, size, way.length() / 24.0 + 0.08, "", 24.0, way, late)
+
+
 func column(at: Vector3, element: String, size: float, tall: float, life: float) -> void:
-	_sheet(COLUMN, at, size, life, 1.0, Vector3.UP * tall, 0.0, element)
+	sheet(COLUMN, at, size, life, 1.0, Vector3.UP * tall, 0.0, element)
 
 
 ## A body that flies `way`. It points there, or rolls. `bow`: how high its way bends.
@@ -310,24 +319,24 @@ func shock(at: Vector3, reach: float, element: String, late := 0.0) -> void:
 
 
 func _mark(kind: int, at: Vector3, reach: float, life: float) -> void:
-	put(_floor, kind, at + Vector3.UP * 0.035, reach, life, "", 1.0, Vector3.FORWARD * reach)
+	put(boards, kind, at + Vector3.UP * 0.035, reach, life, "", 1.0, Vector3.FORWARD * reach)
 
 
 func _shadow(at: Vector3, reach: float, life: float, dark: float) -> void:
-	put(_floor, SHADOW, at + Vector3.UP * 0.045, reach, life, "", dark, Vector3.FORWARD)
+	put(boards, SHADOW, at + Vector3.UP * 0.045, reach, life, "", dark, Vector3.FORWARD)
 
 
 func _shock(at: Vector3, reach: float, element: String, late: float, life: float, power: float) -> void:
-	put(_floor, SHOCK, at + Vector3.UP * 0.05, reach, life, element, power, Vector3.FORWARD * reach, late)
+	put(boards, SHOCK, at + Vector3.UP * 0.05, reach, life, element, power, Vector3.FORWARD * reach, late)
 
 
-func _sheet(kind: int, at: Vector3, size: float, life: float, power: float, aim: Vector3, late := 0.0, element := "") -> void:
+func sheet(kind: int, at: Vector3, size: float, life: float, power: float, aim: Vector3, late := 0.0, element := "") -> void:
 	put(_sheets, kind, at, size, life, element, power, aim, late)
 
 
 # ---- What the whole picture does ----
 
-func _light(at: Vector3, element: String, energy: float, reach: float, life: float, late: float) -> void:
+func light(at: Vector3, element: String, energy: float, reach: float, life: float, late: float) -> void:
 	stage.pulse(at + Vector3.UP * 1.8, TINT.get(element, Color.WHITE), energy, reach, life, late)
 
 

@@ -11,7 +11,7 @@ const ORDER := ["火", "水", "木", "金", "土"]
 
 var app: Node3D
 var opt := {"shots": "", "what": "blow", "element": "火", "chassis": "車", "level": "1", "frames": "78", "every": "3", "foes": "40", "health": "4",
-	"view": "high", "mood": "1", "second": "", "at": "", "name": "", "kin": "0"}
+	"view": "high", "mood": "1", "second": "", "at": "", "name": "", "kin": "0", "blows": "1"}
 var dice := RandomNumberGenerator.new()
 
 
@@ -104,12 +104,16 @@ func _blow() -> void:
 	await _strip(func() -> void: app.strikes.strike(opt.element, at, Vector3(1.0, 0, -0.55)))
 
 
+## --blows=0: only the normal shots.
 func _arm() -> void:
 	await _strip(func() -> void:
 		for i in int(opt.level):
 			app.strikes.arm(opt.element)
 			if opt.second:
-				app.strikes.arm(opt.second))
+				app.strikes.arm(opt.second)
+		if opt.blows == "0":
+			for mine: Dictionary in app.strikes.worn.values():
+				mine.wait = 999.0)
 
 
 func _rush() -> void:
