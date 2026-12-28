@@ -134,7 +134,7 @@ void vertex() {
 		float s = VERTEX.x + .5; // 0 the tail, 1 the head.
 		float a = s * 4.6 + now * 3.1 + look.z;
 		float r = size * pop * back(age / .5) * (1.0 + .45 * beat) * (1.0 + .10 * sin(a * 3.0 - now * 5.0));
-		float thick = look.y * pop * sin(min(s * 1.25, 1.0) * 1.5708) * smoothstep(1.0, .93, s) * (1.0 + .5 * beat);
+		float thick = look.y * pop * sin(min(s * 1.25, 1.0) * 1.5708) * (1.0 - smoothstep(.93, 1.0, s)) * (1.0 + .5 * beat);
 		vec3 out_ = vec3(cos(a), 0.0, sin(a));
 		at = mech + out_ * r + up * (aim.y * pop + aim.x * r * sin(a + aim.z) + .10 * sin(a * 4.0 + now * 4.0));
 		vec3 across = normalize(cross(vec3(-sin(a), 0.0, cos(a)), CAMERA_POSITION_WORLD - at));
@@ -174,7 +174,7 @@ vec4 wall(float t, float age) {
 	float lick = texture(grain, vec2(a * 5.0 + n * .12, y * .34) + up).g;
 	float high = .60 + .75 * (texture(grain, vec2(a * 3.0, age * .30 + info.w)).r - .3);
 	float heat = (1.0 - y / high) * .95 + (lick - .50) * 1.35 + (n - .45) * .5 - .55 * smoothstep(.55, 1.0, t);
-	heat *= smoothstep(1.0, .86, y);
+	heat *= (1.0 - smoothstep(.86, 1.0, y));
 	vec4 c = burn(heat, 1.0 - t);
 	c += vec4(GOLD * .55 * exp(-y * 9.0) * (1.0 - t), 0.0);
 	return c * (1.0 - smoothstep(.80, 1.0, t));
@@ -188,7 +188,7 @@ vec4 flame(float t, float age, float hot) {
 	p.x += (n - .45) * 1.7 * p.y;
 	float w = (1.0 - pow(p.y, 1.5)) * (.42 + .58 * smoothstep(0.0, .22, p.y)) * .92 + .02;
 	float heat = (1.0 - abs(p.x) / w) * .85 + (lick - .48) * 1.1 + .10 * hot - .30 * p.y - .75 * smoothstep(.45, 1.0, t);
-	heat *= smoothstep(1.0, .9, abs(face.x)) * smoothstep(.0, .06, face.y + .03);
+	heat *= (1.0 - smoothstep(.9, 1.0, abs(face.x))) * smoothstep(.0, .06, face.y + .03);
 	return burn(heat, hot);
 }
 
@@ -217,7 +217,7 @@ vec4 wave(float age, float tall) {
 vec4 beam(float t) {
 	float x = abs(face.x);
 	vec3 hue = HUES[int(room.z)];
-	float light = (1.0 - smoothstep(.0, .9, t)) * smoothstep(0.0, .25, face.y) * smoothstep(1.0, .55, face.y);
+	float light = (1.0 - smoothstep(.0, .9, t)) * smoothstep(0.0, .25, face.y) * (1.0 - smoothstep(.55, 1.0, face.y));
 	return glow(hue * exp(-x * 4.0) + vec3(1.2) * exp(-x * x * 90.0), light * room.y);
 }
 
@@ -251,7 +251,7 @@ vec4 ribbon() {
 	float body = 1.0 - smoothstep(.72, .84, d);
 	float foam = max(smoothstep(.56, .66, d + (fine - .5) * .5), smoothstep(.955, .97, face.x + .02 * fine));
 	vec3 c = mix(vec3(.02, .15, .42), vec3(.08, .50, .95), smoothstep(-.5, .6, y));
-	c = mix(c, vec3(.35, .90, 1.2), smoothstep(.10, .03, abs(fract(d * 1.6 + n * 1.5) - .5)) * .8);
+	c = mix(c, vec3(.35, .90, 1.2), (1.0 - smoothstep(.03, .10, abs(fract(d * 1.6 + n * 1.5) - .5))) * .8);
 	c = mix(c, vec3(.90, 1.08, 1.15), foam);
 	return vec4(c, 1.0) * body * .92;
 }
@@ -266,6 +266,9 @@ void fragment() {
 		c = wave(info.z, room.w);
 	} else if (kind == FLAME || kind == TORCH) {
 		c = flame(t, info.z, room.w);
+		if (kind == TORCH) { // It burns all the time: gold, not white, and one sees the board through it.
+			c = vec4(min(c.rgb, GOLD * c.a), c.a) * .72;
+		}
 	} else if (kind == BEAM) {
 		c = beam(t);
 	} else if (kind == PUFF) {

@@ -11,7 +11,7 @@ const ORDER := ["火", "水", "木", "金", "土"]
 
 var app: Node3D
 var opt := {"shots": "", "what": "blow", "element": "火", "chassis": "車", "level": "1", "frames": "78", "every": "3", "foes": "40", "health": "4",
-	"view": "high", "mood": "1", "second": "", "at": "", "name": "", "kin": "0", "blows": "1"}
+	"view": "high", "mood": "1", "second": "", "at": "", "name": "", "kin": "0", "blows": "1", "late": "0", "phone": "0"}
 var dice := RandomNumberGenerator.new()
 
 
@@ -21,6 +21,9 @@ func _initialize() -> void:
 	Trial.mech = opt.chassis
 	seed(7)
 	dice.seed = 7
+	if opt.phone == "1": # As touch.gd does it: a long screen shows more at the sides.
+		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if opt.shots:
 		DirAccess.make_dir_recursive_absolute(opt.shots)
 	_go.call_deferred()
@@ -83,7 +86,7 @@ func _go() -> void:
 	await _play(30)
 	match opt.what:
 		"blow": await _blow()
-		"land": await _strip(func() -> void: app.strikes.land(app.pilot.global_position + Vector3(4.0, 0, -3.0), 3.0, Color("ffb648")))
+		"land": await _strip(func() -> void: app.strikes.land(app.pilot.global_position + Vector3(4.0, 0, 3.0), 3.0, Color("ffb648"), float(opt.late)))
 		"arm": await _arm()
 		"rush": await _rush()
 		"cost": await _cost()

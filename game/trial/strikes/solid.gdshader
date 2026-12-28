@@ -113,13 +113,13 @@ void vertex() {
 		float s = sin(lean), c = cos(lean), a = floor(seed * 4.0) * 1.5708;
 		body = vec3(cos(a) * body.x - sin(a) * body.z, body.y, sin(a) * body.x + cos(a) * body.z);
 		turn = mat3(vec3(c + k.x * k.x * (1.0 - c), s * k.z, k.x * k.z * (1.0 - c)), vec3(-s * k.z, c, s * k.x), vec3(k.x * k.z * (1.0 - c), -s * k.x, c + k.z * k.z * (1.0 - c)));
-		at.y += look.y * high + mix(.02, .10, fract(seed * 13.0)) * smoothstep(0.0, .1, age) - .4 * smoothstep(.30, 0.0, left);
+		at.y += look.y * high + mix(.02, .10, fract(seed * 13.0)) * smoothstep(0.0, .1, age) - .4 * (1.0 - smoothstep(0.0, .30, left));
 		heat.x = .5 * up * (1.0 - down) + step(CRASH, age) * exp(-5.0 * (age - CRASH));
 	} else if (kind == CHIP) {
 		float land = (aim.y + sqrt(aim.y * aim.y + 2.0 * GRAVITY * max(at.y, 0.0))) / GRAVITY;
 		float t = min(age, land);
 		at += aim * t - vec3(0.0, .5 * GRAVITY * t * t, 0.0);
-		at.y -= size * smoothstep(.25, 0.0, left);
+		at.y -= size * (1.0 - smoothstep(0.0, .25, left));
 		turn = tumble(seed * 6.0 + 11.0 * t, seed);
 		heat.x = exp(-4.0 * age) * look.y;
 	} else if (kind == FLIGHT) {
@@ -191,21 +191,21 @@ void fragment() {
 		float rough = texture(grain, own.xz * .45).r;
 		c = mix(vec3(.016, .026, .022), vec3(.034, .056, .046), lit * (.4 + 1.1 * rough));
 		float rim = max(abs(own.x), abs(own.z));
-		c = mix(c, vec3(.62, .42, .13) * (.4 + .8 * lit), smoothstep(.415, .425, rim) * smoothstep(.455, .445, rim));
+		c = mix(c, vec3(.62, .42, .13) * (.4 + .8 * lit), smoothstep(.415, .425, rim) * (1.0 - smoothstep(.445, .455, rim)));
 		c += GLOW[4] * (1.0 - smoothstep(.02, .09, texture(grain, own.xz * .5 + .3).b)) * heat.x;
 	} else if (stone) {
 		vec3 q = own * 1.3;
 		float rough = texture(grain, q.xy * .7 + q.z * .5).r;
 		c *= .62 + .85 * rough;
 		c = mix(c, c * 1.5 + PALE[4] * .05, smoothstep(.55, .95, n.y));
-		c *= 1.0 - .35 * smoothstep(.3, -.5, own.y);
+		c *= 1.0 - .35 * (1.0 - smoothstep(-.5, .3, own.y));
 		float seam = 1.0 - smoothstep(.02, .10, texture(grain, q.xy * .55 + q.zx * .35).b);
 		c += GLOW[4] * seam * (.22 + 1.5 * heat.x);
 	} else if (wood) {
 		float bark = texture(grain, vec2(own.x * 1.7 + own.z * 2.3, own.y * .45)).g;
-		c = mix(vec3(.060, .030, .022) * (.35 + lit), c, smoothstep(.10, .62, own.y + (bark - .5) * .5)); // Bark below, green above.
+		c = mix(vec3(.085, .040, .024) * (.30 + lit), c * .55, smoothstep(.42, .86, own.y + (bark - .5) * .45)); // Dark bark, green only towards the tip.
 		c *= (paint == 1 ? 1.5 : .55) * (.55 + .9 * bark);
-		c += (PALE[1] * .75 + GLOW[1] * .25) * smoothstep(.74, 1.0, own.y) * (paint == 1 ? 1.0 : .6);
+		c += (PALE[1] * .75 + GLOW[1] * .25) * smoothstep(.70, .96, own.y) * (paint == 1 ? 1.5 : 1.0);
 	} else if (paint == 1 && tint > 0) {
 		c = mix(c, PALE[tint] * (.25 + .75 * lit), .42);
 	} else if (paint >= 2) {
@@ -214,6 +214,6 @@ void fragment() {
 	if (!stone && !wood && paint < 2) { // A thin line of light down the middle of the blade.
 		c += GLOW[tint] * (.55 + heat.x) * (1.0 - smoothstep(.006, .016, abs(own.x))) * step(.1, own.y);
 	}
-	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? (paint == 2 ? .0 : .18) : (wood ? .42 : .80)));
+	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? (paint == 2 ? .0 : .18) : (wood ? .42 * smoothstep(.2, .9, own.y) : .80)));
 	ALBEDO = shown(c);
 }
