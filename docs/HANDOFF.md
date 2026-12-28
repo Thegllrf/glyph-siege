@@ -18,7 +18,7 @@
 
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
-- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 19 版，带世界榜和工作室片头。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
+- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 20 版，带世界榜和工作室片头，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
 - 域名在 Cloudflare：`@` 和 `www` 都是指向 `thegllrf.github.io` 的 CNAME，只做解析，不开代理。邮件和 `play` 的记录不要动。
 - 世界榜的后台在 Cloudflare：Worker 和 D1 数据库都叫 `hanzi-board`，地址 `board.renxijituan.com`，代码和上线、撤行、回退的说明在 `server/board/`。改了代码要在网页编辑器里重新贴上去，仓库不会自动部署。
 - 用户的游戏厅 <https://play.renxijituan.com> 第 3 格是本游戏的卡带，「世界榜」按钮打开 `renxijituan.com/#board`。游戏厅由 Codex 开发，代码不在本仓库；这一格是直接加在线上 Worker `renxi-universe` 里的，Codex 出新版时要一起带上。
@@ -47,7 +47,7 @@
 
 ## 已经在主线上（0.15.0）
 
-- **两个三分钟试玩**（`game/trial`，用户 2026-12-28 说「两个都做」）：标题按 6 是「边走边写」，按 7 是「一字长蛇」。来由、真人反馈和怎么比较见 [为什么不上瘾](plans/FUN.md)，怎么写见 `game/trial/README.md`。守核没有因此改动。
+- **两个三分钟试玩**（`game/trial`，用户 2026-12-28 说「两个都做」）：标题按 6 是「边走边写」，按 7 是「一字长蛇」，两个都标着「Beta版」（用户 2026-12-28 要求）。来由、真人反馈和怎么比较见 [为什么不上瘾](plans/FUN.md)，怎么写见 `game/trial/README.md`。守核没有因此改动。
   - 棋盘半宽 20 米，守核 14 米，由 `game/wave/board.gd` 的 `edge` 决定，回标题还原。「將」的将军线、援兵和落点跟着它走。
   - 五行大范围攻击和机甲拿到武器后的变身在 `game/trial/strikes*`，两个玩法共用，守核还没有用。
   - 卡片必须盖「新武器」或「属性加强」的章，名字不超过六个字，说明不超过十个字，`test_trial.gd` 会拦。
