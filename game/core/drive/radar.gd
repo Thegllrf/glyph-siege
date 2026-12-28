@@ -1,6 +1,7 @@
 extends Control
 ## North stays up in both views. Sample threats only while play is active.
 const CENTER := Vector2(1465,740)
+var hint := true # The key for the other view. A phone has none.
 const RADIUS := 91.0
 const RIM := Color("c7a669")
 const PAPER := Color("f0e5ca")
@@ -55,6 +56,8 @@ func _draw_face(on: Control) -> void:
 func _draw_needle(on: Control) -> void:
 	on.draw_circle(CENTER,5.,HALO,true,-1,true)
 	on.draw_polyline(PackedVector2Array([CENTER+Vector2(-6,-8),CENTER+Vector2(0,-14),CENTER+Vector2(6,-8)]),HALO,2.,true)
+	if not hint:
+		return
 	on.draw_rect(Rect2(1384,846,162,36),Color("0c1718dc"))
 	on.draw_string(get_theme_default_font(),Vector2(1345,871),"F    切换视角",HORIZONTAL_ALIGNMENT_CENTER,240,20,PAPER)
 

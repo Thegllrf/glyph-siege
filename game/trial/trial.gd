@@ -8,6 +8,7 @@ enum Mode { RUNNING, CARDS, PAUSED, RESULT, LEAVING }
 const Board := preload("res://wave/board.gd")
 const Rules := preload("res://trial/rules.gd")
 const State := preload("res://trial/state.gd")
+const Tally := preload("res://trial/tally.gd")
 const Page := preload("res://trial/page.gd")
 const Arena := preload("res://core/arena.gd")
 const Stage := preload("res://fx/stage.gd")
@@ -148,6 +149,7 @@ func _ready() -> void:
 			run.finish(false))
 		waves.keep = keep
 		waves.keep_hit.connect(keep.hurt)
+	radar.hint = not Touch.on
 	overlay.add_child(radar)
 	radar.pilot = pilot
 	radar.keep = keep
@@ -306,6 +308,7 @@ func _core_struck(_amount: int, left: int) -> void:
 
 
 func _end(won: bool) -> void:
+	Tally.add(kind, won)
 	mode = Mode.RESULT
 	if lord:
 		bar.hide()
