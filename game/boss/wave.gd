@@ -5,7 +5,7 @@ extends "res://boss/blow.gd"
 const SPEED := 6.5
 const GAP := 0.42 # Half of its angle.
 const BAND := 0.6
-const EDGE := 14.0
+const Board := preload("res://wave/board.gd")
 const RISE := 1.3
 var gap := 0.0
 var radius := 0.0
@@ -19,7 +19,7 @@ var _wall: MeshInstance3D
 func _init() -> void:
 	super()
 	var ground := PlaneMesh.new()
-	ground.size = Vector2.ONE * EDGE * 2.0
+	ground.size = Vector2.ONE * Board.edge * 2.0
 	var floor_view := _layer(ground, _mark)
 	floor_view.top_level = true
 	floor_view.position.y = 0.05
@@ -44,7 +44,7 @@ func begin(at: Vector3, toward: float, seconds: float) -> void:
 	gap = toward
 	radius = 0.0
 	_was = INF
-	_limit = Vector2(absf(at.x) + EDGE, absf(at.z) + EDGE).length()
+	_limit = Vector2(absf(at.x) + Board.edge, absf(at.z) + Board.edge).length()
 	for skin: ShaderMaterial in [_mark, _fire]:
 		skin.set_shader_parameter("origin", Vector2(at.x, at.z))
 		skin.set_shader_parameter("gap", gap)

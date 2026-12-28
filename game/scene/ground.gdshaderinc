@@ -20,7 +20,7 @@ const vec3 JADE = vec3(.047,.913,.686);
 const int FRET[7] = {127, 1, 125, 69, 93, 65, 127};
 
 void vertex() {
-	pos = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;
+	pos = VERTEX.xz; // Of the board as in the siege. In the short modes the whole of it is scaled.
 }
 
 float hash(vec2 p) {
