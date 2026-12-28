@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- The page around the game in the browser. tools/web.py fills in the title and the list of files and puts the files beside it.
-     Everything comes from the same folder: no cookies, no counting of visitors. The one other address is the world
-     board, and it is only asked when the player opens it. -->
+     Everything comes from the same folder: no cookies, no counting of visitors. Two other addresses: the world board,
+     which is only asked when the player opens it, and the hall of games, where the links back lead. -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -85,13 +85,24 @@ footer a { color: var(--faded); }
 }
 @media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
 /* The world board: its button over the game, and its sheet. u is one unit of the picture, 1600 x 900 in the middle; a phone fills the screen. */
-#rank { --u: min(100vw / 1600, 100dvh / 900); position: fixed; padding: 0 max(16px, 24 * var(--u)); min-height: max(44px, 62 * var(--u)); font-size: max(17px, 25 * var(--u)); line-height: 1.2;
+#rank, #way { --u: min(100vw / 1600, 100dvh / 900); }
+#rank { position: fixed; padding: 0 max(16px, 24 * var(--u)); min-height: max(44px, 62 * var(--u)); font-size: max(17px, 25 * var(--u)); line-height: 1.2;
 	background: #14201fee; border-color: var(--brass); }
 #rank.report { left: calc(50vw - 752 * var(--u)); top: calc(50dvh - 402 * var(--u)); background: var(--brass); color: var(--ink); font-weight: 600; }
 #rank.report:hover, #rank.report:focus-visible { background: #ffdfa1; }
 #rank.title { right: calc(50vw - 752 * var(--u)); bottom: calc(50dvh - 372 * var(--u)); }
 .touch #rank.report { left: calc(env(safe-area-inset-left) + 28 * var(--u)); top: max(12px, env(safe-area-inset-top)); }
 .touch #rank.title { right: calc(env(safe-area-inset-right) + 28 * var(--u)); bottom: calc(max(16 * var(--u), env(safe-area-inset-bottom)) + 56 * var(--u)); }
+/* The way back to the hall, in the corner over the cover, the title and the pause. In a fight it is away. On a phone the title of the game stands beside it. */
+#way { position: fixed; z-index: 3; left: 14px; top: max(5px, 9 * var(--u)); display: flex; gap: 6px; }
+#way.away { visibility: hidden; }
+#way a { display: flex; align-items: center; justify-content: center; height: max(30px, 40 * var(--u)); padding: 0 14px; font-size: max(14px, 19 * var(--u)); line-height: 1; white-space: nowrap; text-decoration: none;
+	color: var(--brass); background: #14201fee; border: 1.5px solid var(--hair); }
+#way a:hover, #way a:focus-visible { border-color: var(--brass); background: #38433b; outline: none; }
+#way img { display: block; width: auto; height: 74%; }
+.touch #way { flex-direction: column; gap: 4px; left: calc(env(safe-area-inset-left) + 28 * var(--u)); top: max(6px, env(safe-area-inset-top)); }
+.touch #way a { height: max(38px, 64 * var(--u)); padding: 0 12px; font-size: max(15px, 26 * var(--u)); }
+.touch #way a + a { height: max(32px, 56 * var(--u)); }
 #sheet { width: min(700px, 100vw - 32px); max-height: min(760px, 100dvh - 48px); padding: 16px 22px 12px; border: 1.5px solid var(--hair); background: #0d1718f7; color: var(--paper); outline: none; }
 #sheet[open] { display: flex; flex-direction: column; gap: 10px; }
 #sheet::backdrop { background: #050b0cb8; }
@@ -146,6 +157,7 @@ footer a { color: var(--faded); }
 <div id="info" hidden></div>
 <canvas id="canvas" hidden></canvas>
 <button id="rank" hidden></button>
+<nav id="way"><a href="{{HALL}}">← 返回游戏厅</a><a href="{{HALL}}" aria-label="美硕帮工作室，返回游戏厅"><img src="studio-logo.webp" alt="美硕帮工作室" width="528" height="108"></a></nav>
 <div id="cover">
 	<main>
 		<h1><img src="title.png" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
@@ -210,8 +222,8 @@ let running = false
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 /** Its Safari has a full screen only for videos, and its mute switch also silences pages. */
 const iphone = /iPhone|iPod/.test(navigator.userAgent)
-window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
-	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, stand, move: null, land: null, fail: null}
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', corner: 0, lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
+	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, stand, hall, move: null, land: null, fail: null}
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
@@ -651,7 +663,7 @@ function shrinkPictures(steps) {
 
 /* ---- Phone. What the game does with it is in game/touch. ---- */
 
-/** What notch and home bar take: left, top, right and bottom as shares of the height. */
+/** What notch and home bar take: left, top, right and bottom as shares of the height. And where the way back ends. */
 function measure() {
 	const probe = document.createElement('div')
 	probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
@@ -659,6 +671,7 @@ function measure() {
 	const style = getComputedStyle(probe)
 	window.battle.edges = ['Left', 'Top', 'Right', 'Bottom'].map((side) => (parseFloat(style['padding' + side]) / innerHeight).toFixed(4)).join(' ')
 	probe.remove()
+	window.battle.corner = find('way').getBoundingClientRect().right / innerHeight
 }
 
 if (touch) {
@@ -700,6 +713,11 @@ function remember() {
 }
 
 /** Called by the game. On the title there is a button to the board, on the report one that puts the game on it. */
+/** The pause of the game leads there too. */
+function hall() {
+	location.href = '{{HALL}}'
+}
+
 function stand(where, text) {
 	stood = where
 	game = null
@@ -711,7 +729,8 @@ function stand(where, text) {
 }
 function offer() {
 	const button = find('rank')
-	button.hidden = !running || !stood
+	button.hidden = !running || !['title', 'report'].includes(stood)
+	find('way').classList.toggle('away', running && !['title', 'pause'].includes(stood))
 	button.className = stood
 	button.textContent = !game ? '世界榜' : game.place ? `世界第 ${game.place} 名` : '上世界榜'
 }

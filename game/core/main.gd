@@ -574,6 +574,7 @@ func _action(action: String) -> void:
 				mode = Mode.RUNNING
 		"retry": _reload(duration)
 		"menu": _reload(0)
+		"hall": Web.hall()
 		"sound":
 			muted = not muted
 			menu.muted = muted

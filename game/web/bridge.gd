@@ -14,7 +14,8 @@ static var _page: JavaScriptObject # None on a page of another kind, such as God
 static var _pause: JavaScriptObject # Must live as long as the page may call it.
 static var _main: Node
 static var _round := 1
-## The world board is all in the page. It shows its button only in two places, "title" and "report".
+## The world board is all in the page. It shows its button only in two places, "title" and "report",
+## and the way back to the hall of games on "title" and in the "pause".
 static var place := ""
 static var result := {} # The finished game that the player may put on it.
 static var counts := false # The games of a script count too: only for the probe and the tests.
@@ -67,7 +68,7 @@ static func ended(mode: String, mech: String, tier: int, won: bool, stage: int, 
 			"tier": tier, "won": won, "stage": stage, "kills": kills, "seconds": floori(seconds)}
 
 
-## Tells the page where the player is: "title", "report", or "" where nothing of it may be in the way.
+## Tells the page where the player is: "title", "pause", "report", or "" where nothing of it may be in the way.
 static func stand(now: String) -> void:
 	if now != place:
 		place = now
@@ -87,6 +88,8 @@ static func where() -> String:
 	if _main.mode == _main.Mode.TITLE:
 		var menu: Control = _main.menu
 		return "" if busy or menu.setup.visible or menu.strokes.page.visible or _main.has_node("Ask") else "title"
+	if _main.mode == _main.Mode.PAUSED:
+		return "" if _main.menu.setup.visible else "pause"
 	if _main.mode != _main.Mode.RESULT or busy or result.is_empty() or _main.run.get_node("HUD").modulate.a < 1.0:
 		return ""
 	var slip := Copybook.slip(_main.get_tree())
@@ -132,6 +135,12 @@ static func listen(scene: Node) -> void:
 static func pause(_arguments: Array = []) -> void:
 	if is_instance_valid(_main) and _main.mode == _main.Mode.RUNNING:
 		_main._action("pause")
+
+
+## Out of the game, to the page with all games of the owner.
+static func hall() -> void:
+	if _page != null:
+		_page.hall()
 
 
 ## The whole page goes full screen, not only the picture of the game as the engine would do it.
