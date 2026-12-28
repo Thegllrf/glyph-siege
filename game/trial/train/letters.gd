@@ -73,6 +73,19 @@ static func arrow() -> ArrayMesh:
 	return _meshes.arrow
 
 
+## Couples two of them: a metre long along Z.
+static func rod() -> ArrayMesh:
+	if not _meshes.has("rod"):
+		var forge := new()
+		forge._made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		forge._at = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO)
+		forge._beam([Vector3(0, -0.5, 0.075), Vector3(0, 0.5, 0.075)], 1.0, 0.0, 0.08, FLANK, JADE, DARK, 0.7)
+		var mesh := forge._made.commit()
+		mesh.surface_set_material(0, skin())
+		_meshes.rod = mesh
+	return _meshes.rod
+
+
 func _forge(kind: String, great: bool) -> ArrayMesh:
 	var half := (TALL if great else SMALL) * 0.5
 	var wheel := half * (0.24 if great else 0.30)
