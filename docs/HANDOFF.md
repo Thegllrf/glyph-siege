@@ -37,6 +37,7 @@
 - 改了着色器、材质、灯光、环境或渲染设置，要重录 `game/warm/index.programs.json`，否则战斗中会卡：先打包，再运行 `sh tools/web_record.sh build/web`，需要 Chrome，约十分钟，不开窗口。清单记着每个程序第几回合才用到：电脑开始前全部准备，手机只备第一回合和「造字」，其余在商店里备。查漏用 `node tools/web_probe.mjs build/web --hidden --uncapped --phone --cold tour=3 to=5`，「not warm」应当是 0。
 - 页面和游戏之间只通过 `game/web/bridge.gd` 说话，测试在 `game/web/test_web.gd`。
 - 分包：`game/packs/packs.gd` 的 `LIST` 写着哪些文件不进第一包（馬、炮、象、装备、首领音乐、困难和炼狱的战场）。`tools/web_split.py` 把它们切出来，页面在标题和战斗时下载，游戏在没人操作的时候装进去。这些模型改了名字，打包会停并说出是哪一个。桌面版不分包。
+- 世界榜的按钮、名字和榜单都在 `game/web/page.html`，游戏只告诉网页这一局的结果（`game/web/bridge.gd` 的 `ended` 和 `stand`）。榜单地址是 `tools/web.py` 里的 `BOARD`。打包后用 `node tools/web_board.mjs build/web` 从头走一遍，它自己开本机的榜单服务器，需要 Chrome，不开窗口。
 - Godot 导入后退出时偶尔会崩溃或卡死，`tools/web.py` 五分钟后会自己重来，最多三次。
 - 上传前运行 `node tools/web_sound.mjs <文件夹>`：它听标题和战斗实际输出的声音，没有声音或循环反复重来就失败。再在 Chrome 里打完一整局，看控制台。换了打包内容就算新的一版，要重新测。
 
