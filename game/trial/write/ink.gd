@@ -8,9 +8,14 @@ const SANS := preload("res://fonts/sans.ttf")
 const SHEETS := 160
 const LEAN := -0.76 # Characters lean back so far that the view from above meets them straight.
 const DARK := Color("04100f")
+## The solid characters: deeper than the colours of the elements on the pages, or the light makes them all white.
+const DYES := {"木": Color("18b04c"), "水": Color("1f7bf0"), "火": Color("f2481a"), "土": Color("c8791c"), "金": Color("f0b010")}
+const FOOT := 0.55 # Height of the pedestal.
 
 var now := 0.0
 var _sheets := MultiMeshInstance3D.new()
+var _stones: Array[MeshInstance3D] = []
+var _laid := 0
 var _skin := ShaderMaterial.new()
 var _count := 0
 var _pool := {} # Text -> the nodes that show it.
@@ -41,6 +46,7 @@ func _init() -> void:
 func begin(delta: float) -> void:
 	now += delta
 	_count = 0
+	_laid = 0
 	for text: String in _used:
 		_used[text] = 0
 
@@ -48,6 +54,8 @@ func begin(delta: float) -> void:
 func end() -> void:
 	_sheets.multimesh.visible_instance_count = _count
 	_skin.set_shader_parameter(&"now", now)
+	for i in range(_laid, _stones.size()):
+		_stones[i].hide()
 	for text: String in _pool:
 		var nodes: Array = _pool[text]
 		for i in range(_used.get(text, 0), nodes.size()):
@@ -67,9 +75,10 @@ func sheet(kind: int, at: Vector2, half: float, color: Color, value := 0.0, stre
 
 
 ## A standing character, `high` metres tall, its foot at `at`. `stretch`: how much taller and thinner, for a blow.
-func solid(text: String, at: Vector3, high: float, color: Color, stretch := 1.0, turn := 0.0) -> void:
+## An element gives it full colour, without one it is pale like the parts.
+func solid(text: String, at: Vector3, high: float, color: Color, stretch := 1.0, turn := 0.0, element := "") -> void:
 	var node := _take(text)
-	node.material_override = _paint(color, true)
+	node.material_override = _paint(DYES[element] if element else color, true)
 	var size := Vector3(high / stretch, high * stretch, high)
 	node.transform = Transform3D(Basis.from_euler(Vector3(LEAN, 0, turn)).scaled_local(size), at + Vector3(0, high * stretch * 0.40, 0))
 
@@ -79,6 +88,27 @@ func flat(text: String, at: Vector2, high: float, color: Color, up := 0.07, thic
 	var node := _take(text)
 	node.material_override = _paint(color, stands)
 	node.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled_local(Vector3(high, high, thick)), Vector3(at.x, up, at.y))
+
+
+## What a written character stands on.
+func stone(at: Vector3, half: float, element: String) -> void:
+	if _laid == _stones.size():
+		var node := MeshInstance3D.new()
+		var drum := CylinderMesh.new()
+		drum.top_radius = 0.86
+		drum.bottom_radius = 1.0
+		drum.height = 1.0
+		drum.radial_segments = 8
+		drum.rings = 1
+		node.mesh = drum
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		_stones.append(node)
+	var stone_ := _stones[_laid]
+	_laid += 1
+	stone_.material_override = _paint(DYES[element].darkened(0.72), true)
+	stone_.transform = Transform3D(Basis(Vector3.UP, PI / 8.0).scaled(Vector3(half, FOOT, half)), at + Vector3(0, FOOT * 0.5, 0))
+	stone_.show()
 
 
 func _take(text: String) -> MeshInstance3D:
@@ -119,7 +149,7 @@ func _paint(color: Color, stands: bool) -> StandardMaterial3D:
 			paint.roughness = 0.5
 			paint.emission_enabled = true
 			paint.emission = color
-			paint.emission_energy_multiplier = 0.45
+			paint.emission_energy_multiplier = 0.3
 			var rim := StandardMaterial3D.new()
 			rim.albedo_color = DARK
 			rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

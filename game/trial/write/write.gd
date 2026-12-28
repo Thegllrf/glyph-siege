@@ -1,7 +1,7 @@
 extends "res://trial/rules.gd"
 ## 边走边写: enemies carry parts of characters. A broken one leaves its part on the board, the mech takes it up, and where
 ## it comes to stand beside a second part decides what is written. The character fights for a while. Getting stronger
-## comes from writing only. README.md has the thoughts behind it.
+## comes from writing only.
 
 const Book := preload("res://trial/write/book.gd")
 const Word := preload("res://trial/write/word.gd")
@@ -11,27 +11,31 @@ const Slot := preload("res://last/slot.gd")
 const Board := preload("res://wave/board.gd")
 const LIFE := 10.0 # Seconds that a part lies there.
 const TAKE := 1.7 # Metres in which the mech takes it up.
-const STEP := 2.3 # From a part to the middle of the square beside it.
+const STEP := 2.6 # From a part to the middle of the square beside it.
+const HALF := 1.3 # Of such a square.
+const ASIDE := 3.0 # Metres from the mech to the character it writes,
+const BEHIND := 3.9 # and when it stands farther up on the screen, where the mech would hide it.
+const ROOM := 2.6 # Metres that a character keeps free around it when it comes down. A large one more.
 const GROW := 2.9 # Metres in which a third part joins a character.
 const MOST := 4 # Characters at once.
 const CROWD := 5 # Parts at once, on the board and on enemies.
 const EVERY := 1.9 # Seconds between two carriers,
 const HURRY := 0.8 # and while hardly anything is there.
-const PATIENCE := 0.4 # Seconds with a part in hand and no partner until one falls from the sky.
+const PATIENCE := 0.3 # Seconds with a part in hand and no partner until one falls from the sky.
 const VIEW := 11.0 # Metres: what the player surely sees.
 const YARD := 11.5 # Metres around the core in which parts come to lie: what is written there protects it.
-const CORE := 40 # Health of the core on top of what it has.
+const CORE := 50 # Health of the core on top of what it has.
 const BLOW := 4.8 # How far a character throws everybody back when it comes down.
 const STAGES := [
-	{"seconds": 45.0, "crowd": 34, "beat": 1.6, "group": 8, "core": 0.45, "raiders": 7, "lanes": 1, "forms": ["file", "arc"],
+	{"seconds": 45.0, "crowd": 40, "beat": 1.5, "group": 9, "core": 0.5, "raiders": 9, "lanes": 1, "forms": ["file", "arc"],
 		"crests": [{"arc": 14}, {"ring": 16}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [2, 2, 3, 5]},
-	{"seconds": 50.0, "crowd": 56, "beat": 1.5, "group": 11, "core": 0.4, "raiders": 8, "lanes": 2, "forms": ["arc", "file", "pincer"],
+	{"seconds": 50.0, "crowd": 56, "beat": 1.5, "group": 11, "core": 0.4, "raiders": 7, "lanes": 2, "forms": ["arc", "file", "pincer"],
 		"crests": [{"pincer": 22}, {"ring": 24}], "knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.0, "health": [4, 4, 5, 8]},
-	{"seconds": 60.0, "crowd": 70, "beat": 1.5, "group": 12, "core": 0.35, "raiders": 6, "lanes": 2, "forms": ["file", "pincer", "arc"],
+	{"seconds": 60.0, "crowd": 70, "beat": 1.5, "group": 12, "core": 0.3, "raiders": 5, "lanes": 2, "forms": ["file", "pincer", "arc"],
 		"crests": [{"ring": 26}, {"front": 12, "arc": 14}], "knives": 0.6, "kin": 0.0, "elites": 0.0, "speed": 2.0, "health": [5, 5, 6, 12]},
 ]
 const LORD_AT := 24.0 # Seconds before the end of the last stage.
-const LORD_HEALTH := 220
+const LORD_HEALTH := 120
 
 ## Every character ever written on this computer: character -> how often.
 static var album := Slot.new("write.json", 1, func(state: Dictionary) -> bool: return state.has("words"))
@@ -101,6 +105,7 @@ func step(delta: float) -> void:
 			parts.erase(part)
 			count.lost += 1
 	_touch()
+	_make_room(delta)
 	for word in words.duplicate():
 		word.step(delta)
 		if word.left <= 0.0:
@@ -281,9 +286,10 @@ func _touch() -> void:
 		var found := Book.sides(hand, part.piece)
 		for side: Vector2 in found:
 			var along := off.dot(side)
-			if along > 0.8 and along < STEP + 0.4 and absf(off.dot(side.orthogonal())) < 1.35:
+			if along > 1.0 and along < STEP + 0.4 and absf(off.dot(side.orthogonal())) < HALF:
 				parts.erase(part)
-				_write(found[side], part.at, [[part.piece, Vector3(part.at.x, 0.2, part.at.y)], [hand, _shoulder()]])
+				var away := (BEHIND if side == Vector2.DOWN else ASIDE) - along
+				_write(found[side], part.at - side * maxf(0.0, away), [[part.piece, Vector3(part.at.x, 0.2, part.at.y)], [hand, _shoulder()]])
 				return
 		if found.is_empty() and off.length() < TAKE - 0.2: # It goes with nothing: the hands change.
 			var old := hand
@@ -301,7 +307,23 @@ func _shoulder() -> Vector3:
 	return app.pilot.global_position + Vector3(0, 3.6, 0)
 
 
+## The mech gives way to a character that comes down: standing in front of it, it would hide the great moment.
+func _make_room(delta: float) -> void:
+	for word in words:
+		var off := here() - word.at
+		var room := ROOM + (0.6 if word.big else 0.0)
+		if off.length() < room and not word.follows() and word.age > -0.3 and word.age < 0.8: # Later it may pass.
+			var to := word.at + (off.normalized() if off.length() > 0.05 else Vector2.DOWN) * room
+			to = here().move_toward(to, 16.0 * delta)
+			app.pilot.global_position = Vector3(to.x, 0, to.y)
+
+
 func _write(glyph: String, at: Vector2, from: Array) -> void:
+	if not Book.WORDS[glyph].has("of"): # A little aside, or one covers the other.
+		for other in words:
+			if not other.follows():
+				at = _apart(at, other.at, 4.4 if other.big else 3.6)
+		at = _apart(at, Vector2.ZERO, 3.4).clamp(-Vector2.ONE * (Board.edge - 2.0), Vector2.ONE * (Board.edge - 2.0))
 	var word := Word.new(self, glyph, at, stays)
 	word.from = from
 	hand = ""
@@ -362,7 +384,7 @@ func offer(number: int) -> Array:
 	var made: Array = []
 	for piece: String in Book.PARTS:
 		if not known.has(piece):
-			made.append({"kind": "weapon", "glyph": piece, "name": "字盘加「%s」" % piece, "text": {"火": "两火上下成炎", "土": "口左土右成吐"}[piece],
+			made.append({"kind": "weapon", "glyph": piece, "name": "字盘加「%s」" % piece, "text": {"火": "两火上下成炎", "土": "两土上下成圭"}[piece],
 				"color": Book.color(piece), "take": _learn.bind(piece)})
 	made.append_array(app.strikes.cards(2 - made.size()))
 	var boosts := [
@@ -383,9 +405,8 @@ func _learn(piece: String) -> void:
 	_bag.clear()
 	hand = ""
 	parts.clear()
-	var other := piece if piece == "火" else "口"
 	var way := Vector2(-signf(here().x), -signf(here().y)) # To the middle, there is room.
-	_lay(other, here() + Vector2(way.x * 3.0, way.y * 0.6), 30.0)
+	_lay(piece, here() + Vector2(way.x * 3.0, way.y * 0.6), 30.0)
 	_lay(piece, here() + Vector2(way.x * 7.0, way.y * 3.0), 30.0)
 	queue = [piece, "木", piece]
 
@@ -415,19 +436,28 @@ func _sum_up(won: bool) -> Dictionary:
 		"next": _lesson(all)}
 
 
-## What would have been next.
+## What would have been next: what still stood there, then what was never written, then the last one that did not grow.
 func _lesson(all: Dictionary) -> String:
-	for i in range(written.size() - 1, -1, -1): # The last one that did not grow.
-		var part := Book.third(written[i])
-		if part and not written.has(Book.grown(written[i], part)):
-			return "再来一个%s，%s就长成%s" % [part, written[i], Book.grown(written[i], part)]
+	var standing: Array = words.map(func(word: Word) -> String: return word.glyph)
+	standing.reverse()
+	for word: String in standing:
+		if Book.third(word):
+			return _grows(word)
 	for word: String in Book.WORDS:
 		if not all.has(word) and Book.within(word, known):
 			return Book.recipe(word)
 	for word: String in Book.WORDS:
 		if not all.has(word):
 			return "歇战时选%s：%s" % ["火" if Book.within(word, Book.FIRST + ["火"]) else "土", Book.recipe(word)]
-	return "十六个字都写过了，再快一点"
+	for i in range(written.size() - 1, -1, -1):
+		if Book.third(written[i]):
+			return _grows(written[i])
+	return Book.recipe("林")
+
+
+func _grows(word: String) -> String:
+	var part := Book.third(word)
+	return "再来一个%s，%s就长成%s" % [part, word, Book.grown(word, part)]
 
 
 # ---- Picture ----
@@ -463,7 +493,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(mob):
 			_ink.sheet(Ink.GROUND, _flat(mob), 0.8, Color("9fe8ff"), minf(1.0, grip.held[mob][1] * 2.0), 0.8)
 	if hand:
-		_ink.solid(hand, _shoulder(), 1.7, Book.color(hand))
+		_ink.solid(hand, _shoulder(), 1.6, Book.color(hand))
 	_show_way(me)
 	_ink.end()
 
@@ -478,45 +508,46 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 	if fly < 1.0:
 		_ink.solid(part.piece, at, 1.9, tint)
 	elif ends > 2.5 or fmod(ends, 0.4) > 0.13: # It blinks before it is gone.
-		_ink.flat(part.piece, part.at, 2.1, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x), 1.0, true)
+		_ink.flat(part.piece, part.at, 1.9, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x), 1.0, true)
 	var far: float = me.distance_to(part.at)
 	if not hand or far > VIEW + 1.0:
 		return
 	var found := Book.sides(hand, part.piece)
 	for side: Vector2 in found:
-		var spot: Vector2 = part.at + side * (STEP + 0.15)
+		var spot: Vector2 = part.at + side * STEP
 		var color := Book.color(found[side])
-		_ink.sheet(Ink.GOAL, spot, 1.15, color, clampf(1.6 - me.distance_to(spot) / 3.5, 0.0, 1.0))
-		_ink.flat(found[side], spot + Vector2(0, -0.22), 1.6, color)
-		_ink.flat(Book.WORDS[found[side]].does, spot + Vector2(0, 0.82), 0.52, Color.WHITE)
+		_ink.sheet(Ink.GOAL, spot, HALF, color, clampf(1.6 - me.distance_to(spot) / 3.5, 0.0, 1.0))
+		_ink.flat(found[side], spot + Vector2(0, -0.42), 1.55, color)
+		_ink.flat(Book.WORDS[found[side]].does, spot + Vector2(0, 0.78), 0.78, Color.WHITE)
 
 
 func _show_word(word: Word) -> void:
 	var tint := Book.color(word.glyph)
-	var high := 4.4 if word.big else 2.9
+	var high := (4.0 if word.follows() else 4.8) if word.big else (3.0 if word.follows() else 3.5) # Who walks along must not hide the mech.
 	if word.age < 0.0: # Its parts rise and meet, then it falls.
 		var way := 1.0 + word.age / Word.MERGE
-		var top := word.place() + Vector3(0, 5.5, 0)
+		var top := word.place() + Vector3(0, 4.2, 0)
 		if way < Word.RISE:
 			for piece: Array in word.from:
 				_ink.solid(piece[0], piece[1].lerp(top, ease(way / Word.RISE, 0.5)), 1.9, tint)
 		else:
-			_ink.solid(word.glyph, top.lerp(word.place(), ease((way - Word.RISE) / (1.0 - Word.RISE), 2.4)), high, tint, 1.25)
+			_ink.solid(word.glyph, top.lerp(word.place(), ease((way - Word.RISE) / (1.0 - Word.RISE), 2.4)), high, tint, 1.25, 0.0, word.element)
 		return
 	var press := exp(-word.age * 9.0) * cos(word.age * 26.0) * 0.35 # It rings after the blow.
 	var hop := sin(word.kick * PI) * 0.5
 	var ends := word.left < 3.0 and fmod(word.left, 0.5) < 0.12
-	_ink.sheet(Ink.CLOCK, word.at, 2.3 if word.big else 1.7, tint, word.left / word.full)
+	_ink.sheet(Ink.CLOCK, word.at, 2.9 if word.big else 2.1, tint, word.left / word.full)
+	_ink.stone(word.place(), 1.7 if word.big else 1.2, word.element)
 	if word.glyph in ["休", "呆"]:
 		_ink.sheet(Ink.GROUND, word.at, word.reach(), tint, 0.6 + 0.4 * word.kick)
 	elif word.kick > 0.0: # Only when it does something, or the board is full of circles.
 		_ink.sheet(Ink.REACH, word.at, word.reach(), tint, 0.0, word.kick)
 	if not ends:
-		_ink.solid(word.glyph, word.place() + Vector3(0, 0.1 + hop, 0), high * (1.0 + 0.1 * hop), tint, 1.0 - press)
+		_ink.solid(word.glyph, word.place() + Vector3(0, Ink.FOOT + hop, 0), high * (1.0 + 0.1 * hop), tint, 1.0 - press, 0.0, word.element)
 	var next := Book.grown(word.glyph, hand)
 	if next: # The big one that would come out, in front of it.
-		_ink.sheet(Ink.GOAL, word.at + Vector2(0, STEP + 0.6), 1.5, Book.color(next), 1.0)
-		_ink.flat(next, word.at + Vector2(0, STEP + 0.6), 2.3, Book.color(next))
+		_ink.sheet(Ink.GOAL, word.at + Vector2(0, STEP + 1.0), 1.6, Book.color(next), 1.0)
+		_ink.flat(next, word.at + Vector2(0, STEP + 1.0), 2.5, Book.color(next))
 
 
 ## An arrow at the feet of the mech, as long as nobody has understood it yet and when the next thing is far away.
@@ -549,6 +580,7 @@ func _show_all() -> void:
 		var at := here() + Vector2(i % 7 - 3, i / 7 - 2) * 2.6
 		_ink.sheet(i % 7, at, 1.2, Book.color(word), 0.5)
 		_ink.solid(word, Vector3(at.x, 0.1, at.y), 1.6, Book.color(word))
+		_ink.stone(Vector3(at.x, 0, at.y), 0.8, "木")
 		_ink.flat(word, at + Vector2(0, 1.0), 0.8, Book.color(word))
 		i += 1
 
@@ -560,11 +592,12 @@ func paint(page: Control, box: Rect2) -> void:
 	var at := box.position + Vector2(8, 0)
 	at.x = _shelf(page, at, "扛着", [hand], 1, 96.0)
 	at.x = _shelf(page, at, "接着来", queue.slice(0, 3), 3, 76.0)
-	_shelf(page, at, "写成 %d" % written.size(), written.slice(-5), 5, 76.0)
+	if written:
+		_shelf(page, at, "写成 %d" % written.size(), written.slice(-5), mini(5, written.size()), 76.0)
 
 
 func _shelf(page: Control, at: Vector2, title: String, glyphs: Array, places: int, side: float) -> float:
-	page.outlined(Rect2(at, Vector2(side * places + 40, 34)), title, 28, page.TEXT)
+	page.outlined(Rect2(at, Vector2(side * places + 80, 34)), title, 28, page.TEXT)
 	for i in places:
 		var box := Rect2(at + Vector2(i * side, 38), Vector2(side - 6, 92))
 		var glyph: String = glyphs[i] if i < glyphs.size() else ""
