@@ -24,7 +24,7 @@ func _ready() -> void:
 	skin.shader = preload("res://trial/train/mark.gdshader")
 	skin.render_priority = -3 # Under the machines.
 	plane.material = skin
-	_layer("mark", plane, false, true)
+	_layer("mark", plane, false)
 	_layer("arrow", Letters.arrow())
 	_layer("me", Letters.arrow(Color("1fe0a8")), false)
 	_layer("rod", Letters.rod())
@@ -32,15 +32,17 @@ func _ready() -> void:
 	show_all()
 
 
-func _layer(id: String, mesh: Mesh, shadow := true, colors := false) -> void:
+func _layer(id: String, mesh: Mesh, shadow := true) -> void:
 	var view := MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
-	many.use_colors = colors
+	many.use_colors = true # Without them the browser's renderer multiplies the paint by nothing: all black.
 	many.mesh = mesh
 	many.instance_count = ROOM * (2 if id == "mark" else 1)
 	many.custom_aabb = HERE
+	for i in many.instance_count:
+		many.set_instance_color(i, Color.WHITE)
 	view.multimesh = many
 	if not shadow:
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
