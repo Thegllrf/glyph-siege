@@ -16,6 +16,7 @@ var app: Node3D
 var stick := Stick.new()
 var since := 0
 var _time := 0.0
+var _moved := 0.0 # Seconds in which the mech was driven. Until then the picture shows how.
 
 
 func _ready() -> void:
@@ -38,6 +39,8 @@ func playing() -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if playing() and Input.get_vector(MOVES[0], MOVES[1], MOVES[2], MOVES[3]).length() > 0.3:
+		_moved += delta
 	mouse_filter = MOUSE_FILTER_IGNORE if playing() else MOUSE_FILTER_STOP
 	app.radar.visible = playing()
 	var edge := Touch.edges()
@@ -202,10 +205,31 @@ func _fight() -> void:
 	if app.notice_time > 0.0:
 		outlined(Rect2(0, 118, size.x, 60), app.notice, 38, Color(GOLD, minf(1.0, app.notice_time * 3.0)), HORIZONTAL_ALIGNMENT_CENTER)
 	app.rules.paint(self, Rect2(size.x * 0.5 - 400, size.y - edge.w - 150, 800, 134))
+	if _moved < 0.6 and app.run.number == 1:
+		_how_to_move(minf(1.0, _time * 3.0) * (1.0 - _moved / 0.6))
 	if stick.finger >= 0:
 		draw_circle(stick.from, 110, Color(TEXT, 0.08))
 		draw_arc(stick.from, 110, 0, TAU, 48, Color(TEXT, 0.35), 3.0, true)
 		draw_circle(stick.at, 46, Color(TEXT, 0.3))
+
+
+## A thumb that pushes its stick to the right, or the four keys.
+func _how_to_move(strength: float) -> void:
+	var middle := Vector2(Touch.edges().x + 250, size.y - 250)
+	var push := smoothstep(0.1, 0.55, fposmod(_time, 1.6)) * (1.0 - smoothstep(1.25, 1.5, fposmod(_time, 1.6)))
+	if Touch.on:
+		draw_circle(middle, 116, Color(NIGHT, 0.45 * strength))
+		draw_arc(middle, 116, 0, TAU, 48, Color(TEXT, 0.8 * strength), 4.0, true)
+		draw_circle(middle + Vector2(74 * push, 0), 52, Color(GOLD, 0.9 * strength))
+		outlined(Rect2(middle + Vector2(-200, 130), Vector2(400, 60)), "按住拖动", 36, Color(TEXT, strength), HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	for i in 4:
+		var box := Rect2(middle + [Vector2(-36, -80), Vector2(-114, 0), Vector2(-36, 0), Vector2(42, 0)][i], Vector2(72, 72))
+		var down := push if i == 3 else 0.0
+		draw_rect(box, Color(Color(NIGHT).lerp(GOLD, down), 0.85 * strength))
+		draw_rect(box, Color(TEXT, 0.8 * strength), false, 2.0)
+		words(box, "WASD"[i], 34, Color(TEXT.lerp(NIGHT, down), strength), HORIZONTAL_ALIGNMENT_CENTER, true)
+	outlined(Rect2(middle + Vector2(-200, 84), Vector2(400, 60)), "移动", 34, Color(TEXT, strength), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A new weapon and more of the same must not look alike: seal, colour and size of the character tell them apart.
