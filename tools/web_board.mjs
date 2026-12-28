@@ -64,33 +64,43 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'web-board-'));
 const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0',
 	`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 process.on('exit', () => { chrome.kill(); board?.kill(); });
-const port = await new Promise((done) => {
+const address = await new Promise((done) => {
 	let text = '';
 	chrome.stderr.on('data', (part) => {
 		text += part;
-		const found = text.match(/DevTools listening on ws:\/\/[^:]+:(\d+)/);
+		const found = text.match(/DevTools listening on (ws:\S+)/);
 		if (found) done(found[1]);
 	});
 });
 
-async function open(size) {
-	const [wide, high] = sizes[size];
-	const phone = size.startsWith('i');
-	const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-	const socket = new WebSocket(tab.webSocketDebuggerUrl);
+/** A connection to the browser or to one page: `send` a command, `heard` gets what comes by itself. */
+async function connect(to, heard = () => {}) {
+	const socket = new WebSocket(to);
 	await new Promise((done) => (socket.onopen = done));
 	let count = 0;
 	const waiting = new Map();
-	const said = [];
 	socket.onmessage = ({ data }) => {
 		const message = JSON.parse(data);
 		if (message.id) waiting.get(message.id)?.(message.result ?? message.error);
-		if (message.method === 'Runtime.consoleAPICalled') said.push(message.params.args.map((a) => a.value ?? a.description).join(' '));
-		if (message.method === 'Runtime.exceptionThrown') said.push('EXCEPTION ' + message.params.exceptionDetails.exception?.description);
+		else heard(message);
 	};
-	const send = (method, params = {}) => new Promise((done) => {
+	return (method, params = {}) => new Promise((done) => {
 		waiting.set(++count, done);
 		socket.send(JSON.stringify({ id: count, method, params }));
+	});
+}
+const browser = await connect(address);
+
+async function open(size) {
+	const [wide, high] = sizes[size];
+	const phone = size.startsWith('i');
+	const said = [];
+	// Everybody is a player of their own, with an empty store.
+	const { browserContextId } = await browser('Target.createBrowserContext');
+	const { targetId } = await browser('Target.createTarget', { url: 'about:blank', browserContextId });
+	const send = await connect(`ws://${new URL(address).host}/devtools/page/${targetId}`, (message) => {
+		if (message.method === 'Runtime.consoleAPICalled') said.push(message.params.args.map((a) => a.value ?? a.description).join(' '));
+		if (message.method === 'Runtime.exceptionThrown') said.push('EXCEPTION ' + message.params.exceptionDetails.exception?.description);
 	});
 	const see = async (expression) => {
 		const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -137,13 +147,13 @@ async function open(size) {
 	}
 	await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
 	const there = await until("document.getElementById('ready')?.hidden === false", 90);
-	return { there, see, until, press, key, shot, play, said, send, close: async () => { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } };
+	return { there, see, until, press, key, shot, play, said, send, close: () => browser('Target.closeTarget', { targetId }) };
 }
 
 const REPORT = "document.getElementById('rank').className === 'report' && !document.getElementById('rank').hidden";
 const TITLE = "document.getElementById('rank').className === 'title' && !document.getElementById('rank').hidden";
 const GONE = "document.getElementById('rank').hidden";
-const text = (id) => `document.querySelector('${id}').innerText`;
+const text = (id) => `document.querySelector('${id}').innerText.replace(/\\s+/g, ' ').trim()`;
 
 // ---- One player on a computer, from beginning to end ----
 
@@ -244,7 +254,7 @@ async function computer() {
 	await shot('report-train');
 	await press('#rank');
 	check(await until("document.getElementById('trouble').hidden === false"), 'the server is off: one sentence and another try', await see(text('#sheet')));
-	check((await see(text('#trouble'))).replace(/\s+/g, ' ') === '连不上世界榜。 再试一次', 'in these words', await see(text('#trouble')));
+	check(await see(text('#trouble')) === '连不上世界榜。 再试一次', 'in these words', await see(text('#trouble')));
 	await shot('off');
 	await key('Escape');
 	check(await see(REPORT), 'the game does not mind');
