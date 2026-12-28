@@ -17,7 +17,7 @@ const TOUCH := 1.35 # Metres from the mech at which it couples.
 const MOST := 8
 const TOP := 3 # Levels of a great one.
 const BLAST := 5.5 # Metres around the mech that a new great one sweeps.
-const PATIENCE := 5.0
+const PATIENCE := 4.0
 const SHOVE := 4.0 # Metres around the mech that a hit clears.
 const DEPTH := 0.7 # The view from above shortens the way up and down by this.
 const HEAD := 2.7 # Metres from the mech to the first one, from one row of great ones to the next, from one single to the next.
@@ -25,7 +25,8 @@ const ROW := 3.3
 const GAP := 2.05
 const ASIDE := 1.6
 const BEND := deg_to_rad(50.0)
-const MERGE := 60 # What each new great one takes from 將.
+const MERGE := 80 # What each new great one takes from 將.
+const OVERTIME := 7 # So often one brings a character when only 將 is left to beat.
 const GOLD := Color("ffcf3a")
 const JADE := Color("66f2cd")
 const BOSS_AT := 24.0 # Seconds before the end of the last stage at which 將 comes.
@@ -59,7 +60,7 @@ var loss := 3
 var double := "" # Of this kind two are enough.
 var wilds := 0.0 # Seconds from one 活 to the next, 0: none.
 var wide := 1.0 # Factor on the area of the great ones.
-var boss := 420 # Health of 將.
+var boss := 600 # Health of 將.
 var made := 0
 var longest := 0
 var missing := "" # What the player was waiting for in the end.
@@ -69,6 +70,7 @@ var _ghosts: Array[Car] = [] # Three that are becoming one.
 var _links: Array[Vector2] = [] # Where the rows of the train are.
 var _turn := 0
 var _wild := 0.0
+var _gift := 3.0
 var _dry := 0.0 # Seconds without the one that the player waits for.
 var _call := 0.0
 var _done := false
@@ -84,10 +86,10 @@ func stages() -> Array:
 	return [
 		{"seconds": 45.0, "crowd": 24, "beat": 1.7, "group": 6, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "file"], "crests": [{"arc": 12}, {"ring": 16}],
 			"knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [1, 1, 2, 6], "carry": 8, "kinds": 3},
-		{"seconds": 45.0, "crowd": 40, "beat": 1.7, "group": 8, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 20}, {"pincer": 24}],
-			"knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.5, "health": [3, 3, 4, 8], "carry": 9, "kinds": 4},
-		{"seconds": 48.0, "crowd": 56, "beat": 1.7, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 24}, {"pincer": 28}],
-			"knives": 0.8, "kin": 0.0, "elites": 0.0, "speed": 3.0, "health": [6, 6, 7, 12], "carry": 10, "kinds": 5},
+		{"seconds": 45.0, "crowd": 50, "beat": 1.7, "group": 8, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 20}, {"pincer": 24}],
+			"knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 3.0, "health": [4, 4, 5, 9], "carry": 9, "kinds": 4},
+		{"seconds": 48.0, "crowd": 70, "beat": 1.7, "group": 10, "core": 0.0, "raiders": 0, "lanes": 1, "forms": ["arc", "pincer", "file"], "crests": [{"ring": 24}, {"pincer": 28}],
+			"knives": 0.8, "kin": 0.0, "elites": 0.0, "speed": 3.8, "health": [9, 9, 10, 16], "carry": 10, "kinds": 5},
 	]
 
 
@@ -105,7 +107,7 @@ func setup() -> void:
 func begin(number: int) -> void:
 	if number > 1:
 		_deal(number)
-	_turn = plan().carry - 2 # The first group already brings one.
+	_turn = plan().carry / 2
 	_wild = 1.0
 	if number == 1:
 		app.tell("再收一个「%s」" % kinds[0], 30.0)
@@ -140,6 +142,12 @@ func _need(kind: String) -> int:
 func step(delta: float) -> void:
 	var here: Vector3 = app.pilot.global_position * Vector3(1, 0, 1)
 	_thirst(delta)
+	if app.run.number == 1 and _gift > 0.0:
+		_gift -= delta
+		if _gift <= 0.0: # The very first one lies between the mech and those who come: there it sweeps them away.
+			var foe: Node3D = app.strikes.closest(here, 30.0)
+			var way: Vector3 = (foe.global_position - here) * Vector3(1, 0, 1) if foe else Vector3.BACK
+			_drop(kinds[0], here + way.limit_length(5.5), 10.0)
 	_gather(here, delta)
 	_follow(here, delta)
 	_strike(delta)
@@ -156,18 +164,18 @@ func _cast(kind: String) -> String:
 	if kind != "口":
 		return kind
 	_turn += 1
-	if _turn < plan().carry:
+	if _turn < (plan().carry if app.run.left > 0.0 else OVERTIME):
 		return kind
 	_turn = 0
 	return _next()
 
 
 ## Who waits long enough gets it: after PATIENCE seconds without one the next one is what the player waits for.
-## Of the others every third one goes with the end of the tail, so that a player who keeps it clean gets on.
+## Of the others a few more go with the end of the tail, so that a player who keeps it clean gets on.
 func _next() -> String:
 	if _dry > PATIENCE or told.first < 0.0 and _dry > 0.0:
 		return wanted()
-	if tail and randf() < 0.33:
+	if tail and randf() < 0.15:
 		return tail[-1].kind
 	return kinds.pick_random()
 
@@ -516,7 +524,7 @@ func _show_lying(car: Car, want: String, beat: float) -> void:
 	place.origin += Vector3(0, 0.2, 0.55) if car.age >= 0.0 else Vector3.ZERO
 	convoy.letter(car.kind, place, beat if good else 0.0, 0.5 if late else 0.0, 1.0 if good or not want else 0.6)
 	var color: Color = GOLD if good else Letters.LOOKS[car.kind][1]
-	convoy.mark(car.spot, 1.9 if good else 1.45, color, car.left / LIFE, 1.0 if good else 0.0, 0.8)
+	convoy.mark(car.spot, 1.9 if good else 1.45, color, minf(1.0, car.left / LIFE), 1.0 if good else 0.0, 0.8)
 	if good:
 		convoy.arrow(at + Vector3(0, 2.5 + 0.35 * beat, 0), 1.3)
 
