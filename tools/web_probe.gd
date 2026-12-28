@@ -345,7 +345,7 @@ func _trial() -> void:
 	_tell(1)
 	app.selected = opt.mech
 	app._open_trial(opt.mode)
-	while not "rules" in current_scene:
+	while not (current_scene and "rules" in current_scene):
 		await process_frame
 	app = current_scene
 	app.rules.parade()
@@ -355,6 +355,9 @@ func _trial() -> void:
 		app.strikes.strike(element, app.pilot.global_position, Vector3.FORWARD)
 		app.strikes.land(app.pilot.global_position + Vector3(4, 0, 0), 3.0, Color.WHITE)
 		await _measure("blow " + element, 3.0)
+	for i in 10: # What the mech carries grows twice more, and its own shots with it.
+		app.strikes.arm(app.strikes.LIST.keys()[i % 5])
+	await _measure("armed 3", 5.0)
 	app.evolve()
 	for glyph: String in ["死", "將"]:
 		app.send(glyph, 60, app.keep if app.keep else app.pilot)
