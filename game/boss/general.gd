@@ -31,13 +31,12 @@ const QUARRY_RADIUS := 1.7
 const FOOT := Vector2(2.4, 0.6)
 ## Seconds: the drop onto the board, and the pause when it changes.
 const ENTRY := 1.0
-const DROP := 13.0
 const SHIFT := 1.6
 const LEAP := 1.0
 const LEAP_HEIGHT := 5.0
 ## Where it stands beside the core. A little towards the camera, or the high view cuts off its head.
 const POST := Vector2(4.5, 2.0)
-## Metres between the files and the ranks of the board.
+## About so many metres lie between the files and the ranks of the board. See _files() and _ranks().
 const FILE := 3.5
 const RANK := 28.0 / 9.0
 const STAGGER := 0.45
@@ -337,17 +336,29 @@ func _give_order(warning: float) -> bool:
 ## The file or the rank closest to the pilot. If that one is still marked, its neighbour.
 func _mark_lane(file: bool) -> void:
 	var near := _aim(quarry.global_position)
-	var index := clampi(roundi(near.x / FILE), -4, 4) if file else clampi(roundi(near.z / RANK + 0.5), -4, 5)
-	var place := index * FILE if file else (index - 0.5) * RANK
+	var most := _files() if file else _ranks()
+	var gap := Board.edge / most if file else Board.edge * 2.0 / (most * 2 + 1)
+	var index := clampi(roundi(near.x / gap), -most, most) if file else clampi(roundi(near.z / gap + 0.5), -most, most + 1)
+	var place := index * gap if file else (index - 0.5) * gap
 	var free: Lane
 	for lane in _lanes:
 		if not lane.live:
 			free = lane
 		elif lane.file == file and not lane.struck and is_equal_approx(lane.place, place):
-			var side := -signf(place) if absf(place) > 13.0 else signf((near.x if file else near.z) - place + 0.001)
-			place += side * (FILE if file else RANK)
+			var side := -signf(place) if absf(place) > Board.edge - 1.0 else signf((near.x if file else near.z) - place + 0.001)
+			place += side * gap
 	if free:
 		free.begin(file, place, near, _span, signf(_dice.randf() - 0.5))
+
+
+## Files to each side of the middle one, and ranks to each side of the river: the last ones run along the edge of the
+## board, 4 and 4 in the siege, 6 and 6 on the larger one of the short modes.
+func _files() -> int:
+	return roundi(Board.edge / FILE)
+
+
+func _ranks() -> int:
+	return floori(Board.edge / RANK)
 
 
 ## The direction of the gap in the ring: a short way from the pilot and on the board.
@@ -369,11 +380,12 @@ func _call_up(count: int) -> void:
 	for i in count:
 		var at := Vector3.ZERO
 		for attempt in 12:
-			var along := _dice.randf_range(-12.0, 12.0)
+			var along := _dice.randf_range(2.0 - Board.edge, Board.edge - 2.0)
+			var out := Board.edge - 0.8
 			match _dice.randi_range(0, 2):
-				0: at = Vector3(-13.2, 0, along)
-				1: at = Vector3(13.2, 0, along)
-				2: at = Vector3(along, 0, -13.2)
+				0: at = Vector3(-out, 0, along)
+				1: at = Vector3(out, 0, along)
+				2: at = Vector3(along, 0, -out)
 			if _flat(at - _aim(Vector3.ZERO)).length() > 9.0:
 				break
 		_calls[i].global_position = at + Vector3.UP * 0.07
@@ -473,7 +485,7 @@ func _pose(delta: float) -> void:
 	# It comes down from the sky.
 	var fallen := clampf(_clock / ENTRY, 0.0, 1.0) if _phase == Phase.ENTER else 1.0
 	var arc := clampf(_remain / LEAP, 0.0, 1.0) if _phase == Phase.LEAP else 0.0
-	_figure.position.y = DROP * (1.0 - fallen * fallen) + LEAP_HEIGHT * 4.0 * arc * (1.0 - arc)
+	_figure.position.y = (Board.edge - 1.0) * (1.0 - fallen * fallen) + LEAP_HEIGHT * 4.0 * arc * (1.0 - arc)
 
 
 func _settle(at: Vector3) -> void:

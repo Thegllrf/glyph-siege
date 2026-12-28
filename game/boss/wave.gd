@@ -34,6 +34,7 @@ func _init() -> void:
 	_wall = _layer(hoop, _fire)
 	_wall.position.y = RISE * 0.5
 	_fire.set_shader_parameter("rise", RISE)
+	_fire.set_shader_parameter("board", Board.edge + 0.1)
 	_fire.set_shader_parameter("front", 99.0)
 	for skin: ShaderMaterial in [_mark, _fire]:
 		skin.set_shader_parameter("half_gap", GAP)
