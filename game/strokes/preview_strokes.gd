@@ -76,6 +76,7 @@ func _reports() -> void:
 	app.tally.rares = 2
 	app.run.held = 5
 	app.arrival.beaten = {"死": 1}
+	app.deeds.counts = {"chick": 1, "pecked": 3}
 	for i in 5:
 		app.siege.bag.add(["ink", "reed", "cartwheel", "tenon", "beads"][i])
 	Options.begin_round("車", 6)
@@ -92,6 +93,8 @@ func _reports() -> void:
 	await create_timer(0.5).timeout
 	app.tally.rares = 3
 	app.arrival.beaten = {"死": 1, "將": 1}
+	app.deeds.slot._state = {"chick": 126, "granny": 118, "imp": 97, "pecked": 341}
+	app.deeds.counts = {"chick": 12, "granny": 1, "pecked": 14}
 	app.run.held = 9
 	Options.begin_round("車", 10)
 	app.run.win_siege()

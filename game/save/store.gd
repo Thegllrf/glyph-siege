@@ -4,6 +4,7 @@ extends RefCounted
 ##   progress.json  difficulties and records. A cloud save may carry this file alone.
 ##   settings.json  volume, picture, full screen: they belong to the machine.
 ##   strokes.json   ink and strokes, written by strokes/book.gd. It belongs into a cloud save too.
+##   deeds.json     how often 雨 became a 鸡 and the like, written by finale/deeds.gd. The same.
 ## Each has a .bak beside it, the version before, for the day when the file turns out damaged.
 
 const PROGRESS := "progress.json"
