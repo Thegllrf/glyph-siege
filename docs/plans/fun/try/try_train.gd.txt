@@ -1,0 +1,110 @@
+extends SceneTree
+## Bots for the rough test of the train. --bot=circle|wander|flee|greedy|plan --seed --chassis --shots=dir --limit=s
+const MOVES := ["move_left", "move_right", "move_up", "move_down"]
+var bot := "plan"
+var chance := RandomNumberGenerator.new()
+var chassis := "車"
+var out := ""
+var limit := 240.0
+var train: Node3D
+var main: Node
+var frames := 0
+var wait := 0
+var goal := Vector2.ZERO
+var shot := 0
+var nobite := false
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--bot="): bot = arg.get_slice("=", 1)
+		if arg.begins_with("--seed="):
+			chance.seed = int(arg.get_slice("=", 1)); seed(chance.seed)
+		if arg.begins_with("--chassis="): chassis = arg.get_slice("=", 1)
+		if arg.begins_with("--shots="): out = arg.get_slice("=", 1)
+		if arg.begins_with("--limit="): limit = float(arg.get_slice("=", 1))
+		if arg == "--nobite": nobite = true
+	change_scene_to_file("res://core/main.tscn")
+func axis(less: String, more: String, v: float) -> void:
+	for pair: Array in [[less, -v], [more, v]]:
+		if float(pair[1]) > 0.05: Input.action_press(pair[0], clampf(pair[1], 0, 1))
+		else: Input.action_release(pair[0])
+func press(code: Key) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code; ev.physical_keycode = code; ev.pressed = down
+		Input.parse_input_event(ev)
+func flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
+func steer() -> void:
+	wait -= 1
+	if wait > 0: return
+	wait = chance.randi_range(12, 22) if bot != "circle" else 1
+	var here := flat(main.pilot.global_position)
+	var push := Vector2.ZERO
+	match bot:
+		"circle":
+			push = Vector2(-here.y, here.x).normalized() + here.normalized() * (6.0 - here.length()) * 0.5
+		"wander":
+			if here.distance_to(goal) < 1.5 or goal == Vector2.ZERO:
+				goal = Vector2(chance.randf_range(-11, 11), chance.randf_range(-11, 11))
+			push = (goal - here).normalized()
+		_:
+			var fear := Vector2.ZERO
+			for mob: Node3D in get_nodes_in_group("mobs"):
+				var away := here - flat(mob.global_position)
+				var d := maxf(away.length(), 0.2)
+				if d < 3.6: fear += away / d / (d * d)
+			fear += Vector2(-here.y, here.x).normalized() * 0.1 - here * maxf(here.length() - 9.0, 0.0) * 0.05
+			var best := 0.0
+			var to := Vector2.INF
+			if bot in ["greedy", "plan"]:
+				var tail: Array = train.tail
+				for car in train.lying:
+					var way := flat(car.position) - here
+					var d := way.length()
+					if d / 7.0 > car.left: continue
+					var worth := 1.0
+					if bot == "plan":
+						var last: String = tail[-1].kind if tail else ""
+						worth = 8.0 if car.kind == train.wanted() else (3.0 if car.kind == last or last == "" else (0.0 if train.wanted() else 0.8))
+					var danger := 0.0
+					for mob: Node3D in get_nodes_in_group("mobs"):
+						if flat(mob.global_position).distance_to(flat(car.position)) < 1.6: danger += 1.0
+					worth = worth / (1.5 + d) / (1.0 + danger)
+					if worth > best:
+						best = worth; to = way
+				if bot == "plan" and train.wanted(): # Go around what does not fit.
+					for car in train.lying:
+						var away := here - flat(car.position)
+						if car.kind != train.wanted() and away.length() < 2.0: fear += away.normalized() * 0.35
+			push = fear.normalized() * minf(1.0, fear.length() * 2.5)
+			if to.is_finite(): push = push * 0.9 + to.normalized()
+			push = push.normalized().rotated(chance.randf_range(-0.3, 0.3))
+	push = push.limit_length(1.0)
+	axis("move_left", "move_right", push.x)
+	axis("move_up", "move_down", push.y)
+func _process(_d: float) -> bool:
+	if not train:
+		if not current_scene or not current_scene.is_node_ready(): return false
+		main = current_scene
+		main._select_chassis(chassis)
+		main.start(480)
+		train = load("res://train.gd").new()
+		main.arena.add_child(train)
+		train.setup(main)
+		train.bites_on = not nobite
+		return false
+	frames += 1
+	main.siege.track.pending = 0
+	if main.siege.step == 2:
+		if frames % 6 == 0: press(KEY_ENTER)
+		return false
+	main.siege._bursts.clear()
+	steer()
+	if out and train.clock > shot * 2.0 + 1.0:
+		root.get_texture().get_image().save_jpg("%s/%s%03d.jpg" % [out, bot, shot], .85)
+		shot += 1
+	if main.run.finished or train.clock >= limit:
+		var l: Dictionary = train.log_
+		var t: float = l.time
+		print("TRAIN bot=%s seed=%d mech=%s end=%.0f dead=%s kills=%d dropped=%d picked=%d expired=%d words=%d first=%.0f hits=%d broke=%d bites=%d pushed=%d kinds=%d longest=%d mean=%.1f bare=%.0f%% waiting=%.0f%% near=%.0f%% times=%s" % [bot, chance.seed if false else 0, chassis, t, train.dead_at >= 0, main.run.kills, l.dropped, l.picked, l.expired, l.words, l.first, l.hits, l.broke, l.bites, l.pushed, l.kinds, l.longest, l.sum / t, 100 * l.bare / t, 100 * l.waiting / t, 100 * l.wanted_near / maxf(l.waiting, .01), train.word_times.slice(0, 8).map(func(x: float) -> int: return int(x))])
+		quit()
+	return false

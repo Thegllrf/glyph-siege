@@ -1,0 +1,25 @@
+extends SceneTree
+const Words := preload("res://zaozi/words.gd")
+func _initialize() -> void:
+	var f: Font = load("res://fonts/serif.otf")
+	var no := ""
+	for ch in "吕杜伙吐品晶昌朋香问间闲灿雹泡胞码吗肚坐们杰淋佃汕钥咆杳束叭只仕古叶加另可司砳沝双斬連轟闖像晒":
+		if not f.has_char(ch.unicode_at(0)): no += ch
+	print("missing in serif: ", no)
+	var worst := 0.0
+	var sum := 0.0
+	var tris := 0
+	for w: String in Words.WORDS:
+		var a := Time.get_ticks_usec()
+		var m := TextMesh.new()
+		m.font = f
+		m.text = w
+		m.font_size = 48
+		m.pixel_size = 0.05
+		m.depth = 0.4
+		m.curve_step = 3.0
+		var n := m.get_faces().size() / 3
+		var d := (Time.get_ticks_usec() - a) / 1000.0
+		worst = maxf(worst, d); sum += d; tris = maxi(tris, n)
+	print("31 characters: mean %.2f ms, worst %.2f ms, most triangles %d" % [sum / 31, worst, tris])
+	quit()
