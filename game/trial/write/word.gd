@@ -4,7 +4,8 @@ extends RefCounted
 const Book := preload("res://trial/write/book.gd")
 const Ink := preload("res://trial/write/ink.gd")
 const Stage := preload("res://fx/stage.gd")
-const MERGE := 0.34 # Seconds before it hits the ground: its parts rise, become one and fall.
+const MERGE := 0.5 # Seconds before it hits the ground: its parts rise, become one and fall.
+const RISE := 0.5 # The share of that for the way up.
 const FOLLOW := 3.0 # How far behind the mech 从 and 众 walk.
 const PACE := 9.0
 const FANNED := 1.8 # How much faster everybody beside 灶 is.
@@ -128,20 +129,13 @@ func act() -> void:
 			_rules.wave(at, 3.6, color, 0.45)
 		"林":
 			_blow(1.0, 0.85)
-			_rules.grip.hold(strikes.near(place(), reach()), 1.6)
 		"炎": _blow(1.0, 1.0)
 		"吐": _blow(1.0, 0.9)
-		"森":
-			_blow(2.0, 1.55)
-			_rules.grip.hold(strikes.near(place(), reach()), 1.8)
+		"森": _blow(2.0, 1.55)
 		"焱": _blow(2.0, 1.75)
-		"品":
-			_blow(2.0, 1.4)
-		"众":
-			_blow(2.0, 1.3)
-		"垚":
-			_blow(2.0, 1.9)
-			_rules.grip.push(strikes.near(place(), reach()), place(), 3.0)
+		"品": _blow(2.0, 1.4)
+		"众": _blow(2.0, 1.3)
+		"垚": _blow(2.0, 1.9)
 
 
 ## The great blow when a third part has come down: the whole neighbourhood.

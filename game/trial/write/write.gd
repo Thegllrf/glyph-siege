@@ -15,20 +15,23 @@ const STEP := 2.3 # From a part to the middle of the square beside it.
 const GROW := 2.9 # Metres in which a third part joins a character.
 const MOST := 4 # Characters at once.
 const CROWD := 5 # Parts at once, on the board and on enemies.
-const EVERY := 2.0 # Seconds between two carriers.
-const PATIENCE := 0.7 # Seconds with a part in hand and no partner until one falls from the sky.
+const EVERY := 1.9 # Seconds between two carriers,
+const HURRY := 0.8 # and while hardly anything is there.
+const PATIENCE := 0.4 # Seconds with a part in hand and no partner until one falls from the sky.
 const VIEW := 11.0 # Metres: what the player surely sees.
+const YARD := 11.5 # Metres around the core in which parts come to lie: what is written there protects it.
+const CORE := 40 # Health of the core on top of what it has.
 const BLOW := 4.8 # How far a character throws everybody back when it comes down.
 const STAGES := [
-	{"seconds": 45.0, "crowd": 24, "beat": 1.7, "group": 6, "core": 0.4, "raiders": 5, "lanes": 1, "forms": ["file", "arc"],
-		"crests": [{"arc": 12}, {"ring": 14}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.8, "health": [2, 2, 3, 5]},
-	{"seconds": 50.0, "crowd": 40, "beat": 1.6, "group": 8, "core": 0.4, "raiders": 6, "lanes": 2, "forms": ["arc", "file", "pincer"],
-		"crests": [{"pincer": 18}, {"ring": 20}], "knives": 0.3, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [4, 4, 5, 8]},
-	{"seconds": 60.0, "crowd": 56, "beat": 1.5, "group": 10, "core": 0.4, "raiders": 7, "lanes": 2, "forms": ["file", "pincer", "arc"],
-		"crests": [{"ring": 22}, {"front": 10, "arc": 12}], "knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.0, "health": [6, 6, 7, 12]},
+	{"seconds": 45.0, "crowd": 34, "beat": 1.6, "group": 8, "core": 0.45, "raiders": 7, "lanes": 1, "forms": ["file", "arc"],
+		"crests": [{"arc": 14}, {"ring": 16}], "knives": 0.0, "kin": 0.0, "elites": 0.0, "speed": 1.9, "health": [2, 2, 3, 5]},
+	{"seconds": 50.0, "crowd": 56, "beat": 1.5, "group": 11, "core": 0.4, "raiders": 8, "lanes": 2, "forms": ["arc", "file", "pincer"],
+		"crests": [{"pincer": 22}, {"ring": 24}], "knives": 0.4, "kin": 0.0, "elites": 0.0, "speed": 2.0, "health": [4, 4, 5, 8]},
+	{"seconds": 60.0, "crowd": 70, "beat": 1.5, "group": 12, "core": 0.35, "raiders": 6, "lanes": 2, "forms": ["file", "pincer", "arc"],
+		"crests": [{"ring": 26}, {"front": 12, "arc": 14}], "knives": 0.6, "kin": 0.0, "elites": 0.0, "speed": 2.0, "health": [5, 5, 6, 12]},
 ]
 const LORD_AT := 24.0 # Seconds before the end of the last stage.
-const LORD_HEALTH := 130
+const LORD_HEALTH := 220
 
 ## Every character ever written on this computer: character -> how often.
 static var album := Slot.new("write.json", 1, func(state: Dictionary) -> bool: return state.has("words"))
@@ -64,6 +67,7 @@ func stages() -> Array:
 func setup() -> void:
 	add_child(grip)
 	add_child(_ink)
+	app.keep.grow(CORE)
 	app.pilot.position = Vector3(-6.5, 0, 5.0)
 	# The very first walk writes a character: 木 lies ahead, and behind it 口, whose upper square is on the way.
 	_lay("木", Vector2(-2.6, 5.6), 1000.0)
@@ -159,9 +163,9 @@ func _load() -> void:
 			best = mob
 	if not best:
 		return
-	_wait = EVERY
 	var piece := _next()
 	carriers[best] = piece
+	_wait = EVERY if parts.size() + carriers.size() > 1 else HURRY
 	best.destroyed.connect(func() -> void:
 		if carriers.get(best) == piece:
 			carriers.erase(best)
@@ -179,11 +183,7 @@ func _next() -> String:
 func _arrange() -> void:
 	while queue.size() < 4:
 		queue.append(_deal())
-	var wants: Array = [hand] if hand and not can_write() else []
-	if not wants:
-		wants = parts.map(func(part: Dictionary) -> String: return part.piece) + carriers.values()
-		if hand:
-			wants.append(hand)
+	var wants := _lonely()
 	if not wants or wants.any(func(one: String) -> bool: return Book.fits(one, queue[0])):
 		return
 	for i in range(1, queue.size()):
@@ -194,6 +194,16 @@ func _arrange() -> void:
 	if good:
 		queue.push_front(good.pick_random())
 		queue.pop_back()
+
+
+## The parts that the next one should go with: that in hand, then those without a partner, then any.
+func _lonely() -> Array:
+	if hand and not can_write():
+		return [hand]
+	var all: Array = parts.map(func(part: Dictionary) -> String: return part.piece) + carriers.values()
+	var alone := range(all.size()).filter(func(i: int) -> bool:
+		return not range(all.size()).any(func(k: int) -> bool: return k != i and Book.fits(all[i], all[k])))
+	return alone.map(func(i: int) -> String: return all[i]) if alone else all
 
 
 func _deal() -> String:
@@ -209,7 +219,7 @@ func _deal() -> String:
 func _lay(piece: String, at: Vector2, stay := LIFE, from := Vector3.INF) -> void:
 	var limit := Vector2.ONE * (Board.edge - STEP - 1.4)
 	for turn in 8:
-		at = at.clamp(-limit, limit)
+		at = at.limit_length(YARD).clamp(-limit, limit)
 		at = _apart(at, Vector2.ZERO, 5.0)
 		for part in parts:
 			at = _apart(at, part.at, 5.2)
@@ -296,9 +306,11 @@ func _write(glyph: String, at: Vector2, from: Array) -> void:
 	word.from = from
 	hand = ""
 	_lock = 0.3
+	if words.size() >= MOST: # The large ones stay longer than the small ones.
+		var small := words.filter(func(one: Word) -> bool: return not one.big)
+		_leave(small[0] if small else words[0])
 	words.append(word)
-	if words.size() > MOST:
-		_leave(words[0])
+	app.strikes.land(word.place(), BLOW * (1.6 if word.big else 1.0), Book.color(glyph), Word.MERGE)
 	written.append(glyph)
 	if not album.look().get("words", {}).has(glyph) and not fresh.has(glyph):
 		fresh.append(glyph)
@@ -310,12 +322,11 @@ func _write(glyph: String, at: Vector2, from: Array) -> void:
 
 ## It has come down.
 func landed(word: Word) -> void:
-	var reach := BLOW * (1.7 if word.big else 1.0)
+	var reach := BLOW * (1.6 if word.big else 1.0)
 	var mobs: Array = app.strikes.near(word.place(), reach)
 	grip.push(mobs, word.place(), 4.0 if word.big else 2.8)
 	word.hits += mobs.size()
 	app.strikes.harm(mobs, roundi(3 * app.strikes.power))
-	app.strikes.land(word.place(), reach, Book.color(word.glyph))
 	wave(word.at, reach, Book.color(word.glyph), 0.6)
 	app.sfx.cue("cannon")
 	if word.big:
@@ -464,8 +475,10 @@ func _show_part(part: Dictionary, me: Vector2) -> void:
 	var at: Vector3 = part.from.lerp(down, fly) + Vector3(0, sin(fly * PI) * 1.2, 0)
 	_ink.sheet(Ink.PAPER, part.at, 1.25, tint, clampf(part.left / LIFE, 0.0, 1.0), fly)
 	var ends: float = part.left
-	if ends > 2.5 or fmod(ends, 0.4) > 0.13: # It blinks before it is gone.
-		_ink.solid(part.piece, at + Vector3(0, 0.08 + 0.08 * sin(_ink.now * 3.0 + part.at.x), 0), 1.9, tint)
+	if fly < 1.0:
+		_ink.solid(part.piece, at, 1.9, tint)
+	elif ends > 2.5 or fmod(ends, 0.4) > 0.13: # It blinks before it is gone.
+		_ink.flat(part.piece, part.at, 2.1, tint, 0.3 + 0.06 * sin(_ink.now * 3.0 + part.at.x), 1.0, true)
 	var far: float = me.distance_to(part.at)
 	if not hand or far > VIEW + 1.0:
 		return
@@ -484,20 +497,20 @@ func _show_word(word: Word) -> void:
 	if word.age < 0.0: # Its parts rise and meet, then it falls.
 		var way := 1.0 + word.age / Word.MERGE
 		var top := word.place() + Vector3(0, 5.5, 0)
-		if way < 0.6:
+		if way < Word.RISE:
 			for piece: Array in word.from:
-				_ink.solid(piece[0], piece[1].lerp(top, ease(way / 0.6, 0.5)), 1.9, tint)
+				_ink.solid(piece[0], piece[1].lerp(top, ease(way / Word.RISE, 0.5)), 1.9, tint)
 		else:
-			_ink.solid(word.glyph, top.lerp(word.place(), ease((way - 0.6) / 0.4, 2.4)), high, tint, 1.25)
+			_ink.solid(word.glyph, top.lerp(word.place(), ease((way - Word.RISE) / (1.0 - Word.RISE), 2.4)), high, tint, 1.25)
 		return
 	var press := exp(-word.age * 9.0) * cos(word.age * 26.0) * 0.35 # It rings after the blow.
 	var hop := sin(word.kick * PI) * 0.5
 	var ends := word.left < 3.0 and fmod(word.left, 0.5) < 0.12
 	_ink.sheet(Ink.CLOCK, word.at, 2.3 if word.big else 1.7, tint, word.left / word.full)
 	if word.glyph in ["休", "呆"]:
-		_ink.sheet(Ink.GROUND, word.at, word.reach(), tint, 0.55 + 0.3 * word.kick)
-	else:
-		_ink.sheet(Ink.REACH, word.at, word.reach(), tint)
+		_ink.sheet(Ink.GROUND, word.at, word.reach(), tint, 0.6 + 0.4 * word.kick)
+	elif word.kick > 0.0: # Only when it does something, or the board is full of circles.
+		_ink.sheet(Ink.REACH, word.at, word.reach(), tint, 0.0, word.kick)
 	if not ends:
 		_ink.solid(word.glyph, word.place() + Vector3(0, 0.1 + hop, 0), high * (1.0 + 0.1 * hop), tint, 1.0 - press)
 	var next := Book.grown(word.glyph, hand)

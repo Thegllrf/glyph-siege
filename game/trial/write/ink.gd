@@ -74,11 +74,11 @@ func solid(text: String, at: Vector3, high: float, color: Color, stretch := 1.0,
 	node.transform = Transform3D(Basis.from_euler(Vector3(LEAN, 0, turn)).scaled_local(size), at + Vector3(0, high * stretch * 0.40, 0))
 
 
-## Written flat on the ground.
-func flat(text: String, at: Vector2, high: float, color: Color) -> void:
+## Written flat on the ground, or a little above it.
+func flat(text: String, at: Vector2, high: float, color: Color, up := 0.07, thick := 0.1, stands := false) -> void:
 	var node := _take(text)
-	node.material_override = _paint(color, false)
-	node.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled_local(Vector3(high, high, 0.1)), Vector3(at.x, 0.07, at.y))
+	node.material_override = _paint(color, stands)
+	node.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled_local(Vector3(high, high, thick)), Vector3(at.x, up, at.y))
 
 
 func _take(text: String) -> MeshInstance3D:

@@ -22,7 +22,7 @@ float band(float d, float w) {
 
 // Three chevrons that run towards -y.
 float chevrons(vec2 p, float count, float speed) {
-	float along = (p.y + abs(p.x) * 0.75) * count + now * speed;
+	float along = (p.y - abs(p.x) * 0.75) * count + now * speed;
 	return smoothstep(0.42, 0.5, abs(fract(along) - 0.5) + 0.12) * step(abs(p.x), 0.5);
 }
 
@@ -90,7 +90,7 @@ vec4 ground(vec2 p, float left) {
 	float veins = 1.0 - smoothstep(0.0, 0.09, abs(noise(p * 5.0 + own.w * 9.0) * 0.65 + noise(p * 13.0) * 0.35 - 0.5));
 	float body = (1.0 - smoothstep(0.90, 0.97, r));
 	float rim = band(r - 0.93, 0.025);
-	return over(glow(tint, (rim * 0.9 + veins * body * 0.55 + body * 0.13) * left), vec4(INK * 3.0, 1.0) * body * 0.15 * left);
+	return over(glow(tint, (rim * 0.7 + veins * body * 0.22 + body * 0.08) * left), vec4(INK * 3.0, 1.0) * body * 0.12 * left);
 }
 
 void fragment() {
