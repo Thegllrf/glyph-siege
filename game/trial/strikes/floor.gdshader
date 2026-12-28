@@ -43,7 +43,8 @@ void vertex() {
 		far = form.x;
 	}
 	face = VERTEX.xy;
-	at += (cross(ahead, vec3(0.0, 1.0, 0.0)) * VERTEX.x * form.x + ahead * VERTEX.y * far) * step(0.0, age) * step(age, life);
+	vec3 side = cross(ahead, abs(ahead.y) > .5 ? normalize(CAMERA_POSITION_WORLD - at) : vec3(0.0, 1.0, 0.0)); // One that stands up looks at the camera.
+	at += (side * VERTEX.x * form.x + ahead * VERTEX.y * far) * step(0.0, age) * step(age, life);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 }
 

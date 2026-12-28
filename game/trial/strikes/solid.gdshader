@@ -31,9 +31,9 @@ const float CRASH = 0.36; // A rock is down again.
 const float GRAVITY = 24.0;
 
 const vec3 DARK[5] = { vec3(.13, .055, .010), vec3(.008, .026, .008), vec3(.010, .045, .16), vec3(.12, .018, .006), vec3(.012, .008, .006) };
-const vec3 BODY[5] = { vec3(.72, .40, .055), vec3(.035, .125, .020), vec3(.05, .30, .80), vec3(.75, .20, .02), vec3(.095, .058, .030) };
+const vec3 BODY[5] = { vec3(.72, .40, .055), vec3(.035, .125, .020), vec3(.05, .30, .80), vec3(.75, .20, .02), vec3(.072, .043, .023) };
 const vec3 PALE[5] = { vec3(1.25, 1.0, .52), vec3(.55, .95, .22), vec3(.75, 1.05, 1.25), vec3(1.3, .85, .30), vec3(.95, .74, .44) };
-const vec3 GLOW[5] = { vec3(1.5, 1.0, .30), vec3(.45, 1.4, .14), vec3(.25, .85, 1.5), vec3(1.5, .62, .10), vec3(1.45, .72, .14) };
+const vec3 GLOW[5] = { vec3(1.5, 1.0, .30), vec3(.30, 1.15, .10), vec3(.25, .85, 1.5), vec3(1.5, .62, .10), vec3(1.45, .72, .14) };
 const vec3 KEY = vec3(-.5003, .7205, .4803); // The long box of light in bone/lacquer.gdshaderinc.
 
 mat3 stand(vec3 up, float turn) {
@@ -91,8 +91,8 @@ void vertex() {
 		body = VERTEX * vec3(thick, tall, thick);
 		vec3 up = normalize(aim + vec3(sin(seed * 50.0), 0.0, cos(seed * 50.0)) * .06 * sin(age * 9.0 + seed * 9.0));
 		turn = stand(up, seed * 6.28);
-		at.y -= .10;
-		heat.x = exp(-6.0 * age);
+		at.y -= .06 + .11 * size; // The foot is cut off flat.
+		heat.x = exp(-9.0 * age);
 	} else if (kind == ROCK) {
 		float up = 1.0 - pow(1.0 - clamp(age / .20, 0.0, 1.0), 2.6);
 		float down = clamp((age - .25) / (CRASH - .25), 0.0, 1.0);
@@ -136,7 +136,8 @@ void vertex() {
 			at = mech + vec3(0.0, aim.y * pop, -.62) + out_ * (far + size * pop * (1.0 + .28 * beat));
 		} else if (way == 1) {
 			float angle = aim.z + now * 1.25;
-			at = mech + vec3(cos(angle) * far, aim.y * pop + .13 * sin(now * 2.1 + aim.z * 5.0) + beat * .9, sin(angle) * far * .92);
+			// High behind the mech, low in front of it: nothing may cover the character.
+			at = mech + vec3(cos(angle) * far, (aim.y - 1.15 * sin(angle)) * pop + .13 * sin(now * 2.1 + aim.z * 5.0) + beat * .9, sin(angle) * far);
 			turn = tumble(seed * 6.0 + now * .8, seed);
 		} else {
 			vec3 out_ = vec3(cos(aim.z), 0.0, sin(aim.z));
@@ -181,8 +182,10 @@ void fragment() {
 		float seam = 1.0 - smoothstep(.02, .10, texture(grain, q.xy * .55 + q.zx * .35).b);
 		c += GLOW[4] * seam * (.22 + 1.5 * heat.x);
 	} else if (wood) {
-		c = mix(c * vec3(1.5, .70, .75), c + PALE[1] * .50 * smoothstep(.50, 1.0, own.y), smoothstep(.0, .55, own.y));
-		c *= paint == 1 ? 1.25 : .9;
+		float bark = texture(grain, vec2(own.x * 1.7 + own.z * 2.3, own.y * .45)).g;
+		c = mix(vec3(.060, .030, .022) * (.35 + lit), c, smoothstep(.10, .62, own.y + (bark - .5) * .5)); // Bark below, green above.
+		c *= (paint == 1 ? 1.5 : .55) * (.55 + .9 * bark);
+		c += (PALE[1] * .75 + GLOW[1] * .25) * smoothstep(.74, 1.0, own.y) * (paint == 1 ? 1.0 : .6);
 	} else if (paint == 1 && tint > 0) {
 		c = mix(c, PALE[tint] * (.25 + .75 * lit), .42);
 	} else if (paint >= 2) {
@@ -191,6 +194,6 @@ void fragment() {
 	if (!stone && !wood && paint < 2) { // A thin line of light down the middle of the blade.
 		c += GLOW[tint] * (.55 + heat.x) * (1.0 - smoothstep(.006, .016, abs(own.x))) * step(.1, own.y);
 	}
-	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? .18 : (wood ? .60 : .80)));
+	c = mix(c, GLOW[tint] * (.65 + .5 * lit), clamp(heat.x, 0.0, 1.0) * (stone ? .18 : (wood ? .42 : .80)));
 	ALBEDO = shown(c);
 }
