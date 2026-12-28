@@ -11,6 +11,7 @@
 - **Raise `VERSION` in `last/last.gd`** when an old variable means something else, or when a siege of the version before should not go on. Players then lose the one siege that waits. A new variable, item or number needs no new version: what the file does not have keeps the value of a new game.
 - `python3 -I tools/play_on.py GODOT --chassis=馬 --tier=2` plays a siege twice, once without a stop and once with a new process after every break, and compares every line. Run it after changes to anything in the siege. `--wild` also calls, turns, locks and changes the mech, `--dump=FROM:TO` prints all values between two ticks to find what differs.
 - One siege brings its ink only once: `strokes.json` knows the number of the last one and what it got (`game`, `given`).
+- `deeds.json` (`finale/deeds.gd`) adds up how often 雨 became a 鸡, 奶奶 blew up and so on, for the report. A siege is added when it is over, so one that is left for good does not count.
 
 The rest of this page describes `profile.gd`, a module from the first round that the game does not load yet.
 

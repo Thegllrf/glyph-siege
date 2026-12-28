@@ -55,8 +55,27 @@ func _paint() -> void:
 		_plate(strip, Color("0a1414ee"), HAIR, 16)
 		_text("+%d 墨" % Tally.sum(paper._rows), strip.position.x + 30, strip.position.y + 88, 56, BRASS)
 		_button("strokes", Rect2(strip.end.x - 336, y, 320, 108), "去练字" if Book.can_any() else "永字八法", Book.can_any(), true, 42)
+	if siege:
+		_guests(_app.deeds.rows(), Rect2(_left, y - 16 - 12 - 164, box.position.x - _left - 24, 164))
 	if hud._can_go_on():
 		_button("on", Rect2(x, y - 142, box.size.x - 80, 124), "继续无尽", true, true, 46)
+
+
+## How many 雨 became a 鸡 and so on, above the ink. See finale/deeds.gd.
+func _guests(rows: Array, strip: Rect2) -> void:
+	if rows.is_empty():
+		return
+	_plate(strip, Color("0a1414ee"), HAIR, 16)
+	var wide := strip.size.x / rows.size()
+	for i in rows.size():
+		var deed: Dictionary = rows[i][0]
+		var here: int = rows[i][1]
+		var middle := strip.position + Vector2(wide * (i + 0.5), 0)
+		if i:
+			draw_line(middle + Vector2(-wide * 0.5, 24), middle + Vector2(-wide * 0.5, strip.size.y - 24), HAIR, 2)
+		_text(deed.says, middle.x, middle.y + 42, SMALL, PAPER, 0.5, false, wide - 12)
+		_text(str(here), middle.x, middle.y + 100, 54, deed.tint if here else FADED, 0.5)
+		_text("累计 %d" % rows[i][2], middle.x, middle.y + 144, SMALL - 2, FADED, 0.5, false, wide - 12)
 
 
 ## What was beaten and what was bought.

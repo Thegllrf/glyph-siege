@@ -1,6 +1,6 @@
 # 交接：Claude 这条线的现状
 
-更新：2026-12-26 19:10（美东）。
+更新：2026-12-28（美东）。
 
 **现在的状态：Claude 在做。** 每项都有自己的认领，请先看 `claim.py list`，没有被认领的项随时可以拿走。
 
@@ -18,7 +18,7 @@
 
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
-- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 22 版，带世界榜和工作室片头，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
+- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 23 版，带世界榜、工作室片头和结算页的趣味战绩，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
 - 域名在 Cloudflare：`@` 和 `www` 都是指向 `thegllrf.github.io` 的 CNAME，只做解析，不开代理。邮件和 `play` 的记录不要动。
 - 世界榜的后台在 Cloudflare：Worker 和 D1 数据库都叫 `hanzi-board`，地址 `board.renxijituan.com`，代码和上线、撤行、回退的说明在 `server/board/`。改了代码要在网页编辑器里重新贴上去，仓库不会自动部署。
 - 用户的游戏厅 <https://play.renxijituan.com> 第 3 格是本游戏的卡带，「世界榜」按钮打开 `renxijituan.com/#board`。游戏厅由 Codex 开发，代码不在本仓库；这一格是直接加在线上 Worker `renxi-universe` 里的，Codex 出新版时要一起带上。
@@ -55,6 +55,7 @@
   - 机器人只证明动脑子的打法比乱走强，不证明好玩。标题页记着每个试玩在这台电脑上玩过几局，不联网。
   - 没选中的那个以后可以整个删掉：各在自己的文件夹里。
 - **「造字」试玩模式**（#135，`game/zaozi`，用户 2026-12-26 要求做并同意合并）：偏旁部首拼字的自动对战，像背包乱斗。19 个部件、31 个字，标题按 4 进入。机器人 240 局里 55% 通关，没有真人数据；轟可能太强。阵型能写成一行码，和朋友交换阵型还没做。中途离开不存档。
+- **结算页的趣味战绩**（用户 2026-12-28 要求）：守核的战报左下多一条「雨变成鸡、打爆奶奶、熙炸出区、被鸡啄晕」，每项写本局和累计。计数在 `game/finale/deeds.gd`，电脑版画在 `deeds_strip.gd`，手机版在 `touch/report.gd`；累计存 `user://deeds.json`，一局结束时才加进去。十回合里雨、奶奶、熙各只来一次（`RARE_ROUNDS`），所以要靠累计才好看。两个试玩没有这些敌人，也就没有这一条。
 - **「永字八法」局外成长**（`game/strokes`，用户 2026-12-26 要求做）：每局结束得「墨」，在标题按 5 或在战报里练「永」的八笔，每笔五层，只在守核挑战里加成。八笔都练过，开局先送一件道具（三选一）。一笔都没练时，对局和以前逐字相同（同种子自动对局比过）。
   - 数值全在 `strokes.gd`（每层给什么、花多少墨）和 `tally.gd`（一局给多少墨）。强度用 `python3 tools/balance.py --strokes 0 20 40 --tier 2` 量，`play_round.gd` 有 `--strokes=N`。
   - 存在 `user://strokes.json`，和进度、设置分开；坏了会用上一份 `.bak`，数值超出范围会被截住。

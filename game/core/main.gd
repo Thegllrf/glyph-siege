@@ -75,6 +75,7 @@ var ended_at := 0
 var overlay := CanvasLayer.new()
 var arrival: Node3D # Of 死 and 將.
 var tally: Node # What this game brings in ink, see strokes/.
+var deeds: Node # What happened to 雨, 奶奶 and the others, for the report. Only in the siege.
 var ending: Node3D
 
 func _ready() -> void:
@@ -249,6 +250,9 @@ func start(seconds: int, last := {}) -> void:
 		arrival = preload("res://finale/arrival.gd").new()
 		arena.add_child(arrival)
 		arrival.setup(self)
+		deeds = preload("res://finale/deeds.gd").new()
+		arena.add_child(deeds)
+		deeds.setup(self)
 		if last:
 			mode = Mode.PREP
 			_flight_ui(false)
