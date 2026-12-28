@@ -58,6 +58,8 @@ func _drive(seconds: float) -> void:
 
 
 func _reach(number: int) -> void:
+	if app.run.finished and app.run.won: # The tenth round is held: the player would go on without end.
+		app.run.go_on()
 	app.run.endless = number > 10
 	while app.run.held < number - 1:
 		app.run.bound = false # A great enemy holds the round until it falls, here for ever.
