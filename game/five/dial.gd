@@ -2,6 +2,7 @@ extends RefCounted
 ## Draws the five elements as a wheel: the ring of each one shows its share of the tokens, the outer
 ## arrows are 相生, the star is 相克, and the middle names the 命格. `view` is a page of the shop.
 
+const Say := preload("res://tongue/say.gd")
 const Wheel := preload("res://five/wheel.gd")
 const Elements := preload("res://phases/elements.gd")
 const CLOCKWISE := [0, 2, 1, 3, 4] # Each element feeds the next one and beats the one after.
@@ -37,10 +38,31 @@ static func paint(view: Control, center: Vector2, orbit: float, seal: float, cou
 			var flag := p + Vector2(seal * 0.75, -seal * 0.8)
 			view.draw_circle(flag, seal * 0.42, RED, true, -1, true)
 			view._label("引", flag.x, flag.y + seal * 0.2, roundi(seal * 0.56), INK, seal, 0.5)
+		_name(view, Elements.GLYPHS[i], p + Vector2(0, seal), tint if counts[i] else tint.lerp(INK, 0.3))
 	var word: String = ["", "单行", "", "相冲", "混元"][fate.kind]
 	if fate.kind == Wheel.FLOW:
 		word = Wheel.FLOWS[Wheel.source(fate)]
-	view._label(word, center.x, center.y + orbit * 0.13, roundi(orbit * 0.36), RED if fate.kind == Wheel.CLASH else PAPER, orbit, 0.5, true)
+	word = Say.of(word)
+	var px := roundi(orbit * 0.36)
+	var rows := PackedStringArray([word])
+	if Say.code != "zh": # Smaller, and in two lines before it gets too small.
+		px = Say.fit(Elements.song(), word, px, orbit, roundi(orbit * 0.24))
+		rows = Say.rows(Elements.song(), word, px, orbit)
+	for i in rows.size():
+		var y := center.y + orbit * 0.13 + (i - (rows.size() - 1) * 0.5) * px
+		view._label(rows[i], center.x, y, px, RED if fate.kind == Wheel.CLASH else PAPER, orbit, 0.5, true)
+
+
+## Below its seal, for those who cannot read the character.
+static func _name(view: Control, glyph: String, at: Vector2, tint: Color) -> void:
+	var said := Say.word(glyph)
+	if said == glyph:
+		return
+	var font := view.get_theme_default_font()
+	var wide := font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	at += Vector2(-wide * 0.5, 12)
+	view.draw_string_outline(font, at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, INK)
+	view.draw_string(font, at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 
 
 static func _feeds(view: Control, center: Vector2, orbit: float, seal: float, i: int, fate: Dictionary) -> void:

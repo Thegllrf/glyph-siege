@@ -1,6 +1,7 @@
 extends RefCounted
 ## What each second weapon does at its three levels. The cards and the weapons read the same numbers.
 
+const Say := preload("res://tongue/say.gd")
 const SLOTS := 2 ## Different ones that a mech carries at the same time.
 const LEVELS := 3
 ## `share` is the part of the mech's own damage that one hit does.
@@ -22,17 +23,17 @@ const NATURE := "吃伤害加成，不吃射速"
 ## The card of the next level after `count`: "落雷 1 → 4 道".
 static func lines(id: String, count: int) -> Array[Dictionary]:
 	var level := mini(count, LEVELS - 1)
-	var texts := [USE[id]]
+	var texts := [Say.of(USE[id])]
 	for change: Array in CHANGES[id]:
 		var values: Array = ARMS[id][change[0]]
 		var after := _number(values[level])
 		if count == 0 or level < count: # New, or there is nothing left to gain.
 			if values[level]:
-				texts.append(change[1] % after)
+				texts.append(Say.put(change[1], after))
 		elif values[level] != values[level - 1]:
-			texts.append(change[1] % ("%s → %s" % [_number(values[level - 1]), after]))
+			texts.append(Say.put(change[1], "%s → %s" % [_number(values[level - 1]), after]))
 	if count == 0:
-		texts.append(NATURE)
+		texts.append(Say.of(NATURE))
 	var result: Array[Dictionary] = []
 	for text: String in texts.slice(0, 4):
 		result.append({"text": text, "good": true})
@@ -45,7 +46,7 @@ static func state(id: String, count: int) -> Array[Dictionary]:
 	for change: Array in CHANGES[id]:
 		var value: float = ARMS[id][change[0]][clampi(count, 1, LEVELS) - 1]
 		if value:
-			result.append({"text": change[1] % _number(value), "good": true})
+			result.append({"text": Say.put(change[1], _number(value)), "good": true})
 	return result
 
 
