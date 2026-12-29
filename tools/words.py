@@ -56,7 +56,7 @@ def words() -> dict[str, list[str]]:
                 take(unquote(match[1]), f"{name}:{number} {line.strip()}")
     # In the page: t('…') in its script, and data-t before the text of an element or for its attributes.
     page = (GAME / "web/page.html").read_text(encoding="utf-8")
-    for match in re.finditer(r"\bt\('((?:[^'\\]|\\.)*)'|<[^<>]*\bdata-t(?:=\"([\w ]*)\")?[^<>]*>([^<]*)", page):
+    for match in re.finditer(r"\bt\('((?:[^'\\]|\\.)*)'|<[^<>]*\bdata-t(?:=\"([\w -]*)\")?[^<>]*>([^<]*)", page):
         place = "page.html " + page[max(0, match.start() - 60):match.end() + 40].replace("\n", " ")
         if match[1] is not None:
             take(unquote(match[1]), place)
