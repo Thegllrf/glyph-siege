@@ -44,8 +44,11 @@ func _paint() -> void:
 	_paper()
 	var x := _sheet.end.x + 46
 	var room := _right - x
-	_text("永字八法", x, 82, 60, PAPER, 0.0, true)
-	var ink := "%d 墨" % Book.ink()
+	var ink := Say.put("%d 墨", Book.ink())
+	if far(): # The line below it may need two.
+		_text("永字八法", x, 68, 50, PAPER, 0.0, true, room - _wide(ink, 52, true) - 90)
+	else:
+		_text("永字八法", x, 82, 60, PAPER, 0.0, true)
 	_text(ink, _right, 80, 52, BRASS, 1.0, true)
 	Ink.drop(self, Vector2(_right - _wide(ink, 52, true) - 34, 62), 46)
 	var words := "每局都有墨，输了也有"
@@ -54,8 +57,8 @@ func _paint() -> void:
 	elif Book.is_whole():
 		words = "八笔齐全：守核开局送一件道具，三选一"
 	elif Book.total() > 0:
-		words = "再练 %d 笔凑齐「永」字，开局就送一件道具" % Book.levels.values().count(0)
-	_text(words, x, 128, SMALL, LOSS if Book.plain else GAIN if Book.is_whole() else FADED, 0.0, false, room)
+		words = Say.put("再练 %d 笔凑齐「永」字，开局就送一件道具", Book.levels.values().count(0))
+	_text(words, x, 122 if far() else 128, SMALL, LOSS if Book.plain else GAIN if Book.is_whole() else FADED, 0.0, false, room, 64)
 	var wide := (room - 14) * 0.5
 	for i in Strokes.LIST.size():
 		_stroke(Strokes.LIST[i].id, Rect2(x + i % 2 * (wide + 14), 146 + i / 2 * 121, wide, 109))
@@ -90,7 +93,7 @@ func _stroke(id: String, box: Rect2) -> void:
 	var here: bool = id == _lesson._chosen
 	_plate(box, Color("2a3b37") if here else PLATE, BRASS if here else HAIR, 12, 3.0 if here else 2.0)
 	var a := box.position
-	_text(id, a.x + 56, a.y + (72 if id.length() == 1 else 67), 54 if id.length() == 1 else 40, PAPER if level else FADED, 0.5, true)
+	_sign(id, a.x + 56, a.y + (72 if id.length() == 1 else 67), 54 if id.length() == 1 else 40, PAPER if level else FADED, 0.5)
 	var gives := Strokes.text(Strokes.sum(id, level), true)
 	_text(gives if gives else Strokes.text(Strokes.of(id).gives[0], true), a.x + 112, a.y + 46, 32, PAPER if gives and not Book.plain else FADED, 0.0, false, box.size.x - 126)
 	for k in Strokes.MOST:
@@ -100,19 +103,19 @@ func _stroke(id: String, box: Rect2) -> void:
 			draw_colored_polygon(gem, BRASS)
 		draw_polyline(Ink.closed(gem), BRASS if k < level else HAIR, 1.5, true)
 	var cost := Book.cost(id)
-	_text("练满" if cost < 0 else "%d 墨" % cost, box.end.x - 18, a.y + 89, SMALL, BRASS if cost < 0 else GAIN if Book.can(id) else FADED, 1.0)
+	_text("练满" if cost < 0 else Say.put("%d 墨", cost), box.end.x - 18, a.y + 89, SMALL, BRASS if cost < 0 else GAIN if Book.can(id) else FADED, 1.0, false, _room(box.size.x - 275))
 
 
 func _detail(x: float, room: float) -> void:
 	var stroke := Strokes.of(_lesson._chosen)
 	var level := Book.level(stroke.id)
-	var name := "%s · %s" % [stroke.id, stroke.way]
-	_text(name, x, 668, 38, PAPER, 0.0, true)
-	var wide := _wide(name, 38, true)
-	_text(stroke.about, x + wide + 22, 667, SMALL, FADED, 0.0, false, room - wide - 22)
+	var name := "%s · %s" % [stroke.id, Say.word(stroke.id) if far() else stroke.way]
+	var wide := minf(_wide(name, 38, true), _room(room * 0.45))
+	_text(name, x, 668, 38, PAPER, 0.0, true, room * 0.45 if far() else INF)
+	_text(stroke.about, x + wide + 22, 664 if far() else 667, SMALL, FADED, 0.0, false, room - wide - 22, 64)
 	var words := "已经练满，是最浓的焦墨"
 	if level < Strokes.MOST:
-		words = "下一层%s墨：%s" % [Strokes.TONES[level], Strokes.text(stroke.gives[level])]
+		words = Say.put("下一层%s墨：%s", [Strokes.TONES[level], Strokes.text(stroke.gives[level])])
 	_text(words, x, 712, 34, BRASS, 0.0, false, room)
 
 
@@ -122,7 +125,7 @@ func _keys(x: float, room: float) -> void:
 	var short := cost - Book.ink()
 	var able := cost >= 0 and short <= 0
 	var shake: float = sin(_lesson._no * 24.0) * 9.0 * _lesson._no
-	_button("learn", Rect2(x + shake, y, room - 432, KEY), "练满了" if cost < 0 else "练一笔  −%d 墨" % cost if able else "还差 %d 墨" % short, true, able, 42)
+	_button("learn", Rect2(x + shake, y, room - 432, KEY), "练满了" if cost < 0 else Say.put("练一笔  −%d 墨", cost) if able else Say.put("还差 %d 墨", short), true, able, 42)
 	_button("back", Rect2(_right - 418, y, 200, KEY), "退一层", false, Book.level(_lesson._chosen) > 0)
 	_button("done", Rect2(_right - 204, y, 204, KEY), "完成")
 	var half := (_sheet.size.x + 16 - 14) * 0.5
