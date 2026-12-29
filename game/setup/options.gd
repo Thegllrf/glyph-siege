@@ -167,16 +167,21 @@ static func begin_round(glyph: String, number: int) -> void:
 
 ## The game is over: counts a win and says it in one line for the report.
 static func finish(won: bool) -> String:
-	var who := "「%s」%s" % [_glyph, _suffix(tier).strip_edges()]
+	var level := _suffix(tier).strip_edges()
+	var who := "「%s」%s" % [Say.word(_glyph), Say.of(level)]
+	if not Say.code in ["zh", "zh-Hant"]:
+		who = Say.word(_glyph) + (" · " + Say.of(level) if level else "")
 	if won:
 		var next := mini(tier + 1, Tiers.LEVELS.size() - 1)
 		var closed := not is_open(next)
 		_of(_glyph)[1] += 1
 		save()
-		return "%s第 %d 次通关%s" % [who, _of(_glyph)[1], "，「%s」已开放" % Tiers.LEVELS[next].name if closed else ""]
+		if closed:
+			return Say.put("%s第 %d 次通关，「%s」已开放", [who, _of(_glyph)[1], Tiers.LEVELS[next].name])
+		return Say.put("%s第 %d 次通关", [who, _of(_glyph)[1]])
 	if _reached > _before:
-		return "%s新纪录：到达第 %d 回合" % [who, _reached]
-	return "%s到达第 %d 回合，最远第 %d 回合" % [who, _reached, _of(_glyph)[0]]
+		return Say.put("%s新纪录：到达第 %d 回合", [who, _reached])
+	return Say.put("%s到达第 %d 回合，最远第 %d 回合", [who, _reached, _of(_glyph)[0]])
 
 
 ## For the title, on the chosen difficulty.
@@ -184,7 +189,7 @@ static func record(glyph: String) -> String:
 	load_once()
 	var result := _of(glyph)
 	if result[0] > Tiers.ROUNDS:
-		return "无尽 %d 回合" % result[0]
+		return Say.put("无尽 %d 回合", result[0])
 	if result[1] > 0:
-		return "通关 %d 次" % result[1]
-	return "最远 %d 回合" % result[0] if result[0] > 0 else "尚无纪录"
+		return Say.put("通关 %d 次", result[1])
+	return Say.put("最远 %d 回合", result[0]) if result[0] > 0 else Say.of("尚无纪录")

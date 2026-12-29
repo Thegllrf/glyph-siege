@@ -36,6 +36,7 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().size() > 1:
 		only = OS.get_cmdline_user_args()[1]
 	Options.load_once()
+	Options.speak() # TONGUE=xx, see tongue/say.gd.
 	Options.best = {"車": [10, 2], "馬": [7, 0], "炮": [0, 0], "象": [0, 0]}
 	if only in ["", "page"]:
 		await _pages()

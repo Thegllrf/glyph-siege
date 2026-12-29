@@ -5,6 +5,8 @@ extends Control
 const Book := preload("res://strokes/book.gd")
 const Ink := preload("res://strokes/ink.gd")
 const Tally := preload("res://strokes/tally.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const FRAME := Vector2(1600, 900)
 const BOX := Rect2(44, 736, 916, 116)
 const DOOR := Rect2(738, 750, 208, 88)
@@ -96,13 +98,27 @@ func _draw() -> void:
 	_plate(BOX, Color("091312e5"), HAIR, 16.0)
 	Ink.drop(self, BOX.position + Vector2(34, 44), 46)
 	var sum := Tally.sum(_rows)
-	draw_string(font, BOX.position + Vector2(62, 60), "+%d 墨" % roundi(sum * smoothstep(0.4, 0.4 + COUNT, _age)), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, BRASS)
+	var gain := Say.put("+%d 墨", roundi(sum * smoothstep(0.4, 0.4 + COUNT, _age)))
 	var words := ""
 	if _app.siege:
-		words = "加成 %d 层" % _level if _level else "没带加成" if Book.total() else ""
-	draw_string(font, BOX.position + Vector2(64, 95), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED)
+		words = Say.put("加成 %d 层", _level) if _level else Say.of("没带加成") if Book.total() else ""
+	var han := Flow.han()
+	if han:
+		draw_string(font, BOX.position + Vector2(62, 60), gain, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, BRASS)
+		draw_string(font, BOX.position + Vector2(64, 95), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED)
+	else: # The size is that of the whole sum, or it would change while the number runs up.
+		var px := Say.fit(font, Say.put("+%d 墨", sum), 38, 128, 16)
+		draw_string(font, BOX.position + Vector2(62, 46 + px * 0.36), gain, HORIZONTAL_ALIGNMENT_LEFT, -1, px, BRASS)
+		if words:
+			Flow.write(self, font, words, BOX.position + Vector2(22, 95), 20, 176, FADED, 0.0, 2, 13)
 	draw_line(BOX.position + Vector2(206, 20), BOX.position + Vector2(206, 96), HAIR, 1.0)
-	for i in _rows.size():
+	for i in 0 if han else _rows.size(): # Two wide columns in the place of three.
+		var at := BOX.position + Vector2(222 + i % 2 * 232, (65 if _rows.size() <= 2 else 50 if _rows.size() <= 4 else 35) + i / 2 * 32)
+		var plus := "+%d" % _rows[i][1]
+		var most := 218.0 - font.get_string_size(plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x - 8.0
+		var taken := Flow.write(self, font, _rows[i][0], at, 20, most, FADED, 0.0, 1, 12)
+		draw_string(font, at + Vector2(taken + 7, 0), plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PAPER)
+	for i in _rows.size() if han else 0:
 		var at := BOX.position + Vector2(COLUMNS[i % 3], (68 if _rows.size() <= 3 else 47) + i / 3 * 42)
 		draw_string(font, at, _rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, FADED)
 		var wide := font.get_string_size(_rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
@@ -111,8 +127,14 @@ func _draw() -> void:
 	var hot := _button.is_hovered()
 	_plate(DOOR, (Color("ffdfa1") if hot else BRASS) if able else Color("2d3938") if hot else Color("121d1e"), BRASS if able or hot else HAIR, 10.0)
 	var ink := DARK if able else BRASS
-	draw_string(font, DOOR.position + Vector2(20, 39), "去练字" if able else "永字八法", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, ink)
-	draw_string(font, DOOR.position + Vector2(20, 70), "一共 %d 墨" % Book.ink(), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)
+	var way := Say.of("去练字" if able else "永字八法")
+	var all := Say.put("一共 %d 墨", Book.ink())
+	if han:
+		draw_string(font, DOOR.position + Vector2(20, 39), way, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, ink)
+		draw_string(font, DOOR.position + Vector2(20, 70), all, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)
+	else:
+		Flow.write(self, font, way, DOOR.position + Vector2(16, 39), 26, 138, ink, 0.0, 2, 15)
+		Flow.write(self, font, all, DOOR.position + Vector2(16, 72), 20, 138, ink, 0.0, 1, 12)
 	var cap := Rect2(DOOR.end.x - 46, DOOR.position.y + 27, 32, 34)
 	draw_rect(cap, Color(ink, 0.7), false, 1.25)
 	draw_string(font, cap.position + Vector2(10, 25), "5", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, ink)

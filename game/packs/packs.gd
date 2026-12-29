@@ -12,6 +12,7 @@ const Siege := preload("res://core/drive/siege.gd")
 const Run := preload("res://round/run.gd")
 const Options := preload("res://setup/options.gd")
 const Plate := preload("res://packs/plate.gd")
+const Say := preload("res://tongue/say.gd")
 ## Name of a pack -> its files, in the order in which they are fetched. JSON, read by tools/web_split.py. With the
 ## full name, or the stand-in would stay. "unused" is left out of the web version.
 const LIST := {
@@ -85,8 +86,8 @@ static func words(name: String) -> String:
 	if has(name):
 		return ""
 	if name in lazy:
-		return "点选下载"
-	return "网络断了" if trouble and _shares[name] < 1.0 else "下载中 %d%%" % int(_shares[name] * 100.0)
+		return Say.of("点选下载")
+	return Say.of("网络断了") if trouble and _shares[name] < 1.0 else Say.put("下载中 %d%%", int(_shares[name] * 100.0))
 
 
 static func share(names: Array) -> float:
