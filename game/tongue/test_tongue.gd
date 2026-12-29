@@ -68,6 +68,15 @@ func _lines() -> void:
 func _language(code: String) -> void:
 	Say.use(code)
 	_check(Say.table.size() > 900, "%s has only %d sentences" % [code, Say.table.size()])
+	# The browser has no fonts of a system behind ours, so every letter must be in a font that is really asked.
+	for font: Font in [Say.SONG, Say.THEME.default_font, Say.THEME.get_font("bold", "Menu")]:
+		var asked := font.get_rids()
+		var none := {}
+		for text: String in Say.table.values():
+			for letter in text:
+				if letter.unicode_at(0) > 0x20 and not asked.any(func(one: RID) -> bool: return TextServerManager.get_primary_interface().font_has_char(one, letter.unicode_at(0))):
+					none[letter] = true
+		_check(none.is_empty(), "%s: a font does not reach %d letters: %s" % [code, none.size(), "".join(none.keys().slice(0, 20))])
 	var lost := {}
 	for text: String in Say.table.values():
 		for letter in text:
