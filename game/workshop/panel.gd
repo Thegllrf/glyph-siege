@@ -4,6 +4,7 @@ signal sell(index: int)
 signal buy(index: int)
 signal closed()
 
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600,900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -58,7 +59,7 @@ func present(stock: Array, prices: Array, wallet: int, offers: Array, message: S
 	_prices = prices.duplicate()
 	_wallet = wallet
 	_offers = offers.duplicate(true)
-	_message = message.replace("\n"," ").strip_edges()
+	_message = Say.of(message).replace("\n"," ").strip_edges()
 	if is_node_ready():
 		_refresh()
 	show()
@@ -118,9 +119,10 @@ func _layout() -> void:
 
 func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, centered := false, song := false) -> void:
 	var font: Font = _song if song else get_theme_default_font()
+	text = Say.of(text)
 	var measured := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if measured > width:
-		px = maxi(17,floori(width*px/measured))
+		px = maxi(17 if Say.code == "zh" else 13,floori(width*px/measured))
 		while text.length() > 1 and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > width:
 			text = text.left(text.length()-2)+"…"
 	if centered:
@@ -167,17 +169,17 @@ func _heading() -> void:
 	_plate(Rect2(105,57,1390,786),Color("0c1516fa"),BRASS,32)
 	_plate(Rect2(113,65,1374,770),Color("0d1718ea"),HAIR,27)
 	_seal(Vector2(197,130))
-	_label("五行工坊",260,150,61,PAPER,260,false,true)
+	_label("五行工坊",260,150,61,PAPER,250,false,true)
 	draw_rect(Rect2(526,96,35,67),Color("a53c28"))
 	draw_rect(Rect2(529,99,29,61),Color("f6ce98"),false,1)
-	for i in 2:
-		_label(["暂","停"][i],543,123+i*28,23,PAPER,28,true,true)
+	for i in 2: # A seal is a picture. The line at the bottom says that the fight stands still.
+		_label("暂停"[i],543,123+i*28,23,PAPER,28,true,true)
 	if _flash > 0.0:
 		var tone := Color("82e6ba") if _delta > 0 else Color("ff9c79")
-		_label("%+d 文" % _delta,788,129+10*_flash,25,Color(tone,_flash),154,true)
+		_label(Say.put("%+d 文",_delta),788,129+10*_flash,25,Color(tone,_flash),154,true)
 	_cash(Vector2(892,130))
 	_label("余额",930,138,24,FADED,62)
-	_label("%d 文" % _wallet,1084,144,38,BRASS,173,true)
+	_label(Say.put("%d 文",_wallet),1084,144,38,BRASS,173,true)
 	var hot := _buttons[8].is_hovered()
 	_plate(_boxes[8],Color("283836") if hot else Color("172425"),BRASS if hot else HAIR)
 	_label("关闭",1221,139,25,PAPER,64)
@@ -210,11 +212,11 @@ func _action_button(i: int, key: String, text: String, solid: bool) -> void:
 	var a := r.position
 	draw_rect(Rect2(a+Vector2(14,11),Vector2(32,32)),ink,false,1.25)
 	_label(key,a.x+30,a.y+35,21,ink,29,true)
-	_label(text,a.x+48+(r.size.x-48)*.5,a.y+35,22,ink,r.size.x-56,true)
+	_label(text,a.x+48+(r.size.x-48)*.5,a.y+35,22,ink,r.size.x-56 if Say.code == "zh" else r.size.x-64,true)
 
 
 func _inventory() -> void:
-	_label("五行库存",157,239,31,PAPER,156,false,true)
+	_label("五行库存",157,239,31,PAPER,144,false,true)
 	_label("持有",353,238,21,FADED,110,true)
 	_label("单价",479,238,21,FADED,110,true)
 	draw_line(Vector2(155,257),Vector2(736,257),HAIR)
@@ -227,8 +229,11 @@ func _inventory() -> void:
 		draw_circle(p,31,color,false,1.7,true)
 		draw_circle(p,26,INK.lerp(color,.41),false,1,true)
 		_label(ELEMENTS[i],p.x,p.y+11,34,color,47,true,true)
-		_label("%d 枚" % _stock[i],353,y+9,25,PAPER if _stock[i] > 0 else FADED,115,true)
-		_label("%d 文" % _prices[i],479,y+9,24,BRASS,113,true)
+		var said := Say.word(ELEMENTS[i])
+		if said != ELEMENTS[i]: # For those who cannot read the character.
+			_label(said,240,y+7,18,color,62)
+		_label(Say.put("%d 枚",_stock[i]),353 if said == ELEMENTS[i] else 362,y+9,25,PAPER if _stock[i] > 0 else FADED,115,true)
+		_label(Say.put("%d 文",_prices[i]),479,y+9,24,BRASS,113,true)
 		_action_button(i,KEYS[i],"出售 1 枚" if _stock[i] > 0 else "无库存",false)
 		draw_line(Vector2(155,y+45),Vector2(736,y+45),Color("303c37"))
 
@@ -250,7 +255,7 @@ func _symbol(i: int, p: Vector2, tint: Color) -> void:
 
 
 func _upgrades() -> void:
-	_label("机甲改装",824,239,31,PAPER,160,false,true)
+	_label("机甲改装",824,239,31,PAPER,600,false,true)
 	for i in 3:
 		var item: Dictionary = _offers[i]
 		var y := 258 + i*154
@@ -260,16 +265,28 @@ func _upgrades() -> void:
 		_label(item.title,913,y+52,33,PAPER,182,false,true)
 		var status: String = item.status
 		if "/" in status:
-			status = ("等级  " if i < 2 else "耐久  ") + status
+			status = Say.of("等级  " if i < 2 else "耐久  ") + status
 		_label(status,1156,y+49,21,FADED,144,true)
-		_label(item.detail,850,y+105,22,FADED,387)
-		_label("%d 文" % item.price,1342,y+48,27,BRASS if _wallet >= item.price else Color("e89272"),166,true)
+		_detail(item.detail,Vector2(850,y+105))
+		_label(Say.put("%d 文",item.price),1342,y+48,27,BRASS if _wallet >= item.price else Color("e89272"),166,true)
 		var caption := "购买"
 		if _buttons[5+i].disabled:
-			caption = "差%d文" % (item.price-_wallet) if _wallet < item.price else "不可购"
+			caption = Say.put("差%d文",item.price-_wallet) if _wallet < item.price else "不可购"
 			if item.status in ["已满级","耐久已满"]:
 				caption = "已满级" if i < 2 else "已满"
 		_action_button(5+i,str(i+1),caption,true)
+
+
+## In one line, or in two smaller ones where another language needs them.
+func _detail(text: String, at: Vector2) -> void:
+	text = Say.of(text)
+	var font := get_theme_default_font()
+	var px := Say.fit(font,text,22,387,17)
+	var rows := PackedStringArray([text])
+	if Say.code != "zh":
+		rows = Say.rows(font,text,px,387)
+	for i in rows.size():
+		_label(rows[i],at.x,at.y+(i-(rows.size()-1)*.5)*(px+4),px,FADED,387)
 
 
 func _draw() -> void:

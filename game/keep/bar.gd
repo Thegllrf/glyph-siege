@@ -1,6 +1,7 @@
 extends Control
 ## Health of the taiji core, below the pilot's own panel. A passive view.
 
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const BOX := Rect2(35, 103, 326, 62)
 const TRACK := Rect2(123, 140, 211, 9)
@@ -65,8 +66,11 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func _text(message: String, x: float, y: float, px: int, color: Color, align := 0.0) -> void:
+func _text(message: String, x: float, y: float, px: int, color: Color, align := 0.0, room := 0.0) -> void:
 	var font := get_theme_default_font()
+	message = Say.of(message)
+	if room and Say.code != "zh":
+		px = Say.fit(font, message, px, room, 13)
 	x -= font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * align
 	draw_string(font, Vector2(x, y), message, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
@@ -93,9 +97,10 @@ func _draw() -> void:
 	draw_circle(SEAL + Vector2(0, 9.5), 2.8, seal)
 	draw_circle(SEAL, 22, seal, false, 1.6, true)
 	# Same width in both states, so nothing jumps while the core is under attack.
-	_text("核心受击" if heat > 0.0 and _hp > 0 else "太极核心", 122, 131, 20, RED if heat > 0.0 else WHITE)
+	if _hp > 0 or Say.code == "zh":
+		_text("核心受击" if heat > 0.0 and _hp > 0 else "太极核心", 122, 131, 20, RED if heat > 0.0 else WHITE, 0.0, 126)
 	if _hp <= 0:
-		_text("陷落", 208, 131, 17, RED)
+		_text("陷落", 208 if Say.code == "zh" else 122, 131, 17, RED, 0.0, 140)
 	_text("%d / %d" % [_hp, _max_hp], TRACK.end.x, 131, 18, tint, 1.0)
 	draw_rect(TRACK, Color(EDGE, 0.55))
 	draw_rect(Rect2(TRACK.position, Vector2(TRACK.size.x * share, TRACK.size.y)), tint)

@@ -1,0 +1,47 @@
+# Chinese texts in the scripts that nobody sees, or that are pictures of characters. One per line; / begins a regular expression.
+/^字1:
+/^[金木水火土]{5}$
+車 困难
+汉字机甲 试玩版
+Glyph_门
+Unrecognized glyph %s, using 口
+將軍
+將\n軍
+木口
+口木
+木木
+人木
+口口
+人人
+火火
+人火
+火土
+口土
+林木
+吕口
+从人
+炎火
+土土
+囗木
+日月
+火包
+门马
+禾口
+人山
+石包
+石石
+囗人
+禾火
+门人
+車車
+金金
+水木
+囗口
+水水
+尚未合入战斗模块，缺少文件 
+按 F 切回
+点「视角」切回
+按空格放「滅」
+点「滅」
+第 %d 回合 %d 胜 %d 败
+%s生%s

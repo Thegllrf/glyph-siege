@@ -2,7 +2,17 @@ extends Node3D
 ## What makes a short game: trial.gd has the board, the mech, the enemies, the clock and the pages, everything else is
 ## in a script that extends this one. It is a child of the arena, so it stands still in every pause.
 
+const Say := preload("res://tongue/say.gd")
+const EAST := ["zh", "zh-Hant", "ja"] # Who writes with these characters needs no explanation of them.
+
 var app: Node3D # trial/trial.gd
+
+
+## A character in a sentence. It looks as it does on the board, and whoever cannot read it gets its meaning beside it:
+## 木 (Wood). It is a StringName because Say.put translates Strings, and this one is ready.
+static func named(glyph: String) -> StringName:
+	var means := glyph if Say.code in EAST else Say.word(glyph)
+	return StringName(glyph if means == glyph else "%s (%s)" % [glyph, means])
 
 
 ## One line per stage in the form of ROUNDS in wave/director.gd, and `seconds`.
@@ -42,7 +52,8 @@ func hit(_amount: int) -> bool:
 
 ## After stage `number`: up to three cards of {kind, glyph, name, text, take: Callable}, and `color` if it has one. None:
 ## the next stage begins at once. kind: "weapon" is something new that can be seen at once, "boost" only a larger number.
-## The page marks them 新武器 and 属性加强. name: up to 5 characters, text: up to 9, a boost says its number.
+## The page marks them 新武器 and 属性加强. name: up to 5 characters, text: up to 9, a boost says its number. The page also
+## translates; only a text with a value in it is made with Say.put here.
 func offer(_number: int) -> Array:
 	return []
 

@@ -4,6 +4,7 @@ extends Control
 const FRAME := Vector2(1600, 900)
 const AT := Vector2(1122, 265)
 const ROOM := 408.0
+const Flow := preload("res://setup/flow.gd")
 var _text: String
 
 
@@ -20,6 +21,9 @@ func _ready() -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	var font := get_theme_default_font()
+	if not Flow.han():
+		Flow.write(self, font, _text, AT, 19, ROOM, Color("efca84"), 0.0, 2, 13)
+		return
 	var px := 19
 	while px > 14 and font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > ROOM:
 		px -= 1

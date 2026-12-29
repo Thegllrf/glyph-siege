@@ -17,6 +17,7 @@ const Options := preload("res://setup/options.gd")
 const Names := preload("res://core/names.gd")
 const Touch := preload("res://touch/touch.gd")
 const Web := preload("res://web/bridge.gd")
+const Say := preload("res://tongue/say.gd")
 const TITLE := "res://core/main.tscn"
 const MAIN := "res://core/main.gd"
 
@@ -38,7 +39,7 @@ static func _page(id: String) -> Control:
 
 
 func _ready() -> void:
-	get_window().title = Names.FULL
+	get_window().title = Say.of(Names.FULL)
 	if Touch.on:
 		Touch.widen(get_window())
 	Options.load_once()
@@ -100,7 +101,7 @@ func _enter() -> void:
 func _keep() -> void:
 	if Run.Slot.open():
 		Run.slot.keep(game.pack().merged({"deeds": deeds.duplicate()}))
-		Web.tell("重新加载以后，可以从第 %d 回合前的字铺继续。" % game.number)
+		Web.tell(Say.put("重新加载以后，可以从第 %d 回合前的字铺继续。", game.number))
 
 
 func _show(page: Control) -> void:
@@ -117,7 +118,7 @@ func _fight() -> void:
 		if unit.word:
 			deeds[unit.word] = deeds.get(unit.word, 0) + unit.damage + unit.heal + unit.guard
 	_show(duel)
-	duel.open(result, theirs, "%d 胜 %d 败" % [game.wins, game.losses])
+	duel.open(result, theirs, Say.put("%d 胜 %d 败", [game.wins, game.losses]))
 	sfx.cue("round_start")
 	_play("fight", "battle")
 

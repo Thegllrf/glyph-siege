@@ -3,6 +3,7 @@ extends Control
 ## Matches the 1600x900 dark sci-fi palette from game/round/hud.gd.
 ## Safe in headless mode and performs zero per-frame heap allocations.
 
+const Say := preload("res://tongue/say.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 
 const BASE_SIZE := Vector2(180.0, 92.0)
@@ -198,16 +199,18 @@ func _draw() -> void:
 		30,
 		WHITE if cd_ratio > 0.0 else accent
 	)
+	var label := Say.of(LABEL_RESONANCE if resonating else LABEL_IDLE)
 	draw_string(
 		font,
 		Vector2(84.0, 26.0),
-		LABEL_RESONANCE if resonating else LABEL_IDLE,
+		label,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		16,
+		Say.fit(font, label, 16, 90.0, 10),
 		GOLD if resonating else MUTED
 	)
-	draw_string(font, Vector2(84.0, 54.0), LABEL_NEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+	label = Say.of(LABEL_NEXT)
+	draw_string(font, Vector2(84.0, 54.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, Say.fit(font, label, 16, 44.0, 9), MUTED)
 	var next_size := font.get_string_size(next_el, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 	draw_string(
 		font,

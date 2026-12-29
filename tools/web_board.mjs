@@ -1,5 +1,6 @@
 // Plays the world board in Chrome without a window: ends games, puts them on, takes them off, with the server on and off.
-// node tools/web_board.mjs <folder made by tools/web.py> [--shots=folder] [--server=server/board/local.mjs]
+// Then the same page in other languages, chosen by the browser, on the cover and in the game.
+// node tools/web_board.mjs <folder made by tools/web.py> [--shots=folder] [--server=server/board/local.mjs] [--only=link|desk|tongues|<size>]
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -91,7 +92,8 @@ async function connect(to, heard = () => {}) {
 }
 const browser = await connect(address);
 
-async function open(size, end = '') {
+/** `reads`: the languages the browser is set to, as in 'de-AT,en'. Without them the page speaks Chinese. */
+async function open(size, end = '', reads = '') {
 	const [wide, high] = sizes[size];
 	const phone = size.startsWith('i');
 	const said = [];
@@ -141,10 +143,9 @@ async function open(size, end = '') {
 	await send('Runtime.enable');
 	await send('Page.enable');
 	await send('Emulation.setDeviceMetricsOverride', { width: wide, height: high, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
-	if (phone) {
-		await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-		await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
-	}
+	const agent = phone ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' : await see('navigator.userAgent');
+	if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+	await send('Emulation.setUserAgentOverride', { userAgent: agent, acceptLanguage: reads || 'zh-CN' });
 	await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${end}` });
 	const there = await until("document.getElementById('ready')?.hidden === false", 90);
 	return { there, see, until, press, key, shot, play, said, send, close: () => browser('Target.closeTarget', { targetId }) };
@@ -349,10 +350,62 @@ async function link() {
 	await close();
 }
 
+/** Somebody who reads no Chinese: the browser decides first, then the menu on the cover, then the page of languages in the game. */
+async function tongues() {
+	const chinese = "[...document.querySelectorAll('#cover *, #sheet *, #turn *')].filter((box) => !box.childElementCount && !box.closest('h1') && !box.closest('#rows span, #rows i') && box.tagName !== 'KBD' && /[\\u4e00-\\u9fff]/.test(box.textContent)).map((box) => box.textContent)";
+	const outside = "[...document.querySelectorAll('#rank, #tongue, #way a, #ready button, #sheet button, #placed')].filter((box) => { const { left, right, width } = box.getBoundingClientRect(); return width && (left < 0 || right > innerWidth) || box.scrollWidth > box.clientWidth + 1 && box.clientWidth }).map((box) => box.textContent)";
+	const choose = (code) => `(() => { const menu = document.querySelector('#tongue select'); menu.value = '${code}'; menu.dispatchEvent(new Event('change')) })()`;
+	for (const [size, reads, first, then, last] of [['desk', 'de-AT,en', 'de', 'ru', 'fr'], ['iphone', 'sv,ko-KR,en', 'ko', 'de', 'ja'], ['iphonemax', 'en-US,zh-TW', 'zh-Hant', 'ru', 'en']]) {
+		const tab = await open(size, '', reads);
+		const { see, until, press, shot, play, said } = tab;
+		const speaks = async () => { await play('tongue', 'true'); return said.findLast((one) => one.startsWith('SPEAKS')); };
+		const page = () => see("[document.documentElement.lang, battle.tongue, document.querySelector('#tongue select').value].join()");
+		check((await page()) === `${first},${first},${first}`, `${size}: a browser set to ${reads} gets ${first}`, await page());
+		check((await speaks()) === `SPEAKS ${first}`, 'and so does the game', said.at(-2));
+		await shot(`cover-${first}`);
+		await see(choose(then));
+		check((await page()) === `${then},${then},${then}`, `${size}: the menu on the cover changes it to ${then}`, await page());
+		check(!(await see(chinese)).length, 'nothing on the page is left in Chinese', await see(chinese));
+		check((await speaks()) === `SPEAKS ${then}`, 'the game behind the cover follows', said.at(-2));
+		check(!(await see(outside)).length, 'nothing runs out', await see(outside));
+		await shot(`cover-${then}`);
+		await press('#start');
+		check(await until(TITLE), 'the button on the title');
+		check(await see("document.querySelector('#tongue').getBoundingClientRect().width === 0"), 'the menu is gone with the cover');
+		await pause(1500);
+		await shot(`title-${then}`);
+		await play('siege 0 2 7 456 420', REPORT);
+		await pause(2500);
+		await shot(`report-${then}`);
+		await press('#rank');
+		await see("document.getElementById('nick').value = 'Ada'");
+		await press('#send');
+		await until("document.querySelector('#rows li.mine')");
+		check(!(await see(chinese)).length, 'nor in the board', await see(chinese));
+		check(!(await see(outside)).length, 'and nothing runs out there', await see(outside));
+		await shot(`placed-${then}`);
+		await press('#shut');
+		await play('title', TITLE);
+		await play(`speak ${last}`, `battle.tongue === '${last}'`);
+		check((await page()) === `${last},${last},${last}`, `${size}: the game changes the page to ${last}`, await page());
+		check(await see("localStorage.getItem('battle-tongue')") === last, 'which remembers it');
+		await pause(1000);
+		await shot(`title-${last}`);
+		check(!/[\u4e00-\u9fff]/.test(await see('document.title')) || last === 'ja', 'the title of the page too', await see('document.title'));
+		const errors = said.filter((one) => /EXCEPTION|SCRIPT ERROR|USER ERROR/.test(one));
+		check(!errors.length, `${size}: no error on the way`, errors);
+		await tab.close();
+	}
+	const asked = await open('desk', '?lang=en', 'zh-CN');
+	check(await asked.see("[document.documentElement.lang, localStorage.getItem('battle-tongue')].join()") === 'en,', '?lang=en in the address is English for this once');
+	await asked.close();
+}
+
 await boardOn();
 const only = flag('only', '');
 if (!only || only === 'link') await link();
 if (!only || only === 'desk') await computer();
+if (!only || only === 'tongues') await tongues();
 for (const size of Object.keys(sizes)) if (size !== 'desk' && (!only || only === size)) await look(size); // Four games at once can starve one of them.
 console.log(wrong ? `BOARD WRONG: ${wrong}` : 'BOARD ok');
 process.exit(wrong ? 1 : 0);

@@ -1,0 +1,102 @@
+# Single characters that are also a word somewhere, with what they mean there.
+金	element Metal (also the coin colour); inside sentences
+木	element Wood
+水	element Water
+火	element Fire
+土	element Earth
+炎	enemy: elite of Fire
+森	enemy: elite of Wood
+車	mech Chariot
+馬	mech Horse
+炮	mech Cannon
+象	mech Elephant
+死	boss Death, a giant
+將	boss General, as in Chinese chess
+龍	boss Dragon
+砲	enemy Mortar gunner
+弩	enemy Crossbow
+刀	enemy Blade
+冲	enemy Ram, heavy armoured chariot
+尸	enemy Corpse, plain foot soldiers
+滅	the ultimate attack: Annihilate
+关	setting: off
+开	setting: on
+高	picture quality: high
+中	picture quality: medium
+低	picture quality: low
+级	level, behind a number
+只	counter: %d chicks
+次	counter: times
+个	counter: pieces
+胜	a won fight (label on a row of results)
+败	a lost fight
+空	an empty place in a list
+买	button: buy
+叫	button: call the next wave now
+引	button: lure the enemies of an element into the next round
+区	what is left of 熙 when his armour has burst: small, fast, running away
+熙	rare enemy: a man who inflates himself, then bursts. A name, see the glossary
+雨	rare enemy: Rain, a diva of the Chinese opera
+鸡	rare enemy: Chick, a plush yellow chick (never a word with a second meaning)
+奶	Granny, short
+甲	enemy: Armour
+口	enemy or part: Mouth
+人	part: person
+日	part: sun
+月	part: moon
+石	part: stone
+山	part: mountain
+禾	part: grain
+田	part: field
+包	part: wrap
+囗	part: enclosure, a box around something
+门	part: gate
+马	part: horse
+杏	meaning of the character: apricot
+呆	meaning: dazed
+林	meaning: grove
+休	meaning: rest
+困	meaning: trapped
+吕	meaning: a pair of mouths (a surname)
+从	meaning: follow
+伙	meaning: partner
+灶	meaning: stove
+吐	meaning: spit
+品	meaning: three mouths, goods
+众	meaning: crowd
+焱	meaning: blaze
+圭	meaning: jade tablet
+明	meaning: bright
+焚	meaning: burn
+闯	meaning: charge in
+和	meaning: harmony
+仙	meaning: immortal
+岩	meaning: rock
+磊	meaning: heap of rocks
+囚	meaning: prisoner
+秋	meaning: autumn
+闪	meaning: flash, dodge
+轟	meaning: roar of guns
+鑫	meaning: riches
+沐	meaning: bathe
+回	meaning: return
+雷	meaning: thunder
+霖	meaning: long rain
+淼	meaning: flood
+垚	meaning: high mountains
+活	meaning: alive; the wild card
+点	stroke of a character: dot
+横	stroke: horizontal
+竖	stroke: vertical
+钩	stroke: hook
+提	stroke: rise
+捺	stroke: right-fall
+清	shade of ink, the palest of five: "next level, %s ink"
+淡	shade of ink: light, second of five
+重	shade of ink: dark, third of five
+浓	shade of ink: thick, fourth of five
+焦	shade of ink: scorched, the darkest
+凡	rarity of an item: common
+良	rarity of an item: fine
+珍	rarity of an item: rare
+绝	rarity of an item: the best, peerless

@@ -12,6 +12,7 @@ a folder named after their content, so a browser never mixes the files of two ve
 """
 import gzip
 import hashlib
+import html
 import json
 import pathlib
 import re
@@ -22,6 +23,7 @@ import tempfile
 
 import web_engine
 import web_split
+import words
 from web_slim import slim
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -51,6 +53,26 @@ def godot(project: pathlib.Path, *arguments: str) -> None:
         sys.exit("the import hangs")
     if done.returncode or ("ERROR" in done.stderr and not importing):
         sys.exit(done.stdout + done.stderr)
+
+
+def page(manifest: dict) -> str:
+    """The page with everything put in, also its words in every language."""
+    names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
+    text = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
+    listed = re.search(r"^const LIST := \[\n(.*?)^\]", (ROOT / "game/tongue/say.gd").read_text(encoding="utf-8"), re.M | re.S)[1]
+    tongues = re.findall(r'\["([^"]+)", "([^"]+)"\]', listed)
+    keys = [key for key, places in words.words().items() if any(place.startswith("page.html ") for place in places)]
+    # What is not translated yet stays Chinese. tools/words.py says what is missing.
+    tables = {code: {key: table[key] for key in keys if key in table} for code, table in ((code, words.read(code)) for code, _ in tongues)}
+    scriptless = "".join(f'<br><span lang="{code}">{html.escape(table[key])}</span>' for code, table in tables.items() for key in ["请打开浏览器的 JavaScript。"] if key in table)
+    def script(value: object) -> str: # "</script>" in a text would end the script.
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    if ABOUT not in keys:
+        sys.exit("the page does not translate ABOUT")
+    for name, value in {"TITLE": f"{names['TITLE']} {names['SUBTITLE']}", "SITE": SITE, "BOARD": BOARD, "HALL": HALL, "ABOUT": ABOUT, "MANIFEST": json.dumps(manifest),
+            "SCRIPTLESS": scriptless, "TONGUES": script(tongues), "WORDS": script({code: table for code, table in tables.items() if table})}.items():
+        text = text.replace("{{" + name + "}}", value)
+    return text
 
 
 def main() -> None:
@@ -98,10 +120,7 @@ def main() -> None:
     (folder / "licences").mkdir()
     shutil.copy(ROOT / "licences/godot.txt", folder / "licences/godot.txt")
     shutil.copy(ROOT / "game/fonts/OFL.txt", folder / "licences/fonts.txt")
-    names = dict(re.findall(r'^const (\w+) := "([^"]*)"', (ROOT / "game/core/names.gd").read_text(encoding="utf-8"), re.M))
-    page = (ROOT / "game/web/page.html").read_text(encoding="utf-8")
-    page = page.replace("{{TITLE}}", f"{names['TITLE']} {names['SUBTITLE']}").replace("{{SITE}}", SITE).replace("{{BOARD}}", BOARD).replace("{{HALL}}", HALL).replace("{{ABOUT}}", ABOUT).replace("{{MANIFEST}}", json.dumps(manifest))
-    (folder / "index.html").write_text(page, encoding="utf-8")
+    (folder / "index.html").write_text(page(manifest), encoding="utf-8")
     files = sorted((path for path in folder.rglob("*") if path.is_file()), key=lambda path: -path.stat().st_size)
     for path in files:
         print(f"{path.stat().st_size / 1e6:7.2f} MB  {path.relative_to(folder)}")

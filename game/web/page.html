@@ -28,8 +28,14 @@
 <style>
 :root { --brass: #e0b977; --paper: #f4eedf; --faded: #b1bcb4; --hair: #655b43; --plate: #1e2a2a; --ink: #0d1718; }
 * { box-sizing: border-box; }
+/* The Chinese fonts come last too: names of players and of the mechs are written in Chinese in every language. */
+:root { --chinese: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; --letters: var(--chinese); }
+:root:not(:lang(zh)) { --letters: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", var(--chinese); }
+:root:lang(zh-Hant) { --letters: "PingFang TC", "PingFang HK", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", var(--chinese); }
+:root:lang(ja) { --letters: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", var(--chinese); }
+:root:lang(ko) { --letters: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", var(--chinese); }
 html, body { margin: 0; height: 100%; background: #070f10; color: var(--paper); overflow: hidden;
-	font: 17px/1.7 "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; }
+	font: 17px/1.7 var(--letters); }
 [hidden] { display: none !important; }
 canvas { display: block; position: absolute; inset: 0; outline: none; }
 #cover { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 24px 24px 16px;
@@ -40,6 +46,8 @@ h1 { margin: 0; display: flex; align-items: center; justify-content: center; gap
 h1 img { width: min(350px, 62%); height: auto; }
 h1 span { flex: none; padding: 9px 7px; background: #a73a25; color: #fff4d2; outline: 1.5px solid #ffdfae; outline-offset: -5px;
 	font: 600 25px/1.15 "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif; writing-mode: vertical-rl; letter-spacing: 3px; }
+/* What the picture above says, for everybody who does not read it. */
+#called { font-size: 21px; font-weight: 600; line-height: 1.3; color: #ffdfae; }
 .box { min-height: 88px; margin: 12px 0 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; }
 .bar { width: 100%; height: 10px; border: 1px solid var(--hair); background: #101b1b; }
 .bar i { display: block; height: 100%; width: 0; background: var(--brass); }
@@ -73,6 +81,9 @@ footer a { color: var(--faded); }
 	#cover main { width: 100%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 26px; }
 	#cover .keys, #cover .hints, #cover footer { grid-column: 1 / -1; }
 	h1 { gap: 12px; justify-content: flex-end; }
+	:root:not(:lang(zh)) h1 { grid-row: 1; }
+	#called { grid-area: 2 / 1; text-align: right; font-size: 15px; }
+	:root:not(:lang(zh)) .box { grid-area: 1 / 2 / span 2; max-width: none; }
 	h1 img { width: min(190px, 70%); }
 	h1 span { font-size: 17px; padding: 5px 4px; outline-offset: -3px; letter-spacing: 1px; }
 	.box { min-height: 50px; max-width: 340px; margin: 0 0 3px; gap: 3px; font-size: 14px; line-height: 1.35; }
@@ -83,6 +94,13 @@ footer a { color: var(--faded); }
 	footer { margin-top: 3px; padding-top: 3px; font-size: 10.5px; line-height: 1.4; }
 	footer br { display: none; }
 }
+/* Words that are longer than the Chinese ones. */
+:root:not(:lang(zh)) #ready { flex-wrap: wrap; justify-content: center; }
+:root:not(:lang(zh)) #ready button { white-space: nowrap; padding-inline: 20px; }
+:root:not(:lang(zh)) #ready button.main { padding-inline: 44px; }
+:root:not(:lang(zh)) #cover footer span + a { margin-left: .4em; }
+:root:not(:lang(zh)) #cover footer a { white-space: nowrap; }
+@media (max-height: 480px) { :root:not(:lang(zh)) #ready { justify-content: flex-start; } :root:not(:lang(zh)) #ready button.main { padding-inline: 30px; } }
 @media (max-width: 560px) { .keys { grid-template-columns: repeat(2, auto); gap: 7px 18px; } h1 span { font-size: 22px; } }
 /* The world board: its button over the game, and its sheet. u is one unit of the picture, 1600 x 900 in the middle; a phone fills the screen. */
 #rank, #way { --u: min(100vw / 1600, 100dvh / 900); }
@@ -103,6 +121,17 @@ footer a { color: var(--faded); }
 .touch #way { flex-direction: column; gap: 4px; left: calc(env(safe-area-inset-left) + 28 * var(--u)); top: max(6px, env(safe-area-inset-top)); }
 .touch #way a { height: max(38px, 64 * var(--u)); padding: 0 12px; font-size: max(15px, 26 * var(--u)); }
 .touch #way a + a { height: max(32px, 56 * var(--u)); }
+/* The languages, in the other corner, as long as the cover is there: also over #turn. Whoever reads no Chinese looks for a globe and for the own language. */
+#tongue { position: fixed; z-index: 3; right: 14px; top: max(5px, 9 * min(100vw / 1600, 100dvh / 900)); display: flex; align-items: center; color: var(--brass); background: #14201fee; border: 1.5px solid var(--hair); }
+#cover[hidden] ~ #tongue { display: none; }
+#tongue:hover, #tongue:focus-within { border-color: var(--brass); background: #38433b; }
+#tongue svg { position: absolute; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; pointer-events: none; }
+#tongue svg:first-child { left: 12px; }
+#tongue svg:last-child { right: 9px; width: 14px; }
+#tongue select { appearance: none; -webkit-appearance: none; height: 44px; margin: 0; padding: 0 32px 0 41px; font: inherit; font-size: 17px; color: inherit; background: none; border: 0; border-radius: 0; outline: none; cursor: pointer; field-sizing: content; }
+#tongue option { color: var(--paper); background: #14201f; }
+.touch #tongue { right: calc(env(safe-area-inset-right) + 14px); top: max(6px, env(safe-area-inset-top)); }
+@media (max-width: 560px) { #tongue { top: 48px; } .touch #tongue { top: calc(max(6px, env(safe-area-inset-top)) + 84px); } } /* Below the way back, which is as wide as its words. */
 #sheet { width: min(700px, 100vw - 32px); max-height: min(760px, 100dvh - 48px); padding: 16px 22px 12px; border: 1.5px solid var(--hair); background: #0d1718f7; color: var(--paper); outline: none; }
 #sheet[open] { display: flex; flex-direction: column; gap: 10px; }
 #sheet::backdrop { background: #050b0cb8; }
@@ -157,82 +186,167 @@ footer a { color: var(--faded); }
 <div id="info" hidden></div>
 <canvas id="canvas" hidden></canvas>
 <button id="rank" hidden></button>
-<nav id="way"><a href="{{HALL}}">← 返回游戏厅</a><a href="{{HALL}}" aria-label="美硕帮工作室，返回游戏厅"><img src="studio-logo.webp" alt="美硕帮工作室" width="528" height="108"></a></nav>
+<nav id="way"><a href="{{HALL}}" data-t>← 返回游戏厅</a><a href="{{HALL}}" data-t="aria-label" aria-label="美硕帮工作室，返回游戏厅"><img src="studio-logo.webp" data-t="alt" alt="美硕帮工作室" width="528" height="108"></a></nav>
 <div id="cover">
 	<main>
-		<h1><img src="title.png" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
+		<h1><img src="title.png" data-t="alt" alt="汉字机甲" width="1184" height="364"><span>出战</span></h1>
+		<p id="called" hidden></p>
 		<div class="box" id="loading">
-			<p id="phase">正在下载</p>
+			<p id="phase" data-t>正在下载</p>
 			<div class="bar"><i id="fill"></i></div>
 			<div class="numbers"><span id="percent">0%</span><span id="amount"></span></div>
-			<p id="spared" hidden>上次内存不够，这次用省内存的画面。</p>
+			<p id="spared" data-t hidden>上次内存不够，这次用省内存的画面。</p>
 		</div>
 		<div class="box" id="ready" hidden>
-			<button class="main" id="start">点击开始</button>
-			<button id="full">全屏开始</button>
-			<button id="look">世界榜</button>
+			<button class="main" id="start" data-t>点击开始</button>
+			<button id="full" data-t>全屏开始</button>
+			<button id="look" data-t>世界榜</button>
 		</div>
 		<div class="box" id="notice" hidden>
 			<p id="words"></p>
 			<button id="again"></button>
 		</div>
 		<div class="keys" id="touches" hidden>
-			<span><kbd>左侧</kbd>拖动移动</span><span><kbd>自动</kbd>瞄准开火</span><span><kbd>滅</kbd>大招</span>
+			<span><kbd data-t>左侧</kbd><span data-t>拖动移动</span></span><span><kbd data-t>自动</kbd><span data-t>瞄准开火</span></span><span><kbd>滅</kbd><span data-t>大招</span></span>
 		</div>
-		<div class="hints"><span id="home" hidden>想要全屏：点分享，再点添加到主屏幕。那边的进度从头算</span><span id="muted" hidden>没有声音：关掉静音模式</span></div>
+		<div class="hints"><span id="home" data-t hidden>想要全屏：点分享，再点添加到主屏幕。那边的进度从头算</span><span id="muted" data-t hidden>没有声音：关掉静音模式</span></div>
 		<div class="keys" id="keys">
-			<span><kbd>W A S D</kbd>移动</span><span><kbd>空格</kbd>大招</span><span><kbd>F</kbd>切换视角</span>
-			<span><kbd>Tab</kbd>看道具</span><span><kbd>Esc</kbd>暂停</span><span><kbd>M</kbd>静音</span>
+			<span><kbd>W A S D</kbd><span data-t>移动</span></span><span><kbd data-t>空格</kbd><span data-t>大招</span></span><span><kbd>F</kbd><span data-t>切换视角</span></span>
+			<span><kbd>Tab</kbd><span data-t>看道具</span></span><span><kbd>Esc</kbd><span data-t>暂停</span></span><span><kbd>M</kbd><span data-t>静音</span></span>
 		</div>
 		<footer>
-			受汉字机甲题材启发，代码和美术全部独立制作。<br>
-			代码、模型、特效、音乐、音效和文字，都是在 AI 工具帮助下制作的。<br>
-			进度存在这个浏览器里。引擎 Godot，MIT 许可。<a href="licences/godot.txt" target="_blank">引擎许可</a> · <a href="licences/fonts.txt" target="_blank">字体许可</a>
+			<span data-t>受汉字机甲题材启发，代码和美术全部独立制作。</span><br>
+			<span data-t>代码、模型、特效、音乐、音效和文字，都是在 AI 工具帮助下制作的。</span><br>
+			<span data-t>进度存在这个浏览器里。引擎 Godot，MIT 许可。</span><a href="licences/godot.txt" target="_blank" data-t>引擎许可</a> · <a href="licences/fonts.txt" target="_blank" data-t>字体许可</a>
 		</footer>
 	</main>
 </div>
+<label id="tongue"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="3.8" ry="8.5"/><path d="M1.5 10h17M2.8 5.8h14.4M2.8 14.2h14.4"/></svg><select data-t="aria-label" aria-label="语言" autocomplete="off"></select><svg viewBox="0 0 14 20" aria-hidden="true"><path d="M2 8l5 5 5-5"/></svg></label>
 <dialog id="sheet" aria-labelledby="top">
 	<header>
-		<h2 id="top" tabindex="-1">世界榜</h2>
+		<h2 id="top" tabindex="-1" data-t>世界榜</h2>
 		<nav id="modes"></nav>
-		<button id="shut" type="button" aria-label="关上">✕</button>
+		<button id="shut" type="button" data-t="aria-label" aria-label="关上">✕</button>
 	</header>
 	<p id="mine" hidden></p>
 	<form id="enter" autocomplete="off" hidden>
-		<input id="nick" type="text" placeholder="起个名字，最多 12 个字" aria-label="名字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
-		<button id="send">上榜</button>
+		<input id="nick" type="text" data-t="placeholder aria-label" placeholder="起个名字，最多 12 个字" aria-label="名字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+		<button id="send" data-t>上榜</button>
 	</form>
 	<p id="placed" role="status" hidden><span></span><small></small></p>
-	<p id="trouble" role="alert" hidden><span id="why"></span><button id="retry" type="button">再试一次</button></p>
+	<p id="trouble" role="alert" hidden><span id="why"></span><button id="retry" type="button" data-t>再试一次</button></p>
 	<ol id="rows"></ol>
-	<footer><span id="small">只提交昵称和这局成绩</span><button id="rename" type="button">改名字</button><button id="off" type="button">从榜上撤下我</button><button id="stay" type="button">留着</button></footer>
+	<footer><span id="small" data-t>只提交昵称和这局成绩</span><button id="rename" type="button" data-t>改名字</button><button id="off" type="button" data-t>从榜上撤下我</button><button id="stay" type="button" data-t>留着</button></footer>
 </dialog>
-<div id="turn"><i></i><span>请把手机横过来玩</span></div>
-<noscript>请打开浏览器的 JavaScript。</noscript>
+<div id="turn"><i></i><span data-t>请把手机横过来玩</span></div>
+<noscript><span data-t>请打开浏览器的 JavaScript。</span>{{SCRIPTLESS}}</noscript>
 <script>
 'use strict'
 const FILES = {{MANIFEST}} // {folder, wasm: [[name, bytes], …], pack: …, warm: …, later: {name: [[…], …], …}}. The parts of one file are one gzip stream.
+const TONGUES = {{TONGUES}} // [[code, name in the language itself], …], the LIST of game/tongue/say.gd.
+const WORDS = {{WORDS}} // {code: {Chinese sentence: translation}}, what this page needs of game/tongue/*.json.
 const TOTAL = [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []].reduce((sum, part) => sum + part[1], 0)
 const EXECUTABLE = FILES.folder + '/index'
 const find = (id) => document.getElementById(id)
 const canvas = find('canvas')
+const TONGUE = 'battle-tongue' // The language that the player chose, here or in the game.
 let engine = null
 let running = false
 /** What the page and the game call of each other: see game/web/bridge.gd. */
 const touch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 /** Its Safari has a full screen only for videos, and its mute switch also silences pages. */
 const iphone = /iPhone|iPod/.test(navigator.userAgent)
-window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', corner: 0, lean: 0, lazy: '', info: location.search === '?info', scale: 1, fresh: false,
+window.battle = {pause: null, shown: null, fill, isFull, touch, edges: '', corner: 0, lean: 0, lazy: '', info: new URLSearchParams(location.search).has('info'), tongue: preferred(), speak, hear: null, scale: 1, fresh: false,
 	packs: Object.keys(FILES.later ?? {}).join(' '), listen, want, take, again, soon, stand, hall, move: null, land: null, fail: null}
+
+/* ---- Languages. The Chinese sentence is the key, as in the game: see game/tongue/say.gd. tools/words.py finds the sentences by t('…') and data-t. ---- */
+
+/** The language for a code such as de-AT or zh_TW, '' if we have none. */
+function nearest(code) {
+	const parts = code.toLowerCase().split(/[-_]/)
+	if (parts[0] === 'zh') return !parts.includes('hans') && ['hant', 'tw', 'hk', 'mo'].some((part) => parts.includes(part)) ? 'zh-Hant' : 'zh'
+	return TONGUES.find(([known]) => known === parts[0])?.[0] ?? ''
+}
+
+/** What the address says (?lang=en), else what was chosen before, else what the browser is set to: Chinese for everybody who reads it. */
+function preferred() {
+	let before = ''
+	try { before = localStorage.getItem(TONGUE) ?? '' } catch {}
+	const read = (navigator.languages ?? [navigator.language]).map(nearest).filter(Boolean)
+	return nearest(new URLSearchParams(location.search).get('lang') ?? '') || nearest(before) || read.find((code) => code.startsWith('zh')) || read[0] || 'en'
+}
+
+function t(text, ...values) {
+	let next = 0
+	return (WORDS[battle.tongue]?.[text] ?? text).replace(/%(?:(\d)\$)?[ds]/g, (_, place) => values[place ? place - 1 : next++])
+}
+
+/** Two sentences, one behind the other. */
+function both(first, second) {
+	return first + (/[\u3000-\u303f\uff00-\uffef]$/.test(first) ? '' : ' ') + second
+}
+
+const written = new Map() // Element -> what gives its words, so that they follow the language.
+const marked = [] // The same for attributes: [element, name, Chinese].
+function write(box, words) {
+	written.set(box, words)
+	box.textContent = words()
+}
+
+/** The game sets the title at every scene, in Chinese. Whatever is set, the name in the language of the player comes out. */
+const title = Object.getOwnPropertyDescriptor(Document.prototype, 'title')
+Object.defineProperty(document, 'title', {get: () => title.get.call(document), set: () => title.set.call(document, `${t('汉字机甲')} ${t('出战')}`)})
+
+function dress() {
+	document.documentElement.lang = battle.tongue === 'zh' ? 'zh-CN' : battle.tongue
+	document.title = ''
+	document.querySelector('meta[name=description]').content = t('笔画就是机甲的身体。守住太极核心，浏览器里直接玩，手机电脑都行。')
+	find('called').textContent = document.title
+	find('called').hidden = battle.tongue.startsWith('zh')
+	menu.value = battle.tongue
+	for (const [box, name, text] of marked) box.setAttribute(name, t(text))
+	for (const [box, words] of written) box.textContent = words()
+}
+
+/** The player chose a language, in the game or here. The board is closed then, and gets its rows anew when it opens. */
+function speak(code) {
+	battle.tongue = nearest(code) || battle.tongue
+	try { localStorage.setItem(TONGUE, battle.tongue) } catch {}
+	const address = new URL(location)
+	if (address.searchParams.has('lang')) { // It would win again when the page is loaded again.
+		address.searchParams.delete('lang')
+		history.replaceState(history.state, '', address)
+	}
+	dress()
+	offer()
+	if (touch) measure()
+}
+
+const menu = find('tongue').querySelector('select')
+for (const [code, name] of TONGUES) {
+	const option = new Option(name, code)
+	option.lang = code
+	menu.append(option)
+}
+menu.onchange = () => {
+	speak(menu.value)
+	battle.hear?.() // The game runs behind the cover already.
+}
+for (const box of document.querySelectorAll('[data-t]')) {
+	const text = box.textContent.trim()
+	if (text && !box.childElementCount) written.set(box, () => t(text))
+	for (const name of box.dataset.t.split(' ').filter(Boolean)) marked.push([box, name, box.getAttribute(name)])
+}
+dress()
 
 function show(box) {
 	for (const id of ['loading', 'ready', 'notice']) find(id).hidden = id !== box
 }
 
-/** Something that the player has to know, with one way on. */
+/** Something that the player has to know, with one way on. `words` and `button` are functions that give the text. */
 function notice(words, button, action) {
-	find('words').textContent = words
-	find('again').textContent = button
+	write(find('words'), words)
+	write(find('again'), button ?? (() => ''))
 	find('again').hidden = !button
 	find('again').onclick = action
 	find('cover').hidden = false
@@ -274,7 +388,7 @@ const seen = new Promise((next) => {
 	/** The same as a moving picture, which needs nobody's leave. A film may not start by itself in the browsers inside other apps, where a scanned code opens, nor on an iPhone that saves power. */
 	const picture = () => {
 		const image = new Image()
-		image.alt = '美硕帮工作室'
+		image.alt = t('美硕帮工作室')
 		image.fetchPriority = 'high'
 		image.onload = () => { arrive(); play(image) }
 		image.onerror = end
@@ -284,7 +398,7 @@ const seen = new Promise((next) => {
 	const film = document.createElement('video')
 	film.muted = film.playsInline = film.disablePictureInPicture = true
 	film.preload = 'auto'
-	film.setAttribute('aria-label', '美硕帮工作室')
+	film.setAttribute('aria-label', t('美硕帮工作室'))
 	film.oncanplaythrough = () => {
 		film.oncanplaythrough = film.onerror = null
 		arrive()
@@ -461,7 +575,7 @@ function script(address) {
 
 async function load() {
 	show('loading')
-	find('phase').textContent = '正在下载'
+	write(find('phase'), () => t('正在下载'))
 	progress()
 	try {
 		if (!window.Engine) await script(EXECUTABLE + '.js')
@@ -479,16 +593,16 @@ async function load() {
 		const buffer = await (await pack).arrayBuffer()
 		for (const [name] of [...FILES.wasm, ...FILES.pack, ...FILES.warm ?? []]) done.delete(name)
 		coming ??= fetchLater()
-		find('phase').textContent = '正在准备'
+		write(find('phase'), () => t('正在准备'))
 		await engine.init()
 		await engine.preloadFile(buffer, 'index.pck')
 	} catch (error) {
 		console.error(error)
-		notice('下载没有完成，请检查网络后重试。已经下载的部分会保留。', '重试', load)
+		notice(() => t('下载没有完成，请检查网络后重试。已经下载的部分会保留。'), () => t('重试'), load)
 		return
 	}
 	showing = true
-	find('phase').textContent = '正在准备画面，第一次稍慢'
+	write(find('phase'), () => t('正在准备画面，第一次稍慢'))
 	find('amount').textContent = ''
 	await warming
 	if (touch) await seen // The start of the game stops everything on the page for a while, on an iPhone also moving pictures.
@@ -496,14 +610,14 @@ async function load() {
 		await launch()
 	} catch (error) {
 		console.error(error)
-		notice(touch ? '游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。' : '游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。', '重新加载', () => location.reload())
+		notice(() => touch ? t('游戏没能启动。请关掉别的网页再试，或者换 Safari、Chrome 打开。') : t('游戏没能启动。请更新浏览器或显卡驱动，也可以换 Chrome 或 Edge 再试。'), () => t('重新加载'), () => location.reload())
 		return
 	}
 	await seen
 	// The page on the home screen has a store of its own. Nobody is led away from what is here.
 	find('home').hidden = !(iphone && navigator.standalone === false && battle.fresh)
 	show('ready')
-	find('start').focus()
+	if (document.activeElement !== menu) find('start').focus() // It would close the list of languages under the hand.
 }
 
 /**
@@ -537,7 +651,7 @@ function soon(round) {
 
 /** The game starts behind the cover, while the bar is still there. A click then only has to lift the cover. */
 async function launch() {
-	find('phase').textContent = '马上就好'
+	write(find('phase'), () => t('马上就好'))
 	find('amount').textContent = ''
 	canvas.hidden = false
 	// Two frames, so that the words are on the screen before the engine takes the whole time.
@@ -613,7 +727,7 @@ window.addEventListener('keydown', (event) => {
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('webglcontextlost', () => {
 	if (touch && !document.hidden) keep(FELL, 1)
-	notice('画面中断了。' + (window.battle.fate || '难度、纪录和墨都还在。'), '重新加载', () => location.reload())
+	notice(() => both(t('画面中断了。'), window.battle.fate || t('难度、纪录和墨都还在。')), () => t('重新加载'), () => location.reload())
 })
 
 /* ---- Phones have little memory. A page that takes too much is ended by the browser and loaded again. ---- */
@@ -694,8 +808,12 @@ if (touch) {
 /* ---- World board. The game only says where the player is and how the game ended. It never waits for any of this. ---- */
 
 const BOARD = '{{BOARD}}/api/board'
-const MODES = {siege: ['守核', '守核挑战'], write: ['边走边写', '边走边写'], train: ['一字长蛇', '一字长蛇']}
-const TIERS = ['普通', '困难', '炼狱']
+const MODES = {siege: [() => t('守核'), () => t('守核挑战')], write: [() => t('边走边写'), () => t('边走边写')], train: [() => t('一字长蛇'), () => t('一字长蛇')]}
+const TIERS = [() => t('普通'), () => t('困难'), () => t('炼狱')]
+/* The mechs, and what the server says when it takes no result (server/board/worker.mjs). They go through t(row.mech) and t(answer.words), here is where tools/words.py finds them:
+   t('車') t('馬') t('炮') t('象')
+   t('请求不对，刷新页面再试。') t('没有这个地址。') t('这个网页不能提交成绩。') t('名字要 1 到 12 个字，以汉字、字母或数字开头。')
+   t('这个成绩对不上，没有收下。') t('操作太频繁了，过一会儿再试。') t('内容太长了。') t('榜单暂时连不上，稍后再试。') */
 const PATIENCE = 8000
 const sheet = find('sheet')
 const player = recall() // {key, name, on}: `on` says that something of this player may be on the board.
@@ -732,10 +850,10 @@ function offer() {
 	button.hidden = !running || !['title', 'report'].includes(stood)
 	find('way').classList.toggle('away', running && !['title', 'pause'].includes(stood))
 	button.className = stood
-	button.textContent = !game ? '世界榜' : game.place ? `世界第 ${game.place} 名` : '上世界榜'
+	button.textContent = !game ? t('世界榜') : game.place ? t('世界第 %d 名', game.place) : t('上世界榜')
 }
 
-/** Any trouble ends in an error with `words` for the player. */
+/** Any trouble ends in an error with `words` for the player, a function that gives the text. */
 async function ask(query, body) {
 	const stop = new AbortController()
 	const clock = setTimeout(() => stop.abort(), PATIENCE)
@@ -743,10 +861,10 @@ async function ask(query, body) {
 		const answer = await (await realFetch(BOARD + query, {signal: stop.signal, credentials: 'omit', cache: 'no-store',
 			...body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}})).json()
 		if (answer.ok) return answer
-		throw Object.assign(new Error(answer.error), {code: answer.error, words: answer.words})
+		throw Object.assign(new Error(answer.error), {code: answer.error, words: answer.words && (() => t(answer.words))})
 	} catch (error) {
 		console.warn('board:', error.message)
-		error.words ||= '连不上世界榜。'
+		error.words ||= () => t('连不上世界榜。')
 		throw error
 	} finally {
 		clearTimeout(clock)
@@ -754,17 +872,17 @@ async function ask(query, body) {
 }
 
 function told(mode, {tier, won, stage, kills, seconds}) {
-	if (mode === 'siege') return `${TIERS[tier] ?? ''} · ${stage ? `守到第 ${stage} 回合` : '第 1 回合没守住'} · 击破 ${kills}`
-	if (won) return `${seconds >= 60 ? Math.floor(seconds / 60) + ' 分 ' : ''}${seconds % 60} 秒通关`
-	return `打到第 ${stage} 关 · 击破 ${kills}`
+	if (mode === 'siege') return `${TIERS[tier]?.() ?? ''} · ${stage ? t('守到第 %d 回合', stage) : t('第 1 回合没守住')} · ${t('击破 %d', kills)}`
+	if (won) return seconds >= 60 ? t('%d 分 %d 秒通关', Math.floor(seconds / 60), seconds % 60) : t('%d 秒通关', seconds)
+	return `${t('打到第 %d 关', stage)} · ${t('击破 %d', kills)}`
 }
 
 /** Shows only these parts of the sheet. */
 function part(...ids) {
 	for (const id of ['modes', 'mine', 'enter', 'placed', 'trouble', 'rename', 'off', 'stay']) find(id).hidden = !ids.includes(id)
 	if (!ids.includes('modes')) find('rows').replaceChildren()
-	find('small').textContent = '只提交昵称和这局成绩'
-	find('off').textContent = '从榜上撤下我'
+	write(find('small'), () => t('只提交昵称和这局成绩'))
+	write(find('off'), () => t('从榜上撤下我'))
 	find('off').disabled = find('send').disabled = false
 }
 function place(words, small = '') {
@@ -772,7 +890,7 @@ function place(words, small = '') {
 	find('placed').lastChild.textContent = small
 }
 function trouble(error, action) {
-	find('why').textContent = error.words
+	write(find('why'), error.words)
 	find('retry').hidden = !action
 	repeat = action
 	find('trouble').hidden = false
@@ -781,10 +899,10 @@ function trouble(error, action) {
 /** The name and the result, before the game goes on the board. */
 function askName(error) {
 	part('mine', 'enter')
-	find('top').textContent = '上世界榜'
-	find('mine').textContent = `${MODES[game.mode][1]} · ${told(game.mode, game.facts)}`
+	write(find('top'), () => t('上世界榜'))
+	find('mine').textContent = `${MODES[game.mode][1]()} · ${told(game.mode, game.facts)}`
 	find('nick').value ||= player.name ?? ''
-	find('send').textContent = game.place ? '改名' : '上榜'
+	write(find('send'), game.place ? () => t('改名') : () => t('上榜'))
 	if (error) trouble(error)
 	if (!touch) find('nick').focus() // On a phone the keyboard would hide the rest at once.
 }
@@ -792,12 +910,12 @@ function askName(error) {
 async function submit() {
 	const played = game
 	const name = (find('enter').hidden ? player.name : find('nick').value).trim()
-	if (!name || [...name].length > 12) return askName({words: name ? '名字最多 12 个字。' : '先起个名字。'})
+	if (!name || [...name].length > 12) return askName({words: () => name ? t('名字最多 12 个字。') : t('先起个名字。')})
 	const now = ++turn
 	if (!find('enter').hidden) find('send').disabled = true
 	else {
 		part('placed')
-		place('正在上榜…')
+		place(t('正在上榜…'))
 	}
 	find('trouble').hidden = true
 	try {
@@ -827,19 +945,19 @@ async function submit() {
 async function list(mode, own) {
 	const now = ++turn
 	shownMode = mode
-	find('top').textContent = '世界榜'
+	write(find('top'), () => t('世界榜'))
 	part('modes', 'placed', ...player.on ? ['off'] : [], ...game?.place && game.mode === mode ? ['rename'] : [])
 	for (const button of find('modes').children) button.setAttribute('aria-pressed', button.value === mode)
 	find('rows').replaceChildren()
-	const say = () => place(`世界第 ${own.place} 名`, `共 ${own.total} 人${own.better === false ? '，这局没超过你以前的成绩' : ''}`)
-	own ? say() : place('正在看榜…')
+	const say = () => place(t('世界第 %d 名', own.place), t('共 %d 人', own.total) + (own.better === false ? t('，这局没超过你以前的成绩') : ''))
+	own ? say() : place(t('正在看榜…'))
 	try {
 		const [board, mine] = await Promise.all([ask('?mode=' + mode),
 			own ?? (player.on && player.key ? ask('', {action: 'me', mode, key: player.key}).catch(() => null) : null)])
 		if (now !== turn) return
 		own = mine?.place ? mine : null
 		if (own) say()
-		else place(board.rows.length ? '' : '还没有人上榜', board.rows.length ? `共 ${board.total} 人` : '')
+		else place(board.rows.length ? '' : t('还没有人上榜'), board.rows.length ? t('共 %d 人', board.total) : '')
 		fillRows(mode, board.rows, own && {...own.row, place: own.place})
 	} catch (error) {
 		if (now !== turn) return
@@ -855,7 +973,7 @@ function fillRows(mode, rows, own) {
 		const item = document.createElement('li')
 		item.classList.toggle('mine', mine)
 		item.classList.toggle('far', far)
-		for (const [tag, text] of [['b', row.place], ['i', row.mech], ['span', row.name], ['em', told(mode, row)]]) item.appendChild(document.createElement(tag)).textContent = text
+		for (const [tag, text] of [['b', row.place], ['i', t(row.mech) === row.mech ? row.mech : `${row.mech} ${t(row.mech)}`], ['span', row.name], ['em', told(mode, row)]]) item.appendChild(document.createElement(tag)).textContent = text
 		return item
 	}
 	const mine = rows.findIndex(same)
@@ -867,8 +985,8 @@ function fillRows(mode, rows, own) {
 /** Asks once more, then takes the player off all three lists. */
 async function leave() {
 	if (find('stay').hidden) {
-		find('small').textContent = '三个榜上都会撤下。'
-		find('off').textContent = '撤下'
+		write(find('small'), () => t('三个榜上都会撤下。'))
+		write(find('off'), () => t('撤下'))
 		find('stay').hidden = false
 		return
 	}
@@ -884,7 +1002,7 @@ async function leave() {
 		offer()
 		if (now !== turn) return
 		await list(shownMode)
-		if (turn === now + 1) find('small').textContent = '已经撤下了。'
+		if (turn === now + 1) write(find('small'), () => t('已经撤下了。'))
 	} catch (error) {
 		if (now !== turn) return
 		find('off').disabled = false
@@ -915,7 +1033,7 @@ for (const [mode, [words]] of Object.entries(MODES)) {
 	const button = document.createElement('button')
 	button.type = 'button'
 	button.value = mode
-	button.textContent = words
+	write(button, words)
 	button.onclick = () => list(mode)
 	find('modes').append(button)
 }
@@ -925,7 +1043,7 @@ find('retry').onclick = () => { find('trouble').hidden = true; repeat() }
 find('enter').onsubmit = (event) => { event.preventDefault(); submit() }
 find('rename').onclick = () => { turn++; find('nick').value = ''; askName() }
 find('off').onclick = leave
-find('stay').onclick = () => { find('stay').hidden = true; find('off').textContent = '从榜上撤下我'; find('small').textContent = '只提交昵称和这局成绩' }
+find('stay').onclick = () => { find('stay').hidden = true; write(find('off'), () => t('从榜上撤下我')); write(find('small'), () => t('只提交昵称和这局成绩')) }
 sheet.addEventListener('click', (event) => { // Beside it.
 	const box = sheet.getBoundingClientRect()
 	if (event.target === sheet && event.detail && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) sheet.close()
@@ -992,14 +1110,14 @@ function webgl2() {
 function begin() {
 	if (!window.WebAssembly || !window.DecompressionStream || !webgl2()) {
 		skip()
-		notice(touch ? '这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。' : '这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。', '', null)
+		notice(() => touch ? t('这个浏览器打不开游戏。请换新版的 Safari 或 Chrome 打开这个网址。') : t('这个浏览器打不开游戏（需要 WebGL 2）。请用新版的 Chrome、Edge、Firefox 或 Safari，并打开硬件加速。'), null, null)
 		return
 	}
 	const fell = touch ? spare() : 0
 	if (fell > 1 || location.hash === '#board') skip()
 	if (fell) find('spared').hidden = false
 	// Not again and again without being asked.
-	if (fell > 1) notice('手机内存不够，游戏被浏览器关掉了。请关掉别的网页和应用，再试一次。', '再试一次', load)
+	if (fell > 1) notice(() => t('手机内存不够，游戏被浏览器关掉了。请关掉别的网页和应用，再试一次。'), () => t('再试一次'), load)
 	else arrived.then(load)
 }
 

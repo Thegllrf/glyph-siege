@@ -4,6 +4,8 @@ extends SceneTree
 
 const Touch := preload("res://touch/touch.gd")
 const Book := preload("res://strokes/book.gd")
+const Say := preload("res://tongue/say.gd")
+const Last := preload("res://last/last.gd")
 var app: Node
 
 
@@ -21,6 +23,10 @@ func _run() -> void:
 	app.add_child(Touch.new())
 	app.sfx.muted = true
 	await _shot("1-title", 40)
+	Last.look()
+	Last.slot._state = {"held": 7, "mech": "炮", "tier": 2} # A siege that waits.
+	await _shot("1-title-last")
+	Last.slot._state = {}
 	app.menu.setup.open()
 	await _shot("2-settings")
 	layer()._credits.open()
@@ -41,6 +47,8 @@ func _run() -> void:
 	app._action("pause")
 	await _shot("4-pause")
 	app._action("resume")
+	app.run.announce(Say.of("被鸡啄晕了！3 秒后可按 F 切回"))
+	await _shot("4-notice")
 	app._open_shop()
 	await _shot("5-items")
 	app._close_shop()

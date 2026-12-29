@@ -12,6 +12,7 @@ signal closed()
 ## Gets the id of an offer and gives one text for each of its lines, "1.00 → 1.05", or "" where no number changes.
 var preview := Callable()
 
+const Say := preload("res://tongue/say.gd")
 const Wheel := preload("res://five/wheel.gd")
 const Dial := preload("res://five/dial.gd")
 const FRAME := Vector2(1600, 900)
@@ -72,6 +73,7 @@ var _buttons := {}
 var _boxes := {}
 var _card_under := -1
 var _tile_under := -1
+var _notes := {} # Sentences in rows, see `_note`: [text, size, width] -> [size that fits, rows]
 var _manual := preload("res://bazaar/manual.gd").new()
 
 
@@ -123,6 +125,20 @@ func present(state: Dictionary) -> void:
 func close() -> void:
 	_beats.clear()
 	hide()
+
+
+## The language changed while the page was open. A message is made at its event, so the old one goes.
+func _retell() -> void:
+	_notes.clear()
+	_state.message = ""
+	for offer: Dictionary in _state.offers + _before:
+		offer.erase("text")
+	queue_redraw()
+
+
+## Languages whose words are longer than the Chinese ones, so that parts of the page need other places.
+func _foreign() -> bool:
+	return not Say.code in ["zh", "zh-Hant"]
 
 
 func _open() -> void:
@@ -424,38 +440,20 @@ func _shake(what: String) -> float:
 	return sin(left * 22.0) * 9.0 * left
 
 
-## Breaks a text into rows. Numbers and Latin words stay whole.
-func _wrap(text: String, font: Font, px: int, width: float) -> PackedStringArray:
-	var rows := PackedStringArray([""])
-	var word := ""
-	for i in text.length():
-		word += text[i]
-		var next := text[i + 1] if i + 1 < text.length() else ""
-		if next != "" and (next in "，。、；：）%" or text[i] in "+-−（" or next.unicode_at(0) in range(33, 127) and text.unicode_at(i) in range(33, 127)):
-			continue
-		var row := rows[-1] + word
-		if rows[-1] != "" and font.get_string_size(row.strip_edges(), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			rows.append(word.strip_edges())
-		else:
-			rows[-1] = row
-		word = ""
-	return rows
-
-
-## The largest size at which all effect lines of a card fit into TEXT.
 ## The largest letters that have room. `changes` stand at the right end of their lines, on a row of their own
 ## where a line is too long, and not at all if the card would be too full.
 func _compose(lines: Array, changes := []) -> Dictionary:
 	var font := get_theme_default_font()
 	var made := {}
-	for px: int in [23, 22, 21, 20, 19, 18, 17, 16]:
-		var pitch := px + 6
+	var foreign := _foreign()
+	for px: int in range(23, 11 if foreign else 15, -1):
+		var pitch := px + (4 if foreign else 6)
 		var parts := []
 		var height := -7.0
 		for i in mini(4, lines.size()):
 			var line: Dictionary = lines[i]
-			var rows := _wrap(line.text.replace("\n", " "), font, px, TEXT.size.x - 34)
-			var change: String = changes[i].replace(" → ", "→").replace("→−", "→ −") if i < changes.size() else ""
+			var rows := Say.rows(font, Say.of(line.text).replace("\n", " "), px, TEXT.size.x - 34)
+			var change: String = Say.of(changes[i]).replace(" → ", "→").replace("→−", "→ −") if i < changes.size() else ""
 			var wide := func(text: String, size: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			if change and wide.call(rows[-1], px) + wide.call(change, px - 3) + 10.0 > TEXT.size.x - 30:
 				rows.append("")
@@ -467,15 +465,48 @@ func _compose(lines: Array, changes := []) -> Dictionary:
 	return _compose(lines) if changes else made
 
 
-func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, align := 0.0, song := false) -> void:
+## Returns how wide the text became.
+func _label(text: String, x: float, y: float, px: int, tint: Color, width: float, align := 0.0, song := false) -> float:
 	var font: Font = _song if song else get_theme_default_font()
+	text = Say.of(text)
 	var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if measured > width:
-		px = maxi(mini(px, 16), floori(width * px / measured))
+		var wanted := px
+		px = maxi(mini(px, 12 if _foreign() else 16), floori(width * px / measured))
+		if _foreign(): # Much smaller letters stay in the middle of their line.
+			y -= (wanted - px) * 0.36
 		while text.length() > 1 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
 			text = text.left(text.length() - 2) + "…"
 		measured = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	draw_string(font, Vector2(x - measured * align, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+	return measured
+
+
+## A sentence in the place of one line. A long language gets two rows around the same middle before the letters become small.
+func _note(text: String, x: float, y: float, px: int, tint: Color, width: float, align := 0.0) -> void:
+	if not _foreign():
+		_label(text, x, y, px, tint, width, align)
+		return
+	var font := get_theme_default_font()
+	text = Say.of(text)
+	var key := [text, px, width]
+	if not key in _notes:
+		if _notes.size() > 80:
+			_notes.clear()
+		var fits := Say.fit(font, text, px, width, roundi(px * 0.85))
+		var broken := Say.rows(font, text, fits, width)
+		while broken.size() > 2 and fits > 11:
+			fits -= 1
+			broken = Say.rows(font, text, fits, width)
+		_notes[key] = [fits, broken]
+	var size_now: int = _notes[key][0]
+	var rows: PackedStringArray = _notes[key][1]
+	var pitch := size_now * 1.22
+	y += (size_now - px) * 0.36 - (rows.size() - 1) * pitch * 0.5
+	for row in rows:
+		var wide := font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now).x if align else 0.0
+		draw_string(font, Vector2(x - wide * align, y), row, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now, tint)
+		y += pitch
 
 
 func _outline(r: Rect2, cut: float) -> PackedVector2Array:
@@ -552,15 +583,23 @@ func _draw() -> void:
 
 func _heading() -> void:
 	var shopping: bool = _state.shopping
-	_label("字铺" if shopping else "战策", 72, 90, 54, PAPER, 140, 0.0, true)
-	draw_rect(Rect2(196, 42, 33, 58), CINNABAR)
-	draw_rect(Rect2(199, 45, 27, 52), Color("f6ce98"), false, 1)
+	var foreign := _foreign()
+	var wide := _label("字铺" if shopping else "战策", 72, 90, 54, PAPER, 290 if foreign else 140, 0.0, true)
+	var left := 72 + wide + 18 if foreign else 196.0
+	draw_rect(Rect2(left, 42, 33, 58), CINNABAR)
+	draw_rect(Rect2(left + 3, 45, 27, 52), Color("f6ce98"), false, 1)
+	# The seal stays Chinese in every language: the words next to it say the same.
+	var seal := "歇战" if shopping else "暂停"
+	if not foreign:
+		seal = Say.of(seal)
 	for i in 2:
-		_label(("歇战" if shopping else "暂停")[i], 212.5, 67 + i * 24, 21, PAPER, 26, 0.5, true)
+		_label(seal[i], left + 16.5, 67 + i * 24, 21, PAPER, 26, 0.5, true)
 	var number: int = maxi(1, _state.round)
-	_label(("第 %d 回合守住了" if shopping else "第 %d 回合") % number, 262, 79, 24, PAPER, 260)
+	var first: float = 1086.0 - _state.rounds * 34 if foreign else 540.0 # The diamonds move aside for longer words.
+	_label(Say.put("第 %d 回合守住了" if shopping else "第 %d 回合", number), left + 66 - (16 if foreign else 0), 79, 24, PAPER,
+		first - left - 80 if foreign else 260.0)
 	for i: int in _state.rounds:
-		var p := Vector2(540 + i * 34, 71)
+		var p := Vector2(first + i * 34, 71)
 		if i > 0:
 			draw_line(p - Vector2(24, 0), p - Vector2(10, 0), BRASS if i < number else HAIR, 1.5)
 		if i < number:
@@ -569,15 +608,15 @@ func _heading() -> void:
 			_diamond(p, 8, PAPER if shopping and i == number else HAIR, false)
 	# The wallet.
 	var poor := _beat("poor")
-	var left := _beat("wallet")
+	var fresh := _beat("wallet")
 	var tone := BRASS.lerp(LOSS, minf(1.0, poor * 2.0))
-	if left > 0.0:
-		tone = tone.lerp(GAIN if _gain > 0 else PAPER, left * left)
-		_label("%+d" % _gain, 1238 - 12, 82 - 10 * (1.0 - left), 28, Color(GAIN if _gain > 0 else LOSS, minf(1.0, left * 2.0)), 130, 1.0)
+	if fresh > 0.0:
+		tone = tone.lerp(GAIN if _gain > 0 else PAPER, fresh * fresh)
+		_label("%+d" % _gain, 1238 - 12, 82 - 10 * (1.0 - fresh), 28, Color(GAIN if _gain > 0 else LOSS, minf(1.0, fresh * 2.0)), 130, 1.0)
 	var sway := sin(poor * 22.0) * 8.0 * poor
 	_cash(Vector2(1280 + sway, 70), 23)
-	_pen_around(Vector2(1318, 70), Vector2.ONE * (1.0 + 0.16 * pow(left, 6.0)), 0.0, Vector2(sway, 0))
-	_label("%d 文" % _state.wallet, 1318, 86, 44, tone, 212)
+	_pen_around(Vector2(1318, 70), Vector2.ONE * (1.0 + 0.16 * pow(fresh, 6.0)), 0.0, Vector2(sway, 0))
+	_label(Say.put("%d 文", _state.wallet), 1318, 86, 44, tone, 212)
 	_pen()
 
 
@@ -606,7 +645,7 @@ func _shelf() -> void:
 		_pen(Transform2D(0.0, Vector2(zoom, 1), 0.0, corner + shift + Vector2(CARD.x * 0.5 * (1.0 - zoom), 0)))
 		if offer.is_empty():
 			_plate(Rect2(Vector2.ZERO, CARD), Color("10191a"), Color("26312f"), 20)
-			_label("空", CARD.x * 0.5, 230, 60, Color("26312f"), 80, 0.5, true)
+			_label(Say.word("空"), CARD.x * 0.5, 230, 60, Color("26312f"), 200 if _foreign() else 80, 0.5, true)
 		else:
 			_card(i, offer)
 			if offer.sold:
@@ -625,12 +664,18 @@ func _card(i: int, offer: Dictionary) -> void:
 	_label(offer.glyph, CARD.x * 0.5, 94 + 30, 84, PAPER if offer.tier == 0 else look.tone.lightened(0.25 if hot else 0.0), 110, 0.5, true)
 	# The mark of the tier: its name and one to four pips.
 	draw_rect(Rect2(14, 14, 32, 32), look.tone, offer.tier == 3)
-	_label(look.name, 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
+	_label(Say.sign_of(look.name), 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
 	for k: int in offer.tier + 1:
 		_diamond(Vector2(56 + k * 13, 30), 5, look.tone)
 	if offer.get("arm", false):
-		draw_rect(Rect2(14, 54, 66, 25), look.tone, false, 1.25)
-		_label("副武器", 47, 73, 18, look.tone, 60, 0.5)
+		if _foreign(): # In two rows, or it would run into the emblem.
+			var rows := Say.rows(get_theme_default_font(), Say.of("副武器"), 14, 62)
+			draw_rect(Rect2(14, 54, 66, 8 + rows.size() * 16), look.tone, false, 1.25)
+			for k in rows.size():
+				_label(rows[k], 47, 70 + k * 16, 14, look.tone, 60, 0.5)
+		else:
+			draw_rect(Rect2(14, 54, 66, 25), look.tone, false, 1.25)
+			_label("副武器", 47, 73, 18, look.tone, 60, 0.5)
 	if offer.max > 0 or offer.owned > 0:
 		var tint: Color = look.tone if offer.tier == 3 else FADED
 		_label("已有", CARD.x - 16, 116, 17, tint, 50, 1.0)
@@ -736,9 +781,11 @@ func _price(i: int, offer: Dictionary) -> void:
 	_plate(r, fill, fill.lightened(0.15))
 	if _state.shopping:
 		_keycap(str(i + 1), Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
-	_label("%d 文" % offer.price, r.get_center().x, r.position.y + 34, 27, ink, 110, 0.5)
-	if short > 0 and _state.shopping and not offer.sold:
-		_label("差 %d" % short, r.end.x - 12, r.position.y + 32, 19, ink, 70, 1.0)
+	var lacking: bool = short > 0 and _state.shopping and not offer.sold
+	var tight := lacking and _foreign() # The two texts share the place next to the key.
+	_label(Say.put("%d 文", offer.price), r.get_center().x - (28 if tight else 0), r.position.y + 34, 27, ink, 94 if tight else 110, 0.5)
+	if lacking:
+		_label(Say.put("差 %d", short), r.end.x - 12, r.position.y + 32, 19, ink, 80 if _foreign() else 70, 1.0)
 
 
 func _padlock(i: int, offer: Dictionary) -> void:
@@ -771,12 +818,12 @@ func _stamp(i: int) -> void:
 
 ## Of one owned item. The heading of the bag has no room for four of them.
 func _hint(item: Dictionary) -> String:
-	return "  ".join(item.get("lines", []).map(func(line: Dictionary) -> String: return line.text))
+	return "  ".join(item.get("lines", []).map(func(line: Dictionary) -> String: return Say.of(line.text)))
 
 
 func _counter() -> void:
 	var shopping: bool = _state.shopping
-	var text: String = _state.message.replace("\n", " ").strip_edges()
+	var text: String = Say.of(_state.message).replace("\n", " ").strip_edges()
 	var tone := BRASS
 	if text == "":
 		text = "1 到 4 购买，Shift 加数字锁住；Z X C V B 卖一枚令牌，加 Shift 全卖；点五行盘引敌。" if shopping else "战斗中只能查看，回合结束后才能买卖。"
@@ -784,7 +831,7 @@ func _counter() -> void:
 	tone = tone.lerp(PAPER, _beat("message"))
 	for i in _state.offers.size():
 		if _hot("Lock%d" % i):
-			text = ("Shift + %d 解开这张卡的锁。" if _state.offers[i].locked else "Shift + %d 锁住这张卡，换一批和下回合都留着。") % (i + 1)
+			text = Say.put("Shift + %d 解开这张卡的锁。" if _state.offers[i].locked else "Shift + %d 锁住这张卡，换一批和下回合都留着。", i + 1)
 			tone = PAPER
 	if shopping and _tile_under >= 0 and _tile_under < _state.owned.size():
 		text = _hint(_state.owned[_tile_under])
@@ -794,7 +841,7 @@ func _counter() -> void:
 		text = forecast
 		tone = PAPER
 	draw_rect(Rect2(68, 555, 5, 26), tone)
-	_label(text, 88, 577, 23, tone, NOTE_WIDTH)
+	_note(text, 88, 577, 23, tone, NOTE_WIDTH)
 	var usable := _rollable()
 	var short: int = _state.reroll_price - _state.wallet
 	var r := REROLL
@@ -814,8 +861,8 @@ func _counter() -> void:
 	_plate(r, fill, Color("9b875f") if usable and short <= 0 else Color("34413f"))
 	if shopping:
 		_keycap("R", Rect2(r.position + Vector2(9, 8), Vector2(32, 32)), ink)
-	_label("换一批", r.position.x + 58, r.position.y + 33, 25, ink, 90)
-	_label("%d 文" % _state.reroll_price if _state.reroll_price else "免费", r.end.x - 14, r.position.y + 33, 25, ink, 100, 1.0)
+	var cost := _label(Say.put("%d 文", _state.reroll_price) if _state.reroll_price else "免费", r.end.x - 14, r.position.y + 33, 25, ink, 100, 1.0)
+	_label("换一批", r.position.x + 58, r.position.y + 33, 25, ink, r.size.x - 84 - cost if _foreign() else 90.0)
 	draw_line(Vector2(64, 603), Vector2(1232, 603), HAIR, 1.25)
 	draw_line(Vector2(1245, 112), Vector2(1245, 864), HAIR, 1.25)
 
@@ -824,9 +871,7 @@ func _ledger() -> void:
 	var held: Array = _state.stock
 	var fate := Wheel.read(held)
 	var clash: bool = fate.kind == Wheel.CLASH
-	var title := Wheel.title(fate) if fate.kind else "命格"
-	_label(title, 64, 635, 27, LOSS if clash else PAPER, 210, 0.0, true)
-	_label(Wheel.effect(fate), 754, 633, 19, LOSS if clash else BRASS if fate.kind else FADED, 460, 1.0)
+	_fate(Wheel.title(fate) if fate.kind else "命格", LOSS if clash else PAPER, Wheel.effect(fate), LOSS if clash else BRASS if fate.kind else FADED, 754)
 	var under := -1
 	for i in 5:
 		if _hot("Call%d" % i):
@@ -841,10 +886,24 @@ func _ledger() -> void:
 		var pulse := _beat("stock%d" % i)
 		_label(ELEMENTS[i], a.x + 22, a.y + 33, 33, tint, 40, 0.5, true)
 		_label(str(held[i]), a.x + 64, a.y + 33, 31, (PAPER if held[i] else Color("88928a")).lerp(BRASS, pulse), 48, 0.5)
-		_label("%s %s" % [Wheel.SHORT[i], Wheel.amount(i, stats)], a.x + 44, a.y + 59, 17, tint, 90, 0.5)
-		_ledger_button("Sell%d" % i, a.x, held[i] > 0, KEYS[i], "卖 %d" % _state.prices[i])
+		var gift := Say.put("%s %s", [Wheel.SHORT[i], Wheel.amount(i, stats)])
+		var called := Say.word(ELEMENTS[i])
+		if called != ELEMENTS[i]: # The name of the character too.
+			_label(called, a.x + 44, a.y + 50, 14, tint, 88, 0.5)
+			if get_theme_default_font().get_string_size(gift, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 90: # The number matters more.
+				gift = Wheel.amount(i, stats)
+			_label(gift, a.x + 44, a.y + 66, 14, FADED if held[i] else tint, 90, 0.5)
+		else:
+			_label(gift, a.x + 44, a.y + 59, 17, tint, 90, 0.5)
+		_ledger_button("Sell%d" % i, a.x, held[i] > 0, KEYS[i], Say.put("卖 %d", _state.prices[i]))
 		_ledger_button("All%d" % i, a.x, held[i] > 0, "", "全卖")
-		_ledger_button("Turn%d" % i, a.x, held[i] > 0, "", "化%s" % ELEMENTS[Wheel.FEEDS[i]])
+		_ledger_button("Turn%d" % i, a.x, held[i] > 0, "", Say.put("化%s", ELEMENTS[Wheel.FEEDS[i]]))
+
+
+## The heading over the tokens: the 命格, and at the right end what it does. Also for the manual.
+func _fate(title: String, tint: Color, effect: String, tone: Color, right: float) -> void:
+	var wide := _label(title, 64, 635, 27, tint, 300 if _foreign() else 210, 0.0, true)
+	_note(effect, right, 633, 19, tone, right - 84 - wide if _foreign() else 460.0, 1.0)
 
 
 func _ledger_button(what: String, x: float, usable: bool, cap: String, text: String) -> void:
@@ -877,19 +936,19 @@ func _forecast() -> String:
 		var after := held.duplicate()
 		if _hot("Call%d" % i):
 			if _state.called >= 0:
-				return "下回合的五行敌人多半是「%s」。" % ELEMENTS[_state.called]
-			return "花 %d 文引敌：下回合多来「%s」敌人，掉的令牌也多是%s。" % [_state.call_price, ELEMENTS[i], ELEMENTS[i]]
+				return Say.put("下回合的五行敌人多半是「%s」。", ELEMENTS[_state.called])
+			return Say.put("花 %d 文引敌：下回合多来「%s」敌人，掉的令牌也多是%s。", [_state.call_price, ELEMENTS[i], ELEMENTS[i]])
 		if _hot("Turn%d" % i):
 			var moved := mini(Wheel.TURN, held[i])
 			after[i] -= moved
 			after[Wheel.FEEDS[i]] += moved
-			return "花 %d 文，%d 枚%s化%s：%s" % [_state.turn_price, moved, ELEMENTS[i], ELEMENTS[Wheel.FEEDS[i]], Wheel.outcome(held, after)]
+			return Say.put("花 %d 文，%d 枚%s化%s：%s", [_state.turn_price, moved, ELEMENTS[i], ELEMENTS[Wheel.FEEDS[i]], Wheel.outcome(held, after)])
 		if _hot("Sell%d" % i):
 			after[i] -= 1
-			return "卖一枚%s：%s" % [ELEMENTS[i], Wheel.outcome(held, after)]
+			return Say.put("卖一枚%s：%s", [ELEMENTS[i], Wheel.outcome(held, after)])
 		if _hot("All%d" % i):
 			after[i] = 0
-			return "%s全部卖掉：%s" % [ELEMENTS[i], Wheel.outcome(held, after)]
+			return Say.put("%s全部卖掉：%s", [ELEMENTS[i], Wheel.outcome(held, after)])
 	return ""
 
 
@@ -905,16 +964,16 @@ func _tile(index: int) -> Rect2:
 func _bag() -> void:
 	draw_line(Vector2(770, 620), Vector2(770, 864), HAIR, 1.25)
 	var owned: Array = _state.owned
-	_label("已有道具", BAG.position.x, 635, 27, PAPER, 130, 0.0, true)
-	var note := "%d 种" % owned.size()
+	var wide := _label("已有道具", BAG.position.x, 635, 27, PAPER, 200 if _foreign() else 130, 0.0, true)
+	var note := Say.put("%d 种", owned.size())
 	if not _state.shopping and not owned.is_empty():
-		note += "  ·  悬停查看单件效果"
+		note += Say.of("  ·  悬停查看单件效果")
 	var tone := FADED
 	if _tile_under >= 0 and _tile_under < owned.size():
 		var item: Dictionary = owned[_tile_under]
-		note = "%s ×%d" % [item.title, item.count]
+		note = Say.put("%s ×%d", [item.title, item.count])
 		tone = TIERS[clampi(item.tier, 0, 3)].tone
-	_label(note, 1232, 633, 21, tone, 300, 1.0)
+	_note(note, 1232, 633, 21, tone, BAG.size.x - wide - 20 if _foreign() else 300.0, 1.0)
 	# Empty drawers, as many as still fit.
 	if owned.is_empty() and not _state.shopping:
 		_plate(BAG.grow(-4), Color("101b1c"), Color("344547"), 12)
@@ -950,7 +1009,7 @@ func _bag() -> void:
 
 
 func _sheet() -> void:
-	_label("机甲属性", 1258, 139, 27, PAPER, 130, 0.0, true)
+	_label("机甲属性", 1258, 139, 27, PAPER, SHEET.size.x if _foreign() else 130.0, 0.0, true)
 	var rows: Array = _state.sheet
 	var pitch := minf(37.0, SHEET.size.y / maxf(1.0, rows.size()))
 	var px := mini(22, floori(pitch * 0.62))
@@ -964,8 +1023,8 @@ func _sheet() -> void:
 			draw_rect(r, Color("152122"))
 		var y := r.position.y + pitch * 0.5 + px * 0.37
 		var plain: bool = _is_zero(row.value)
-		_label(row.name, r.position.x + 10, y, px, FADED, 130)
-		_label(row.value, r.end.x - 32, y, px + 1, Color("7d8882") if plain else PAPER if row.good else LOSS, 120, 1.0)
+		var wide := _label(row.value, r.end.x - 32, y, px + 1, Color("7d8882") if plain else PAPER if row.good else LOSS, 120, 1.0)
+		_label(row.name, r.position.x + 10, y, px, FADED, r.size.x - 54 - wide if _foreign() else 130.0)
 		if not plain and (row.value.begins_with("+") or not row.good):
 			_arrow(Vector2(r.end.x - 15, r.get_center().y), row.good, GAIN if row.good else LOSS, 5.5)
 
@@ -992,7 +1051,7 @@ func _exit() -> void:
 	var x := r.get_center().x
 	var y := r.position.y
 	if _state.shopping:
-		_label("第 %d 回合" % (_state.round + 1), x, y + 40, 24, INK, 240, 0.5)
+		_label(Say.put("第 %d 回合", _state.round + 1), x, y + 40, 24, INK, 240, 0.5)
 		_label("迎战", x, y + 103, 62, INK, 240, 0.5, true)
 	else:
 		_label("返回战斗", x, y + 92, 52, INK, 240, 0.5, true)

@@ -5,6 +5,7 @@ extends Control
 
 const Touch := preload("res://touch/touch.gd")
 const Page := preload("res://touch/page.gd")
+const Say := preload("res://tongue/say.gd")
 const Stick := preload("res://touch/stick.gd")
 const Aim := preload("res://aim/aim.gd")
 const Wheel := preload("res://five/wheel.gd")
@@ -197,6 +198,9 @@ func _place() -> void:
 		"items": Rect2(right - KEY, 18 + KEY + 14, KEY, KEY),
 		"view": Rect2(right - KEY, 18 + (KEY + 14) * 2, KEY, KEY),
 	}
+	if Page.far(): # The names of two of them are longer.
+		for key: String in ["items", "view"]:
+			_boxes[key] = _boxes[key].grow_individual(46, 0, 0, 0)
 	if not _app.forge:
 		_boxes.erase("items")
 	if _app.siege:
@@ -209,13 +213,9 @@ func _place() -> void:
 	_lens.position = Vector2(left, 208)
 
 
-func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0, seal := false) -> void:
-	var font: Font = _song if seal else get_theme_default_font()
-	x -= (Page.span(font, words, px) if seal else font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) * align
-	if seal:
-		Page.brush(self, font, Vector2(x, y), words, px, tint)
-	else:
-		draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+## `room` and `high` count for translations only, see page.gd.
+func _text(words: String, x: float, y: float, px: int, tint: Color, align := 0.0, seal := false, room := INF, high := 0.0) -> void:
+	Page.write(self, _song if seal else get_theme_default_font(), Say.of(words), Vector2(x, y), px, tint, align, INF if Say.code == "zh" else room, high)
 
 
 func _plate(box: Rect2, fill := INK, edge := EDGE, notch := 14.0) -> void:
@@ -244,11 +244,36 @@ func _draw() -> void:
 		_strike()
 	_buttons()
 	_rare()
-	if _run.notice:
+	if _run.notice and Say.code != "zh":
+		_notice(Say.of(Page.plain(_run.notice)))
+	elif _run.notice:
 		var words := Page.plain(_run.notice)
 		var wide := clampf(get_theme_default_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 76, 340, 1000)
 		_plate(Rect2(size.x * 0.5 - wide * 0.5, 118, wide, 62), INK, GOLD)
 		_text(words, size.x * 0.5, 161, 34, GOLD, 0.5)
+
+
+## A translated one: in more lines when it would lie over the plate on the left.
+func _notice(words: String) -> void:
+	var font := get_theme_default_font()
+	var limit := clampf(size.x - 2.0 * (_lens.position.x + 440) - 76, 520, 924)
+	var wide := Page.reach(font, words, 34)
+	var px := 34
+	var high := 62.0
+	if wide > limit:
+		var shape := Page.broken(font, words, 32, limit, 100)
+		px = shape[0]
+		wide = limit
+		high = shape[1].size() * px * Page.PITCH + 20
+	var box := Rect2(size.x * 0.5 - maxf(340, wide + 76) * 0.5, 118, maxf(340, wide + 76), high)
+	_plate(box, INK, GOLD)
+	if px == 34:
+		_text(words, size.x * 0.5, 161, px, GOLD, 0.5)
+		return
+	var at := Vector2(size.x * 0.5, box.position.y + 10 + px * 0.95)
+	for row: String in Page.broken(font, words, 32, limit, 100)[1]:
+		Page.write(self, font, row, at, px, GOLD, 0.5)
+		at.y += px * Page.PITCH
 
 
 ## Mech and core in one plate.
@@ -266,10 +291,10 @@ func _health() -> void:
 		draw_rect(Rect2(a.x + 98 + i * pip, a.y + 44, pip - (4 if _run.max_hp < 12 else 2), 16), tint if i < _run.hp else Color(EDGE, 0.6))
 	var extra := PackedStringArray()
 	if _run.shields > 0:
-		extra.append("护盾 %d" % _run.shields)
+		extra.append(Say.put("护盾 %d", _run.shields))
 	if _run.lives > 0:
-		extra.append("备用 %d" % _run.lives)
-	_text("  ".join(extra) if extra else "机甲", a.x + 98, a.y + 35, 28, CYAN if extra else FADED)
+		extra.append(Say.put("备用 %d", _run.lives))
+	_text("  ".join(extra) if extra else "机甲", a.x + 98, a.y + 35, 28, CYAN if extra else FADED, 0.0, false, 260)
 	if not core:
 		return
 	var share: float = float(core.hp) / core.max_hp
@@ -277,7 +302,7 @@ func _health() -> void:
 	var middle := a + Vector2(50, 128)
 	draw_circle(middle, 28, tint, false, 2.5, true)
 	draw_circle(middle, 14, tint, true, -1, true)
-	_text("核心", a.x + 98, a.y + 118, 28, FADED)
+	_text("核心", a.x + 98, a.y + 118, 28, FADED, 0.0, false, 230)
 	draw_rect(Rect2(a.x + 98, a.y + 128, wide, 16), Color(EDGE, 0.6))
 	draw_rect(Rect2(a.x + 98, a.y + 128, wide * share, 16), tint)
 	_text("%d" % core.hp, a.x + 412, a.y + 144, 42, tint, 1.0)
@@ -289,26 +314,28 @@ func _clock() -> void:
 	var left := maxi(0, ceili((_run.Schedule.ends(_run.held + 1) if siege else _run.duration) - _run.elapsed))
 	var a := Vector2(size.x * 0.5 - 192, 14)
 	_plate(Rect2(a, Vector2(384, 88)))
-	_text(_hud.stage(), a.x + 22, a.y + 55, 30, GOLD)
+	_text(_hud.stage(), a.x + 22, a.y + 55, 30, GOLD, 0.0, false, 205, 66)
 	if _run.bound and left == 0:
-		_text("加时 +%d" % floori(_run.extra()), a.x + 364, a.y + 58, 38, RED, 1.0)
+		_text(Say.put("加时 +%d", floori(_run.extra())), a.x + 364, a.y + 58, 38, RED, 1.0, false, 128, 70)
 		return
 	_text("%d:%02d" % [left / 60, left % 60], a.x + 364, a.y + 62, 52, RED if left <= 10 else PAPER, 1.0)
 	draw_rect(Rect2(a.x + 18, a.y + 80, 348.0 * left / span, 4), GOLD)
 	if not _next:
 		return
 	var seen: Array = _next._seen
+	var last: bool = seen[0] == _next.LAST or seen[0] == Say.of(_next.LAST)
+	var name := "·".join(Array(seen[0].split("·")).map(Say.of)) # Several shapes may come together.
 	if _boxes.has("next"):
 		var box: Rect2 = _boxes.next
 		_plate(box, GOLD.lerp(PAPER, _flash.get("next", 0.0)), GOLD)
-		_text("提前收兵" if seen[1] <= 0 else "提前收尾" if seen[0] == _next.LAST else "叫" + seen[0], box.get_center().x, box.get_center().y + 13, 38, Color("0d1718"), 0.5)
+		_text("提前收兵" if seen[1] <= 0 else "提前收尾" if last else Say.put("叫%s", name), box.get_center().x, box.get_center().y + 13, 38, Color("0d1718"), 0.5, false, box.size.x - 20, 96)
 	elif seen[3] or seen[1] > 0:
 		_plate(Rect2(a.x + 398, a.y, 284, 88))
 		if seen[3]:
-			_text("清场即收兵", a.x + 540, a.y + 57, 32, PAPER, 0.5)
+			_text("清场即收兵", a.x + 540, a.y + 57, 32, PAPER, 0.5, false, 264, 78)
 		else:
-			_text("下一波", a.x + 416, a.y + 37, 28, FADED)
-			_text(seen[0], a.x + 416, a.y + 73, 32, GOLD)
+			_text("下一波", a.x + 416, a.y + 37, 28, FADED, 0.0, false, 190)
+			_text(name, a.x + 416, a.y + 73, 32, GOLD, 0.0, false, 190)
 			_text(str(seen[1]), a.x + 664, a.y + 62, 50, RED if seen[1] <= _next.SOON else PAPER, 1.0)
 
 
@@ -318,14 +345,24 @@ func _five() -> void:
 	var fate := Wheel.read(held)
 	var low := size.y - Touch.edges().w - 14.0
 	var a := Vector2(size.x * 0.5 - 350, low - 122)
+	if Say.code != "zh" and _boxes.has("0"): # On a narrow phone the four mechs would lie over the money.
+		a.x = minf(a.x, _boxes["0"].position.x - 712)
 	_plate(Rect2(a, Vector2(700, 122)))
 	var track: RefCounted = _app.siege.track
-	_text("%d 级" % track.level, a.x + 22, a.y + 40, 30, PAPER)
-	draw_rect(Rect2(a.x + 112, a.y + 22, 150, 14), Color(EDGE, 0.6))
-	draw_rect(Rect2(a.x + 112, a.y + 22, 150.0 * track.xp / track.next_xp(), 14), GOLD)
+	_text(Say.put("%d 级", track.level), a.x + 22, a.y + 40, 30, PAPER, 0.0, false, 96)
+	var bar := Rect2(a.x + 126, a.y + 22, 136, 14) if Page.far() else Rect2(a.x + 112, a.y + 22, 150, 14)
+	draw_rect(bar, Color(EDGE, 0.6))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * track.xp / track.next_xp(), 14)), GOLD)
 	var total: int = held.reduce(func(sum: int, each: int) -> int: return sum + each, 0)
-	_text(Wheel.title(fate) if fate.kind else "命格 %d / %d" % [total, Wheel.FORMED], a.x + 284, a.y + 40, 30, RED if fate.kind == Wheel.CLASH else GOLD if fate.kind else FADED)
-	_text("%d 文" % _app.forge.wallet, a.x + 680, a.y + 100, 34, GOLD, 1.0)
+	_text(Wheel.title(fate) if fate.kind else Say.put("命格 %d / %d", [total, Wheel.FORMED]), a.x + 284, a.y + 40, 30, RED if fate.kind == Wheel.CLASH else GOLD if fate.kind else FADED, 0.0, false, 400)
+	if Page.far(): # There is no room for the word: a coin.
+		var money := str(_app.forge.wallet)
+		var at := Vector2(a.x + 680 - Page.reach(get_theme_default_font(), money, 34) - 26, a.y + 88)
+		draw_circle(at, 14, GOLD, false, 6, true)
+		draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), GOLD, false, 2)
+		_text(money, a.x + 680, a.y + 100, 34, GOLD, 1.0)
+	else:
+		_text(Say.put("%d 文", _app.forge.wallet), a.x + 680, a.y + 100, 34, GOLD, 1.0, false, 134)
 	for i in 5:
 		var x := a.x + 18 + i * 104
 		var tint: Color = Elements.COLORS[i]
@@ -343,8 +380,8 @@ func _rare() -> void:
 	var tint := Color.from_string(Rare.COLORS[unit.glyph], PAPER)
 	var a := Vector2(_lens.position.x, 430)
 	_plate(Rect2(a, Vector2(310, 92)))
-	_text(unit.glyph, a.x + 48, a.y + 62, 44 if unit.glyph.length() == 1 else 34, tint, 0.5, true)
-	_text("短暂保护" if unit.guarded else Rare.LABELS[unit.glyph], a.x + 98, a.y + 40, 28, PAPER)
+	Page.write(self, _song, unit.glyph, Vector2(a.x + 48, a.y + 62), 44 if unit.glyph.length() == 1 else 34, tint, 0.5)
+	_text("短暂保护" if unit.guarded else Rare.LABELS[unit.glyph], a.x + 98, a.y + 40, 28, PAPER, 0.0, false, 204)
 	var pip: float = 196.0 / unit.max_hp
 	for i: int in unit.max_hp:
 		draw_rect(Rect2(a.x + 98 + i * pip, a.y + 58, pip - 4, 14), tint if i < unit.current_hp else Color(EDGE, 0.6))
@@ -378,7 +415,11 @@ func _strike() -> void:
 	var breath: float = clampf(_app.forge.breath / _app.forge.need(), 0.0, 1.0)
 	if breath > 0.0:
 		draw_arc(middle, STRIKE, -PI * 0.5, -PI * 0.5 + TAU * breath, 64, GOLD, 8, true)
-	_text("滅", middle.x, middle.y + (22 if ready else 30), 88, PAPER if ready else Color(FADED, 0.6), 0.5, true)
+	if Page.far(): # What it does stands below the character.
+		_text("滅", middle.x, middle.y - 6, 68, PAPER if ready else Color(FADED, 0.6), 0.5, true)
+		_text(Say.word("滅"), middle.x, middle.y + 32, 28, PAPER if ready else Color(FADED, 0.8), 0.5, false, 170)
+	else:
+		_text("滅", middle.x, middle.y + (22 if ready else 30), 88, PAPER if ready else Color(FADED, 0.6), 0.5, true)
 	if ready:
 		_text("× %d" % count, middle.x, middle.y + 68, 38, GOLD, 0.5)
 
@@ -394,7 +435,7 @@ func _buttons() -> void:
 			for x in [-17, 7]:
 				draw_rect(Rect2(middle + Vector2(x, -22), Vector2(10, 44)), PAPER)
 		else:
-			_text("道具" if key == "items" else "视角", middle.x, middle.y + 12, 34, PAPER, 0.5)
+			_text("道具" if key == "items" else "视角", middle.x, middle.y + 12, 34, PAPER, 0.5, false, box.size.x - 12, 96)
 	if not _boxes.has("0"):
 		return
 	var filled := 1.0 - clampf(_app.rack.cooldown / Rack.COOLDOWN, 0.0, 1.0)
@@ -423,7 +464,10 @@ func _thumbs() -> void:
 
 func _hint(at: Vector2, words: String) -> void:
 	_ring(at, 0.8)
-	_quick.draw_string(get_theme_default_font(), at + Vector2(-200, 12), words, HORIZONTAL_ALIGNMENT_CENTER, 400, 34, PAPER)
+	if Say.code == "zh":
+		_quick.draw_string(get_theme_default_font(), at + Vector2(-200, 12), words, HORIZONTAL_ALIGNMENT_CENTER, 400, 34, PAPER)
+	else:
+		Page.write(_quick, get_theme_default_font(), Say.of(words), at + Vector2(0, 12), 34, PAPER, 0.5, 220, 120)
 
 
 func _ring(at: Vector2, strength: float) -> void:

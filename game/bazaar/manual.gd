@@ -1,5 +1,6 @@
 extends RefCounted
 ## Battle-only pages. Page and element are a local reading position, never combat state.
+const Say := preload("res://tongue/say.gd")
 const Intel := preload("res://bazaar/intel/rounds.gd")
 const Compass := preload("res://bazaar/chart/compass.gd")
 const NOTES := Rect2(64, 126, 736, 405)
@@ -104,14 +105,14 @@ func _briefing(v: Control) -> void:
 	var tone: Color = JADE if local else v.BRASS
 	v._plate(Rect2(625, 150, 149, 39), Color(tone, 0.08), Color(tone, 0.58), 6)
 	var mark := "当前" if local else ("回顾" if page < current else "预览")
-	v._label("%s  %02d / %02d" % [mark, page, pages], 700, 177, 20, tone, 138, 0.5)
+	v._label(Say.put("%s  %02d / %02d", [mark, page, pages]), 700, 177, 20, tone, 138, 0.5)
 	v.draw_line(Vector2(left, 204), Vector2(772, 204), Color(BRONZE, 0.65), 1.0)
 	for i in 3:
 		var y := 236.0 + i * 75.0
 		var tag: Color = [VERMILION, JADE, v.BRASS][i]
 		v._diamond(Vector2(left + 5, y - 7), 4, tag)
 		v._label(["敌情", "应对", "要诀"][i], left + 19, y, 19, tag, 90)
-		v._label([data.tell, data.tactic, data.secondary][i], left, y + 32, 24, v.PAPER, 445)
+		v._note([data.tell, data.tactic, data.secondary][i], left, y + (37 if v._foreign() else 32), 24, v.PAPER, 445)
 
 
 ## Engraved round seal, assembled from strokes and concentric brass fittings.
@@ -153,17 +154,19 @@ func _rail(v: Control) -> void:
 
 
 func _controls(v: Control) -> void:
+	var foreign: bool = v._foreign()
 	v._keycap("Q", Rect2(66, 548, 35, 32), v.BRASS)
 	v._keycap("E", Rect2(107, 548, 35, 32), v.BRASS)
-	v._label("翻阅回合", 154, 572, 21, v.FADED, 114)
-	v._keycap("Home", Rect2(287, 548, 72, 32), v.BRASS)
-	v._label("回到本轮", 371, 572, 21, v.FADED, 112)
-	v._label("点选五行或按对应键查阅，战斗配置不变", 1230, 572, 21, v.FADED, 600, 1.0)
+	var wide: float = v._label("翻阅回合", 154, 572, 21, v.FADED, 190 if foreign else 114)
+	var x := 154 + wide + 24 if foreign else 287.0
+	v._keycap("Home", Rect2(x, 548, 72, 32), v.BRASS)
+	wide = v._label("回到本轮", x + 84, 572, 21, v.FADED, 190 if foreign else 112)
+	v._note("点选五行或按对应键查阅，战斗配置不变", 1230, 572, 21, v.FADED, 1116 - x - wide if foreign else 600.0, 1.0)
 
 
 ## Four effects, including penalties, would truncate in the inventory heading.
 func _inspect(v: Control, item: Dictionary) -> void:
-	v._label("%s  × %d" % [item.title, item.count], 70, 571, 26, v.PAPER, 242, 0.0, true)
+	v._label(Say.put("%s  × %d", [item.title, item.count]), 70, 571, 26, v.PAPER, 242, 0.0, true)
 	v._label("单件效果", 328, 571, 19, v.BRASS, 94)
 	for i in mini(4, item.lines.size()):
 		var entry: Dictionary = item.lines[i]
@@ -177,8 +180,7 @@ func _inspect(v: Control, item: Dictionary) -> void:
 func _tokens(v: Control, stock: Array) -> void:
 	var fate := Compass.Wheel.read(stock)
 	var stats := Compass.Wheel.stats_of(stock)
-	v._label(Compass.Wheel.title(fate) if fate.kind else "五行令牌", 64, 635, 27, v.PAPER, 210, 0.0, true)
-	v._label(Compass.Wheel.effect(fate), 750, 633, 19, v.FADED, 460, 1.0)
+	v._fate(Compass.Wheel.title(fate) if fate.kind else "五行令牌", v.PAPER, Compass.Wheel.effect(fate), v.FADED, 750)
 	for i in 5:
 		var r := token_box(i)
 		var x := r.get_center().x
@@ -188,7 +190,11 @@ func _tokens(v: Control, stock: Array) -> void:
 		var chosen := selected == i
 		v._plate(r, CHARCOAL.lerp(tint, 0.1 if chosen else 0.02), tone if chosen or hot else Color("344547"), 10)
 		v._keycap(v.KEYS[i], Rect2(x - 16, 665, 32, 29), tone)
-		v._label(v.ELEMENTS[i], x, 743, 40, tint, 92, 0.5, true)
+		var called := Say.word(v.ELEMENTS[i])
+		var named: bool = called != v.ELEMENTS[i] # Then the name stands under the character.
+		v._label(v.ELEMENTS[i], x, 735 if named else 743, 40, tint, 92, 0.5, true)
+		if named:
+			v._label(called, x, 757, 16, tint, 116, 0.5)
 		v._label(str(stock[i]), x, 790, 32, v.PAPER, 82, 0.5)
 		v._label(Compass.Wheel.NAMES[i], x, 820, 19, v.FADED, 116, 0.5)
 		v._label(Compass.Wheel.amount(i, stats), x, 845, 21, tint if stock[i] else v.FADED, 116, 0.5)

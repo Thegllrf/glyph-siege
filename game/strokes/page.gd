@@ -8,6 +8,8 @@ signal closed()
 const Strokes := preload("res://strokes/strokes.gd")
 const Book := preload("res://strokes/book.gd")
 const Ink := preload("res://strokes/ink.gd")
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const SONG := preload("res://fonts/serif.tres")
 const FRAME := Vector2(1600, 900)
 const NIGHT := Color("081011")
@@ -201,8 +203,12 @@ func _learn() -> void:
 	cue.emit("evolve")
 
 
-func _label(text: String, x: float, y: float, px: int, tint: Color, align := 0.0, song := false, room := 0.0) -> float:
+## `most` lines, and `narrow` in the place of `room`, are for the other languages.
+func _label(text: String, x: float, y: float, px: int, tint: Color, align := 0.0, song := false, room := 0.0, most := 1, narrow := 0.0) -> float:
 	var font: Font = SONG if song else get_theme_default_font()
+	text = Say.of(text)
+	if not Flow.han() and maxf(room, narrow) > 0.0:
+		return Flow.write(self, font, text, Vector2(x, y), px, narrow if narrow else room, tint, align, most)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	while room > 0.0 and wide > room and px > 14:
 		px -= 1
@@ -261,8 +267,13 @@ func _paper() -> void:
 		for strength: float in Ink.PASSES[i + 1]:
 			draw_rect(box.grow(-5), Color(Ink.tone(i + 1), strength))
 		draw_rect(box, HAIR, false, 1.0)
-		_label(Strokes.TONES[i], x + 47, 844, 27, FADED, 0.0, true)
-	_label("墨分五色，一层比一层深", SHEET.position.x, 843, 23, FADED)
+		if Flow.han() or Say.code == "ja":
+			_label(Say.sign_of(Strokes.TONES[i]), x + 47, 844, 27, FADED, 0.0, true)
+		else:
+			var tone := Say.word(Strokes.TONES[i])
+			var font := get_theme_default_font()
+			draw_string(font, Vector2(x + 44, 840), tone, HORIZONTAL_ALIGNMENT_LEFT, -1, Say.fit(font, tone, 18, 46, 10), FADED)
+	_label("墨分五色，一层比一层深", SHEET.position.x, 843, 23, FADED, 0.0, false, 0.0, 2, 272)
 
 
 ## 永 is whole: the seal of the teacher. Before that it is only an empty square.
@@ -283,11 +294,12 @@ func _seal(scale: float) -> void:
 
 
 func _head() -> void:
-	_label("永字八法", LEFT, 116, 58, PAPER, 0.0, true)
 	var ink := str(Book.ink())
 	var wide := _label(ink, RIGHT, 118, 50, BRASS, 1.0, true)
-	_label("墨", RIGHT - wide - 16, 114, 32, FADED, 1.0, true)
-	Ink.drop(self, Vector2(RIGHT - wide - 72, 98), 44)
+	_label("永字八法", LEFT, 116, 58, PAPER, 0.0, true, 0.0, 1, RIGHT - LEFT - wide - 80)
+	if Flow.han():
+		_label("墨", RIGHT - wide - 16, 114, 32, FADED, 1.0, true)
+	Ink.drop(self, Vector2(RIGHT - wide - (72 if Flow.han() else 34), 98), 44)
 	var words := "每打一局都有墨，输了也有。练成的笔画，守核时一直有用。"
 	var tint := FADED
 	if Book.plain:
@@ -298,8 +310,8 @@ func _head() -> void:
 		tint = JADE
 	elif Book.total() > 0:
 		var left := Book.levels.values().count(0)
-		words = "再练 %d 笔凑齐「永」字，守核开局就送一件道具。" % left
-	_label(words, LEFT, 162, 24, tint, 0.0, false, RIGHT - LEFT)
+		words = Say.put("再练 %d 笔凑齐「永」字，守核开局就送一件道具。", left)
+	_label(words, LEFT, 162, 24, tint, 0.0, false, RIGHT - LEFT, 2)
 	draw_line(Vector2(LEFT, 184), Vector2(RIGHT, 184), HAIR, 1.5)
 
 
@@ -311,10 +323,14 @@ func _stroke(i: int) -> void:
 	var hot := id == _under
 	_plate(r, Color("22302d") if here else Color("1a2728") if hot else PANEL, BRASS if here or hot else HAIR, 10.0, 2.5 if here else 1.5)
 	var a := r.position
-	_label(id, a.x + 48, a.y + 55 if id.length() == 1 else a.y + 52, 42 if id.length() == 1 else 30, PAPER if level else FADED, 0.5, true)
+	if Flow.han():
+		_label(Say.sign_of(id), a.x + 48, a.y + 55 if id.length() == 1 else a.y + 52, 42 if id.length() == 1 else 30, PAPER if level else FADED, 0.5, true)
+	else: # The stroke as it is written, and what it is called.
+		draw_string(SONG, a + Vector2(4, 45 if id.length() == 1 else 40), id, HORIZONTAL_ALIGNMENT_CENTER, 86, 38 if id.length() == 1 else 28, PAPER if level else FADED)
+		Flow.write(self, get_theme_default_font(), Say.word(id), a + Vector2(47, 73), 16, 80, PAPER if level else FADED, 0.5, 2, 11)
 	draw_line(a + Vector2(92, 16), a + Vector2(92, 72), HAIR, 1.0)
 	var gives := Strokes.text(Strokes.sum(id, level), true)
-	_label(gives if gives else Strokes.text(Strokes.of(id).gives[0], true), a.x + 108, a.y + 36, 23, (FADED if Book.plain else PAPER) if gives else Color(FADED, 0.6), 0.0, false, 214)
+	_label(gives if gives else Strokes.text(Strokes.of(id).gives[0], true), a.x + 108, a.y + 36, 23, (FADED if Book.plain else PAPER) if gives else Color(FADED, 0.6), 0.0, false, 214, 2)
 	for k in Strokes.MOST:
 		var at := a + Vector2(118 + k * 25, 62)
 		var gem := PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0), at + Vector2(0, 9), at + Vector2(-9, 0)])
@@ -323,27 +339,29 @@ func _stroke(i: int) -> void:
 		draw_polyline(Ink.closed(gem), BRASS if k < level else HAIR, 1.3, true)
 	var cost := Book.cost(id)
 	if cost < 0:
-		_label("练满", r.end.x - 16, a.y + 71, 23, BRASS, 1.0)
+		_label("练满", r.end.x - 16, a.y + 71, 23, BRASS, 1.0, false, 0.0, 1, 88)
 	else:
-		_label("%d 墨" % cost, r.end.x - 16, a.y + 71, 23, JADE if Book.can(id) else Color(FADED, 0.7), 1.0)
+		_label(Say.put("%d 墨", cost), r.end.x - 16, a.y + 71, 23, JADE if Book.can(id) else Color(FADED, 0.7), 1.0, false, 0.0, 1, 88)
 
 
 func _detail() -> void:
 	var stroke := Strokes.of(_chosen)
 	var level := Book.level(_chosen)
-	var name := "%s · %s" % [stroke.id, stroke.way]
-	var wide := _label(name, LEFT, DETAIL.position.y + 34, 32, PAPER, 0.0, true)
-	_label(stroke.about, LEFT + wide + 20, DETAIL.position.y + 32, 24, FADED, 0.0, false, RIGHT - LEFT - wide - 20)
+	var name := "%s · %s" % [Say.word(stroke.id), stroke.way]
+	if not Flow.han(): # The old name of the stroke says nothing there.
+		name = "%s  %s" % [stroke.id, Say.word(stroke.id)]
+	var wide := _label(name, LEFT, DETAIL.position.y + 34, 32, PAPER, 0.0, true, 0.0, 1, 280)
+	_label(stroke.about, LEFT + wide + 20, DETAIL.position.y + 32, 24, FADED, 0.0, false, RIGHT - LEFT - wide - 20, 2)
 	var words := "已经练满，是最浓的焦墨"
 	if level < Strokes.MOST:
-		words = "下一层%s墨：%s" % [Strokes.TONES[level], Strokes.text(stroke.gives[level])]
-	_label(words, LEFT, DETAIL.position.y + 76, 27, BRASS, 0.0, false, RIGHT - LEFT)
+		words = Say.put("下一层%s墨：%s", [Strokes.TONES[level], Strokes.text(stroke.gives[level])])
+	_label(words, LEFT, DETAIL.position.y + 76, 27, BRASS, 0.0, false, RIGHT - LEFT, 2)
 
 
 func _buttons() -> void:
 	var cost := Book.cost(_chosen)
 	var short := cost - Book.ink()
-	var words := "练满了" if cost < 0 else "练一笔   −%d 墨" % cost if short <= 0 else "还差 %d 墨" % short
+	var words := "练满了" if cost < 0 else Say.put("练一笔   −%d 墨", cost) if short <= 0 else Say.put("还差 %d 墨", short)
 	var learn := LEARN
 	learn.position.x += sin(_no * 24.0) * 7.0 * _no
 	_button("learn", learn, words, "Enter", cost >= 0 and short <= 0, true, LOSS if short > 0 and cost >= 0 else FADED)
@@ -372,9 +390,9 @@ func _button(id: String, r: Rect2, text: String, key: String, usable: bool, stro
 	var px := 30 if strong else 25
 	var y := r.get_center().y + px * 0.36
 	if key == "":
-		_label(text, r.get_center().x, y, px, ink, 0.5)
+		_label(text, r.get_center().x, y, px, ink, 0.5, false, 0.0, 2, r.size.x - 28)
 		return
 	var cap := Rect2(r.end.x - 18 - (80 if key == "Enter" else 52 if key == "Esc" else 34), r.get_center().y - 17, 80 if key == "Enter" else 52 if key == "Esc" else 34, 34)
-	_label(text, (r.position.x + cap.position.x) * 0.5 + 4, y, px, ink, 0.5)
+	_label(text, (r.position.x + cap.position.x) * 0.5 + 4, y, px, ink, 0.5, false, 0.0, 2, cap.position.x - r.position.x - 22)
 	draw_rect(cap, Color(ink, 0.7), false, 1.25)
 	_label(key, cap.get_center().x, cap.position.y + 25, 21, ink, 0.5)

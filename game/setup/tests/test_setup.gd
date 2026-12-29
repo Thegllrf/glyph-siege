@@ -104,11 +104,11 @@ func _files() -> void:
 	check(Options.values.music == 30 and Options.values.sound == 100, "what makes sense is kept")
 	start_with("{\"music\": 30, \"piece\": 2, \"車 round\": 7}")
 	check(Options.values.music == 30 and not Options.values.has("piece") and Options.best["車"] == [7, 0], "a file from the days when the music could be chosen")
-	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1}
+	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1, "tongue": 2}
 	Options.best["馬"] = [10, 3]
 	Options.save()
 	again()
-	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1} and Options.best["馬"] == [10, 3], "saved and loaded")
+	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1, "tongue": 2} and Options.best["馬"] == [10, 3], "saved and loaded")
 	check(not FileAccess.file_exists(FILE + ".new"), "nothing is left over")
 
 
@@ -205,8 +205,12 @@ func _page() -> void:
 	key(KEY_UP)
 	key(KEY_UP)
 	key(KEY_UP)
+	check(page._row == page.ROWS.size() - 1 and page.ROWS[-1].has("door"), "from the first row up to the last, the languages")
+	key(KEY_RIGHT)
+	check(Options.values.tongue == -1, "the arrows choose no language")
+	key(KEY_UP)
 	key(KEY_SPACE)
-	check(page._row == 6 and Options.values.aim == 1 and heard[-1] == "aim", "from the first row up to the last")
+	check(page._row == 6 and Options.values.aim == 1 and heard[-1] == "aim", "the row above it")
 	var scale: Vector2 = page.size / page.FRAME
 	click(page._choice(5, 0).get_center() * scale)
 	click(page._choice(2, 3).get_center() * scale)
@@ -229,13 +233,34 @@ func _page() -> void:
 	await process_frame
 
 
+## Long words of another language in the bar at the top right, and in a box.
+func _fits(menu: Control) -> void:
+	var Say := preload("res://tongue/say.gd")
+	var Flow := preload("res://setup/flow.gd")
+	Say.code = "de"
+	Say.table = {"O    设置": "O    Einstellungen", "M    开启声音": "M    Ton einschalten", "退出": "Beenden"}
+	menu._retell()
+	var bar: Array = [menu.TONGUE, menu.SETUP, 5, 6].map(func(i: int) -> Rect2: return menu._cells[i])
+	check(range(3).all(func(i: int) -> bool: return is_equal_approx(bar[i].end.x, bar[i + 1].position.x)) and bar[0].position.x > 700, "the bar grows to the left: %s" % [bar])
+	check([menu.TONGUE, menu.SETUP, 5, 6].all(func(i: int) -> bool: return menu._cells[i].encloses(menu.buttons[i].get_rect())), "every button lies on its plate")
+	var font := menu.get_theme_default_font()
+	for text: String in ["Protokollordner öffnen", "Mitwirkende", "Bringt die Ausgangswerte zurück"]:
+		var made: Array = Flow.lay(font, text, 19, 110, 2)
+		check(made[1].size() <= 2 and Flow.wide(font, made[1], made[0]) <= 110 and " ".join(made[1]) == text, "it fits: %s" % [made])
+	Say.code = "zh"
+	Say.table = {}
+	menu._retell()
+	check(menu.buttons[menu.SETUP].get_rect() == Rect2(1092, 51, 148, 50), "in Chinese all is where it was")
+
+
 ## The page in the real game.
 func _main() -> void:
-	start_with("{\"shake\": 0, \"sound\": 40}")
+	start_with("{\"shake\": 0, \"sound\": 40, \"tongue\": 0}") # Or it speaks the language of this computer.
 	var app: Node = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app
 	await process_frame
+	_fits(app.menu)
 	key(KEY_O)
 	check(app.menu.setup.visible, "O opens the page on the title")
 	for code: Key in [KEY_1, KEY_3, KEY_E, KEY_ENTER, KEY_H]:
