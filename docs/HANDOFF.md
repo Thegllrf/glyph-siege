@@ -10,6 +10,7 @@
 - **以后写新文字**：显示的句子都要经过 `Say.of`、`Say.put` 或 `Say.word`，并给 14 个 `game/tongue/*.json` 补上译文。`python3 tools/words.py` 列出缺的；缺一句，`test_tongue.gd` 就不过。日文、韩文加了字要重跑 `python3 tools/fonts.py own`。
 - 一张图里要看别的语言：截图脚本前加 `TONGUE=de` 之类。`TONGUE=xx` 是很长的假词，先用它看排版。
 - 桌面截图看不出缺字：Mac 会用系统字体补上，浏览器里就是方框。`test_tongue.gd` 会查每个字是否真在我们自己的字体里；字体的后备要直接写在用到的那个字体上，后备的后备不算。
+- 外文里不要出现 xi（用户 2026-12-29 要求）：仁熙是 Renxin，「熙」是 Xinxin，香蜜湖是 Honey Lake，见上面的 README。以后给网页、图片或分享文字加拉丁字母时也照这样写。
 - 译文是 AI 写、另一个 AI 对着截图审的，没有母语的人看过。
 
 ## 怎么接手
@@ -26,7 +27,7 @@
 
 用户 2026-12-26 要求做网页版，「最好我可以直接发链接给朋友玩」，现在要「大幅优化速度」。
 
-- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 25 版，界面有 15 种语言，带世界榜、工作室片头和结算页的趣味战绩，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
+- 已经上线：<https://renxijituan.com>（用户自己的域名，旧地址 <https://thegllrf.github.io/hanzi-mecha/> 会转过去）。现在是第 26 版，界面有 15 种语言，带世界榜、工作室片头和结算页的趣味战绩，「边走边写」「一字长蛇」标着 Beta版。公开仓库 `Thegllrf/hanzi-mecha` 只放打包好的游戏，用户同意过。换新版时，上一版的 `game-<hash>` 文件夹要留着，因为十分钟内打开的旧页面还会去取；`CNAME` 文件（内容 `renxijituan.com`）也要留着，丢了域名就断。提交用 GitHub 的 noreply 地址，不要写出邮箱。
 - 域名在 Cloudflare：`@` 和 `www` 都是指向 `thegllrf.github.io` 的 CNAME，只做解析，不开代理。邮件和 `play` 的记录不要动。
 - 世界榜的后台在 Cloudflare：Worker 和 D1 数据库都叫 `hanzi-board`，地址 `board.renxijituan.com`，代码和上线、撤行、回退的说明在 `server/board/`。改了代码要在网页编辑器里重新贴上去，仓库不会自动部署。
 - 用户的游戏厅 <https://play.renxijituan.com> 第 3 格是本游戏的卡带，「世界榜」按钮打开 `renxijituan.com/#board`。游戏厅由 Codex 开发，代码不在本仓库；这一格是直接加在线上 Worker `renxi-universe` 里的，Codex 出新版时要一起带上。
