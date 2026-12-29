@@ -25,7 +25,8 @@ const PLAIN := ["pl", "tr", "ko", "xx"]
 
 static var code := "zh"
 static var table := {}
-static var missed := {} # What was asked for and is not there: for the tests.
+static var noting := false # Tests switch it on: then `missed` holds what was asked for and is not there.
+static var missed := {}
 static var _order := RegEx.create_from_string("%(\\d)\\$")
 static var _own: Array[Font] = [] # The fonts as they are for Chinese.
 
@@ -71,7 +72,7 @@ static func word(text: String) -> String:
 	var found: Variant = table.get(text)
 	if found != null:
 		return found
-	if is_chinese(text) and not text in table.values():
+	if noting and is_chinese(text) and not text in table.values():
 		missed[text] = true
 	return text
 
