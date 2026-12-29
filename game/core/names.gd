@@ -4,5 +4,5 @@ extends RefCounted
 
 const TITLE := "汉字机甲" # Its letters are drawn: core/title.png, made by store/capsule.gd (size=title).
 const SUBTITLE := "出战"
-const FULL := TITLE + " " + SUBTITLE
+const FULL := "汉字机甲 出战" # Written out, because the translations look for it: Say.of(Names.FULL).
 const ENGLISH := "CINNABAR SIEGE" # Not decided yet.

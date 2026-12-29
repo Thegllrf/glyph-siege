@@ -4,6 +4,7 @@ extends RefCounted
 ## fight, the stat sheet and the pictures follow by themselves. They count in the ten rounds alone.
 
 const Catalog := preload("res://items/catalog.gd")
+const Say := preload("res://tongue/say.gd")
 const MOST := 5
 const COSTS := [12, 20, 32, 48, 72] # Of level 1 to 5, the same for every stroke.
 const TONES := ["清", "淡", "重", "浓", "焦"] # 墨分五色: the tone of the ink at each level.
@@ -48,12 +49,17 @@ static func sum(id: String, level: int) -> Dictionary:
 	return result
 
 
+## Between two gifts in one line.
+static func comma() -> String:
+	return "，" if Say.code in ["zh", "zh-Hant"] else "、" if Say.code == "ja" else ", "
+
+
 ## "伤害 +4%", for one level or for a sum. Empty without anything.
 static func text(gift: Dictionary, brief := false) -> String:
-	return "，".join(gift.keys().map(func(key: String) -> String:
+	return comma().join(gift.keys().map(func(key: String) -> String:
 		if key == "reroll": # One is all there is.
-			return "免费换货" if brief else "字铺每次歇战免费换一批"
-		return (BRIEF.get(key, Catalog.KEYS[key][0]) if brief else Catalog.KEYS[key][0]) + " " + Catalog.amount(key, gift[key])))
+			return Say.of("免费换货" if brief else "字铺每次歇战免费换一批")
+		return Say.of(BRIEF.get(key, Catalog.KEYS[key][0]) if brief else Catalog.KEYS[key][0]) + " " + Catalog.amount(key, gift[key])))
 
 
 ## Three different items for the beginning. The same generator state gives the same three.
@@ -66,5 +72,5 @@ static func hand(bag: RefCounted, chance: RandomNumberGenerator) -> Array:
 		var item: Dictionary = Catalog.ITEMS[id]
 		var lines := Catalog.lines(id).map(func(line: Dictionary) -> String: return line.text)
 		result.append({"id": id, "glyph": item.glyph, "title": item.title, "enabled": true, "detail": lines[0],
-			"status": "，".join(lines.slice(1)) if lines.size() > 1 else "整局有效"})
+			"status": comma().join(lines.slice(1)) if lines.size() > 1 else Say.of("整局有效")})
 	return result

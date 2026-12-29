@@ -1,6 +1,8 @@
 extends Control
 ## 正在准备…, while the next round waits for its pack.
 
+const Say := preload("res://tongue/say.gd")
+const Flow := preload("res://setup/flow.gd")
 const BOX := Rect2(590, 392, 420, 116)
 const INK := Color("0d1718f2")
 const EDGE := Color("655b43")
@@ -35,7 +37,11 @@ func _draw() -> void:
 	draw_colored_polygon(path, INK)
 	path.append(path[0])
 	draw_polyline(path, EDGE, 1.5, true)
-	draw_string(get_theme_font("bold", "Menu"), BOX.position + Vector2(28, 48), "网络断了，正在重试…" if _trouble else "正在准备…", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, PAPER)
+	var words := Say.of("网络断了，正在重试…" if _trouble else "正在准备…")
+	if Flow.han():
+		draw_string(get_theme_font("bold", "Menu"), BOX.position + Vector2(28, 48), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, PAPER)
+	else:
+		Flow.write(self, get_theme_font("bold", "Menu"), words, BOX.position + Vector2(28, 48), 26, 290, PAPER, 0.0, 2)
 	draw_string(get_theme_default_font(), BOX.position + Vector2(300, 47), "%d%%" % int(_share * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 92, 22, FADED)
 	var bar := Rect2(BOX.position + Vector2(28, 74), Vector2(364, 8))
 	draw_rect(bar, Color("101b1b"))
