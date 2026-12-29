@@ -1,6 +1,7 @@
 extends Control
 ## The strength of the giant under the clock: its own gauge can leave the picture.
 
+const Say := preload("res://tongue/say.gd")
 const BOX := Rect2(520, 176, 560, 16)
 const RIM := Color("c7a669")
 const PAPER := Color("fff4da")
@@ -54,6 +55,11 @@ func _draw() -> void:
 	for third in [1, 2]: # It changes its attacks at these marks.
 		var x: float = BOX.position.x + BOX.size.x * third / 3.0
 		draw_line(Vector2(x, BOX.position.y), Vector2(x, BOX.end.y), INK, 3)
+	var called := Say.word(_name)
+	if called != _name:
+		var font := get_theme_default_font()
+		for ink: Array in [[Vector2(1, 1), INK], [Vector2.ZERO, PAPER]]:
+			draw_string(font, Vector2(BOX.position.x + 12, BOX.end.y - 2) + ink[0], called, HORIZONTAL_ALIGNMENT_LEFT, 170, 15, ink[1])
 	var badge := Vector2(BOX.position.x - 30, BOX.get_center().y)
 	draw_circle(badge, 24, INK, true, -1, true)
 	draw_circle(badge, 24, RIM, false, 2, true)

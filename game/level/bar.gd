@@ -1,6 +1,7 @@
 extends Control
 ## The thin experience bar under the weapon panel. It reads the track, nobody has to notify it.
 
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const BOX := Rect2(38, 872, 377, 14)
 const TROUGH := Rect2(89, 875, 323, 8) # Its outline ends at the edge of BOX.
@@ -62,7 +63,11 @@ func _draw() -> void:
 	var number := str(int(_shown))
 	var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	draw_string(font, Vector2(65 - width, 885), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tone)
-	draw_string(font, Vector2(68, 884), "级", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, tone)
+	if Say.code == "zh":
+		draw_string(font, Vector2(68, 884), "级", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, tone)
+	else:
+		var unit := Say.word("级")
+		draw_string(font, Vector2(67, 884), unit, HORIZONTAL_ALIGNMENT_LEFT, 20, Say.fit(font, unit, 13, 20, 9), tone)
 	draw_rect(TROUGH, Color("2a3430"))
 	draw_rect(Rect2(TROUGH.position, Vector2(TROUGH.size.x * fposmod(_shown, 1.0), TROUGH.size.y)), tone)
 	for i in range(1, 4):
