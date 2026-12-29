@@ -2,10 +2,12 @@ extends Node
 signal gathered(amount: int)
 signal tuned(index: int)
 ## Owns a single run's inventory. All clocks below use the gameplay clock.
+const Say := preload("res://tongue/say.gd")
 const ELEMENTS := ["金","木","水","火","土"]
 const HOTKEYS := [KEY_Z,KEY_X,KEY_C,KEY_V,KEY_B]
 const PRICES := [18,16,20,14,22]
 const SKILLS := ["锐刃  伤害 +1 · 6 秒","回春  恢复 1 点耐久 · 冷却 30 秒","轻身  移速 +30% · 8 秒","急射  射击间隔减半 · 5 秒","壁垒  抵消下次伤害"]
+const NAMES := ["锐刃","回春","轻身","急射","壁垒"]
 const COST := 3
 const TIMERS := [6.,30.,8.,5.,0.]
 const POWER_PRICE := 120
@@ -95,16 +97,16 @@ func cast() -> bool:
 	if _run.finished or get_tree().paused:
 		return false
 	if stock[active] < COST:
-		_run.announce("%s不足  ·  同属性拾取可得双份" % ELEMENTS[active])
+		_run.announce(Say.put("%s不足  ·  同属性拾取可得双份", ELEMENTS[active]))
 		return false
 	if active == 1 and _live(1):
-		_run.announce("回春还需 %d 秒" % ceili(_until[1] - _run.elapsed))
+		_run.announce(Say.put("回春还需 %d 秒", ceili(_until[1] - _run.elapsed)))
 		return false
 	if _live(active) or (active == 4 and _run.shields > 0):
-		_run.announce("效果仍在持续")
+		_run.announce(Say.of("效果仍在持续"))
 		return false
 	if active == 1 and _run.hp >= _run.max_hp:
-		_run.announce("耐久已满")
+		_run.announce(Say.of("耐久已满"))
 		return false
 	stock[active] -= COST
 	_until[active] = _run.elapsed + TIMERS[active]
@@ -114,7 +116,7 @@ func cast() -> bool:
 		_run.shields += 1
 	apply()
 	_aura.tune(active)
-	_run.announce(SKILLS[active])
+	_run.announce(Say.of(SKILLS[active]))
 	_refresh()
 	return true
 
@@ -179,6 +181,7 @@ func prices() -> Array:
 		result.append(maxi(least, PRICES[(i+_stage*2)%5]-int(discount*sales[i])))
 	return result
 
+## In Chinese: the panel compares the status, and translates what it shows.
 func offers() -> Array:
 	var repair: bool = _run.hp < _run.max_hp
 	return [
@@ -196,10 +199,10 @@ func sell(index:int) -> void:
 	if not panel.visible or _run.finished or index<0 or index>=5:
 		return
 	if stock[index] <= 0:
-		open_shop("没有可出售的「%s」" % ELEMENTS[index])
+		open_shop(Say.put("没有可出售的「%s」", ELEMENTS[index]))
 		return
 	var value := trade(index)
-	open_shop("售出一枚「%s」  +%d 文" % [ELEMENTS[index],value])
+	open_shop(Say.put("售出一枚「%s」  +%d 文", [ELEMENTS[index],value]))
 
 ## Sells one token, or all of this element. Returns what they brought.
 func trade(index:int, all := false) -> int:
@@ -226,7 +229,7 @@ func buy(index:int) -> void:
 		open_shop(offer.status)
 		return
 	if wallet < offer.price:
-		open_shop("还差 %d 文，可出售左侧五行补足" % (offer.price-wallet))
+		open_shop(Say.put("还差 %d 文，可出售左侧五行补足", offer.price-wallet))
 		return
 	wallet -= offer.price
 	match index:
@@ -236,7 +239,7 @@ func buy(index:int) -> void:
 			_run.hp += 1
 			repairs += 1
 	apply()
-	open_shop("「%s」已生效  −%d 文" % [offer.title,offer.price])
+	open_shop(Say.put("「%s」已生效  −%d 文", [offer.title,offer.price]))
 
 func close_shop() -> void:
 	panel.hide()
@@ -249,13 +252,13 @@ func _refresh() -> void:
 	_hint()
 
 func _hint() -> void:
-	var label: String = SKILLS[active]
+	var label: String
 	if _live(active):
-		label = "%s%s  ·  剩余 %d 秒" % [label.left(2),"冷却" if active==1 else "中",ceili(_until[active] - _run.elapsed)]
+		label = Say.put("%s冷却  ·  剩余 %d 秒" if active==1 else "%s中  ·  剩余 %d 秒", [NAMES[active],ceili(_until[active] - _run.elapsed)])
 	elif active==4 and _run.shields>0:
-		label = "壁垒生效中"
+		label = Say.of("壁垒生效中")
 	else:
-		label = "空格   %s    消耗 %d %s" % [label,COST,ELEMENTS[active]]
+		label = Say.put("空格   %s    消耗 %d %s", [SKILLS[active],COST,ELEMENTS[active]])
 	if _run.skill_hint != label:
 		_run.skill_hint = label
 		_run.get_node("HUD").queue_redraw()

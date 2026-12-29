@@ -2,6 +2,7 @@ extends RefCounted
 ## The battle report at the right side, so that the last picture stays free. round/hud.gd draws with
 ## it and owns the buttons. Warm after a victory, cold after a defeat.
 
+const Say := preload("res://tongue/say.gd")
 const PANEL := Rect2(1004, 62, 556, 776)
 const SHORT := 176.0 # The quick modes have less to tell, their page begins this much lower.
 const LEFT := 1034.0
@@ -34,8 +35,8 @@ static func draw(hud: Control) -> void:
 	var top := PANEL.position.y + (0.0 if facts else SHORT)
 	hud._panel(Rect2(PANEL.position.x, top, PANEL.size.x, PANEL.end.y - top), hud.INK if run.won else COLD_INK, edge, 30.0)
 	hud.draw_rect(Rect2(MIDDLE - 90, top - 2, 180, 5), hud.GOLD if run.won else hud.RED)
-	hud._text("战   斗   报   告", MIDDLE, top + 46, 20, hud.MUTED, true)
-	hud._text(_title(run), MIDDLE, top + 114, 54, tint, true)
+	_say(hud, "战   斗   报   告", MIDDLE, top + 46, 20, hud.MUTED, 460.0, true)
+	_say(hud, _title(run), MIDDLE, top + 114, 54, tint, WIDE, true, 30)
 	_mech(hud, facts, top + 178, tint)
 	_rule(hud, top + 226, edge)
 	_numbers(hud, top + 260)
@@ -65,7 +66,7 @@ static func _title(run: Node) -> String:
 	if run.duration == 30 and run.hp > 0:
 		return "演练完成" if run.won else "演练未完成"
 	if run.endless:
-		return "无尽第 %d 回合" % (run.held + 1)
+		return Say.put("无尽第 %d 回合", run.held + 1)
 	if run.core_lost:
 		return "太极核心失守"
 	if run.won:
@@ -76,8 +77,8 @@ static func _title(run: Node) -> String:
 ## The second line is the record, from setup/result.gd.
 static func _mech(hud: Control, facts: Dictionary, y: float, tint: Color) -> void:
 	_seal(hud, Vector2(LEFT + 36, y), 34.0, hud.run.chassis, tint)
-	var level := "  ·  等级 %d" % facts.level if facts else ""
-	hud._text("出战机甲「%s」%s" % [hud.run.chassis, level], LEFT + 88, y - 6 if facts else y + 8, 23, hud.WHITE)
+	var level := Say.put("  ·  等级 %d", facts.level) if facts else ""
+	_say(hud, Say.put("出战机甲「%s」%s", [hud.run.chassis, level]), LEFT + 88, y - 6 if facts else y + 8, 23, hud.WHITE, WIDE - 88)
 
 
 static func _numbers(hud: Control, y: float) -> void:
@@ -88,18 +89,17 @@ static func _numbers(hud: Control, y: float) -> void:
 	var rows := [
 		["演练用时" if drill else "生存时间", hud._clock(floori(run.elapsed - run.skipped))],
 		["击破数", str(run.kills)],
-		["守住回合", held] if siege else ["最终机体", run.current_glyph],
+		["守住回合", held] if siege else ["最终机体", Say.word(run.current_glyph)],
 		["本局金币", str(run.coins)] if drill else ["余款（文）", str(run.balance)],
 	]
 	for i in 4:
 		var x := LEFT + WIDE * (i + .5) / 4.0
-		hud._text(rows[i][0], x, y, 19, hud.MUTED, true)
-		hud._text(rows[i][1], x, y + 43, 33, hud.GOLD if i == 3 else hud.WHITE, true)
+		_say(hud, rows[i][0], x, y, 19, hud.MUTED, 118.0, true, 11)
+		_say(hud, rows[i][1], x, y + 43, 33, hud.GOLD if i == 3 else hud.WHITE, INF if Say.code == "zh" else 118.0, true, 18)
 
 
 static func _beaten(hud: Control, beaten: Dictionary, y: float) -> void:
-	hud._text("击倒敌将", LEFT, y + 7, 20, hud.MUTED)
-	var x := LEFT + 132
+	var x := LEFT + maxf(132.0, _say(hud, "击倒敌将", LEFT, y + 7, 20, hud.MUTED, 140.0) + 45.0)
 	for glyph: String in ["死", "將", "龍"]:
 		var count: int = beaten.get(glyph, 0)
 		if count == 0:
@@ -109,12 +109,12 @@ static func _beaten(hud: Control, beaten: Dictionary, y: float) -> void:
 			hud._text("×%d" % count, x + 32, y + 8, 21, hud.WHITE)
 		x += 72 if count == 1 else 112
 	if beaten.is_empty():
-		hud._text("还没有", x - 25, y + 7, 20, hud.WHITE)
+		_say(hud, "还没有", x - 25, y + 7, 20, hud.WHITE, LEFT + WIDE - x + 25)
 
 
 static func _items(hud: Control, items: Array, y: float) -> void:
 	var total := items.reduce(func(sum: int, item: Dictionary) -> int: return sum + item.count, 0) as int
-	hud._text("买下的道具  %d 件" % total if total else "没有买过道具", LEFT, y, 20, hud.MUTED)
+	_say(hud, Say.put("买下的道具  %d 件", total) if total else "没有买过道具", LEFT, y, 20, hud.MUTED, WIDE)
 	var shown := mini(items.size(), ROW * 2)
 	if items.size() > shown:
 		shown -= 1
@@ -144,11 +144,20 @@ static func _buttons(hud: Control, edge: Color, tint: Color) -> void:
 	var hot: bool = hud._menu.is_hovered()
 	hud._panel(again, tint.lightened(.3) if hud._replay.is_hovered() else tint, tint)
 	hud._panel(menu, hud.ACTIVE if hot else (hud.CARD if hud.run.won else COLD_CARD), tint if hot else edge)
-	hud._text("再次出击   ENTER", again.get_center().x, again.get_center().y + 9, 26 if boxes.size() == 2 else 24, hud.INK, true)
-	hud._text("返回主菜单", menu.get_center().x, menu.get_center().y + 9, 26 if boxes.size() == 2 else 24, hud.WHITE, true)
+	_say(hud, "再次出击   ENTER", again.get_center().x, again.get_center().y + 9, 26 if boxes.size() == 2 else 24, hud.INK, again.size.x - 28, true)
+	_say(hud, "返回主菜单", menu.get_center().x, menu.get_center().y + 9, 26 if boxes.size() == 2 else 24, hud.WHITE, menu.size.x - 28, true)
 	if boxes.size() > 2:
 		hud._panel(boxes[2], Color("ffdfa1") if hud._endless.is_hovered() else hud.GOLD, hud.GOLD)
-		hud._text("继续无尽   E", boxes[2].get_center().x, boxes[2].get_center().y + 10, 27, hud.INK, true)
+		_say(hud, "继续无尽   E", boxes[2].get_center().x, boxes[2].get_center().y + 10, 27, hud.INK, boxes[2].size.x - 28, true)
+
+
+## A sentence in the language of the player, smaller where it would not fit into `room`. Returns its width.
+static func _say(hud: Control, text: String, x: float, y: float, px: int, tint: Color, room: float, centered := false, least := 13) -> float:
+	var font := hud.get_theme_default_font()
+	text = Say.of(text)
+	px = Say.fit(font, text, px, room, least)
+	hud._text(text, x, y, px, tint, centered)
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
 static func _rule(hud: Control, y: float, edge: Color) -> void:
