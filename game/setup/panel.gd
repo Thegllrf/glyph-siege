@@ -5,6 +5,7 @@ signal changed(what: String)
 
 const Options := preload("res://setup/options.gd")
 const Touch := preload("res://touch/touch.gd")
+const Say := preload("res://tongue/say.gd")
 const FRAME := Vector2(1600, 900)
 const BRASS := Color("e3bf7c")
 const PAPER := Color("f4eedf")
@@ -21,17 +22,19 @@ const ROWS := [
 	{"id": "shake", "name": "镜头震动", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "numbers", "name": "伤害数字", "values": [0, 1], "names": ["关", "开"]},
 	{"id": "aim", "name": "瞄准", "values": [0, 1], "names": ["自动", "手动"]},
+	{"id": "tongue", "name": "语言", "door": true}, # Leads to a page of its own, tongue/picker.gd.
 ]
 const NOTES := {
 	"music": "战斗和商店的配乐。", "sound": "开火、爆炸和提示音。",
 	"quality": "自动：帧数跟不上时降低 3D 清晰度，文字始终清晰。", "full": "窗口和全屏之间切换。",
 	"shake": "爆炸、受击和巨型敌人倒下时的震动。", "numbers": "打中敌人、机甲和核心受伤时跳出的数字。",
 	"aim": "手动：鼠标指哪打哪，按住左键开火。战斗中按 T 随时切换。",
+	"tongue": "界面和说明的语言。机甲上的字不变。",
 }
 const THUMB := "手动：右手拖动瞄准，推得远一点就开火。" # The note for "aim" on a phone.
 const FIRST := 246.0 # The middle of the first row.
-const PITCH := 60.0
-const VALUES := Rect2(700, 0, 500, 52) # x and width of every control, and its height.
+const PITCH := 53.0
+const VALUES := Rect2(700, 0, 500, 44) # x and width of every control, and its height.
 const TRACK := Rect2(712, 0, 400, 8)
 const RESET := Rect2(400, 720, 220, 56)
 const DONE := Rect2(940, 720, 260, 56)
@@ -77,6 +80,8 @@ func _input(event: InputEvent) -> void:
 		_step(side)
 	elif event.echo:
 		return
+	elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and ROWS[_row].has("door"):
+		_ask()
 	elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and ROWS[_row].has("values"):
 		_step(1, true)
 	elif event.keycode in [KEY_ESCAPE, KEY_O]:
@@ -89,11 +94,18 @@ func _input(event: InputEvent) -> void:
 ## One step to the side. `around` goes from the last value to the first.
 func _step(side: int, around := false) -> void:
 	var row: Dictionary = ROWS[_row]
+	if row.has("door"):
+		return
 	if not row.has("values"):
 		_change(row.id, clampi(snappedi(Options.values[row.id], 5) + side * 5, 0, 100))
 		return
 	var next: int = row.values.find(Options.values[row.id]) + side
 	_change(row.id, row.values[posmod(next, row.values.size()) if around else clampi(next, 0, row.values.size() - 1)])
+
+
+## All languages, on a page above this one.
+func _ask() -> void:
+	load("res://tongue/picker.gd").open(self)
 
 
 func _change(id: String, value: int) -> void:
@@ -104,7 +116,9 @@ func _change(id: String, value: int) -> void:
 
 
 func _reset() -> void:
+	var tongue: int = Options.values.tongue # Whoever cannot read the page would not find the way back.
 	Options.values = Options.DEFAULTS.duplicate()
+	Options.values.tongue = tongue
 	_follow("all")
 
 
@@ -118,6 +132,11 @@ func _follow(what: String) -> void:
 
 func _middle(row: int) -> float:
 	return FIRST + row * PITCH
+
+
+## The button of a row that leads to another page.
+func _door(row: int) -> Rect2:
+	return Rect2(VALUES.position.x, _middle(row) - VALUES.size.y * 0.5, 372, VALUES.size.y)
 
 
 ## The place of one of several values.
@@ -140,6 +159,12 @@ func _gui_input(event: InputEvent) -> void:
 		if absf(at.y - _middle(i)) > PITCH * 0.5 or not PAGE.has_point(at) or _drag >= 0:
 			continue
 		_row = i
+		if ROWS[i].has("door"):
+			if _door(i).has_point(at):
+				_under = "value"
+				if press:
+					_ask()
+			continue
 		if not ROWS[i].has("values"):
 			if TRACK.grow(14).has_point(Vector2(at.x, TRACK.get_center().y)):
 				_under = "value"
@@ -211,6 +236,10 @@ func _line(i: int) -> void:
 			var chosen: bool = Options.values[row.id] == row.values[k]
 			_plate(_choice(i, k), BRASS if chosen else Color("1e2a2a"), BRASS if chosen or active else HAIR)
 			_label(row.names[k], _choice(i, k).get_center().x, y + 9, 24, INK if chosen else BRASS, 0.5)
+		return
+	if row.has("door"):
+		_plate(_door(i), Color("1e2a2a"), BRASS if active else HAIR)
+		_label(Say.LIST[Say.number(Say.code)][1] + "  ›", _door(i).get_center().x, y + 9, 24, BRASS, 0.5)
 		return
 	var volume: int = Options.values[row.id]
 	var track := Rect2(TRACK.position.x, y - 4, TRACK.size.x, TRACK.size.y)

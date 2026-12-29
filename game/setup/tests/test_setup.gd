@@ -104,11 +104,11 @@ func _files() -> void:
 	check(Options.values.music == 30 and Options.values.sound == 100, "what makes sense is kept")
 	start_with("{\"music\": 30, \"piece\": 2, \"車 round\": 7}")
 	check(Options.values.music == 30 and not Options.values.has("piece") and Options.best["車"] == [7, 0], "a file from the days when the music could be chosen")
-	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1}
+	Options.values = {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1, "tongue": 2}
 	Options.best["馬"] = [10, 3]
 	Options.save()
 	again()
-	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1} and Options.best["馬"] == [10, 3], "saved and loaded")
+	check(Options.values == {"music": 0, "sound": 45, "quality": 2, "full": 1, "shake": 0, "numbers": 0, "aim": 1, "tongue": 2} and Options.best["馬"] == [10, 3], "saved and loaded")
 	check(not FileAccess.file_exists(FILE + ".new"), "nothing is left over")
 
 
@@ -205,8 +205,12 @@ func _page() -> void:
 	key(KEY_UP)
 	key(KEY_UP)
 	key(KEY_UP)
+	check(page._row == page.ROWS.size() - 1 and page.ROWS[-1].has("door"), "from the first row up to the last, the languages")
+	key(KEY_RIGHT)
+	check(Options.values.tongue == -1, "the arrows choose no language")
+	key(KEY_UP)
 	key(KEY_SPACE)
-	check(page._row == 6 and Options.values.aim == 1 and heard[-1] == "aim", "from the first row up to the last")
+	check(page._row == 6 and Options.values.aim == 1 and heard[-1] == "aim", "the row above it")
 	var scale: Vector2 = page.size / page.FRAME
 	click(page._choice(5, 0).get_center() * scale)
 	click(page._choice(2, 3).get_center() * scale)

@@ -4,6 +4,7 @@ extends "res://touch/page.gd"
 const Options := preload("res://setup/options.gd")
 const Setup := preload("res://setup/panel.gd")
 const Doors := preload("res://credits/doors.gd")
+const Picker := preload("res://tongue/picker.gd")
 
 var credits: Control
 var _tracks := {}
@@ -34,6 +35,9 @@ func _row(row: Dictionary, at: Vector2, wide: float) -> void:
 	_text(row.name, at.x, at.y + 32, 34, PAPER, 0.0, true)
 	if row.id == "aim":
 		_text(Setup.THUMB, at.x + _wide(row.name, 34, true) + 24, at.y + 31, SMALL, FADED, 0.0, false, wide - 110)
+	if row.has("door"):
+		_button(row.id, Rect2(at.x, at.y + 48, wide, KEY), Picker.Say.LIST[Picker.Say.number(Picker.Say.code)][1] + "  ›")
+		return
 	var value: int = Options.values[row.id]
 	if row.has("values"):
 		var count: int = row.values.size()
@@ -64,6 +68,7 @@ func _act(key: String) -> void:
 		"reset": _app.menu.setup._reset()
 		"credits": credits.open()
 		"done": _app.menu.setup.hide()
+		"tongue": Picker.open(self)
 		_:
 			if ":" in key:
 				var id := key.get_slice(":", 0)

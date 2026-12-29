@@ -87,7 +87,7 @@ static func where() -> String:
 	var busy: bool = _main.packs and _main.packs.holding()
 	if _main.mode == _main.Mode.TITLE:
 		var menu: Control = _main.menu
-		return "" if busy or menu.setup.visible or menu.strokes.page.visible or _main.has_node("Ask") else "title"
+		return "" if busy or menu.setup.visible or menu.strokes.page.visible or _main.has_node("Ask") or _main.has_node("Tongues") else "title"
 	if _main.mode == _main.Mode.PAUSED:
 		return "" if _main.menu.setup.visible else "pause"
 	if _main.mode != _main.Mode.RESULT or busy or result.is_empty() or _main.run.get_node("HUD").modulate.a < 1.0:
@@ -141,6 +141,16 @@ static func pause(_arguments: Array = []) -> void:
 static func hall() -> void:
 	if _page != null:
 		_page.hall()
+
+
+## The language that the page speaks, "" is none. `speak` tells it another one.
+static func tongue() -> String:
+	return str(_page.tongue) if _page != null and _page.tongue else "zh"
+
+
+static func speak(code: String) -> void:
+	if _page != null:
+		_page.speak(code)
 
 
 ## The whole page goes full screen, not only the picture of the game as the engine would do it.

@@ -28,7 +28,7 @@ func _run() -> void:
 	await _shot("1-title")
 	app.menu.setup.open()
 	await _shot("2-setup")
-	Options.values = {"music": 60, "sound": 0, "quality": 2, "full": 0, "shake": 0, "numbers": 1}
+	Options.values = {"music": 60, "sound": 0, "quality": 2, "full": 0, "shake": 0, "numbers": 1, "aim": 0, "tongue": -1}
 	app.menu.setup._row = 2
 	app.menu.setup.queue_redraw()
 	await _shot("3-setup")
