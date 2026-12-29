@@ -61,13 +61,13 @@ func _draw() -> void:
 	# The number is larger than the unit, because the whole bar is only 14 high.
 	var font := get_theme_default_font()
 	var number := str(int(_shown))
-	var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	draw_string(font, Vector2(65 - width, 885), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tone)
 	if Say.code == "zh":
+		var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		draw_string(font, Vector2(65 - width, 885), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tone)
 		draw_string(font, Vector2(68, 884), "级", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, tone)
-	else:
-		var unit := Say.word("级")
-		draw_string(font, Vector2(67, 884), unit, HORIZONTAL_ALIGNMENT_LEFT, 20, Say.fit(font, unit, 13, 20, 9), tone)
+	else: # "Lv. 10": each language has its own order.
+		var level := Say.put("%d 级", int(_shown))
+		draw_string(font, Vector2(BOX.position.x + 4, 884), level, HORIZONTAL_ALIGNMENT_RIGHT, TROUGH.position.x - BOX.position.x - 9, Say.fit(font, level, 15, TROUGH.position.x - BOX.position.x - 9, 10), tone)
 	draw_rect(TROUGH, Color("2a3430"))
 	draw_rect(Rect2(TROUGH.position, Vector2(TROUGH.size.x * fposmod(_shown, 1.0), TROUGH.size.y)), tone)
 	for i in range(1, 4):

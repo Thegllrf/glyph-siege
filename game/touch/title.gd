@@ -62,7 +62,7 @@ func _title() -> void:
 	draw_rect(Rect2(610, 52, 50, 92), CINNABAR)
 	draw_rect(Rect2(614, 56, 42, 84), Color("f6ce98"), false, 1.5)
 	for i in 2:
-		_text(Names.SUBTITLE[i], 635, 94 + i * 37, 34, PAPER, 0.5, true)
+		_text(Say.sign_of(Names.SUBTITLE)[i], 635, 94 + i * 37, 34, PAPER, 0.5, true)
 	draw_set_transform(Vector2.ZERO)
 	_tongue()
 	for i in Menu.GLYPHS.size():

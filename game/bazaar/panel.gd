@@ -664,7 +664,7 @@ func _card(i: int, offer: Dictionary) -> void:
 	_label(offer.glyph, CARD.x * 0.5, 94 + 30, 84, PAPER if offer.tier == 0 else look.tone.lightened(0.25 if hot else 0.0), 110, 0.5, true)
 	# The mark of the tier: its name and one to four pips.
 	draw_rect(Rect2(14, 14, 32, 32), look.tone, offer.tier == 3)
-	_label(look.name, 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
+	_label(Say.sign_of(look.name), 30, 38, 22, INK if offer.tier == 3 else look.tone, 30, 0.5, true)
 	for k: int in offer.tier + 1:
 		_diamond(Vector2(56 + k * 13, 30), 5, look.tone)
 	if offer.get("arm", false):
@@ -890,6 +890,8 @@ func _ledger() -> void:
 		var called := Say.word(ELEMENTS[i])
 		if called != ELEMENTS[i]: # The name of the character too.
 			_label(called, a.x + 44, a.y + 50, 14, tint, 88, 0.5)
+			if get_theme_default_font().get_string_size(gift, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 90: # The number matters more.
+				gift = Wheel.amount(i, stats)
 			_label(gift, a.x + 44, a.y + 66, 14, FADED if held[i] else tint, 90, 0.5)
 		else:
 			_label(gift, a.x + 44, a.y + 59, 17, tint, 90, 0.5)

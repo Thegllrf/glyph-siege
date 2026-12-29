@@ -97,7 +97,7 @@ func _draw_head() -> void:
 		var x: float = corner.x + row[1] * side * Board.WIDTH
 		var first := x + 50
 		if dense():
-			words(Rect2(x, 14, 40, 68), row[0], 32, DIM)
+			words(Rect2(x, 14, 40, 68), Say.sign_of(row[0]), 32, DIM)
 		else: # The word ends where the dots begin.
 			first = corner.x + (285.0 if row[0] == "胜" else 610.0) * part
 			small_words(Rect2(first - 106 * part, 14, 90 * part, 68), Say.word(row[0]), 28, 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -224,7 +224,7 @@ func _draw_list(_at: Vector2) -> void:
 		return
 	if list.is_empty():
 		words(Rect2(box.position, Vector2(box.size.x, 40)), "把部件拖进左边的格子，拼成字", 34, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
-		_rows("左右、上下摆对就成字，亮起来的格子放下就成。方框和门能装东西。赢 10 场通关，输 5 场结束。", Rect2(box.position + Vector2(0, 44), box.size), 30, TEXT, 3 if info.size.y > 170 else 2)
+		_rows(Say.of("左右、上下摆对就成字，亮起来的格子放下就成。方框和门能装东西。赢 10 场通关，输 5 场结束。"), Rect2(box.position + Vector2(0, 44), box.size), 30, TEXT, 3 if info.size.y > 170 else 2)
 		return
 	var x := box.position.x
 	var title := Say.of("上场的字")

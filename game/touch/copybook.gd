@@ -93,7 +93,7 @@ func _stroke(id: String, box: Rect2) -> void:
 	var here: bool = id == _lesson._chosen
 	_plate(box, Color("2a3b37") if here else PLATE, BRASS if here else HAIR, 12, 3.0 if here else 2.0)
 	var a := box.position
-	_sign(id, a.x + 56, a.y + (72 if id.length() == 1 else 67), 54 if id.length() == 1 else 40, PAPER if level else FADED, 0.5)
+	_sign(Say.sign_of(id), a.x + 56, a.y + (72 if id.length() == 1 else 67), 54 if id.length() == 1 else 40, PAPER if level else FADED, 0.5)
 	var gives := Strokes.text(Strokes.sum(id, level), true)
 	_text(gives if gives else Strokes.text(Strokes.of(id).gives[0], true), a.x + 112, a.y + 46, 32, PAPER if gives and not Book.plain else FADED, 0.0, false, box.size.x - 126)
 	for k in Strokes.MOST:
@@ -109,7 +109,7 @@ func _stroke(id: String, box: Rect2) -> void:
 func _detail(x: float, room: float) -> void:
 	var stroke := Strokes.of(_lesson._chosen)
 	var level := Book.level(stroke.id)
-	var name := "%s · %s" % [stroke.id, Say.word(stroke.id) if far() else stroke.way]
+	var name := "%s · %s" % [Say.sign_of(stroke.id), Say.word(stroke.id) if far() or Say.code == "ja" else stroke.way]
 	var wide := minf(_wide(name, 38, true), _room(room * 0.45))
 	_text(name, x, 668, 38, PAPER, 0.0, true, room * 0.45 if far() else INF)
 	_text(stroke.about, x + wide + 22, 664 if far() else 667, SMALL, FADED, 0.0, false, room - wide - 22, 64)
