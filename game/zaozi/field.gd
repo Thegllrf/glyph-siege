@@ -9,6 +9,7 @@ const Words := preload("res://zaozi/words.gd")
 const Board := preload("res://zaozi/board.gd")
 const Fight := preload("res://zaozi/fight.gd")
 const Core := preload("res://keep/core.gd")
+const Say := preload("res://tongue/say.gd")
 const SERIF := preload("res://fonts/serif.otf") # The bare font: a solid text needs outlines only.
 const PITCH := Vector2(1.78, 3.0) # From cell to cell.
 const FRONT := 2.1 # The middle to the first column.
@@ -338,21 +339,21 @@ func _happen(event: Dictionary) -> void:
 			number.emit(theirs, str(event.amount), Words.color(_element(machine)), event.amount >= 14)
 			cue.emit("cannon" if event.amount >= 14 else "thrust")
 		"thorns":
-			number.emit(theirs, "还 %d" % event.amount, Color("8ad8ff"), false)
+			number.emit(theirs, Say.put("还 %d", event.amount), Color("8ad8ff"), false)
 		"miss":
-			number.emit(theirs, "闪开", Color.WHITE, false)
+			number.emit(theirs, Say.of("闪开"), Color.WHITE, false)
 		"scorch":
-			number.emit(theirs, "烧 %d" % event.amount, Color("ff8a3c"), false)
+			number.emit(theirs, Say.put("烧 %d", event.amount), Color("ff8a3c"), false)
 		"heal":
 			number.emit(ours, "+%d" % event.amount, Color("7dff9a"), false)
 		"shield":
-			number.emit(ours, "盾 %d" % event.amount, Color("f0c88a"), false)
+			number.emit(ours, Say.put("盾 %d", event.amount), Color("f0c88a"), false)
 		"ward":
-			number.emit(ours, "仙人护命", Color.WHITE, true)
+			number.emit(ours, Say.of("仙人护命"), Color.WHITE, true)
 			cue.emit("core_low")
 		"storm":
 			for core in cores:
-				number.emit(core.position + Vector3(0, 1.2, 0), "失衡 %d" % event.amount, Color("d8a0ff"), false)
+				number.emit(core.position + Vector3(0, 1.2, 0), Say.put("失衡 %d", event.amount), Color("d8a0ff"), false)
 			cue.emit("core_hit")
 		"stun", "root", "jail":
 			var other: Dictionary = _machines[1 - side][event.target]
