@@ -92,6 +92,7 @@ func _run() -> void:
 		_check(_names(font, CHINESE).all(func(name: String) -> bool: return name == "Glyph Siege Sans"), "Chinese text comes from another font: %s" % [_names(font, CHINESE)])
 	_check(_shape(plain, CHINESE).size() == CHINESE.length() and _shape(serif, CHINESE).size() == CHINESE.length(), "Chinese text lost")
 	_check(_names(serif, LATIN + CHINESE).all(func(name: String) -> bool: return name == "Glyph Siege Serif"), "The serif is another font")
+	_check(serif.get_string_size("“’", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x < 120, "Quotation marks as wide as Chinese characters")
 	for glyph in _shape(bold, LATIN + CHINESE):
 		_check(is_equal_approx(glyph.embolden, 0.55), "Bold text is not bold: " + glyph.name)
 	_tongues(plain, bold, serif)

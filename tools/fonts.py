@@ -63,11 +63,28 @@ def characters() -> set[str]:
     return kept
 
 
+def narrow_quotes(font: TTFont) -> None:
+    """‘ ’ “ ” are as wide as a Chinese character here. The game writes 「」 in Chinese, so they are only for the other
+    languages and get the narrow shapes that the font has for them."""
+    table = font["GSUB"].table
+    for record in table.FeatureList.FeatureRecord:
+        if record.FeatureTag != "pwid":
+            continue
+        for number in record.Feature.LookupListIndex:
+            for part in table.LookupList.Lookup[number].SubTable:
+                shapes = getattr(part, "ExtSubTable", part).mapping
+                for letters in font["cmap"].tables:
+                    for quote in map(ord, "‘’“”"):
+                        if quote in getattr(letters, "cmap", {}) and letters.cmap[quote] in shapes:
+                            letters.cmap[quote] = shapes[letters.cmap[quote]]
+
+
 def build(source: pathlib.Path, version: str, target: pathlib.Path, name: str, kept: set[str]) -> None:
     font = TTFont(source)
     assert f"Version {version}" in font["name"].getDebugName(5), font["name"].getDebugName(5)
     if "fvar" in font:
         font = instancer.instantiateVariableFont(font, {"wght": 600})
+    narrow_quotes(font)
     options = subset.Options(layout_features=["kern", "liga", "ccmp"], name_IDs=[0, 7, 13, 14], name_languages=[0x409],
                              notdef_outline=True, hinting=True, desubroutinize=False)
     tool = subset.Subsetter(options)

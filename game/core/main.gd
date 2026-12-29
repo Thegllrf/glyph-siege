@@ -112,7 +112,7 @@ func _ready() -> void:
 
 ## Everything here that is said once, in the language of now.
 func _retell() -> void:
-	get_window().title = Say.of(Names.TITLE) + " " + Say.of(Names.SUBTITLE)
+	get_window().title = Say.of(Names.FULL)
 	if mode == Mode.PAUSED:
 		menu.note = _leave_note()
 
