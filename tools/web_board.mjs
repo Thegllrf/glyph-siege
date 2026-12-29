@@ -162,6 +162,7 @@ async function computer() {
 	const tab = await open('desk');
 	const { see, until, press, key, shot, play } = tab;
 	check(tab.there, 'the page is ready');
+	check(await see("document.readyState === 'complete' && !document.querySelector('[data-cf-beacon]')"), 'a test is not counted as a visit');
 	const quiet = asked;
 	await shot('cover');
 	await press('#look');
