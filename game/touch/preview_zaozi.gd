@@ -6,6 +6,7 @@ const Run := preload("res://zaozi/run.gd")
 const Board := preload("res://zaozi/board.gd")
 const Book := preload("res://zaozi/book.gd")
 const Tally := preload("res://strokes/tally.gd")
+const Options := preload("res://setup/options.gd")
 var folder: String
 var app: Node
 
@@ -42,6 +43,8 @@ func _drag(at: Vector2) -> void:
 
 func _review() -> void:
 	seed(5)
+	Options.load_once()
+	Options.speak() # TONGUE=de. Otherwise the title does it.
 	app = load("res://zaozi/zaozi.tscn").instantiate()
 	root.add_child(app)
 	current_scene = app

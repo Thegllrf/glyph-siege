@@ -5,6 +5,7 @@ extends RefCounted
 ## `frame` instead means that the first piece holds the second one, in one cell.
 
 const ELEMENTS := ["木", "火", "土", "金", "水"]
+const Say := preload("res://tongue/say.gd")
 const Wuxing := preload("res://wuxing/wuxing.gd")
 const FRAMES := ["囗", "门"]
 ## Price, and with it the first round in which the shop has a piece.
@@ -182,15 +183,16 @@ static func shapes(word: String) -> Array:
 	return found
 
 
-## How the character is put together, for the player.
+## How the character is put together, for the player. The pieces stay characters in every language: a StringName is
+## not translated.
 static func recipe(word: String) -> String:
 	var data: Dictionary = WORDS[word]
 	if data.has("frame"):
-		return "%s 里放 %s" % ["方框" if data.frame[0] == "囗" else data.frame[0], data.frame[1]]
+		return Say.put("%s 里放 %s", ["方框" if data.frame[0] == "囗" else StringName(data.frame[0]), StringName(data.frame[1])])
 	var rows: Array = data.rows
 	if rows.size() == 1:
-		return "左 %s 右 %s" % [rows[0][0], rows[0][1]]
-	return "上 %s 下 %s" % [" ".join(rows[0].split()), " ".join(rows[1].split())]
+		return Say.put("左 %s 右 %s", [StringName(rows[0][0]), StringName(rows[0][1])])
+	return Say.put("上 %s 下 %s", [StringName(" ".join(rows[0].split())), StringName(" ".join(rows[1].split()))])
 
 
 static func line(word: String) -> String:
@@ -198,7 +200,7 @@ static func line(word: String) -> String:
 	var numbers := []
 	for part: Array in data.act + ([data.always] if data.has("always") else []):
 		numbers.append_array(part.slice(1))
-	var text: String = data.line.replace("{cd}", _seconds(data.cd))
+	var text: String = Say.of(data.line).replace("{cd}", _seconds(data.cd))
 	for i in numbers.size():
 		text = text.replace("{%ds}" % i, _seconds(numbers[i])).replace("{%d}" % i, str(numbers[i]))
 	return text
@@ -206,7 +208,7 @@ static func line(word: String) -> String:
 
 static func alone(piece: String) -> String:
 	var element: String = PIECES[piece].element
-	return ALONE_TEXT[element] % ALONE[element]
+	return Say.put(ALONE_TEXT[element], ALONE[element])
 
 
 static func color(element: String) -> Color:

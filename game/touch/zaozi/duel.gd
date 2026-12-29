@@ -7,8 +7,12 @@ const ROW := 58.0
 
 func _init() -> void:
 	super()
-	least = Room.SMALL
 	swell = 1.45
+
+
+func _ready() -> void:
+	super()
+	least = Room.least()
 
 
 func doors() -> Array[Dictionary]:
@@ -30,7 +34,7 @@ func doors() -> Array[Dictionary]:
 func _draw_clock() -> void:
 	var middle := size.x * 0.5
 	frame(Rect2(middle - 90, 18, 180, 84), Color("0a1314e0"))
-	words(Rect2(middle - 90, 18, 180, 84), "%.1f 秒" % (field.clock / Fight.TICKS), 36, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	words(Rect2(middle - 90, 18, 180, 84), Say.put("%.1f 秒", field.clock / Fight.TICKS), 36, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _draw_warning(text: String) -> void:
@@ -56,9 +60,9 @@ func _draw_health(s: int) -> void:
 	var left := HORIZONTAL_ALIGNMENT_LEFT
 	var right := HORIZONTAL_ALIGNMENT_RIGHT
 	words(line, _names[s], 32, TEXT, left if s == 0 else right, true)
-	words(line, "%d%s" % [maxi(0, _last.hp[s]), "  盾 %d" % _last.shield[s] if _last.shield[s] else ""], 34, TEXT, right if s == 0 else left, true)
+	words(line, "%d%s" % [maxi(0, _last.hp[s]), Say.put("  盾 %d", _last.shield[s]) if _last.shield[s] else ""], 34, TEXT, right if s == 0 else left, true)
 	if Words.Wuxing.is_countering(side.main, result.sides[1 - s].main):
-		words(Rect2(box.position + Vector2(0, 88), Vector2(wide, 40)), "「%s」克「%s」，多打三成" % [side.main, result.sides[1 - s].main], 30, GOLD, left if s == 0 else right)
+		words(Rect2(box.position + Vector2(0, 88), Vector2(wide, 40)), Say.put("「%s」克「%s」，多打三成", [side.main, result.sides[1 - s].main]), 30, GOLD, left if s == 0 else right)
 
 
 func _draw_report() -> void:
@@ -67,7 +71,7 @@ func _draw_report() -> void:
 	var box := Rect2(room.position.x, 14, room.size.x, room.end.y - Room.KEY - 34)
 	frame(box, Color("0a1314f4"), GOLD if won else BAD)
 	words(Rect2(box.position + Vector2(0, 14), Vector2(box.size.x, 76)), "这一场赢了" if won else "这一场输了", 58, GOLD if won else BAD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	words(Rect2(box.position + Vector2(0, 92), Vector2(box.size.x, 44)), "%.1f 秒　%s" % [result.ticks / 10.0, _score], 32, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	words(Rect2(box.position + Vector2(0, 92), Vector2(box.size.x, 44)), Say.put("%.1f 秒　%s", [result.ticks / 10.0, _score]), 32, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	var half := (box.size.x - 88) * 0.5
 	for s in 2:
 		_draw_side(s, Rect2(box.position + Vector2(28 + s * (half + 32), 150), Vector2(half, box.size.y - 166)))
@@ -77,7 +81,7 @@ func _draw_report() -> void:
 func _draw_side(s: int, box: Rect2) -> void:
 	var at := box.position
 	var step := (box.size.x - 100) / 4.0
-	words(Rect2(at, Vector2(100, 40)), "我方" if s == 0 else "对面", 32, GOLD if s == 0 else BAD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	words(Rect2(at, Vector2(100 if dense() else 170, 40)), "我方" if s == 0 else "对面", 32, GOLD if s == 0 else BAD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	for k in 4:
 		words(Rect2(at + Vector2(100 + k * step, 0), Vector2(step, 40)), ["伤害", "回血", "加盾", "定身"][k], Room.SMALL, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	var list: Array = result.sides[s].units.filter(func(unit: Dictionary) -> bool: return _sum(unit) > 0 or unit.word != "")
@@ -89,7 +93,8 @@ func _draw_side(s: int, box: Rect2) -> void:
 		var color := Words.color(unit.element)
 		draw_rect(Rect2(at + Vector2(0, y + ROW - 6), Vector2(box.size.x * _sum(unit) / most, 4)), Color(color, 0.7))
 		glyph(at + Vector2(32, y + 26), unit.word if unit.word else unit.piece, 48 if unit.word else 34, color if unit.word else Color(color, 0.6))
+		small_words(Rect2(at + Vector2(62, y), Vector2(166, 50)), meaning(unit.word if unit.word else unit.piece[0]), 26, 16, DIM)
 		var has := [unit.damage, unit.heal, unit.guard, unit.hold]
 		for k in 4:
-			var text := "%.1f 秒" % (unit.hold / 10.0) if k == 3 else str(has[k])
+			var text := Say.put("%.1f 秒", unit.hold / 10.0) if k == 3 else str(has[k])
 			words(Rect2(at + Vector2(100 + k * step, y), Vector2(step, 50)), text if has[k] else "–", 32, TEXT if has[k] else Color(DIM, 0.5), HORIZONTAL_ALIGNMENT_RIGHT)
