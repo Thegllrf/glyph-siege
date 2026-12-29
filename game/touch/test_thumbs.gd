@@ -6,6 +6,7 @@ const Page := preload("res://touch/page.gd")
 const Options := preload("res://setup/options.gd")
 const Book := preload("res://strokes/book.gd")
 const Aim := preload("res://aim/aim.gd")
+const Say := preload("res://tongue/say.gd")
 var failures := 0
 var app: Node
 var layer: Node
@@ -27,6 +28,7 @@ func _run() -> void:
 	root.size = Vector2i(1688, 780)
 	app = load("res://core/main.tscn").instantiate()
 	root.add_child(app)
+	current_scene = app # The page with the languages lies on it.
 	layer = Touch.new()
 	app.add_child(layer)
 	await _wait(3)
@@ -80,6 +82,19 @@ func _words() -> void:
 			_check(keys.search(Page.plain(part)) == null, "%s: %s" % [path, part.strip_edges()])
 	for key: String in Page.FINGER:
 		_check(["items/catalog.gd", "bazaar/intel/rounds.gd", "specials/peck.gd"].any(func(path: String) -> bool: return key in load("res://" + path).source_code), "nobody says any more: " + key)
+	# What is translated is the whole sentence, so it has to stand somewhere as it is for a finger.
+	var texts := RegEx.create_from_string("\"([^\"]*)\"")
+	for path in ["items/catalog.gd", "bazaar/intel/rounds.gd", "core/main.gd", "specials/peck.gd"]:
+		for one in texts.search_all(load("res://" + path).source_code):
+			var said := Page.plain(one.get_string(1))
+			_check(said == one.get_string(1) or said in Page.SAID or said in Page.FINGER.values(), "not among the sentences for a finger: " + said)
+	Say.code = "en"
+	Say.table = {"按 F 切回": "Press F", "点「视角」切回": "Tap View", "完成": "Done"}
+	Page.point()
+	_check(Say.of("按 F 切回") == "Tap View" and Say.of("完成") == "Done", "a translated sentence names a finger too")
+	var shape: Array = Page.broken(app.menu.get_theme_default_font(), "one two three four five six", 40, 200.0, 90.0)
+	_check(shape[1].size() > 1 and shape[0] >= Page.LEAST and shape[0] * shape[1].size() * Page.PITCH <= 90.0, "a long word takes a second line, %s" % [shape])
+	Say.use("zh")
 
 
 ## The page that is open. Never two of them.
@@ -138,6 +153,10 @@ func _title() -> void:
 	await _press("車")
 	await _press("level")
 	_check(layer.pages[3]._say != "" and Options.tier == 0, "a closed difficulty says why")
+	await _press("tongue")
+	_check(app.has_node("Tongues"), "the languages from the title")
+	await _wait(25)
+	app.get_node("Tongues").choose(Say.LIST.size())
 	await _press("setup")
 	_check(_page() == layer.pages[4], "the settings are open")
 	await _roomy("settings")
