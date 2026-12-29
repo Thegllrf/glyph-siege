@@ -94,9 +94,9 @@ func _title() -> void:
 		_text(Say.of("10 回合") + "  ·  " + Say.of(record), start.position.x + 34, 575, SMALL, Color(INK, 0.85), 0.0, false, 492)
 	else:
 		_button("long", start, "", true)
-		_text("守核挑战", start.position.x + 34, start.position.y + 87, 60, INK)
-		_text("10 回合", start.end.x - 34, start.position.y + 62, 34, INK, 1.0)
-		_text(record, start.end.x - 34, start.position.y + 104, SMALL, Color(INK, 0.8), 1.0)
+		_text("守核挑战", start.position.x + 34, start.position.y + 87, 60, INK, 0.0, false, _room(330))
+		_text("10 回合", start.end.x - 34, start.position.y + 62, 34, INK, 1.0, false, _room(170))
+		_text(record, start.end.x - 34, start.position.y + 104, SMALL, Color(INK, 0.8), 1.0, false, _room(170))
 	var level := Rect2(start.end.x + 14, 466, 268, 134)
 	_button("level", level)
 	_text("难度", level.get_center().x, level.position.y + 50, SMALL, FADED, 0.5, false, 244)
