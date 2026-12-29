@@ -3,6 +3,7 @@ extends RefCounted
 ## by themselves? Nothing is sent anywhere.
 
 const Slot := preload("res://last/slot.gd")
+const Say := preload("res://tongue/say.gd")
 const FILE := "trial.json"
 const VERSION := 1
 
@@ -29,4 +30,4 @@ static func add(kind: String, won: bool) -> void:
 ## For the title. "" before the first game.
 static func told(kind: String) -> String:
 	var one := of(kind)
-	return "玩过 %d 局　赢 %d" % [one.games, one.wins] if one.games else ""
+	return Say.put("玩过 %d 局　赢 %d", [one.games, one.wins]) if one.games else ""

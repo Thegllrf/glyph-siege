@@ -9,6 +9,7 @@ const ABOVE := [PAPER, GOAL, ARROW, HERE] # No crowd hides these.
 const TOP := 20 # Over every fire and flood.
 const SERIF := preload("res://fonts/serif.otf") # The bare fonts: a solid text needs outlines only.
 const SANS := preload("res://fonts/sans.ttf")
+const Say := preload("res://tongue/say.gd")
 const SHEETS := 160
 const LEAN := -0.76 # Characters lean back so far that the view from above meets them straight.
 const DARK := Color("04100f")
@@ -141,11 +142,28 @@ func prepare(texts: Array) -> void:
 		_mesh(text).get_aabb()
 
 
+## How wide a text is, in metres.
+func wide(text: String, high: float) -> float:
+	return _mesh(text).get_aabb().size.x * high
+
+
+## A text for a place that is `room` metres wide: on two lines or smaller if it has to be. Gives [text, high].
+func label(text: String, high: float, room: float) -> Array:
+	if wide(text, high) > room:
+		text = "\n".join(Say.rows(_font(text), text, 48, wide(text, 48.0) * 0.62))
+	return [text, minf(high, room / maxf(wide(text, 1.0), 0.01))]
+
+
+## The bare font has Chinese and the letters of western Europe. The theme finds those of all languages.
+func _font(text: String) -> Font:
+	return SERIF if text.length() == 1 else SANS if Say.code in ["zh", "zh-Hant"] else Say.THEME.default_font
+
+
 ## One metre tall.
 func _mesh(text: String) -> TextMesh:
 	if not _meshes.has(text):
 		var mesh := TextMesh.new()
-		mesh.font = SERIF if text.length() == 1 else SANS
+		mesh.font = _font(text)
 		mesh.text = text
 		mesh.font_size = 48
 		mesh.pixel_size = 1.0 / 48.0
