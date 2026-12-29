@@ -23,6 +23,7 @@ var _sheet := Control.new()
 var _age := 0.0
 var _under := -1 # -1 nothing, LIST.size() the button below.
 var _place := 0
+var _fonts := {} # Kept while the page is open: a font that nobody holds loses its pictures before they are shown.
 
 
 static func open(from: Node) -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 	name = NODE
 	process_mode = PROCESS_MODE_ALWAYS
 	_place = Say.number(Say.code)
+	for code: String in Say.FONTS:
+		_fonts[code] = load(Say.FONTS[code])
 	# Far beyond every edge, so that nothing beside it can be pressed, and touch/touch.gd leaves it as it is.
 	_sheet.anchor_left = -1.0
 	_sheet.anchor_top = -1.0
@@ -125,4 +128,4 @@ func _paint() -> void:
 ## Its own name in its own characters, whatever language is chosen now.
 func _font(i: int) -> Font:
 	var code: String = Say.LIST[i][0] if i < Say.LIST.size() else ""
-	return load(Say.FONTS[code]) if Say.FONTS.has(code) else _sheet.get_theme_default_font()
+	return _fonts.get(code, _sheet.get_theme_default_font())
