@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- The page around the game in the browser. tools/web.py fills in the title and the list of files and puts the files beside it.
-     Everything comes from the same folder: no cookies, no counting of visitors. Two other addresses: the world board,
-     which is only asked when the player opens it, and the hall of games, where the links back lead. -->
+     Everything comes from the same folder: no cookies. Three other addresses: the world board, which is only asked when
+     the player opens it, the hall of games, where the links back lead, and Cloudflare, which counts the visits (see the end). -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -1124,6 +1124,18 @@ function begin() {
 find('start').onclick = () => start(false)
 find('full').onclick = () => start(true)
 begin()
+
+/* ---- Counting the visits: Cloudflare Web Analytics, which sets no cookie. ---- */
+
+// Only at the real address, so tests and copies are not counted, and only after everything else, so a slow answer holds nothing up.
+// spa: false, because a change of language writes a new address and is not a visit.
+if (location.origin === '{{SITE}}') addEventListener('load', () => {
+	const tag = document.createElement('script')
+	tag.type = 'module'
+	tag.src = '{{COUNTER}}'
+	tag.dataset.cfBeacon = JSON.stringify({token: '{{VISITS}}', spa: false})
+	document.head.append(tag)
+})
 </script>
 </body>
 </html>
