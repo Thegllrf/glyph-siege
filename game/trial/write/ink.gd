@@ -9,6 +9,7 @@ const ABOVE := [PAPER, GOAL, ARROW, HERE] # No crowd hides these.
 const TOP := 20 # Over every fire and flood.
 const SERIF := preload("res://fonts/serif.otf") # The bare fonts: a solid text needs outlines only.
 const SANS := preload("res://fonts/sans.ttf")
+const Say := preload("res://tongue/say.gd")
 const SHEETS := 160
 const LEAN := -0.76 # Characters lean back so far that the view from above meets them straight.
 const DARK := Color("04100f")
@@ -88,7 +89,7 @@ func sheet(kind: int, at: Vector2, half: float, color: Color, value := 0.0, stre
 ## An element gives it full colour and a body, without one it is a part: pale, and nothing hides it.
 func solid(text: String, at: Vector3, high: float, color: Color, stretch := 1.0, turn := 0.0, element := "") -> void:
 	var node := _take(text)
-	node.material_override = _paint(DYES[element] if element else color, SOLID if element else OVER)
+	_dye(node, DYES[element] if element else color, SOLID if element else OVER)
 	var size := Vector3(high / stretch, high * stretch, high)
 	node.transform = Transform3D(Basis.from_euler(Vector3(LEAN, 0, turn)).scaled_local(size), at + Vector3(0, high * stretch * 0.40, 0))
 
@@ -96,7 +97,7 @@ func solid(text: String, at: Vector3, high: float, color: Color, stretch := 1.0,
 ## Written flat on the ground, or a little above it.
 func flat(text: String, at: Vector2, high: float, color: Color, up := 0.07, thick := 0.1) -> void:
 	var node := _take(text)
-	node.material_override = _paint(color, LABEL)
+	_dye(node, color, LABEL)
 	node.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled_local(Vector3(high, high, thick)), Vector3(at.x, up, at.y))
 
 
@@ -121,13 +122,14 @@ func stone(at: Vector3, half: float, element: String) -> void:
 	stone_.show()
 
 
-func _take(text: String) -> MeshInstance3D:
+func _take(text: String) -> GeometryInstance3D:
 	var nodes: Array = _pool.get_or_add(text, [])
 	var used: int = _used.get(text, 0)
 	_used[text] = used + 1
 	if used == nodes.size():
-		var node := MeshInstance3D.new()
-		node.mesh = _mesh(text)
+		var node: GeometryInstance3D = _print(text) if _is_print(text) else MeshInstance3D.new()
+		if node is MeshInstance3D:
+			node.mesh = _mesh(text)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		nodes.append(node)
@@ -139,6 +141,52 @@ func _take(text: String) -> MeshInstance3D:
 func prepare(texts: Array) -> void:
 	for text: String in texts:
 		_mesh(text).get_aabb()
+
+
+# ---- Words of other languages ----
+# The outlines of many of their letters cross, and of those no TextMesh can be made: the letter would be missing. So
+# they are printed. The characters themselves stay solid.
+
+func _is_print(text: String) -> bool:
+	return Say.code != "zh" and text.length() > 1
+
+
+func _print(text: String) -> Label3D:
+	var made := Label3D.new()
+	made.font = Say.THEME.default_font
+	made.text = text
+	made.font_size = 96
+	made.pixel_size = 1.0 / 96.0
+	made.outline_size = 18
+	made.outline_modulate = DARK
+	made.no_depth_test = true
+	made.render_priority = TOP + 2
+	made.outline_render_priority = TOP + 1
+	made.line_spacing = -24.0
+	return made
+
+
+func _dye(node: GeometryInstance3D, color: Color, way: int) -> void:
+	if node is Label3D:
+		node.modulate = color
+	else:
+		node.material_override = _paint(color, way)
+
+
+## How wide a text is, in metres.
+func wide(text: String, high: float) -> float:
+	return (Say.THEME.default_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / 96.0 if _is_print(text) else _mesh(text).get_aabb().size.x) * high
+
+
+## A text for a place that is `room` metres wide: a little smaller or on two lines if it has to be. Gives [text, high].
+func label(text: String, high: float, room: float) -> Array:
+	if wide(text, high) > room * 1.25:
+		for share: float in [0.55, 0.65, 0.75, 0.85]:
+			var rows := Say.rows(Say.THEME.default_font, text, 96, wide(text, 96.0) * share)
+			if rows.size() == 2:
+				text = "\n".join(rows)
+				break
+	return [text, minf(high, room / maxf(wide(text, 1.0), 0.01))]
 
 
 ## One metre tall.
